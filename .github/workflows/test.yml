@@ -31,7 +31,9 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 1115 tests take ≈ 40 min (2026-12-06); at 30 the job was cancelled and the
+    # Pages deploy that waits for it never ran.
+    timeout-minutes: 60
     env:
       GODOT_VERSION: 4.7.2-stable
       GODOT_TEMPLATE_DIR: 4.7.2.stable
