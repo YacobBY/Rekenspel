@@ -79,6 +79,9 @@ const T_STROOK_DUUR := "hoe laat wordt hij wakker?"
 ## De vaste regel op de kaart, vanaf de eerste tik (K3) en na een misser
 ## ongewijzigd (eigenaar 2026-09-24).
 const T_HULP_BEGIN := "💛 draai tot de klok klopt"
+## ... and on the duration card, where a time is chosen on the strip: the same
+## height, so the card does not jump between the two (2026-12-06).
+const T_HULP_DUUR := "💛 lees de klok en kies de tijd"
 const T_SLAAPT_NOG := "slaapt nog"
 const T_NOG_NIET := "nog niet"
 const T_GOEDEMORGEN := "goedemorgen"
@@ -727,13 +730,23 @@ func _teken_kaart(nieuw: bool) -> void:
 			"keuze_titel": T_STROOK_DUUR if duur else T_STROOK,
 			"keuzes": tijd_knoppen() if duur else knoppen(),
 		})
-		if _kaart != null and not str(_s.get("hulp", "")).is_empty():
-			_kaart.hulp(str(_s["hulp"]))
+		if _kaart != null and not _hulp_nu(duur).is_empty():
+			_kaart.hulp(_hulp_nu(duur))
 		return
 	_kaart.regel(zin[0])
 	_kaart.regel2(zin[1])
 	_kaart.som(som_balk())
-	_kaart.hulp(str(_s.get("hulp", "")))
+	_kaart.hulp(_hulp_nu(duur))
+
+## The fixed line under the card.  "💛 draai tot de klok klopt" belongs to the
+## card where you turn the hands; the duration question is answered with a
+## time on the strip, and there that line told the child to do something the
+## card does not ask (owner, 2026-12-06: "het is niet duidelijk wat je precies
+## moet doen in een som").
+func _hulp_nu(duur: bool) -> String:
+	if duur:
+		return T_HULP_DUUR if not str(_s.get("hulp", "")).is_empty() else ""
+	return str(_s.get("hulp", ""))
 
 ## De kaart hangt precies `GAT` onder de rechthoek van de klok — sinds
 ## 2026-09-24 de grote klok van voren.  Dan hoeft het bandrooster haar niet van

@@ -773,7 +773,7 @@ eindkaart 3,4 s over het bad en over de meterstrepen.
 |---|---|
 | icoontje in de wereld | label `'Zwemles'`, icoon `🏊` |
 | prikbord | `'Zwemles voor <naam>'` (of `'Zwemles'`) |
-| kaart 1 (p = 0) | regels `'Het bad is <L> meter lang'` / `'Max <M> meter per keer'`; sombalk `'nog <L> m'` |
+| kaart 1 (p = 0) | regels `'Het bad is <L> meter lang'` / `'Max <M> meter per keer. Hoe ver nu?'` (de vraag erbij sinds 2026-12-06, eigenaar: "het is niet duidelijk wat je precies moet doen in een som"); sombalk `'nog <L> m'` |
 | kaart n (p > 0) | regels `'<naam> is bij <p> meter'` / `'Nog hoeveel meter?'`; sombalk `'<L> − <p> ='` |
 | keuzestrook | titel `'hoeveel meter zwemt hij?'`, knoppen `🏊 <v> m` |
 | goed | wolkje `✅` + `'<meters> m'` + `'gezwommen'` |
@@ -1555,7 +1555,7 @@ bewaarde stand gewist en sluit het spel zichzelf.
 | geen gasten | 🛏 | `'nog geen gasten'` |
 | sombalk (altijd, behalve op het eind) | — | `'van <s> naar <doel>'` |
 | gast komt eraan | — | **geen kaart meer** (eigenaar 2026-09-23, §3.6): het hotelwolkje `'<naam> komt eraan'` met balk en `👀 Volg` bij de tuindeur (world.md §6.3) |
-| kies je sprong | diersoort | `'<naam> staat op <s>, trap bij <doel>'` / `'Kies je sprong'` (krap: `'Kies je sprong'`) |
+| kies je sprong | diersoort | `'<naam> staat op <s>, trap bij <doel>'` / `'Welke sprong komt op <doel>?'` (krap: alleen de tweede; tot 2026-12-06 `'Kies je sprong'`, dat niet zei wélke sprong) |
 | na een foute landing | diersoort | dezelfde kaart als "kies je sprong", vanaf de nieuwe steen (tot 2026-09-24: `'Nog even verder'` / `'Oei, te ver!'` / `'Kies je sprong terug'`) |
 | hoeveel sprongen | 🪨 | `'<naam> springt <k> per keer'` (terug: `'<naam> springt <k> terug'`) / `'Hoeveel sprongen?'` (krap: `'Hoeveel sprongen?'`) |
 | tijdens het hinkelen | diersoort | `'<naam> hinkelt'` / `'Tel maar mee'` (krap: `'Tel maar mee'`) |

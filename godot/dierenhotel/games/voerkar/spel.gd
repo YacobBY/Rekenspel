@@ -125,6 +125,10 @@ const T_KEUZE_TITEL := "hoeveel pak je per tik"
 ## tweede zin draagt het getal per gast met `Ui.meervoud` ("1 koekje").
 const T_HOEVEEL := "Hoeveel koekjes gaan in het bakje?"
 const T_ELK := "Elke gast krijgt %s"
+## Two guests or more: both numbers of the sum, in its order (owner,
+## 2026-12-06: "het is niet duidelijk wat je precies moet doen in een som") —
+## "4 gasten, elk 5 koekjes" over `4 × 5 =`.
+const T_GASTEN_ELK := "%s, elk %s"
 const T_SOM_TITEL := "de som van het bakje"
 ## de som van de kar (wave 2)
 const T_LADING := "Hoeveel koekjes gaan op de kar?"
@@ -732,7 +736,7 @@ func _lading_kaart() -> void:
 	_kaart = ctx.ui.somkaart(plek, str(K["lading_som"]), {
 		"id": KAART_KAR, "kamer": str(kar.get("kamer", KAMER)), "hoog": 22.0,
 		"icoon": ICO_KOEK, "regel": T_LADING,
-		"regel2": T_ELK % Ui.meervoud(per, "koekje", "koekjes"),
+		"regel2": elk_zin(roundi(float(goed) / float(maxi(1, per))), per),
 		"titel": T_LADING_TITEL, "keuze_titel": T_SOM_KIES,
 		"goed": goed, "liever": [goed + per, maxi(1, goed - per), goed + 1], "min": 1,
 		"max": 3 if goed > 99 else 2, "prio": 14, "dier": "",
@@ -912,6 +916,14 @@ func bak_goed(kamer_id: String) -> int:
 ## die tafel kent (`Sommen.TAFEL_SET`, de tafel van het getal per gast: `2 × 4`
 ## is twee keer vier); groep 3 kent de keersom nog niet en krijgt de herhaalde
 ## optelling (`4 + 4 =`); één gast is alleen het getal (`4 =`).
+## The second line of a card for `n` guests who each get `per`: the numbers
+## of `bak_som(n)`, in words a child can find in the room.
+static func elk_zin(n: int, per: int) -> String:
+	var koekjes := Ui.meervoud(per, "koekje", "koekjes")
+	if n <= 1:
+		return T_ELK % koekjes
+	return T_GASTEN_ELK % [Ui.meervoud(n, "gast", "gasten"), koekjes]
+
 func bak_som(n: int) -> String:
 	var per := int(K["per"])
 	if n <= 1:
@@ -976,7 +988,7 @@ func _bak_kaart() -> void:
 		{"x": float(bak.get("x", 0.0)), "z": float(bak.get("z", 0.0))},
 		str(K.get("vraag_som", bak_som(hier.size()))), {
 		"id": KAART_BAK, "kamer": kamer, "hoog": 20.0, "icoon": ICO_KOEK,
-		"regel": T_HOEVEEL, "regel2": T_ELK % Ui.meervoud(per, "koekje", "koekjes"),
+		"regel": T_HOEVEEL, "regel2": elk_zin(roundi(float(goed) / float(maxi(1, per))), per),
 		"titel": T_SOM_TITEL, "keuze_titel": T_SOM_KIES,
 		"goed": goed, "liever": [goed + per, goed - per, goed + 1], "min": 1,
 		"max": 3 if goed > 99 else 2, "prio": 14,

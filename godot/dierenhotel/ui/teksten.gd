@@ -106,18 +106,17 @@ const KAART_TITEL := "🗺️ De plattegrond"
 const KAART_HINT := "Tik op een ruimte om er naartoe te gaan."
 const SLUITEN := "Sluiten"
 
-# ------------------------------------------------------------------ de trap
-## The stairs between the floors (owner, 2026-09-24: the hotel is a tower; a
-## lift until 2026-09-25: "Ik wil graag de lift vervangen voor een trap"): a
-## flight up and a flight down, each with its button (owner, 2026-10-01: "een
-## trap omhoog en een omlaag") — the arrow, the word, and what a screen reader
-## says.  One tap is one floor; there is no panel.
-const TRAP_OP := "Omhoog"
-const TRAP_AF := "Omlaag"
-const TRAP_OP_ICOON := "⬆"
-const TRAP_AF_ICOON := "⬇"
-const TRAP_OP_TITEL := "Ga de trap op"
-const TRAP_AF_TITEL := "Ga de trap af"
+# ------------------------------------------------------------------ de lift
+## The lift between the floors (owner, 2026-09-24: the hotel is a tower;
+## stairs from 2026-09-25 to 2026-11-19, then: "Ik wil de trap weghalen en weer
+## vervangen voor een selectie menu").  Its button on the opening, the words a
+## screen reader says, and the panel it opens — the same tower as the map
+## (`ui/plattegrond.gd`): a tap on a room there rides to it, any floor at once.
+const LIFT := "Lift"
+const LIFT_ICOON := "🛗"
+const LIFT_TITEL := "Neem de lift"
+const LIFT_BLAD := "🛗 De lift"
+const LIFT_HINT := "Waar wil je heen?"
 
 # ------------------------------------------------------------ §7.7 prikbord
 ## The board is a sheet (owner, 2026-09-23); its cards are the hotel's own
@@ -173,6 +172,22 @@ const SPEL_MIS := "💛 Probeer iets anders"
 ## it is carried by the animal itself, which goes `sip`.
 const MIS_ICOON := "🔄"
 const MIS_ZIN := "Nog een keer"
+
+# ---------------------------------------------------------------- het dutje
+## Against guessing (owner, 2026-11-19: "als een gebruiker te vaak fout drukt
+## gaat het dier slapen", `ui/dutje.gd`).  The warning in the miss bubble once
+## the animal is getting tired, and the bubble of the nap itself — with the
+## animal's name, or without one where the card has no animal in view; neutral,
+## never blaming the child (`docs/SPELLEN-ONDERZOEK-2026-11.md` §3.3).  Each
+## sentence has its verb (HOTEL.md §9) and fits 8 words / 40 characters with
+## the longest guest name (Stampertje).
+const DUTJE_WAARSCHUW_ICOON := "🥱"
+const DUTJE_WAARSCHUW := "Rustig denken, niet gokken"
+const DUTJE_ICOON := "💤"
+const DUTJE_LOS := "Even een dutje doen"
+
+static func dutje_zin(naam: String) -> String:
+	return DUTJE_LOS if naam.strip_edges().is_empty() else "%s doet even een dutje" % naam
 
 # ------------------------------------------------------------- de spelbalk
 ## The one button that leaves a running minigame, always in the same place

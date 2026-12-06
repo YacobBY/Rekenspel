@@ -61,6 +61,10 @@ const ZONE_TERUG := {"x0": 24, "x1": 100, "z0": 34, "z1": 50}
 
 const DIER_ICO := {"puppy": "🐶", "poes": "🐱", "konijn": "🐰", "gans": "🦆", "vos": "🦊", "varken": "🐷"}
 const DIER_ICO_ANDERS := "🐾"
+## The jump question (until 2026-12-06 "Kies je sprong", which never said
+## which jump): 5 words / 24 characters, shorter than the first line, so the
+## card is no wider than it was and keeps the stones in view.
+const T_WELKE := "Welke sprong komt op %d?"
 
 # colours from the same warm palette as the rooms
 const STEEN := Color("#C7C2B4")
@@ -817,9 +821,12 @@ func _zinnen() -> Dictionary:
 	# after a wrong landing too: the same question from where he stands, and
 	# nothing about being short or too far (owner, 2026-09-24: no help after a
 	# miss)
-	return {"icoon": _ico(g), "zin": ["Kies je sprong"] if k
+	# the second line asks what to do (owner, 2026-12-06: "het is niet
+	# duidelijk wat je precies moet doen in een som"): the jump that lands
+	# exactly on the stairs, not just any jump
+	return {"icoon": _ico(g), "zin": [T_WELKE % int(_s["doel"])] if k
 		else ["%s staat op %d, trap bij %d" % [nm, int(_s["s"]), int(_s["doel"])],
-			"Kies je sprong"]}
+			T_WELKE % int(_s["doel"])]}
 
 ## Half the card, and the strip that hangs under it — the block the aim point
 ## has to leave room for on both sides.

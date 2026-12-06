@@ -45,7 +45,9 @@ node tools/speel.js --kamer receptie --band 4 \
 
 A step is a hotspot id, `chip:<naam>` for the room bar, `vw:<id>` for the OBJECT
 a borrowed hotel button hangs on (the bowl or the door opening itself, as a child
-taps it), `kamer_<id>` for a room in the stairs' tower sheet, or `wacht <ms>`. A strip
+taps it), `lift` for the lift sign of the room you are in (it opens the lift's
+tower sheet), `kamer_<id>` for a room on that sheet (or `lift:<kamer>` for both at
+once), or `wacht <ms>`. A strip
 reports itself as ONE rectangle (`ci_som_keuzes`), so tap the k-th of n boxes
 inside it with `id#k/n`, or a free spot with `id@0.5,0.8`. An unknown id stops
 the run and prints what the game did report — that answer is itself a finding.
@@ -115,7 +117,7 @@ pixel art as a backup to compare: it is whole in the code (`Art.STANDAARD = "vox
 switch to it themselves) and the branch `backup/pixelart` holds the game as it was.
 Every number lives in the world (biscuits in a bag, beds in a
 room, coins on a counter, hands on a clock). No quiz screens, no punishment, no
-reading required. Twenty-three minigames (§6), the rooms as data (`Rooms.lijst()`,
+reading required. Twenty-seven minigames (§6), the rooms as data (`Rooms.lijst()`,
 fifteen of them today), a day cycle with guests, wishes, check-in and a bill at
 checkout, and a wardrobe: what an animal buys in the shops it wears.
 Exported to the web (GitHub Pages, PWA).
@@ -144,7 +146,23 @@ The design contract the code must keep serving (details: `ANALYSIS.md` §1,
    more time instead: the animal is sent out of the shop, sulks, walks out
    slowly (`sjok`), the game closes, and the child taps the shop again to get
    the SAME question back — against quick guessing. Still no help, no star or
-   coin taken away.
+   coin taken away.  **Against guessing everywhere else: the dutje**
+   (`ui/dutje.gd`, owner 2026-11-19: "als een gebruiker te vaak fout drukt gaat
+   het dier slapen"; `docs/DUTJE.md`): a miss adds 1 to a meter, a QUICK miss
+   (< 1.5 s after the strip opened) 2, a right answer takes 2 off; from 3 the
+   miss bubble yawns (`🥱 Rustig denken, niet gokken`), at 4 — or at the third
+   miss on one question (a strip of three: the second), when only the answer is
+   left untried — the animal of the turn lies down (`💤 Boef doet even een
+   dutje`, `Snd.avond`): every maths
+   strip locks and every maths tap/drop is refused (`Reken._poort`) for 8 s
+   (12, 16 for a second/third nap within 10 min), then the SAME question opens
+   again — the question that caused the nap with the same right answer and THREE
+   NEW wrong ones (owner 2026-11-19, "1 na dutje"; the one exception to R2's "same
+   four choices": `UiDutje.wissel/gezien/vergeet`, `Afleiders.vier(..., {mijd})`, a
+   card with its own `keuzes` joins in with `dutje_keuzes: func(wissel) -> Array`
+   and `Ui.dutje_wissel(id)` when it builds the card).  Kept in `user://dierenhotel-dutje.json` (outside the hotels, a reload
+   keeps sleeping).  The test runner switches it OFF before every test;
+   `tests/test_dutje.gd` switches it on.
 4. **No reading required.** Every card sentence ≤ 8 words AND ≤ 40 characters,
    pictogram AND word on every button, answers are one tap on a strip of at
    most four choices. There is **no keypad** (removed 2026-09-14).
@@ -182,6 +200,7 @@ godot/dierenhotel/        THE GAME (Godot 4.7.2, GDScript). Everything you edit 
   games/_winkel/          the shared shop game (`WinkelSpel`), its maths (beurt.gd) and its
                           tests; no spel.tscn, so the scan skips it (games-d.md)
   ui/                     kaart, keuzestrook, afleiders, wolk, hud, kamerbalk, blad, thema, teksten,
+                          dutje (the meter against guessing, §1 rule 3),
                           startblad + hotelkeuze (the start sheet with the three hotels) + hotelbestand
                           (💾 Bewaar / 📂 Open: the web/desktop file glue), web (`UiWeb`: the
                           browser glue — Android back = ⬅ Terug, safe areas, storage.persist,
@@ -204,6 +223,7 @@ tools/                    import.sh test.sh export.sh serve.sh probe.js  (the CI
 .fanout/specs/godot/      BINDING DESIGN: architecture.md, world.md, games-a.md, games-b.md,
                           games-c.md (kas), games-d.md (winkelstraat, kleding, the animation
                           review), games-e.md (bakkerij, muziekkamer, dakterras, postkamer),
+                          games-f-<id>.md (pakje, film, hekjes, snoeppot; 2026-11-19),
                           art-sound-rules.md, toolchain.md (grep, do not read whole)
 .fanout/tickets/godot/    the tickets the port was built from
 (demos/ removed 2026-09-16 at the owner's request; the HTML/JS original and the
@@ -290,18 +310,18 @@ ones a game or a feature normally needs.
 | autoload | owns | key API |
 |---|---|---|
 | `Art` | voxel models, baking to plates (`Plaat`), golden-image cache | `registreer_model(naam, fn)` (namespace with your game id), `model`, `plaat`, `bak`, `dier(kind, pose, g)` |
-| `Rooms` | the rooms as data (`Kamer`, `lijst()` counts them), doors, paths, furniture slots | `get_kamer(id)`, `plek(kamer, fx, fz)`, `deur`, `pad(van, naar)`, `om_het_water`, `meubel_zet/meubel_weg/meubels`, `slots/slot`, `vrij_vak`, `ingang(kamer)` (the receptie's front door, outside the door graph), floors: `etage(kamer)`, `etages()` (top down), `op_etage(e)`, `trap_kamers()`, `trap_kamer(e)`, `via_trap(van, naar)`, `trap_richtingen(k)` (`op`/`af`), `trap_richting(van, naar)`, `trap_naar(k, richting)` (exactly one floor), `trap_punt(k, richting)`, `buren(kamer)` |
-| `Hits` | the hotspot layer: buttons/drop targets on world objects, band grid, 0 % overlap; the hotel's buttons (doors, stairs, bell, board, game entries, bowls) choose their place against what stands STILL — a walking guest moves none of them, one who stands on a place for 8 ticks makes it step aside once (2026-09-24, `tests/test_knoppen_staan_stil.gd`); name plates give way to them; a hotspot made with `tik_vlak` (the hotel's bowls and doors, 2026-09-25) also takes a tap on its OBJECT — its catch area presses the button (`Hits.tik_onder`) | `maak(o)` (option `reken: true` = a maths tap/drop, a graded manipulative; `vrij: true` = an in-game free action, refused once the Rekenwacht budget is out; every tap and drop passes `Reken.laat_door_spot` first), `weg(id)`, `wis_eigenaar(door)`, `leen/geef_terug` (`geef_terug` restores the hotel's own `reken`/`vrij`), `spot(id)`, `dekking(id)`, `lijst()`; signal `hotspot_getikt` |
+| `Rooms` | the rooms as data (`Kamer`, `lijst()` counts them), doors, paths, furniture slots | `get_kamer(id)`, `plek(kamer, fx, fz)`, `deur`, `pad(van, naar)`, `om_het_water`, `meubel_zet/meubel_weg/meubels`, `slots/slot`, `vrij_vak`, `ingang(kamer)` (the receptie's front door, outside the door graph), floors: `etage(kamer)`, `etages()` (top down), `op_etage(e)`, `lift_kamers()`, `lift_kamer(e)`, `via_lift(van, naar)`, `lift_punt(k)`, `buren(kamer)` |
+| `Hits` | the hotspot layer: buttons/drop targets on world objects, band grid, 0 % overlap; the hotel's buttons (doors, the lift, bell, board, game entries, bowls) choose their place against what stands STILL — a walking guest moves none of them, one who stands on a place for 8 ticks makes it step aside once (2026-09-24, `tests/test_knoppen_staan_stil.gd`); name plates give way to them; a hotspot made with `tik_vlak` (the hotel's bowls and doors, 2026-09-25) also takes a tap on its OBJECT — its catch area presses the button (`Hits.tik_onder`) | `maak(o)` (option `reken: true` = a maths tap/drop, a graded manipulative; `vrij: true` = an in-game free action, refused once the Rekenwacht budget is out; every tap and drop passes `Reken.laat_door_spot` first), `weg(id)`, `wis_eigenaar(door)`, `leen/geef_terug` (`geef_terug` restores the hotel's own `reken`/`vrij`), `spot(id)`, `dekking(id)`, `lijst()`; signal `hotspot_getikt` |
 | `World` | camera/room in view, guests (`Dier`), movement, decor, particles | `naar(kamer)`, `kamer_nu()`, `dier(id)`, `dieren(kamer)`, `await stappen(id, punten)`, `await ga(id, x, z)`, `reis(id, kamer)`, `kom_binnen(id, x, z)` (a new guest through the front door, per kind), `vlak_van_ingang()`, `slaap`, `pose`, `mood`, `decor(kamer, o)`, `decor_weg`, `zet_bak`, `spetter(kamer, x, z, n, kl)`, `scherm(x, z, y)`, `verberg_bed(kamer, slot)` (a free bed out of sight until the camera leaves the room); signals `kamer_veranderd`, `getekend`, `reis_gestart` |
-| `Snd` | 18 procedural sounds + per-room ambience loops, and per guest kind a sad and a happy sound (2026-09-24) | `tik plop ja hoera bel deur kar munt ster plons au klok hup tover dag brief terug zacht`, `ding` (the desk bell), `trap(op)` (four footfalls up or down the stairs to another floor), `sfeer(kamer)`, `dempt()`; `dier_sip(wie)` (plays in `Ui.misser` and when a shop sends an animal out, instead of `zacht`), `dier_blij(wie)` (follows every `ja()` for the animal of the turn); since 2026-10-01 every player plays its buffer `LUID_DB` (12 dB) louder (`volume_db`; buffers and the HTML oracle unchanged), and thirteen world sounds `klik kassa zwiep knabbel pluk gewicht sleutel plof sticker bubbel kleed(aan) avond` (`wereld_namen()`; coins earned, a sheet opening, eating at a bowl, the photo booth, …); tests listen via `gehoord()` or `luister(fn) -> Array[String]` |
-| `Ui` | cards, bubbles, strips, toasts, sheets, theme, text rules | `somkaart(obj, som, o)` (`reken: true` marks a maths card without a number answer or sum line), `wolk(o)`, `wolk_weg`, `getal_tag(obj, n)`, `bron(obj, o)`, `toast(tekst)`, `blad_open/blad_dicht`, `naamplaat`, `keur_regel(id, zin)`, `is_som(id)` (while a sum is on screen the room bar and the unborrowed door signs are hidden); `maak_knop` kind `"eigen"` = a game's own Control placed by `Hits` (the wekker's big clock) |
+| `Snd` | 18 procedural sounds + per-room ambience loops, and per guest kind a sad and a happy sound (2026-09-24) | `tik plop ja hoera bel deur kar munt ster plons au klok hup tover dag brief terug zacht`, `ding` (the desk bell), `lift(op)` (the lift to another floor: a hum gliding up or down, then a ding-dong; `lift_op`/`lift_af`), `sfeer(kamer)`, `dempt()`; `dier_sip(wie)` (plays in `Ui.misser` and when a shop sends an animal out, instead of `zacht`), `dier_blij(wie)` (follows every `ja()` for the animal of the turn); since 2026-10-01 every player plays its buffer `LUID_DB` (12 dB) louder (`volume_db`; buffers and the HTML oracle unchanged), and thirteen world sounds `klik kassa zwiep knabbel pluk gewicht sleutel plof sticker bubbel kleed(aan) avond` (`wereld_namen()`; coins earned, a sheet opening, eating at a bowl, the photo booth, …); tests listen via `gehoord()` or `luister(fn) -> Array[String]` |
+| `Ui` | cards, bubbles, strips, toasts, sheets, theme, text rules | `somkaart(obj, som, o)` (`reken: true` marks a maths card without a number answer or sum line), `wolk(o)`, `wolk_weg`, `getal_tag(obj, n)`, `bron(obj, o)`, `toast(tekst)`, `blad_open/blad_dicht`, `naamplaat`, `keur_regel(id, zin)`, `is_som(id)` (while a sum is on screen the room bar and the unborrowed door signs are hidden); `maak_knop` kind `"eigen"` = a game's own Control placed by `Hits` (the wekker's big clock); `dutje` (the `UiDutje` meter against guessing: `slaapt()`, `punten`, `probe_regel()`; every `misser` feeds it, `Reken.goed` relieves it) |
 | `State` | the save (`State.s`, JSON, atomic), band; THREE hotels (save slots, owner 2026-10-01): hotel 1 = `user://dierenhotel.json`, 2/3 = `user://dierenhotel-2.json`/`-3.json`, the one in use in `user://dierenhotel-keuze.json`; every save from the tablet or a file passes `ontleed()` | `bewaar()`/`lees()` (act on `State.hotel`), `HOTELS`, `kies_hotel(n)`, `lees_hotel(n)`, `ontleed(tekst)`, `hotels()`/`samenvatting(n)`, `vrij_hotel()`, `exporteer(n)`, `zet_hotel(n, s)`, `nieuw_spel()`, `spel_data(id)`, `band()`, `tel(goed, ms)`, `n_gasten()`, `max_gasten()`, `plek_voor_gast()`, `kamers_met_plek()`, `plek_in(kamer)`, `bed_plek(kamer)`, `bed_vrij(kamer?)`, `gasten_in(kamer)`, `herstel_bedden()` — beds stand on fixed bed places per bedroom (4 each, `Rooms.meubel_zet` snaps to the next free one), so the hotel holds 8 guests (2026-09-24) |
 | `Econ` | stars, coins, the bill | `sterren(n)`, `geef_munt(n)`, `buidel(totaal)`, `splits(n)`, `rekening(o)`; signals `sterren_veranderd`, `munten_veranderd` |
 | `Games` | registry of minigames, start/stop/supersede | `lijst()`, `definitie(id)`, `actief()`, `ontgrendeld(id)`, `start(id)`, `stop()`, `hersteek()`, `verhuis(kamer)` (the running game's room walks along with its animal); signals `spel_gestart`, `spel_gestopt` |
-| `Hotel` | day cycle, wishes, board, check-in, evening round, letters, hotel buttons | `start()`, `bel()`, `morgen()`, `avondronde()`, `taak_af(id)`, `spel_taken()`, `wens_af(gast, welke)`, `kies_kamer(kamer)` / `checkin_terug()` / `wijs_bed(kamer, bed, {loop})` (check-in steps 3–4), `komt_eraan()`, `volg(id)`, `stop_volgen()`, `hotspots()`, `naar_kamer(id)`, `neem_trap(van, richting)` (one floor up or down, no sheet); signal `trap_genomen(van, naar, richting)` (drives the probe line) |
+| `Hotel` | day cycle, wishes, board, check-in, evening round, letters, hotel buttons | `start()`, `bel()`, `morgen()`, `avondronde()`, `taak_af(id)`, `spel_taken()`, `wens_af(gast, welke)`, `kies_kamer(kamer)` / `checkin_terug()` / `wijs_bed(kamer, bed, {loop})` (check-in steps 3–4), `komt_eraan()`, `volg(id)`, `stop_volgen()`, `hotspots()`, `naar_kamer(id)`, `lift_knop_id(kamer)` (`lift_<kamer>`), `vraag_lift(kamer)` (what the lift sign does); signal `lift_gevraagd(kamer)` (the shell opens the lift's tower sheet, `[probe] lift open kamer=`) |
 | `Reken` | the Rekenwacht ("maths guard", 2026-10-09, §1 rule 6), registered LAST: counts every tap/drop once as `reken` or `spel` where it is dispatched (Hits, answer strips, room bar, sheets, board cards, chrome, floor plan, game bar); the free budget (`BUDGET_MAX` 12, refilled only by right answers), the clock (`TIJD_MAX` 180 s of active play, `ACTIEF_S` 20 s), the rekenmoment (free taps refused, room bar + door signs dimmed to `DIM`, the big `reken_knop` "➕ Rekenen" at the foot) and the quick sum (`reken_som`: biscuits on the floor, "🍪 Hoeveel koekjes zie je?"); kept in `user://dierenhotel-reken.json`, OUTSIDE the hotels (reload, another or a new hotel reset nothing) | `tik(soort, bron)`, `goed(bron)` (Ui calls it for `goed: n` strips; games use `ctx.reken_goed()`), `vrij()`, `budget()`, `aandeel(venster)`, `beurt()` / `aandeel_beurt()` (`{reken, spel, goed}` since `Games.spel_gestart`, kept after stop), `mag(bron)`, `laat_door(soort, bron, knop, vrij_actie)` (THE gate for a game's own Button: `if not Reken.laat_door("spel", "<game>:<what>", knop): return`), `laat_door_spot(spot, drop)`, `soort_van(spot)`, `doe_rekenen()` (= the big button: top maths card on the board → guest at the desk → maths game in this room → quick sum), `snelle_som()`, `totaal()`, `probe_regel()`; signals `rekenmoment(aan)`, `veranderd`; test hooks `klok`, `verstrijk(s)`, `voor_test()`, `zet_wacht(aan)`, `lees_opnieuw()` |
 
-Rooms (`Rooms.lijst()`): `receptie` (desk top-right, stairs top-left, back door
+Rooms (`Rooms.lijst()`): `receptie` (desk top-right, lift top-left, back door
 to the garden right of the desk), `gang`,
 `kamer1`, `kamer2`, `keuken`, `tuin` (outdoor, zone `hinkel`; the souvenir
 stall moved to the shops on 2026-09-24),
@@ -326,25 +346,22 @@ meubelboek's tab 🩷 Decoratie (games-a.md §5.10), kept apart from the six of
 `Kamer.etage` — 0 receptie, tuin, zwembad, kas, postkamer (the lobby, the outdoors
 and the post room behind the kas); 1 gang, kamer1, kamer2, keuken, bakkerij (owner
 2026-10-01: "Maak de kamers de eerste verdieping"); 2 winkels; 3 speelzaal,
-muziekkamer; 4 dakterras (the top since 2026-10-07); −1 (cellar, "K") wasserij.  Doors stay on their floor; ONE stairwell joins the floors
-(a lift until 2026-09-25, owner: "Ik wil graag de lift vervangen voor een trap"),
-and since 2026-10-01 (owner: "bij de trap tussen etages beweegt misschien een trap
-omhoog en een omlaag") every stair room has a flight per direction:
-`Kamer.trap = {op: {wand, at, breed[, punt]}, af: {…}}` — receptie, gang and
-winkels both (the gang's up flight is round the corner in the back wall, left of
-the kamer 1 door), the speelzaal both again since 2026-10-07 (its up flight in the
-left wall, z 30..42, climbs to the dakterras), the dakterras (top) only `af`, the
-wasserij (cellar) only `op`.
-`deur_punten[ander]` lies on the flight that goes that way, so `pad` and `World.reis`
-take the right flight like a door (a guest going up leaves by the up flight and
-steps out of the arriving floor's down flight).  `scenes/vloer.gd::_trap` draws each
-flight in its own frame with a blue arrow plate over the lintel (behind an up flight
-the wall gets lighter, behind a down flight darker).  Their door signs
-`trap_op_<kamer>` ("⬆ Omhoog") and `trap_af_<kamer>` ("⬇ Omlaag", `tik_vlak`) go
-exactly one floor (`Hotel.neem_trap`): `World.naar` slides the room in vertically
-and `Snd.trap(op)` plays.  The tower sheet (`scenes/main.gd::_toren`) is only
-reached from the floor plan now; `UiTrapIcoon` is gone.  `speel.js` steps
-`trap:op` / `trap:af`.
+muziekkamer; 4 dakterras (the top since 2026-10-07); −1 (cellar, "K") wasserij.  Doors stay on their floor; ONE lift joins the floors
+(a lift 2026-09-24/25, stairs until 2026-11-19 — from 2026-10-01 a flight up and
+a flight down — and the lift again since, owner: "Ik wil de trap weghalen en weer
+vervangen voor een selectie menu"): `Kamer.lift = {wand, at, breed}`, ONE opening
+in each of receptie, gang, winkels, speelzaal, dakterras and wasserij (one room
+per floor, `lift_kamer(e)`).  Every lift room is one step from every other
+(`deur_punten[ander]` is the lift's point, marked `lift`), so `pad` and
+`World.reis` take the lift like a door, any number of floors in one ride.
+`scenes/vloer.gd::_lift` draws the open cabin, its steel frame, the pushed-aside
+doors, a row of floor lights over the lintel (this floor lit) and the call plate;
+on the roof a lift house (`_lifthuis`) holds it.  Its door sign `lift_<kamer>`
+("🛗 Lift", `tik_vlak`) emits `Hotel.lift_gevraagd`; the shell opens the tower
+sheet under "🛗 De lift" / "Waar wil je heen?" (`scenes/main.gd::_lift`, the
+same `_toren` as the floor plan), and a room tapped there is where you go
+(`Hotel.naar_kamer`): `World.naar` slides the floor in vertically and
+`Snd.lift(op)` plays.  `speel.js` steps `lift` and `lift:<kamer>`.
 A hotspot button can carry such a picture as `beeld` (a `Texture2D`), a sheet too.
 Every walk leg inside a room goes round what stands there (`World.looppad`,
 A* in `wereld/looppad.gd` over `Rooms.hindernissen`, cached per obstacle set);
@@ -467,6 +484,10 @@ Sounds: `ctx.snd.plop(i)`, `ja()`, `hoera()` … Particles: `World.spetter`.
 | `koekjes` | Koekjes bakken | bakkerij (the stone oven and the baker's table; `KoekjesBord` shows the table large) | one row of cookies per guest on a tray: groep 3 `2 + 2 + 2` or eggs `3 + 2`, groep 4 all tafels `6 × 7` and a double recipe `37 + 37`, groep 5 all tables and sharing with a rest for the cook `14 : 3` | games-e §1 |
 | `band` | De dierenband | muziekkamer (the drum; `BandNotenbalk` lights a note per tick) | one bar per guest, counting ticks: groep 3 one rhythm or two `a + c`, groep 4 bars of all tafels `4 × 7`, groep 5 the tables and the inverse `48 : 8` (how many bars) | games-e §2 |
 | `sterren` | Sterren tellen | dakterras (the telescope; `SterrenKijker` shows the patterns) | stars in patterns: groep 3 dice/ten-frame, two together, up to 10; groep 4 rows of all tafels, doubling `37 + 37`; groep 5 ten-frames + ones, blocks of a hundred, rows of s | games-e §3 |
+| `pakje` | Pakje doorgeven | muziekkamer (the cushion corner; unlocks at N ≥ 4) | division with a rest as a PLACE: the guests in a circle, P = k·N + r ticks of the band, who gets the parcel? Band 4 k 2–3 (`15` ticks, 4 animals → 3 rounds + 3), band 5 k 4–6 and a second card "how many rounds" (`goed: n`); the gift is a party, no shop item | games-f-pakje.md |
+| `film` | Zomerbioscoop | dakterras (a sheet against the back railing, deck chairs per guest) | time duration: the start on the big front clock, the length on the poster (band 4 whole/¾/½/¼ clocks, band 5 `1 uur 50`), "when does it end?"; band 5 a second card "how long?" between two films; the film plays only after the right answer | games-f-film.md |
+| `hekjes` | Hekjes om de aardbeien | kas (a new strawberry bed front-left, `mijd`) | perimeter and area: an a × b bed (a = N + 0..2 per day, b = 3 / 4), band 4 countable tiles `7 × 3 → 20` fences, band 5 sides as numbers under straw + "how many plants" (area) `8 × 4 → 24, 32`; a large top view beside the gardener | games-f-hekjes.md |
+| `snoeppot` | De snoeppot | receptie (on the desk) | estimating with a measure: a jar of candy beside a cup of 10 (band 4, `43 → 40`) or a bag of 100 (band 5, `317 → 300`), four answers ×2 apart, exactly one nearest; the exact count only after the right answer | games-f-snoeppot.md |
 | `post` | De post sorteren | postkamer (the shelf with four holes, the cart) | the shelf is a number line in four holes: groep 3 1–20 in fives, groep 4 a sum across the ten on the letter (`61 − 19` → which ten), groep 5 a product on the letter (`7 × 8` → 50 - 59); answers on the strip | games-e §4 |
 
 Each has `test_<id>.gd` next to it (200–1000 lines, run headless with shells
@@ -480,7 +501,9 @@ Per-game maths lives in the classes `Sommen.Zwembad`, `.Wekker`, `.Hinkel`,
 `.Was`, `.Kraam`, `.Sleutels`, `.Tobbe`, `.Bedden`, `.Meubels`, `.Voerkar`.
 The newer games keep theirs in their own `games/<id>/beurt.gd` (pure and static,
 reading at most `Sommen.Prng`): `_winkel`, `foto`, `spiegel`, `koekjes`, `band`,
-`sterren`, `post`.
+`sterren`, `post`, and the four of 2026-11-19 `pakje`, `film`, `hekjes`, `snoeppot`
+(their own-choice cards — animals, times, the ×2 ladder — pass `dutje_keuzes`, so
+after a nap they too show new wrong choices).
 
 ## 7. Tests
 
@@ -499,6 +522,10 @@ reading at most `Sommen.Prng`): `_winkel`, `foto`, `spiegel`, `koekjes`, `band`,
   full budget, no clock, no moment, no file); a test that needs more than 12
   free taps calls `Proef.rekenwacht_uit()`. `Reken.beurt()` gives the real
   `{reken, spel, goed}` of the running turn.
+- The runner also switches the dutje (§1 rule 3) OFF and wakes it before every
+  test (`Ui.dutje_voor_test()`): a test about something else taps wrong
+  answers quickly on purpose.  `tests/test_dutje.gd` switches it on with a clock
+  of its own (`Ui.dutje.klok`).
 
 ## 8. Facts that cost time to rediscover (HANDOFF.md §7 + toolchain.md)
 

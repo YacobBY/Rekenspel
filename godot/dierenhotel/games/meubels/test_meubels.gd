@@ -717,7 +717,10 @@ func test_het_spel_begint_met_een_muntvraag() -> void:
 	gelijk(_kaart_tekst("mb_kas", "regel"), "💰 Hoeveel euro heb je?",
 		"de vraag, met het pictogram vooraan op dezelfde regel")
 	waar(Ui.keur_regel("mb_kas", Spel.T_HOEVEEL), "≤ 8 woorden én ≤ 40 tekens")
-	gelijk(_kaart_tekst("mb_kas", "som"), "💰 =", "de somregel")
+	gelijk(_kaart_tekst("mb_kas", "som"), "€2 + €2 + €2 + €2 + €1 =",
+		"de somregel: de munten zelf (2026-12-06)")
+	gelijk(Spel.munt_som([10, 5, 2, 2, 2, 1, 1]), "€10 + €5 + 3 × €2 + 2 × €1 =",
+		"veel munten: de grootste eerst, gelijke als keersom")
 	gelijk(_kaart_tekst("mb_kas", "hulp"), "", "en nog geen hulpregel")
 	# de munten liggen echt op de toonbank: buidel(9) = [2, 2, 2, 2, 1]
 	waar(_er_is("mb_munten"), "de munten liggen op de toonbank")
@@ -1058,7 +1061,7 @@ func test_het_boek_komt_pas_na_het_goede_antwoord() -> void:
 	# het goede antwoord: een vinkje, en pas dán het boek
 	waar(_typ("mb_kas", 9), "het goede antwoord")
 	await _tel_frames()
-	gelijk(_kaart_tekst("mb_kas", "som"), "💰 = €9", "de som staat af op de kaart")
+	gelijk(_kaart_tekst("mb_kas", "som"), "€2 + €2 + €2 + €2 + €1 = €9", "de som staat af op de kaart")
 	waar(_er_is("mb_af"), "en er staat een vinkje bij de kassa")
 	gelijk(_wolk_deel("mb_af", "icoon"), "✅", "een groen vinkje")
 	gelijk(_wolk_deel("mb_af", "getal"), "€9", "met het bedrag erbij")
@@ -1844,6 +1847,41 @@ func test_kamerdecoratie_de_doos_loopt_mee_door_de_deur() -> void:
 	await _tel_frames(2)
 	var terug = Hits.spot("deur_kamer2_gang")
 	waar(terug == null or str(terug.geleend_door).is_empty(), "na het neerzetten is het bordje weer van het hotel")
+	_af()
+
+## De lift gaat ook mee (2026-11-19, eigenaar: "Ik wil de trap weghalen en weer
+## vervangen voor een selectie menu"): in de gang is het liftbordje net zo goed
+## van de plaatsstap.  Een tik vraagt om de lift (de shell opent dan het
+## liftblad); kies je daar de speelzaal (`Hotel.naar_kamer`, wat het blad doet),
+## dan rijdt de doos mee naar boven en staan de vakjes van de speelzaal er.
+func test_kamerdecoratie_de_doos_gaat_mee_in_de_lift() -> void:
+	await _op(Vector2(1000, 648), 3, 12)
+	State.spel_data("meubels")["wacht"] = {"nog": ["lamp"]}
+	waar(Games.start("meubels"), "het spel start op de plaatsstap")
+	await _tel_frames(3)
+	waar(_tik("deur_kamer1_gang"), "eerst de gang in")
+	await _wacht(0.6)
+	await _tel_frames(3)
+	gelijk(World.kamer_nu(), "gang", "in de gang")
+	var id := Hotel.lift_knop_id("gang")
+	var lift = Hits.spot(id)
+	waar(lift != null and str(lift.geleend_door) == "meubels", "het liftbordje is geleend")
+	var gevraagd: Array[String] = []
+	var luister := func(k: String) -> void: gevraagd.append(k)
+	Hotel.lift_gevraagd.connect(luister)
+	waar(_tik(id), "tik op de lift")
+	await _tel_frames(2)
+	Hotel.lift_gevraagd.disconnect(luister)
+	gelijk(gevraagd, ["gang"] as Array[String], "de tik vraagt om de lift")
+	gelijk(World.kamer_nu(), "gang", "eerst kiezen, dan rijden")
+	Hotel.naar_kamer("speelzaal")
+	await _wacht(0.8)
+	await _tel_frames(3)
+	gelijk(World.kamer_nu(), "speelzaal", "met de lift naar de speelzaal")
+	var vakken := _vakken()
+	waar(not vakken.is_empty(), "de speelzaal heeft vakjes voor de lamp")
+	for v in vakken:
+		waar(v.begins_with("mbvak_speelzaal_"), "%s hoort bij de speelzaal" % v)
 	_af()
 
 

@@ -180,6 +180,37 @@ left of the kamer 1 door, where the coat rack hung (the rack hangs between kamer
 kitchen now, under the tree poster — between kamer 1 and kamer 2 hangs the clock of `wekker`).
 The speelzaal's flight up beside the climbing frame is gone.
 
+**2026-11-19 — the LIFT again, with its selection menu** (owner: "Ik wil de trap weghalen en
+weer vervangen voor een selectie menu"). Everything above about stairs and flights is
+history; this paragraph is binding. `Kamer.lift = {wand, at, breed}` is ONE opening in
+exactly one room per floor — receptie x/24, gang x/22, winkels x/24, speelzaal z/57,
+dakterras z/51, wasserij z/62 (where the flight towards the lobby stood) — not in `deuren`:
+`bouw_af()` gives every lift room an entry in `deur_punten` for every OTHER lift room, all on
+its one opening and marked `lift: true`, so `pad`, `World.reis`, the free cells and the
+furniture rules treat a ride like a walk through one door, any number of floors at once.
+API: `Rooms.lift_kamers()`, `lift_kamer(e)`, `via_lift(van, naar)`, `lift_punt(kamer)`,
+`World.vlak_van_lift(kamer)` (the opening only, never the floor lights), `World.LIFT_S` /
+`LIFT_OP` (the vertical slide, 0.55 s, 55 % of the frame). `scenes/vloer.gd::_lift` draws the
+open cabin (back wall warm under its light, its floor clipped to the opening), the steel
+frame, the two sliding doors pushed aside, a row of floor lights over the lintel (one per
+floor, the lowest on the left, this one lit) and the call plate beside it; on the roof the
+lift stands in a lift house (`_lifthuis`, the former stairhouse). Its one door sign
+`lift_<kamer>` ("🛗 Lift", `klas: hotdeur hotlift`, `tik_vlak`) emits `Hotel.lift_gevraagd`
+(`Hotel.vraag_lift`); the shell opens the tower sheet of §6.3 under "🛗 De lift" with the hint
+"Waar wil je heen?" (`scenes/main.gd::_lift`, `[probe] lift open kamer=`), and a room tapped
+there is where you go (`Hotel.naar_kamer`): the vertical slide and `Snd.lift(op)` — a soft hum
+gliding up or down, then a ding-dong rising or falling (`lift_op`, `lift_af`). The badge on
+the sign counts the wishes waiting on the other floors. Door points:
+
+| room | wand | at | breed | door point (x, z) | inside (ix, iz) |
+|---|---|---|---|---|---|
+| receptie | x | 24 | 12 | (0, 30) | (8, 30) |
+| gang | x | 22 | 12 | (0, 28) | (8, 28) |
+| winkels | x | 24 | 12 | (0, 30) | (8, 30) |
+| speelzaal | z | 57 | 12 | (63, 0) | (63, 8) |
+| dakterras | z | 51 | 12 | (57, 0) | (57, 8) |
+| wasserij | z | 62 | 12 | (68, 0) | (68, 8) |
+
 **2026-10-07 — floor 4 and the four new rooms** (§1.10): the tower has six floors now — 4
 `dakterras` (the top), 3 `speelzaal` + `muziekkamer`, 2 `winkels`, 1 `gang`, `kamer1`, `kamer2`,
 `keuken`, `bakkerij`, 0 `receptie`, `tuin`, `zwembad`, `kas`, `postkamer`, −1 `wasserij`.  The

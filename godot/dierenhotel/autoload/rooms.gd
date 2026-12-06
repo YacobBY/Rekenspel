@@ -1,5 +1,5 @@
 extends Node
-## Rooms — the rooms, their floors, decor, slots, doors, the stairs and furniture.
+## Rooms — the rooms, their floors, decor, slots, doors, the lift and furniture.
 ## Autoload #2.  Port of `demos/dierenhotel/rooms.js` (world.md §1).
 ##
 ## Everything a room knows is data: size, wall height, floor kind, walking
@@ -100,8 +100,8 @@ class Kamer extends RefCounted:
 	## Under the night sky (the dakterras, U3 2026-10-07): `scenes/vloer.gd`
 	## draws a dark-blue sky with stars and a moon over the whole view, the
 	## deck as a bounded floor with the tower's lit windows under it, a railing
-	## along the back edges and a stairhouse round every flight, with strings
-	## of lights — instead of a lawn or two walls.  `wand` sizes the stairhouse.
+	## along the back edges and a lift house round the lift, with strings of
+	## lights — instead of a lawn or two walls.  `wand` sizes the lift house.
 	var nacht := false
 	## Floor rectangles {x0, x1, z0, z1} kept free of wander places and of bought
 	## furniture: where a game's own table or scale stands (its resting props,
@@ -127,21 +127,18 @@ class Kamer extends RefCounted:
 	## dingen als het zwembad en de tuin").  0 is the ground floor — the lobby
 	## and everything outdoors — the floors above count up, the cellar is −1.
 	var etage := 0
-	## The stairs (a lift until 2026-09-25, owner: "Ik wil graag de lift
-	## vervangen voor een trap"): a flight UP and a flight DOWN, each in its own
-	## opening, `{"op": {wand, at, breed}, "af": {wand, at, breed}}` like a door
-	## in a wall (owner, 2026-10-01: "ik wil dat je bij de trap tussen etages
-	## beweegt misschien een trap omhoog en een omlaag").  A room has the flight
-	## up when a floor above it has stairs, the flight down when a floor below
-	## has them: the top floor only goes down, the cellar only up.
-	## Every room with stairs is ONE step from every other room with stairs:
-	## `bouw_af` gives each of them an entry in `deur_punten`, marked `trap` and
-	## on the flight that goes that way — up to a higher floor, down to a lower
-	## one — so `pad`, `World.reis` and every "keep the door free" rule treat a
-	## climb like a walk through a door, and a guest takes the matching flight.
+	## The lift, `{wand, at, breed[, punt]}` like a door in a wall: ONE opening
+	## per floor.  History: a lift from 2026-09-24, stairs from 2026-09-25 ("Ik
+	## wil graag de lift vervangen voor een trap"), a flight up and a flight down
+	## from 2026-10-01, and the lift with its panel of floors again since
+	## 2026-11-19 (owner: "Ik wil de trap weghalen en weer vervangen voor een
+	## selectie menu").  Every room with a lift is ONE step from every other
+	## room with a lift: `bouw_af` gives each of them an entry in `deur_punten`,
+	## all on this one opening and marked `lift`, so `pad`, `World.reis` and
+	## every "keep the door free" rule treat a ride like a walk through a door.
 	## It is not in `deuren`: the wall drawing (`scenes/vloer.gd`), the map and
-	## the door buttons each draw a flight once, as stairs, not once per floor.
-	var trap: Dictionary = {}
+	## the door buttons each draw it once, as a lift, not once per floor.
+	var lift: Dictionary = {}
 	## The hotel's front door, {wand, at, breed} like a door (the receptie only,
 	## owner 2026-09-23: guests "komen momenteel vanuit de gang binnen ipv
 	## ingang").  It is NOT a door of the graph: no path (`pad`), no door button,
@@ -246,7 +243,7 @@ func deur_hoog(r: Kamer, dr: Dictionary) -> int:
 	return maxi(6, mini(wand - 6, 26))
 
 ## The rooms one step from this one: through its doors first, then — when it
-## has stairs — every other floor the stairs reach, from the top down.
+## has a lift — every other floor the lift stops at, from the top down.
 func buren(kamer_id: String) -> Array[String]:
 	var uit: Array[String] = []
 	var r := get_kamer(kamer_id)
@@ -255,10 +252,9 @@ func buren(kamer_id: String) -> Array[String]:
 	for dr in r.deuren:
 		if not uit.has(str(dr["naar"])):
 			uit.append(str(dr["naar"]))
-	if not r.trap.is_empty():
-		for ander in trap_kamers():
-			if ander != kamer_id and not uit.has(ander) \
-					and r.trap.has(trap_richting(kamer_id, ander)):
+	if not r.lift.is_empty():
+		for ander in lift_kamers():
+			if ander != kamer_id and not uit.has(ander):
 				uit.append(ander)
 	return uit
 
@@ -266,8 +262,8 @@ func buren(kamer_id: String) -> Array[String]:
 ##
 ## The hotel is a tower (owner, 2026-09-24, see `Kamer.etage`): the lobby and
 ## the outdoors on the ground floor, the shops, the playroom and the guest
-## rooms each a floor higher, the laundry in the cellar.  One flight of stairs
-## connects them; the camera goes up or down with you (`World.naar`).
+## rooms each a floor higher, the laundry in the cellar.  One lift connects
+## them; the camera rides it up or down (`World.naar`).
 
 ## The floor a room is on (0 for a room that does not exist).
 func etage(kamer_id: String) -> int:
@@ -293,80 +289,35 @@ func op_etage(e: int) -> Array[String]:
 			uit.append(id)
 	return uit
 
-## Every room the stairs reach, from the top floor down.
-func trap_kamers() -> Array[String]:
+## Every room the lift stops in, from the top floor down.
+func lift_kamers() -> Array[String]:
 	var uit: Array[String] = []
 	for e in etages():
 		for id in op_etage(e):
-			if not (_kamers[id] as Kamer).trap.is_empty():
+			if not (_kamers[id] as Kamer).lift.is_empty():
 				uit.append(id)
 	return uit
 
-## The room the stairs reach on floor `e`, "" when they do not reach it.
-func trap_kamer(e: int) -> String:
+## The room the lift stops in on floor `e`, "" when it does not stop there.
+func lift_kamer(e: int) -> String:
 	for id in op_etage(e):
-		if not (_kamers[id] as Kamer).trap.is_empty():
+		if not (_kamers[id] as Kamer).lift.is_empty():
 			return id
 	return ""
 
-## Does the step from `van` to its neighbour `naar` go by the stairs?
-func via_trap(van: String, naar: String) -> bool:
+## Does the step from `van` to its neighbour `naar` go by lift?
+func via_lift(van: String, naar: String) -> bool:
 	var r := get_kamer(van)
-	return r != null and bool((r.deur_punten.get(naar, {}) as Dictionary).get("trap", false))
+	return r != null and bool((r.deur_punten.get(naar, {}) as Dictionary).get("lift", false))
 
-## The two flights of the stairs: `op` climbs to the floor above, `af` goes
-## down to the floor below.
-const TRAP_RICHTINGEN: Array[String] = ["op", "af"]
-
-## The flights of the stairs in a room, up first: `["op", "af"]` on a floor in
-## the middle of the tower, `["af"]` on the top floor, `["op"]` in the cellar,
-## `[]` where the stairs do not come.
-func trap_richtingen(kamer_id: String) -> Array[String]:
-	var uit: Array[String] = []
+## The lift's point in a room, like a door's (`{x, z, ix, iz, wand, lift}`);
+## `{}` for a room the lift does not stop in.
+func lift_punt(kamer_id: String) -> Dictionary:
 	var r := get_kamer(kamer_id)
-	if r == null:
-		return uit
-	for richting in TRAP_RICHTINGEN:
-		if r.trap.has(richting):
-			uit.append(richting)
-	return uit
-
-## Which flight leads from `van` towards `naar`: `op` to a higher floor, `af` to
-## a lower one, "" on the same floor.
-func trap_richting(van: String, naar: String) -> String:
-	var a := etage(van)
-	var b := etage(naar)
-	if b > a:
-		return "op"
-	if b < a:
-		return "af"
-	return ""
-
-## Where one flight of a room leads: the room the stairs reach on the NEXT floor
-## up (`op`) or down (`af`) — one floor, never more.  "" when that flight is not
-## there.
-func trap_naar(kamer_id: String, richting: String) -> String:
-	var r := get_kamer(kamer_id)
-	if r == null or not r.trap.has(richting):
-		return ""
-	var e := r.etage
-	var beste := ""
-	for ander in trap_kamers():
-		if ander == kamer_id or trap_richting(kamer_id, ander) != richting:
-			continue
-		if beste.is_empty() or absi(etage(ander) - e) < absi(etage(beste) - e):
-			beste = ander
-	return beste
-
-## One flight's point in a room, like a door's (`{x, z, ix, iz, wand, trap,
-## richting}`); `{}` where that flight is not.
-func trap_punt(kamer_id: String, richting: String) -> Dictionary:
-	var r := get_kamer(kamer_id)
-	if r == null or not r.trap.has(richting):
+	if r == null or r.lift.is_empty():
 		return {}
-	var lp := _deurpunt(r.trap[richting])
-	lp["trap"] = true
-	lp["richting"] = richting
+	var lp := _deurpunt(r.lift)
+	lp["lift"] = true
 	return lp
 
 ## How a floor is written on the tower's floor buttons: its number, the cellar "K".
@@ -421,13 +372,12 @@ func bouw_af(r: Kamer) -> void:
 	r.deur_punten = {}
 	for dr in r.deuren:
 		r.deur_punten[dr["naar"]] = _deurpunt(dr)
-	# the stairs: an entry for every other floor they reach, on the flight that
-	# goes that way — up to a higher floor, down to a lower one
-	if not r.trap.is_empty():
-		for ander in trap_kamers():
-			var lp := trap_punt(r.id, trap_richting(r.id, ander))
-			if ander != r.id and not lp.is_empty() and not r.deur_punten.has(ander):
-				r.deur_punten[ander] = lp
+	# the lift: one opening, an entry for every other floor it stops at
+	if not r.lift.is_empty():
+		var lp := lift_punt(r.id)
+		for ander in lift_kamers():
+			if ander != r.id and not r.deur_punten.has(ander):
+				r.deur_punten[ander] = lp.duplicate()
 	# the front door is derived like a door, but kept apart from `deur_punten`:
 	# every door button, path and "komt eraan" bubble walks that table
 	r.ingang_punt = {}
@@ -451,8 +401,7 @@ func bouw_af(r: Kamer) -> void:
 
 ## A door's point in the wall and the step inside it, `{x, z, ix, iz, wand, poort}`:
 ## the middle of the opening, or `punt` along the wall when the opening says
-## where (the two flights in the arcade, which stand closer to a stall and a
-## shop front than a door may).
+## where (the two flights of stairs in the arcade had one, 2026-10-01..11-19).
 func _deurpunt(dr: Dictionary) -> Dictionary:
 	var mid: float = float(dr.get("punt", float(dr["at"]) + float(dr["breed"]) / 2.0))
 	if str(dr["wand"]) == "z":
@@ -929,7 +878,7 @@ func meubel_zet(kamer_id: String, type: String, x: float = NAN, z: float = NAN,
 ## te zetten of de kamers te decoreren"): the picture, `DECORATIE[type].plek` =
 ## "wand".  An indoor room shows two walls, the back wall z = 0 and the left wall
 ## x = 0; every `WAND_STAP` voxels along them is a wall place, except where a
-## door, a flight of stairs, the front door, the desk, a fixed wall piece or
+## door, the lift, the front door, the desk, a fixed wall piece or
 ## something tall in front of the wall is.  A piece hangs `WAND_Y` above the
 ## floor with `ver` (the layer behind everything, `scenes/kamer.gd`) and
 ## `aan_wand`: it is no obstacle, keeps no floor cell and no floor spot bezet.
@@ -1031,8 +980,8 @@ func _wand_open(r: Kamer, wand: String, a: float) -> bool:
 	var gaten: Array = []
 	for dr in r.deuren:
 		gaten.append(dr)
-	for richting in r.trap:
-		gaten.append(r.trap[richting])
+	if not r.lift.is_empty():
+		gaten.append(r.lift)
 	if not r.ingang.is_empty():
 		gaten.append(r.ingang)
 	for g in gaten:
@@ -1227,18 +1176,16 @@ func _bouw_kamers() -> void:
 		# The ground floor (owner, 2026-09-24: "Op de begane grond zijn enkel
 		# de buiten dingen als het zwembad en de tuin"): the lobby is the one
 		# room indoors down here, the hall between the front door, the garden
-		# and the stairs.  The stairs stand where the door to the gang was; the
+		# and the lift.  The lift stands where the door to the gang was; the
 		# back door to the garden where the shop door was, in the back wall
 		# right of the desk (a walk to it goes round the end of the desk,
 		# `om_het_water`).  The playroom door by the far plant is gone: the
 		# playroom is a floor of its own.
 		"etage": 0,
-		# Two flights (owner, 2026-10-01: "een trap omhoog en een omlaag"): up to
-		# the guest rooms where the one flight stood, and down to the laundry in
-		# the cellar at the front of the same wall, past the key board — near
-		# the back corner the notice board leaves no room for a second sign.
-		"trap": {"op": {"wand": "x", "at": 24, "breed": 12},
-			"af": {"wand": "x", "at": 102, "breed": 12}},
+		# The lift (2026-11-19, owner: "Ik wil de trap weghalen en weer
+		# vervangen voor een selectie menu") where the flight up stood; the
+		# flight down at the front of this wall (2026-10-01..11-19) is gone.
+		"lift": {"wand": "x", "at": 24, "breed": 12},
 		"deuren": [{"naar": "tuin", "wand": "z", "at": 106, "breed": 12}],
 		# The hotel's front door (owner, 2026-09-23: the guests "komen momenteel
 		# vanuit de gang binnen ipv ingang").  It stands where the pink rug lies,
@@ -1283,21 +1230,13 @@ func _bouw_kamers() -> void:
 			{"n": "plant", "x": 16, "z": 96}, {"n": "plant", "x": 104, "z": 96}]})
 	# The first floor (owner, 2026-10-01: "Maak de kamers de eerste
 	# verdieping"; it was the top floor from 2026-09-24): the corridor of the
-	# guest rooms, with the kitchen at its end, one flight up from the lobby.
-	# In the middle of the tower now, so two flights: down in the short left
-	# wall (where the door down to the lobby was), at its front end, and up
-	# round the corner in the back wall, left of the kamer 1 door, where the
-	# coat rack hung.  Not both in the left wall, as in the arcade: on a phone
-	# held upright that wall is the left edge of the screen, and the sign of
-	# the front flight cannot step aside from the other flight's opening.  The
-	# flight down sits as far forward as the wall allows, so that on a phone
-	# held sideways the sign of the flight up fits between its opening and the
-	# kamer 1 door; and at 7 the flight up leaves the kamer 1 sign in the
-	# middle of its door on a tablet (`tests/test_trap.gd` holds all four).
+	# guest rooms, with the kitchen at its end, one floor up from the lobby.
+	# The lift is in the short left wall (where the door down to the lobby
+	# was), at its front end, where the flight down stood from 2026-10-01 to
+	# 2026-11-19; the flight up round the corner in the back wall is gone.
 	_kamer({"id": "gang", "naam": "Gang", "icoon": "🚪", "w": 120, "d": 36,
 		"wand": 56, "vloer": "loper", "loop": 1.0, "etage": 1,
-		"trap": {"op": {"wand": "z", "at": 7, "breed": 12},
-			"af": {"wand": "x", "at": 22, "breed": 12}},
+		"lift": {"wand": "x", "at": 22, "breed": 12},
 		"deuren": [
 			{"naar": "kamer1", "wand": "z", "at": 24, "breed": 12},
 			{"naar": "kamer2", "wand": "z", "at": 60, "breed": 12},
@@ -1312,7 +1251,7 @@ func _bouw_kamers() -> void:
 		# kamer 1 door and 29 % of the kamer 2 door.  Here they cover nothing,
 		# and at x = 36 and 108 they sit exactly between the walking cells of
 		# the front row, so the corridor keeps its four wander places.
-		# the coat rack made room for the flight up (2026-10-01): it hangs
+		# the coat rack made room for a flight up (2026-10-01..11-19): it hangs
 		# between the kamer 2 and kitchen doors now, under the tree poster
 		# (between kamer 1 and kamer 2 hangs the clock of `wekker`)
 		"decor": [{"n": "poster_poot", "x": 48, "z": 1, "y": 30, "ver": true},
@@ -1530,10 +1469,10 @@ func _bouw_kamers() -> void:
 	# laundry and the kitchen both have tiles, and the kitchen's door into the
 	# laundry should show a different room, not more kitchen (`kijk`).
 	# 2026-09-24, the tower: the laundry is in the CELLAR (−1), the one floor
-	# below the lobby; the stairs stand where its door to the kitchen was.
+	# below the lobby; the lift stands where its door to the kitchen was.
 	_kamer({"id": "wasserij", "naam": "Wasserij", "icoon": "🧺", "w": 100, "d": 90,
 		"wand": 52, "vloer": "tegel", "loop": 1.25, "etage": -1,
-		"trap": {"op": {"wand": "z", "at": 62, "breed": 12}},
+		"lift": {"wand": "z", "at": 62, "breed": 12},
 		"matten": {"x0": 40, "x1": 80, "z0": 36, "z1": 68,
 			"kl": [Color("#C9E7EC"), Color("#BCDFE6")]},
 		"kijk": Vector2(60, 52),
@@ -1550,21 +1489,16 @@ func _bouw_kamers() -> void:
 	# slinger vlaggetjes aan de achterwand boven de ballenbak (eigenaar,
 	# 2026-09-25: "De speelzaal lijkt momenteel kapot" — hij hing als een los
 	# latje midden in de zaal).
-	# 2026-09-24, the tower: the playroom is a floor of its own; the stairs
-	# stand where its door to the lobby was.  Since 2026-10-01 (owner: "Maak de
-	# kamers de eerste verdieping") it is the TOP floor, over the shops: only
-	# the flight down, where the one flight stood (the flight up beside the
-	# climbing frame went with it).
+	# 2026-09-24, the tower: the playroom is a floor of its own; the lift
+	# stands where its door to the lobby was (the flight down of 2026-10-01 to
+	# 2026-11-19 stood there too).
 	_kamer({"id": "speelzaal", "naam": "Speelzaal", "icoon": "🧸",
 		"w": 114, "d": 100, "wand": 56, "vloer": "hout", "loop": 1.5, "etage": 3,
-		# 2026-10-07 (U3, "Verzin nog vier kamers"): the dakterras is the top now,
-		# so the playroom has a flight UP again — in the left wall (x 0, z
-		# 30..42), clear of the klimrek, of the easel's `mijd` and of the
-		# flight down in the back wall.
-		"trap": {"af": {"wand": "z", "at": 57, "breed": 12},
-			"op": {"wand": "x", "at": 30, "breed": 12}},
+		# (the flight up to the dakterras in the left wall, 2026-10-07..11-19,
+		# went with the stairs: the lift goes there too)
+		"lift": {"wand": "z", "at": 57, "breed": 12},
 		# U2 (2026-10-07): the door to the music room, in the back wall between
-		# the climbing frame and the flight down
+		# the climbing frame and the lift
 		"deuren": [{"naar": "muziekkamer", "wand": "z", "at": 36, "breed": 12}],
 		"matten": {"x0": 20, "x1": 94, "z0": 18, "z1": 82,
 			"kl": [Color("#BFE3F2"), Color("#AEDAEC")]},
@@ -1599,7 +1533,13 @@ func _bouw_kamers() -> void:
 		# and its row of weights (`weeg`)
 		"mijd": [{"x0": 16, "x1": 44, "z0": 19, "z1": 57},
 			{"x0": 68, "x1": 112, "z0": 32, "z1": 76},
-			{"x0": 74, "x1": 122, "z0": 54, "z1": 102}],
+			{"x0": 74, "x1": 122, "z0": 54, "z1": 102},
+			# 2026-11-19 (`hekjes`, "Hekjes om de aardbeien"): the new strawberry
+			# bed left in front, its stack of fence pieces and the gardener on
+			# the path behind its corner, the rabbit by its side at the wall —
+			# between the picking table, the watering can, the wheelbarrow and
+			# the path
+			{"x0": 22, "x1": 56, "z0": 58, "z1": 98}],
 		"deuren": [{"naar": "tuin", "wand": "z", "at": 52, "breed": 12},
 			# 2026-10-07 (integration I1a): the door to the postkamer, in the
 			# left wall between the watering can (z 64..69) and the wheelbarrow
@@ -1653,7 +1593,7 @@ func _bouw_kamers() -> void:
 	# door — no wander place is left from which a stroll would cross a stall,
 	# the counter or the plant (`games/kraam/test_kraam.gd`).
 	# 2026-09-24 (owner: "Ik wil de winkels op een andere etage"): the arcade
-	# is a floor of its own, the stairs stand where its door to the lobby was;
+	# is a floor of its own, the lift stands where its door to the lobby was;
 	# the SECOND floor since 2026-10-01 (owner: "Maak de kamers de eerste
 	# verdieping"), between the guest rooms and the playroom.
 	# 2026-10-01 (owner: "Ik wil bij de winkel ook graag een fotohokje maken"):
@@ -1664,18 +1604,12 @@ func _bouw_kamers() -> void:
 	# it on the street, and `mijd` keeps that floor free as well.
 	_kamer({"id": "winkels", "naam": "Winkels", "icoon": "🛍️", "w": 156, "d": 112,
 		"wand": 54, "vloer": "tegel", "loop": 1.5, "etage": 2,
-		# The two flights side by side between the lantern and the luxury shop
-		# (z 16..40, the only stretch of wall the shops leave; owner,
-		# 2026-10-01: "een trap omhoog en een omlaag"): a little narrower than a
-		# door, up nearer the corner, down beside the shop, their middles 13
-		# apart, so that on a phone each sign still finds its own place.  Where
-		# a guest steps onto a flight (`punt`) is at the landing between the
-		# two: the middle of the flight up is too close to the hat stall, and
-		# from the middle of the flight down the straight way to the shops
-		# would cut the luxury counter — so a customer from the lobby still
-		# steps off the stairs at (8, 30), as before.
-		"trap": {"op": {"wand": "x", "at": 16, "breed": 11, "punt": 26},
-			"af": {"wand": "x", "at": 29, "breed": 11, "punt": 30}},
+		# The lift between the lantern and the luxury shop (z 16..40 is the
+		# only stretch of wall the shops leave), where it stood before the two
+		# flights of stairs (2026-10-01..11-19): a customer from the lobby
+		# steps out of it at (8, 30), clear of the hat stall and of the
+		# straight way past the luxury counter.
+		"lift": {"wand": "x", "at": 24, "breed": 12},
 		"matten": [{"x0": 0, "x1": 156, "z0": 28, "z1": 42,
 			"kl": [Color("#E9C2B4"), Color("#E2B5A6")]}],
 		"kijk": Vector2(96, 34),
@@ -1698,7 +1632,7 @@ func _bouw_kamers() -> void:
 			{"n": "luxepuiz", "x": 1, "z": 62, "ver": true},
 			{"n": "vitrinez", "x": 30, "z": 62},
 			{"n": "spiegelz", "x": 1, "z": 94, "ver": true},
-			# (4, 14), not (4, 18): the flight up stands beside it since 2026-10-01
+			# (4, 14), not (4, 18): moved for a flight of stairs on 2026-10-01
 			{"n": "lantaarn", "x": 4, "z": 14},
 			{"n": "tassen", "x": 122, "z": 102},
 			{"n": "plant", "x": 146, "z": 84},
@@ -1761,11 +1695,11 @@ func _bouw_kamers() -> void:
 	# dakterras 🌙, the roof of the tower and its new TOP floor (4), over the
 	# playroom, at night (`nacht`: `scenes/vloer.gd` draws the dark-blue sky
 	# with its stars and moon, the plank deck with the tower's lit windows
-	# under it, a railing along the two back edges, the stairhouse round the
-	# flight DOWN to the speelzaal, and strings of lights).  Outdoors (`erf`:
-	# the wider margin of a lawn).  `wand` only sizes the stairhouse.
+	# under it, a railing along the two back edges, the lift house round the
+	# lift, and strings of lights).  Outdoors (`erf`: the wider margin of a
+	# lawn).  `wand` only sizes the lift house.
 	# The furniture is the world's own: lanterns in two corners, flower boxes
-	# on the railing either side of the stairhouse, a bench and a plant along
+	# on the railing either side of the lift house, a bench and a plant along
 	# the left railing and the cushions in the front-left corner, to lie on and
 	# look up.  The front-right corner (`mijd`, zone `sterren`) belongs to
 	# `games/sterren` (Sterren tellen): its telescope stands there as a resting
@@ -1773,7 +1707,7 @@ func _bouw_kamers() -> void:
 	_kamer({"id": "dakterras", "naam": "Dakterras", "icoon": "🌙",
 		"w": 114, "d": 100, "wand": 56, "vloer": "hout", "loop": 1.5,
 		"erf": true, "nacht": true, "etage": 4,
-		"trap": {"af": {"wand": "z", "at": 51, "breed": 12}},
+		"lift": {"wand": "z", "at": 51, "breed": 12},
 		"zones": {"sterren": {"x0": 78, "x1": 112, "z0": 60, "z1": 98}},
 		"mijd": [{"x0": 78, "x1": 112, "z0": 60, "z1": 98}],
 		"decor": [
@@ -1844,7 +1778,7 @@ func _kamer(o: Dictionary) -> void:
 	r.zones = o.get("zones", {})
 	r.deuren = o.get("deuren", [])
 	r.etage = int(o.get("etage", 0))
-	r.trap = o.get("trap", {})
+	r.lift = o.get("lift", {})
 	r.ingang = o.get("ingang", {})
 	r.decor = o.get("decor", []).duplicate(true)
 	if o.has("vast_kader"):

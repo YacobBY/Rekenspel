@@ -471,7 +471,7 @@ func test_checkin_groep4_getallen() -> void:
 		% [over_tien, zakken])
 	gelijk(uitkomst.size(), 3, "te weinig, precies en over komen alle drie voor (%s)" % str(uitkomst.keys()))
 	# every sentence with the longest name and the largest numbers
-	for zin in [Hotel.CI_PER % "10 scheppen", Hotel.CI_GASTEN % ["Stampertje", "9 gasten"],
+	for zin in [Hotel.CI_VRAAG, Hotel.CI_GASTEN % ["Stampertje", "9 gasten", 10],
 			Hotel.CI_ZAKKEN % [55, 39], "Elke dag eten de gasten 90 scheppen",
 			Hotel.CI_DAGEN % [13, "26 scheppen"],
 			Hotel.BED_HOTEL % ["Stampertje", 9], Hotel.BED_ANDERS % ["Kamer 2", 4, "kamer 1"]]:

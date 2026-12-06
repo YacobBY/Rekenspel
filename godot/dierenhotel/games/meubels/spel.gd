@@ -34,7 +34,7 @@ extends MiniGame
 ##    één naam (`_can_drop_data`), dus een lading past bij één soort doel; de
 ##    deurknoppen van het hotel blijven gewoon staan en één tik loopt de doos
 ##    achter je aan (`volg`).  Sinds `Hits` de hotelknoppen weghaalt zolang een
-##    spel loopt, LEENT de plaatsstap de deur- en trapbordjes van de kamer waar
+##    spel loopt, LEENT de plaatsstap de deur- en liftbordjes van de kamer waar
 ##    je bent (`_leen_deuren`, zoals de voerkar), met hun eigen tik: zo kies je
 ##    de kamer voor je meubel of je schilderij door erheen te lopen (U7).
 ##
@@ -137,7 +137,7 @@ var _vak_offset := 0
 var _blad_stil := false      ## een blad dat IK dichtdoe mag geen view omzetten
 var _verbonden := false
 var _t0 := 0
-var _deuren_geleend := false  ## de deur- en trapbordjes zijn nu van de plaatsstap
+var _deuren_geleend := false  ## de deur- en liftbordjes zijn nu van de plaatsstap
 
 ## Koopbare kamerdecoratie (eigenaar 2026-10-07: "accessoires om in de kamers te
 ## zetten of de kamers te decoreren").  Zelfde vorm als `Sommen.Meubels.WINKEL`,
@@ -465,7 +465,7 @@ func _kassa_teken() -> void:
 
 	# de vraag op de kassa.  Eigen keuzes in plaats van `goed`, want een
 	# geldknop draagt zijn eenheid: 🪙 €7, niet 💰 7 (HOTEL.md §9).
-	var kaart := ctx.ui.somkaart(_kaart_obj(), "💰 =", {
+	var kaart := ctx.ui.somkaart(_kaart_obj(), munt_som(munten), {
 		"id": "mb_kas", "kamer": "receptie", "max": _cijfers(goed), "icoon": "💰",
 		"vlak": _kaart_vlak(), "regel": T_HOEVEEL, "reken": true,
 		"keuzes": _munt_keuzes(goed), "keuze_titel": T_TIK_GETAL})
@@ -521,6 +521,31 @@ func _munt_keuzes(goed: int) -> Array:
 	return uit
 
 ## De munten zoals ze op de toonbank liggen: "€2 €2 €2 €2 €1".
+## De som van de munten op de toonbank, zoals in het schrift: `€2 + €1 + €1 =`
+## (tot 2026-12-06 stond er `💰 =`, een som zonder getallen — eigenaar: "de
+## notatie van de sommen is een beetje raar soms").  Veel munten van één soort
+## worden een keersom, de grootste eerst: `3 × €2 + 4 × €1 =`, zodat de regel
+## kort blijft.  Het antwoord staat er niet in: dat is het optellen zelf.
+static func munt_som(munten: Array) -> String:
+	if munten.is_empty():
+		return "€0 ="
+	var los := PackedStringArray()
+	for c in munten:
+		los.append(_eur(int(c)))
+	if munten.size() <= 5:
+		return " + ".join(los) + " ="
+	var tel := {}
+	for c in munten:
+		tel[int(c)] = int(tel.get(int(c), 0)) + 1
+	var soorten: Array = tel.keys()
+	soorten.sort()
+	soorten.reverse()
+	var delen := PackedStringArray()
+	for w in soorten:
+		var n := int(tel[w])
+		delen.append(_eur(int(w)) if n == 1 else "%d × %s" % [n, _eur(int(w))])
+	return " + ".join(delen) + " ="
+
 static func _munt_rij(munten: Array) -> String:
 	var l := PackedStringArray()
 	for i in mini(munten.size(), 6):
@@ -547,7 +572,7 @@ func _kas_ok(n: int) -> void:
 		return
 	var kaart = _kas.get("kaart")
 	if kaart != null:
-		kaart.som("💰 = %s" % _eur(goed))
+		kaart.som("%s %s" % [munt_som(_kas["munten"]), _eur(goed)])
 		kaart.klaar()                          # het vinkje, de strook gaat weg
 	ctx.reken_goed()
 	_q().erase("open")
@@ -1734,7 +1759,7 @@ func _klaar_dicht(seconden: float) -> void:
 # BLADZIJDE 3 — NEERZETTEN OP HET VOXELRASTER (games-a.md §5.7)
 # ==================================================================================
 
-## Zolang de doos rondgaat zijn de deur- en trapbordjes van de kamer waar je
+## Zolang de doos rondgaat zijn de deur- en liftbordjes van de kamer waar je
 ## bent even van dit spel: `Hits` laat een geleende hotelknop staan terwijl een
 ## spel loopt, en hij doet wat hij altijd doet (de camera loopt door de deur,
 ## `_op_kamer` tekent de vakjes van de nieuwe kamer en de doos loopt mee).
@@ -1758,8 +1783,8 @@ func _leen_deuren() -> void:
 	var ids: Array[String] = []
 	for dr in r.deuren:
 		ids.append("deur_%s_%s" % [nu, str(dr.get("naar", ""))])
-	for richting in Rooms.trap_richtingen(nu):
-		ids.append(Hotel.trap_knop_id(nu, richting))
+	if not Rooms.lift_punt(nu).is_empty():
+		ids.append(Hotel.lift_knop_id(nu))
 	for id in ids:
 		var s = Hits.spot(id)              # Hits.Spot: een binnenklasse, ongetypeerd
 		if s != null and str(s.geleend_door).is_empty():

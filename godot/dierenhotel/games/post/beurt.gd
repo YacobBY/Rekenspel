@@ -36,6 +36,11 @@ const ICOON_AF := "✅"
 const T_KNOP := "Post"                              ## the entry on the cart
 const T_TAAK := "Sorteer de post"                   ## the board card, ≤ 6 words
 const T_VRAAG := "In welk vakje hoort deze brief?"  ## 📮 + 31 = 33 tekens, 7 woorden
+## The question when the letter carries a sum (groep 4 and 5): it says what to
+## do with the sum first (owner, 2026-12-06: "het is niet duidelijk wat je
+## precies moet doen in een som").  One line, so the card still docks in the
+## maths bar on a phone: 📮 + 22 = 24 tekens, 4 woorden.
+const T_VRAAG_SOM := "Reken uit: welk vakje?"
 const T_KEUZE_TITEL := "kies een vakje"
 const T_AF := "Alle post is gesorteerd!"            ## ✅ + 24 = 26 tekens, 5 woorden
 const T_TITEL := "de postkar"

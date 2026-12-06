@@ -26,6 +26,14 @@ const MIS_BOVEN := 10.0              ## voxels over a card's aim for the bubble 
 ## lock of the strip.
 const SIP_TIKKEN := 30
 const MIS_PAUZE := 1.2               ## s the answer strip is locked after a miss
+const DUTJE_WOLK := "dutje_"         ## hotspot id prefix of the nap bubble (`UiDutje`)
+const DUTJE_META := "dutje"          ## on a card the nap holds shut
+const OPEN_META := "open_s"          ## on a card: when its strip opened (`UiDutje.is_snel`)
+const MISSERS_META := "missers"      ## on a card: its misses so far (`UiDutje.mis`)
+const KEUZES_META := "keuzes_n"      ## on a card: how many answers its strip shows
+const SLEUTEL_META := "dutje_sleutel"  ## on a card: its question for `UiDutje.wissel` (id|goed, or id)
+const STROOK_META := "strook_o"      ## on a card: how its strip was made, to make it again after a nap
+const WISSEL_META := "dutje_wissel"  ## on the card whose question put the animal to sleep
 
 ## The breakpoint moved: the chrome rebuilds its own labels at the new size.
 signal thema_veranderd()
@@ -53,11 +61,20 @@ var _naamplaten: Dictionary = {} ## id -> UiNaamplaat
 var _wortels: Array[Control] = []  ## the Controls the theme is stamped on
 var _scherm := Vector2.ZERO        ## the CSS size of the whole screen, from the shell
 var _rust := false
+## Against guessing (owner, 2026-11-19): the meter and the nap, `ui/dutje.gd`.
+var dutje := UiDutje.new()
+var _dutje_nr := 0                 ## counts the naps; a wake-up timer of an older one does nothing
+var _dutje_kaarten: Dictionary = {}  ## card id -> Kaart the nap holds shut
 
 # ------------------------------------------------------------------- opzet
 
 func _ready() -> void:
 	_bouw_thema(18)
+	# a nap that was running when the page went away goes on (`UiDutje.lees`)
+	dutje.lees()
+	if dutje.slaapt():
+		_dutje_nr += 1
+		_dutje_wekker(_dutje_nr)
 	if OS.has_feature("web"):
 		var uit = JavaScriptBridge.eval("matchMedia('(prefers-reduced-motion: reduce)').matches", true)
 		_rust = bool(uit) if uit != null else false
@@ -916,8 +933,24 @@ func somkaart(obj: Variant, som: String, o: Dictionary) -> Kaart:
 	kaart.getal_vraag = o.has("goed") or bool(o.get("reken", false))
 	var keuzes: Array = o.get("keuzes", [])
 	var vak := keuzes.is_empty()
+	# the question as the dutje knows it: a number card by its id and its right
+	# answer, a card with its own choices by its id (`UiDutje.wissel`)
+	if keuzes.is_empty() and o.has("goed"):
+		kaart.set_meta(SLEUTEL_META, "%s|%d" % [id, int(o["goed"])])
+	elif not keuzes.is_empty():
+		kaart.set_meta(SLEUTEL_META, id)
+		var nieuw: Callable = o.get("dutje_keuzes", Callable())
+		if nieuw.is_valid():
+			kaart.set_meta("dutje_keuzes", nieuw)
 	if keuzes.is_empty() and o.has("goed"):
 		keuzes = _getal_keuzes(id, int(o["goed"]), kaart, o)
+		# only the plain values the strip is made of: a callable or the card in
+		# a meta of the card itself would be a reference cycle, never freed
+		var getal_o := {}
+		for sleutel in ["goed", "zaad", "min", "max_getal", "liever", "icoon"]:
+			if o.has(sleutel):
+				getal_o[sleutel] = o[sleutel]
+		kaart.set_meta("getal_o", getal_o)
 	elif keuzes.is_empty() and kaart.on_ok.is_valid():
 		push_warning('somkaart "%s" heeft on_ok maar geen goed of keuzes: er valt niets te kiezen' % id)
 	if keuzes.size() > MAX_KEUZES:
@@ -960,16 +993,27 @@ func somkaart(obj: Variant, som: String, o: Dictionary) -> Kaart:
 		keur_regel(id + " (regel2)", o.get("regel2", ""))
 	if not keuzes.is_empty():
 		kaart.strook_id = id + "_keuzes"
-		_balk_stil += 1
-		Hits.maak({
+		var strook := {
 			"id": kaart.strook_id, "kind": "keuzes", "kamer": kaart.kamer,
 			"x": plek.get("x", 0.0), "z": plek.get("z", 0.0), "y": o.get("hoog", 22.0),
 			"vast": true, "prio": 13, "door": kaart.door,
 			"kleef_aan": id, "keuzes": keuzes, "kaart": kaart,
 			"titel": o.get("keuze_titel", "kies er een"),
-		})
+		}
+		var bewaard := strook.duplicate()
+		bewaard.erase("kaart")
+		bewaard.erase("keuzes")
+		kaart.set_meta(STROOK_META, bewaard)
+		_balk_stil += 1
+		Hits.maak(strook)
 		_balk_stil -= 1
 		_balk_herstel()
+	# when the strip opened, for the dutje: a miss right after it is a guess;
+	# and a maths card that comes up while the animal sleeps sleeps with it
+	kaart.set_meta(OPEN_META, dutje.nu())
+	kaart.set_meta(KEUZES_META, keuzes.size())
+	if dutje.slaapt() and kaart_rekent(kaart):
+		_dutje_leg_op(kaart, kaart.dier)
 	return kaart
 
 ## At most this many buttons on one strip (owner, 2026-09-14).
@@ -983,8 +1027,19 @@ func _getal_keuzes(id: String, goed: int, kaart: Kaart, o: Dictionary) -> Array:
 	var dag: int = int(State.s.get("dag", 1)) if State.s is Dictionary else 1
 	var zaad: int = int(o.get("zaad", (hash(id) % 100003) + dag * 17))
 	var plafond: int = int(pow(10, kaart.max_cijfers)) - 1
-	var getallen := Afleiders.vier(goed, zaad,
-		{"min": o.get("min", 0), "max": o.get("max_getal", plafond), "liever": o.get("liever", [])})
+	var opties := {"min": o.get("min", 0), "max": o.get("max_getal", plafond), "liever": o.get("liever", [])}
+	# After a nap this question put the animal to sleep with (owner, 2026-11-19,
+	# "1 na dutje"): the same right answer, three NEW wrong ones — a new seed, not
+	# the slips the game names, not a number it showed before.  From the file,
+	# so a reload draws this same new strip (`UiDutje.wissel`).
+	var sleutel := "%s|%d" % [id, goed]
+	var wissel := dutje.wissel(sleutel)
+	if wissel > 0:
+		zaad += wissel * 7919
+		opties["liever"] = []
+		opties["mijd"] = dutje.gezien(sleutel)
+	var getallen := Afleiders.vier(goed, zaad, opties)
+	kaart.set_meta("getallen", getallen)
 	var icoon := str(o.get("icoon", ""))
 	var uit: Array = []
 	for g in getallen:
@@ -1009,6 +1064,8 @@ func _getal_keuzes(id: String, goed: int, kaart: Kaart, o: Dictionary) -> Array:
 					# maths since its last pay-back buys free play back.  A game
 					# does not call `ctx.reken_goed()` for a number strip.
 					Reken.goed(id)
+					# answered: next time this question has its own strip again
+					dutje.vergeet(sleutel)
 				roep(k.on_ok, [n, k])})
 	return uit
 
@@ -1045,12 +1102,25 @@ func misser(kaart: Kaart, dier: String, door := "") -> void:
 		kaart.door = door
 		kaart.kamer = str(los.kamer)
 		kaart.dier = dier
-	if kaart.pauze:
+	if kaart.pauze or dutje.slaapt():
+		return
+	# the dutje (owner, 2026-11-19): every miss makes the animal a little tired,
+	# a quick one more; too tired and it falls asleep instead of sulking
+	var keer := int(kaart.get_meta(MISSERS_META, 0)) + 1
+	kaart.set_meta(MISSERS_META, keer)
+	var slaap := dutje.mis(dutje.is_snel(float(kaart.get_meta(OPEN_META, -1.0))), keer,
+		int(kaart.get_meta(KEUZES_META, 0)))
+	if slaap > 0.0:
+		# after the nap this question starts its count again
+		kaart.set_meta(MISSERS_META, 0)
+		_dutje_begin(kaart, dier, slaap)
 		return
 	kaart.pauze = true
 	var wolk_id := MIS_WOLK + kaart.id
+	var moe := dutje.waarschuwt()
 	var o := {"id": wolk_id, "door": kaart.door, "kamer": kaart.kamer, "prio": 12,
-		"icoon": UiTekst.MIS_ICOON, "tekst": UiTekst.MIS_ZIN}
+		"icoon": UiTekst.DUTJE_WAARSCHUW_ICOON if moe else UiTekst.MIS_ICOON,
+		"tekst": UiTekst.DUTJE_WAARSCHUW if moe else UiTekst.MIS_ZIN}
 	var plek := Hits.spot(kaart.id)
 	var wie = World.dier(dier) if not dier.is_empty() else null
 	if wie != null and str(wie.kamer) == kaart.kamer:
@@ -1095,17 +1165,154 @@ func misser(kaart: Kaart, dier: String, door := "") -> void:
 func _mis_vrij(kaart: Kaart) -> void:
 	if kaart == null or not kaart.pauze:
 		return
-	kaart.pauze = false
 	var wolk_id := MIS_WOLK + kaart.id
 	var eigen := Hits.spot(wolk_id)
 	if eigen != null and (not kaart.has_meta(MIS_WOLK)
 			or eigen.knoop == kaart.get_meta(MIS_WOLK)):
 		wolk_weg(wolk_id)
+	# a nap that started in the meantime holds the card shut until it wakes
+	if kaart.has_meta(DUTJE_META):
+		return
+	kaart.pauze = false
 	if _kaarten.get(kaart.id) != kaart:
 		return
 	_strook_slot(kaart, false)
 	if not kaart.strook_id.is_empty():
 		kaart.zet("")
+	kaart.set_meta(OPEN_META, dutje.nu())
+
+# ------------------------------------------------------------------ het dutje
+
+## Too much guessing (`UiDutje`): the animal of the turn lies down and sleeps,
+## a lullaby plays, every maths card on screen locks — this one first — and
+## every maths tap or drop is refused (`Reken._poort`) until it wakes.
+func _dutje_begin(kaart: Kaart, dier: String, s: float) -> void:
+	_dutje_nr += 1
+	print("[probe] dutje aan s=%d kaart=%s" % [int(s), kaart.id])
+	# this question comes back with new wrong answers when it wakes (`_dutje_einde`)
+	var sleutel := str(kaart.get_meta(SLEUTEL_META, ""))
+	if not sleutel.is_empty() and (kaart.has_meta("getal_o") or kaart.has_meta("dutje_keuzes")):
+		var fout: Array = []
+		var goed := int((kaart.get_meta("getal_o", {}) as Dictionary).get("goed", -999999))
+		for g in (kaart.get_meta("getallen", []) as Array):
+			if int(g) != goed:
+				fout.append(int(g))
+		dutje.wissel_op(sleutel, fout)
+		kaart.set_meta(WISSEL_META, true)
+	Snd.avond()
+	_dutje_leg_op(kaart, dier)
+	for id in _kaarten.keys():
+		var k: Kaart = _kaarten[id]
+		if k != kaart and kaart_rekent(k):
+			_dutje_leg_op(k, k.dier)
+	_dutje_wekker(_dutje_nr)
+
+## One card asleep: shut like a miss holds it, with the 💤 bubble at its animal
+## (lying down, eyes shut) or, with no animal in view, at the card's thing.
+func _dutje_leg_op(kaart: Kaart, dier: String) -> void:
+	if kaart == null or kaart.has_meta(DUTJE_META):
+		return
+	kaart.set_meta(DUTJE_META, true)
+	kaart.pauze = true
+	_dutje_kaarten[kaart.id] = kaart
+	_strook_slot(kaart, true)
+	var o := {"id": DUTJE_WOLK + kaart.id, "door": kaart.door, "kamer": kaart.kamer, "prio": 12,
+		"icoon": UiTekst.DUTJE_ICOON, "tekst": UiTekst.DUTJE_LOS}
+	var wie = World.dier(dier) if not dier.is_empty() else null
+	var plek := Hits.spot(kaart.id)
+	if wie != null and str(wie.kamer) == kaart.kamer and not World.slaapt(dier):
+		World.pose(dier, "lig", maxi(1, int(ceil(dutje.rest() / World.TIK))))
+		o["tekst"] = UiTekst.dutje_zin(str(wie.naam))
+		o["volg"] = _volg_dier(dier)
+		o["hoog"] = 46.0
+		wolk(o)
+	elif plek != null:
+		o["x"] = plek.x
+		o["z"] = plek.z
+		o["hoog"] = plek.y + MIS_BOVEN
+		wolk(o)
+
+## The nap's end, `nr` the nap it belongs to.
+func _dutje_wekker(nr: int) -> void:
+	var boom := get_tree()
+	if boom == null:
+		return
+	await boom.create_timer(maxf(0.05, dutje.rest())).timeout
+	if nr != _dutje_nr:
+		return
+	if dutje.slaapt():
+		# the clock was moved on (a test hook): wait for the rest
+		_dutje_wekker(nr)
+		return
+	_dutje_einde()
+
+## Awake: every card the nap held opens again, empty, as after a miss — the
+## same question, the same four choices — and its animal stands up, glad.
+func _dutje_einde() -> void:
+	print("[probe] dutje uit")
+	for id in _dutje_kaarten.keys():
+		var k: Kaart = _dutje_kaarten[id]
+		wolk_weg(DUTJE_WOLK + str(id))
+		if not k.has_meta(DUTJE_META):
+			continue
+		k.remove_meta(DUTJE_META)
+		if _kaarten.get(id) != k:
+			continue
+		k.pauze = false
+		if k.has_meta(WISSEL_META):
+			k.remove_meta(WISSEL_META)
+			_nieuwe_keuzes(k)
+		_strook_slot(k, false)
+		if not k.strook_id.is_empty():
+			k.zet("")
+		k.set_meta(OPEN_META, dutje.nu())
+		var d = World.dier(k.dier) if not k.dier.is_empty() else null
+		if d != null and str(d.pose) == "lig" and str(d.staat) == "pose":
+			World.pose(k.dier, "blijA", 8)
+		_dier_zegt(k.dier, true)
+	_dutje_kaarten.clear()
+
+## The question that put the animal to sleep, after the nap: the same card and
+## the same right answer, a strip with three new wrong ones — drawn again by
+## `_getal_keuzes` (the dutje's file now holds the nap and what was shown), or
+## by the game's own `dutje_keuzes(wissel)` for a card with its own choices.
+func _nieuwe_keuzes(k: Kaart) -> void:
+	var strook: Dictionary = k.get_meta(STROOK_META, {})
+	if strook.is_empty() or k.strook_id.is_empty():
+		return
+	var keuzes: Array = []
+	if k.has_meta("getal_o"):
+		var o: Dictionary = k.get_meta("getal_o")
+		keuzes = _getal_keuzes(k.id, int(o["goed"]), k, o)
+	elif k.has_meta("dutje_keuzes"):
+		var maak: Callable = k.get_meta("dutje_keuzes")
+		if maak.is_valid():
+			keuzes = maak.call(dutje.wissel(str(k.get_meta(SLEUTEL_META, k.id))))
+	if keuzes.is_empty():
+		return
+	strook = strook.duplicate()
+	strook["keuzes"] = keuzes.slice(0, MAX_KEUZES)
+	strook["kaart"] = k
+	_balk_stil += 1
+	Hits.maak(strook)
+	_balk_stil -= 1
+	_balk_herstel()
+	print("[probe] dutje nieuwe keuzes kaart=%s" % k.id)
+
+## A card with its own choices (`dutje_keuzes`): how many naps its question has
+## caused — the game seeds its wrong choices with it when it builds the card
+## (after a reload too), so the strip after a nap stays the same strip.
+func dutje_wissel(kaart_id: String) -> int:
+	return dutje.wissel(kaart_id)
+
+## The runner, before every test (`tests/run_tests.gd`): no nap, an empty meter
+## and the dutje OFF (`UiDutje.voor_test`); its own tests switch it on.
+func dutje_voor_test() -> void:
+	_dutje_nr += 1
+	for id in _dutje_kaarten.keys():
+		wolk_weg(DUTJE_WOLK + str(id))
+	_dutje_kaarten.clear()
+	dutje.voor_test()
 
 
 func _strook_slot(kaart: Kaart, aan: bool) -> void:
@@ -1125,7 +1332,8 @@ func _volg_dier(id: String) -> Callable:
 		var d = World.dier(id)
 		if d == null:
 			return {}
-		return {"x": d.x, "z": d.z, "kamer": d.kamer, "vlak": World.vlak_van_dier(id)}
+		return {"x": d.x, "z": d.z, "kamer": d.kamer, "vlak": World.vlak_van_dier(id),
+			"dier": id}
 
 
 ## Whose turn this is (S5).  A game says so with `o["dier"]`; left out, the
@@ -1293,6 +1501,9 @@ class Kaart extends RefCounted:
 	## Tick the card: the strip goes, the card stays readable.
 	func klaar() -> void:
 		_mis_af()
+		# answered: a question that once put the animal to sleep has its own
+		# strip again next time (`UiDutje.vergeet`)
+		Ui.dutje.vergeet(str(get_meta(Ui.SLEUTEL_META, id)))
 		if strook_id != "":
 			Hits.weg(strook_id)
 			strook_id = ""
@@ -1374,7 +1585,8 @@ func _volg_plaat(id: String) -> Callable:
 		var d = World.dier(id)
 		if d == null:
 			return {}
-		return {"x": d.x, "z": d.z, "kamer": d.kamer, "vlak": World.vlak_van_dier(id)}
+		return {"x": d.x, "z": d.z, "kamer": d.kamer, "vlak": World.vlak_van_dier(id),
+			"dier": id}
 
 ## A sign in front of a guest's name — "👀" while the camera walks along with
 ## him (`Hotel.volg`) — or `""` to take it off again.  The room redraws its

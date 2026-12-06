@@ -309,10 +309,10 @@ func test_het_dakterras_is_de_top_van_de_toren() -> void:
 		if id != KAMER:
 			waar(not Rooms.get_kamer(id).nacht, "%s blijft overdag" % id)
 	gelijk(Rooms.etages()[0], 4, "de bovenste verdieping van de toren")
-	gelijk(Rooms.trap_richtingen(KAMER), ["af"] as Array[String], "alleen een trap omlaag")
-	gelijk(Rooms.trap_naar(KAMER, "af"), "speelzaal", "omlaag naar de speelzaal")
-	gelijk(Rooms.trap_naar("speelzaal", "op"), KAMER, "de speelzaal heeft weer een trap omhoog")
-	gelijk(Rooms.trap_richtingen("speelzaal"), ["op", "af"] as Array[String], "beide vluchten in de speelzaal")
+	waar(not r.lift.is_empty(), "de lift stopt op het dak")
+	gelijk(Rooms.lift_kamer(4), KAMER, "het dakterras is de liftkamer van de bovenste verdieping")
+	waar(Rooms.via_lift("speelzaal", KAMER), "vanuit de speelzaal met de lift naar boven")
+	waar(Rooms.via_lift("receptie", KAMER), "en vanuit de lobby in één rit")
 	waar(r.zones.has("sterren"), "de zone voor de telescoop")
 	waar(Rooms.pad("receptie", KAMER).size() >= 2, "je komt er vanaf de receptie")
 	# additive: after every room that was there (the winkels were the last one
@@ -469,7 +469,12 @@ func test_een_beurt_per_band() -> void:
 			waar(absf(d.x - Spel.GAST_X) + absf(d.z - Spel.GAST_Z) <= 3.0, "band %d: naast de telescoop" % band)
 		gelijk(Games.speler(), gast, "band %d: de spelbalk toont het dier" % band)
 		gelijk(_kaart_tekst("Kolom/Regel"), Beurt.zin(b), "band %d: de vraag op de kaart" % band)
-		gelijk(_kaart_tekst("Kolom/Rij/Som"), "", "band %d: geen som: de sterren zijn de som" % band)
+		# rows of stars are a table and the card writes it as one ("3 × 8 =",
+		# owner 2026-12-06: "met missende keer"); a pattern to count has none
+		gelijk(_kaart_tekst("Kolom/Rij/Som"), str(b.get("som", "")),
+			"band %d: de som zoals de beurt hem schrijft" % band)
+		if str(b["soort"]) in ["rijen", "rijen_van"]:
+			waar(str(b["som"]).contains("×"), "band %d: rijen zijn een keersom" % band)
 		var kijker := _kijker()
 		waar(kijker != null, "band %d: de kijker toont de hemel groot" % band)
 		if kijker != null:

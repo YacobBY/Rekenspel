@@ -14,6 +14,8 @@ extends RefCounted
 ## Never below `min` (0), never above `max`, never a duplicate; the strip is
 ## sorted, so the child reads it like a number line.  Same seed, same strip:
 ## after a slip the card comes back with the very same four choices.
+## `mijd` (2026-11-19, the dutje): numbers to leave out when the strip can be
+## filled without them — after a nap the question shows new wrong ones.
 
 const AANTAL := 4
 const BUREN: Array[int] = [1, -1, 2, -2, 10, -10, 3, -3, 5, -5, 4, -4]
@@ -22,8 +24,11 @@ static func vier(goed: int, zaad: int, o: Dictionary = {}) -> Array[int]:
 	var laag: int = int(o.get("min", 0))
 	var hoog: int = int(o.get("max", 99))
 	var uit: Array[int] = [goed]
+	var mijd: Array = o.get("mijd", [])
+	var streng := [not mijd.is_empty()]
 	var neem := func(v: int) -> void:
-		if uit.size() < AANTAL and v >= laag and v <= hoog and not uit.has(v):
+		if uit.size() < AANTAL and v >= laag and v <= hoog and not uit.has(v) \
+				and not (streng[0] and mijd.has(v)):
 			uit.append(v)
 	for v in o.get("liever", []):
 		neem.call(int(v))
@@ -44,5 +49,14 @@ static func vier(goed: int, zaad: int, o: Dictionary = {}) -> Array[int]:
 	while uit.size() < AANTAL and v2 >= laag:
 		neem.call(v2)
 		v2 -= 1
+	if uit.size() < AANTAL and streng[0]:
+		# no room without them (a tight min/max): fill as before
+		streng[0] = false
+		for b in buren:
+			neem.call(goed + b)
+		v2 = goed + 1
+		while uit.size() < AANTAL and v2 <= hoog:
+			neem.call(v2)
+			v2 += 1
 	uit.sort()
 	return uit

@@ -278,7 +278,7 @@ bewust níet gebruikt: de winkels bouwen hun eigen strook.)
 | taakkaart (souvenirkraam) | "🎁 %s wil een souvenir" · anders "🎁 Souvenir" |
 | kiezen | "Wat kiest %s?" |
 | schoenen | "Hoeveel kosten %d %s?" · som "4 × €3 =" |
-| luxe | "Hoeveel samen met het doosje?" · som "€35 + €4 =" · "Halve prijs! Hoeveel is dat?" · som "€48 / 2 =" |
+| luxe | "Hoeveel samen met het doosje?" · som "€35 + €4 =" · "Halve prijs! Hoeveel is dat?" · som "€48 : 2 =" (het deelteken, niet "/", eigenaar 2026-12-06) |
 | betalen | "💶 Met welk geld betaal je €7?" |
 | wisselgeld | "%s betaalt €50. Hoeveel terug?" · som "€50 − €23 =" |
 | klaar | "✅ %s draagt nu %s %s!" · wolkje "<pictogram> mooi!" |

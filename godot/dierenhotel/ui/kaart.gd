@@ -15,11 +15,17 @@ signal ok_getikt()
 const BREED := 290       ## the card's maximum at 14 px letters; it widens with them
 const BREED_KLEIN := 170 ## below a 360 unit frame (art §16.6)
 const ONDER := 0.5       ## a ruled line lies this far under its baseline
+## The gap in a sum line ("5, 15, __, 35"): the answer box stands IN it, where
+## the missing number belongs, instead of after the line (owner, 2026-12-06:
+## "het is niet duidelijk wat je precies moet doen in een som").
+const GAT := "__"
 
 var regel_label: Label
 var regel2_label: Label
 var som_label: Label
 var vak_label: Label
+## The part of the sum line AFTER its gap (`GAT`): "5, 15, [  ], 35".
+var som_na_label: Label
 var hulp_label: Label
 var max_cijfers := 2
 var icoon := ""
@@ -217,11 +223,17 @@ func _bouw(balk: bool) -> void:
 	vak_label.add_theme_font_size_override("font_size", vak_grootte)
 	vak_label.add_theme_color_override("font_color", UiThema.INKT)
 	# the box shows the number the child tapped; a strip of WORDS needs no box
-	vak_label.visible = bool(_o.get("vak", (_o.get("keuzes", []) as Array).is_empty()))
 	vak_label.text = _vak
 	_verf_vak()
 	rij.add_child(vak_label)
-	_ververs_rij()
+
+	som_na_label = Label.new()
+	som_na_label.name = "SomNa"
+	som_na_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	som_na_label.add_theme_font_size_override("font_size", som_grootte)
+	som_na_label.add_theme_color_override("font_color", UiThema.INKT)
+	rij.add_child(som_na_label)
+	_zet_som_delen()
 
 	hulp_label = Label.new()
 	hulp_label.name = "Hulp"
@@ -328,12 +340,32 @@ func maat_balk() -> Vector2:
 ## The sum row is only there when there is something in it: a sum or an answer
 ## box.  `Ui.Kaart.som()` keeps this true when it fills the line later (B4).
 func zet_som(tekst: String) -> void:
-	if som_label != null:
-		som_label.text = tekst
-		som_label.visible = not tekst.is_empty()
 	_som = tekst
-	_ververs_rij()
+	_zet_som_delen()
 	_maat_balk = Vector2.ZERO
+
+## Lay the sum line and the answer box out: the box after the sum (`4 × 5 =`
+## and then the box), or IN the gap of a sum with one (`5, 15, __, 35`).  A card that asks a number
+## without any sum line shows no lone empty box: a box with nothing before it
+## read as a field to type in, and there is no keypad.  It comes when the
+## tapped answer lands in it.
+func _zet_som_delen() -> void:
+	if som_label == null or vak_label == null:
+		return
+	var wil_vak := bool(_o.get("vak", (_o.get("keuzes", []) as Array).is_empty()))
+	var voor := _som
+	var na := ""
+	var i := _som.find(GAT)
+	if wil_vak and i >= 0:
+		voor = _som.substr(0, i).strip_edges(false, true)
+		na = _som.substr(i + GAT.length()).strip_edges(true, false)
+	som_label.text = voor
+	som_label.visible = not voor.is_empty()
+	if som_na_label != null:
+		som_na_label.text = na
+		som_na_label.visible = not na.is_empty()
+	vak_label.visible = wil_vak and (not _som.is_empty() or not _vak.is_empty())
+	_ververs_rij()
 
 func _ververs_rij() -> void:
 	var r := get_node_or_null("Kolom/Rij")
@@ -356,6 +388,7 @@ func zet_vak(tekst: String) -> void:
 	_vak = tekst
 	if vak_label != null:
 		vak_label.text = tekst
+	_zet_som_delen()
 
 ## How wide the sentence line may become before it wraps.  The measurement is
 ## synchronous (`Font.get_string_size`), so the card knows its shape before its

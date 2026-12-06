@@ -640,7 +640,7 @@ func _teken_vraag() -> void:
 		# Bij een ONEVEN aantal is "de helft van 9" niet 4: er blijft een schepje
 		# over (band 5).  Dan zegt de zin dat ook, anders staat er een leesbare
 		# leugen boven de som.
-		_kaart = ctx.ui.somkaart(rij, "helft van %d =" % t, {
+		_kaart = ctx.ui.somkaart(rij, half_som(t, int(_s["band"])), {
 			"id": "tb_vraag", "kamer": KAMER, "hoog": 34.0, "max": 2,
 			"goed": int(_s["per"]), "liever": _half_liever(t, rest, int(_s["per"])),
 			"icoon": "🚰",
@@ -654,13 +654,21 @@ func _teken_vraag() -> void:
 		# IDEAS.md), drie tobbes het echte deelteken; drie tobbes komt alleen op
 		# band 5 voor (`Sommen.Tobbe.recept`: M = 3 vanaf band 5).
 		_kaart = ctx.ui.somkaart(rij,
-			("helft van %d =" % t) if m == 2 else ("%d : %d =" % [t, m]), {
+			half_som(t, int(_s["band"])) if m == 2 else ("%d : %d =" % [t, m]), {
 			"id": "tb_vraag", "kamer": KAMER, "hoog": 34.0, "max": 2,
 			"goed": per, "liever": [t, per + 1, rest],
 			"icoon": "🧴", "regel": "%d schepjes, %d tobbes" % [t, m],
 			"regel2": "Hoeveel in elke tobbe?", "titel": "de som van het sop",
 			"on_ok": func(n, k) -> void: _antwoord(n, int(_s["per"]), k)})
 	_teken_zeg()
+
+## De som van een helft.  Vanaf groep 4 het echte deelteken, `50 : 2 =`, net als
+## drie tobbes (`%d : %d =`): "helft van 50 =" is geen som die een kind in zijn
+## schrift ziet (eigenaar 2026-12-06: "de notatie van de sommen is een beetje
+## raar soms").  Groep 3 kent het deelteken nog niet (IDEAS.md) en houdt de
+## woorden.
+static func half_som(t: int, band: int) -> String:
+	return ("%d : 2 =" % t) if band >= 4 else ("helft van %d =" % t)
 
 ## De vergissingen op de strook van `dubbel`: het getal zelf en ernaast, en
 ## bij een dubbel dat over het tiental gaat (27 + 27) eerst het vergeten

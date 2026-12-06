@@ -23,9 +23,9 @@ signal dag_veranderd(dag: int)
 signal checkin_veranderd()
 signal avond_veranderd()
 signal brief_gereed(brief: Dictionary)
-## The child took the stairs from `van` one floor `richting` (`op`/`af`) to
-## `naar`: the shell prints its `[probe]` line.
-signal trap_genomen(van: String, naar: String, richting: String)
+## The child tapped the lift in `kamer`: the shell opens its panel of floors
+## (`scenes/main.gd::_lift`, the tower of the map under the lift's title).
+signal lift_gevraagd(kamer: String)
 
 ## The short word that goes next to the pictogram (world.md §3.2).  An icon
 ## without a word is unreadable for a six-year-old, so an unknown need falls
@@ -96,7 +96,12 @@ const BED_ANDERS := "%s heeft %d. Hoeveel in %s?"
 ## voer: 35 en 28. Genoeg?" (8 / 37), `35 + 28`.  Groep 3 keeps the real
 ## scoops of the guests and the cupboard (`init_checkin`).
 const CI_PER := "Elke gast eet %s per dag"
-const CI_GASTEN := "Met %s: %s. Hoeveel samen?"
+## Since 2026-12-06 (owner: "het is niet duidelijk wat je precies moet doen in
+## een som") the card asks its question FIRST and the second line names both
+## numbers of the sum in the order of the sum: "🥄 Hoeveel scheppen eten ze per
+## dag?" (6 / 33) / "Met Stampertje: 9 gasten, elk 10" (6 / 32), `9 × 10 =`.
+const CI_VRAAG := "Hoeveel scheppen eten ze per dag?"
+const CI_GASTEN := "Met %s: %s, elk %d"
 const CI_ZAKKEN := "📦 Twee zakken voer: %d en %d. Genoeg?"
 ## The portion per guest: every table to 10 in groep 4 (2, 3, 4, 5 and 10
 ## first), the hard tables in groep 5 — never easier than groep 4.
@@ -248,9 +253,9 @@ func render() -> void:
 		toon_bord()
 	bord_veranderd.emit()
 
-## Go to a room up or down the stairs or through the doors: the ride on the
-## camera is `World.naar`'s; the sound tells which — footsteps climb or go
-## down the stairs, a door creaks.
+## Go to a room by lift or through the doors: the ride on the camera is
+## `World.naar`'s; the sound tells which — the lift hums up or down and
+## chimes, a door creaks.
 func naar_kamer(id: String) -> void:
 	if not Rooms.bestaat(id):
 		return
@@ -259,7 +264,7 @@ func naar_kamer(id: String) -> void:
 	World.naar(id)
 	State.s["kamerNu"] = id
 	if andere_etage:
-		Snd.trap(Rooms.etage(id) > van)
+		Snd.lift(Rooms.etage(id) > van)
 	else:
 		Snd.deur()
 	render()
@@ -801,8 +806,8 @@ func paint_checkin() -> void:
 				"goed": int(v["nieuw"]), "liever": liever,
 				"max": 2, "hoog": _ci_hoog(), "icoon": "🥄", "volg": volg, "dier": gid,
 				"zaad": _ci_zaad_van(v),
-				"regel": CI_PER % scheppen(per),
-				"regel2": CI_GASTEN % [g["naam"], Ui.meervoud(gn, "gast", "gasten")],
+				"regel": CI_VRAAG,
+				"regel2": CI_GASTEN % [g["naam"], Ui.meervoud(gn, "gast", "gasten"), per],
 				"on_ok": op_ok})
 			World.vuil()
 			return
@@ -1880,7 +1885,7 @@ func hotspots() -> void:
 		return
 	for dp in _deur_punten(r):
 		var doel = Rooms.get_kamer(str(dp.get("naar", "")))
-		if doel == null or bool(dp.get("trap", false)):
+		if doel == null or bool(dp.get("lift", false)):
 			continue
 		var w := wacht_in(str(dp["naar"]))
 		var naar := str(dp["naar"])
@@ -1902,7 +1907,7 @@ func hotspots() -> void:
 			"tik_vlak": true,
 			"volg": _volg_deur(nu, naar),
 			"aan": func(_s): naar_kamer(naar)})
-	_trap_knop(nu)
+	_lift_knop(nu)
 	# While a game runs the hotel's own buttons are off the glass anyway
 	# (`Hits` hides them) — and a game may BORROW one (`ctx.hotspots.pak`, the
 	# voerkar takes the bowls), so then they are all made as they always were.
@@ -2169,7 +2174,7 @@ func _volg_dier(id: String, hoog: float = 54.0) -> Callable:
 		if d == null:
 			return {}
 		return {"x": d.x, "z": d.z, "y": hoog, "kamer": d.kamer,
-				"vlak": World.vlak_van_dier(id), "d": d.x + d.z + 0.6}
+				"vlak": World.vlak_van_dier(id), "d": d.x + d.z + 0.6, "dier": id}
 
 ## The check-in card's anchor: the guest's spot at the desk, with the box the
 ## guest will have THERE, so the card leaves room for it and does not follow
@@ -2177,63 +2182,53 @@ func _volg_dier(id: String, hoog: float = 54.0) -> Callable:
 func _volg_balieplek(id: String) -> Callable:
 	return func() -> Dictionary:
 		var p := _balieplek()
-		var vak := Rect2()
-		var d = World.dier(id)
-		if d != null:
-			vak = World.vlak_van(d.model, float(p["x"]), float(p["z"]), 0.0, d.params,
-				Art.DIER_ANKER)
+		# the guest as he will stand at the desk, in his quiet pose: a box that
+		# changed with every frame he is drawn in made the lobby flicker
+		var vak := World.vlak_in_rust(id, float(p["x"]), float(p["z"]))
 		return {"x": p["x"], "z": p["z"], "y": float(_ci_hoog()), "kamer": "receptie",
 			"vlak": vak}
 
-## The stairs (owner, 2026-09-24: "Het is de bedoeling dat het hotel heel groot
-## en hoog aanvoelt net als Habbo Hotel"; a lift until 2026-09-25: "Ik wil
-## graag de lift vervangen voor een trap"): a flight UP and a flight DOWN, each
-## with its own button on its opening (owner, 2026-10-01: "ik wil dat je bij de
-## trap tussen etages beweegt misschien een trap omhoog en een omlaag").  A tap
-## takes the child exactly one floor up or down, to the stairs of that floor —
-## no panel in between; the room bar and the map still go anywhere.  A button
-## is a door sign like every door's (`klas: hotdeur`), so it hangs where they
-## hang and steps aside during a sum as they do, and a tap on the opening
-## itself takes the stairs too (`tik_vlak`).  Its badge counts the wishes
-## waiting on the floors that way.  `trap_genomen` tells the shell (a `[probe]`
-## line for `tools/speel.js`).
-func _trap_knop(nu: String) -> void:
-	for richting in Rooms.trap_richtingen(nu):
-		var lp := Rooms.trap_punt(nu, richting)
-		if lp.is_empty() or Rooms.trap_naar(nu, richting).is_empty():
-			continue
-		var op := richting == "op"
-		var w := 0
-		for id in Rooms.lijst():
-			if Rooms.trap_richting(nu, id) == richting:
-				w += wacht_in(id)
-		Hits.maak({"id": trap_knop_id(nu, richting), "door": EIGENAAR, "kamer": nu,
-			"x": lp.get("x", 0), "z": lp.get("z", 0), "y": 9,
-			"icoon": UiTekst.TRAP_OP_ICOON if op else UiTekst.TRAP_AF_ICOON,
-			"label": UiTekst.TRAP_OP if op else UiTekst.TRAP_AF,
-			"titel": UiTekst.TRAP_OP_TITEL if op else UiTekst.TRAP_AF_TITEL,
-			"badge": str(w) if w > 0 else "", "klas": "hotdeur hottrap", "prio": 11,
-			"op": "aan", "tik_vlak": true, "volg": _volg_trap(nu, richting),
-			"aan": func(_s): neem_trap(nu, richting)})
+## The lift (owner, 2026-09-24: "Het is de bedoeling dat het hotel heel groot
+## en hoog aanvoelt net als Habbo Hotel"; stairs from 2026-09-25 to 2026-11-19,
+## and the lift with its panel again since, owner: "Ik wil de trap weghalen en
+## weer vervangen voor een selectie menu"): ONE button on its opening, whatever
+## floor it is on.  A tap opens the lift's panel (`lift_gevraagd`; the shell
+## shows the tower of the map, `scenes/main.gd::_lift`), and a room tapped there
+## is where you go — any floor in one ride.  The button is a door sign like
+## every door's (`klas: hotdeur`), so it hangs where they hang and steps aside
+## during a sum as they do, and a tap on the opening itself opens the panel too
+## (`tik_vlak`).  Its badge counts the wishes waiting on the other floors.
+func _lift_knop(nu: String) -> void:
+	var lp := Rooms.lift_punt(nu)
+	if lp.is_empty() or Rooms.lift_kamers().size() < 2:
+		return
+	var w := 0
+	for id in Rooms.lijst():
+		if Rooms.etage(id) != Rooms.etage(nu):
+			w += wacht_in(id)
+	Hits.maak({"id": lift_knop_id(nu), "door": EIGENAAR, "kamer": nu,
+		"x": lp.get("x", 0), "z": lp.get("z", 0), "y": 9,
+		"icoon": UiTekst.LIFT_ICOON, "label": UiTekst.LIFT, "titel": UiTekst.LIFT_TITEL,
+		"badge": str(w) if w > 0 else "", "klas": "hotdeur hotlift", "prio": 11,
+		"op": "aan", "tik_vlak": true, "volg": _volg_lift(nu),
+		"aan": func(_s): vraag_lift(nu)})
 
-## The id of a flight's button: `trap_op_receptie`, `trap_af_receptie`.
-static func trap_knop_id(kamer: String, richting: String) -> String:
-	return "trap_%s_%s" % [richting, kamer]
+## The id of the lift's button in a room: `lift_receptie`.
+static func lift_knop_id(kamer: String) -> String:
+	return "lift_%s" % kamer
 
-## One floor up (`op`) or down (`af`) from `van`, to the stairs there: the camera
-## slides the new floor in from above or below and the footsteps climb or go
-## down (`naar_kamer`).  False when `van` has no such flight.
-func neem_trap(van: String, richting: String) -> bool:
-	var naar := Rooms.trap_naar(van, richting)
-	if naar.is_empty():
+## Open the lift's panel in `kamer` (what a tap on its button does); the ride
+## itself is `naar_kamer`, once a room on the panel is tapped.  False where no
+## lift stops.
+func vraag_lift(kamer: String) -> bool:
+	if Rooms.lift_punt(kamer).is_empty():
 		return false
-	trap_genomen.emit(van, naar, richting)
-	naar_kamer(naar)
+	lift_gevraagd.emit(kamer)
 	return true
 
-func _volg_trap(kamer_id: String, richting: String) -> Callable:
+func _volg_lift(kamer_id: String) -> Callable:
 	return func() -> Dictionary:
-		return {"vlak": World.vlak_van_trap(kamer_id, richting)}
+		return {"vlak": World.vlak_van_lift(kamer_id)}
 
 ## The same for a door: its rectangle moves with the camera, so it is measured
 ## every pass instead of once at creation.

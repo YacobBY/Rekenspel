@@ -243,8 +243,11 @@ static func wens_gast(gasten: Array, ook_blij: bool) -> Dictionary:
 static func regel_start(l: int) -> String:
 	return "Het bad is %d meter lang" % l
 
+## With its question (owner, 2026-12-06: "het is niet duidelijk wat je
+## precies moet doen in een som"): the first card said only how long the lane
+## is and how far he may swim, and never asked anything.
 static func regel2_start(m: int) -> String:
-	return "Max %d meter per keer" % m
+	return "Max %d meter per keer. Hoe ver nu?" % m
 
 static func som_start(l: int) -> String:
 	return "nog %d m" % l

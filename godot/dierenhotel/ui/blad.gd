@@ -111,7 +111,8 @@ func bouw(o: Dictionary, mt: Dictionary, kader: Vector2) -> void:
 		var beeld = o.get("beeld", null)
 		if beeld is Texture2D:
 			# a drawn pictogram before the title, where no emoji exists (the
-			# stairs' panel, `UiTrapIcoon`), as big as an emoji of the title
+			# stairs' panel had one, `UiTrapIcoon`, 2026-09-25..10-01), as big
+			# as an emoji of the title
 			var rij := HBoxContainer.new()
 			rij.name = "TitelRij"
 			rij.add_theme_constant_override("separation", int(round(float(mt["h1"]) * 0.3)))

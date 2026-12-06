@@ -77,6 +77,7 @@ class Spot extends RefCounted:
 	var vlak: Rect2 = Rect2()      ## the object's own screen rect, if the caller knows it
 	var vlak_nu: Rect2 = Rect2()   ## and the one this pass really used
 	var obj: String = ""           ## the object it hangs on, when it has a name
+	var op_dier := false           ## its box is a guest's own (its `volg` says `dier`): it walks
 	var _voorwerp: Dictionary = {} ## the thing that was found for it, cached
 	var _voorwerp_sleutel := ""
 	var maat: Vector2 = Vector2.ZERO   ## explicit minimum size (0 = ask the Control)
@@ -450,6 +451,7 @@ func plaats() -> void:
 				s.y = v.get("y", s.y)
 				s.kamer = v.get("kamer", s.kamer)
 				s.vlak = v.get("vlak", s.vlak)
+				s.op_dier = v.has("dier")
 		s.laag = _laag_van(s)
 		s.zichtbaar = s.kamer == World.kamer_nu()
 		s.vlak_nu = Rect2() if s.geen_vlak else _vlak_van(s)
@@ -533,10 +535,20 @@ func plaats() -> void:
 	for s in lijstje:
 		if s.zichtbaar and s.kind == "keuzes" and s.kleef_aan != "":
 			_strook_van[s.kleef_aan] = s
-	# every object still in view is a box that a button must stay off
+	# the things of the room and its guests, before the boxes below ask for them
+	_verzamel_dingen(World.kamer_nu())
+	# Every object still in view is a box that a button must stay off.  A box
+	# that IS a guest — a card or a bubble that hangs on an animal and walks
+	# with him (its `volg` says `dier`) — goes with the name plates in
+	# `_vakken_mee`, so a button on a thing that stands still follows the rule
+	# for guests (`_plek_stilstaand`).  As a plain box it bypassed that rule,
+	# and a waiting guest's wagging and blinking (his box changes with every
+	# drawn frame) made the 🍬 Snoeppot button jump between the jar and the top
+	# of the lobby in every frame (owner, 2026-12-06: "het begint af en toe te
+	# flickeren"; `tests/test_flikker.gd`).
 	for s in lijstje:
 		if s.zichtbaar and s.vlak_nu.size.x > 0.0 and s.vlak_nu.size.y > 0.0:
-			if s.kind == "naam" or s.laag == Laag.WENS:
+			if s.kind == "naam" or s.laag == Laag.WENS or s.op_dier:
 				_vakken_mee.append(s.vlak_nu)
 			else:
 				_vakken.append(s.vlak_nu)
@@ -546,7 +558,6 @@ func plaats() -> void:
 	var ingang := World.vlak_van_ingang(World.kamer_nu())
 	if ingang.size.x > 0.0 and ingang.size.y > 0.0:
 		_vakken.append(ingang)
-	_verzamel_dingen(World.kamer_nu())
 	# the door signs of this room, chosen as one set before anything is placed
 	_kies_deurborden(lijstje, kader)
 	# place front-most first inside each layer
@@ -590,7 +601,7 @@ func plaats() -> void:
 			"deurplek": uit.get("deurplek", ""),
 		}
 		_zet_vangvlak(s, rect)
-		# During a rekenmoment (`Reken.dimt`) the door and stair signs the hotel
+		# During a rekenmoment (`Reken.dimt`) the door and lift signs the hotel
 		# owns dim, like the room bar: they still take a tap, which shakes them
 		# and says "first a sum".  A sign a game borrowed is that game's tool.
 		if s.klas.contains("hotdeur"):
@@ -894,7 +905,7 @@ func _sorteer_laag(s: Spot) -> float:
 	return float(s.laag)
 
 ## Does this spot hang on something that does not walk?  The hotel's own
-## buttons — a door or the stairs, the bell, the board, a game's entry, a bowl —
+## buttons — a door or the lift, the bell, the board, a game's entry, a bowl —
 ## hang on furniture and walls; they choose their place against what stands
 ## still, so a guest walking past them moves none of them.  A wish bubble
 ## hangs ON a guest and walks with him; a game's buttons keep the old rule.
@@ -1457,8 +1468,43 @@ func _eerste_paar(kandidaten: Array[Rect2], ms: Vector2, kader: Rect2, eigen: Re
 			continue
 		var sr := _strook_bij(kr, ms, kader)
 		if sr.size.x > 0.0:
-			return {"kaart": kr, "strook": sr, "voet": false}
+			return _onder_elkaar(kr, sr, kader, eigen)
 	return {}
+
+## The answers UNDER the question: a child reads from the top, and a strip
+## over its card was read before the question it answers (owner, 2026-12-06:
+## "het is niet duidelijk wat je precies moet doen in een som").  When the
+## pair found its room with the strip on top, the two swap inside that same
+## room — the card up where the strip was, the strip right under it — as long
+## as that is free and hides no more of the room than the pair did.  Beside
+## each other, or when the swap does not fit, the pair stays as it was found.
+func _onder_elkaar(kr: Rect2, sr: Rect2, kader: Rect2, eigen: Rect2) -> Dictionary:
+	var uit := {"kaart": kr, "strook": sr, "voet": false}
+	if sr.end.y > kr.position.y + 0.5:
+		return uit
+	var kr2 := _klem(Rect2(Vector2(kr.position.x, sr.position.y), kr.size), kader)
+	var sr2 := _klem(Rect2(Vector2(sr.position.x, kr2.end.y + KLEEF), sr.size), kader)
+	if _raakt(kr2, sr2) or _bezet_voor(kr2, eigen, true) or _botst(sr2) \
+			or _vak_kosten(sr2) > 0.0:
+		return uit
+	if _wereld_dekking(kr2, eigen) + _wereld_dekking(sr2, eigen) \
+			> _wereld_dekking(kr, eigen) + _wereld_dekking(sr, eigen) + 0.5:
+		return uit
+	return {"kaart": kr2, "strook": sr2, "voet": false}
+
+## How much of the room's things (object boxes and furniture, not its guests)
+## a rectangle covers, in square units.
+func _wereld_dekking(r: Rect2, eigen: Rect2) -> float:
+	var som := 0.0
+	for v in _vakken + _dingen_vak:
+		if eigen.size.x > 0.0 and v.is_equal_approx(eigen):
+			continue
+		if _is_dier_vak(v):
+			continue
+		var snij := r.intersection(v)
+		if snij.size.x > 0.0 and snij.size.y > 0.0:
+			som += snij.size.x * snij.size.y
+	return som
 
 ## The strip on the bottom of the frame and the card straight over it.
 func _voet_paar(maat: Vector2, ms: Vector2, kader: Rect2) -> Dictionary:

@@ -132,6 +132,10 @@ static func maak(band: int, n: int, beurt_nr: int, zaad := ZAAD) -> Dictionary:
 	var patronen: Array = []
 	var goed := 0
 	var regel := ""
+	## The sum line, where the sentence already holds the sum in words: "3 rijen
+	## van 8" is `3 × 8 =` (owner, 2026-12-06: "de notatie van de sommen is
+	## een beetje raar soms. Met missende keer"); a pattern to count has none.
+	var som := ""
 	var liever: Array = []
 	match s:
 		"patroon":
@@ -160,6 +164,7 @@ static func maak(band: int, n: int, beurt_nr: int, zaad := ZAAD) -> Dictionary:
 			patronen.append(patroon("rij", r * per, per))
 			goed = r * per
 			regel = T_RIJEN % [r, per]
+			som = "%d × %d =" % [r, per]
 			liever = [goed - per, goed + per]
 		"dubbel":
 			# one constellation of t ten-frames and e loose stars, twice; the
@@ -203,13 +208,14 @@ static func maak(band: int, n: int, beurt_nr: int, zaad := ZAAD) -> Dictionary:
 			patronen.append(patroon("rij", r * per, per))
 			goed = r * per
 			regel = T_RIJEN % [r, per]
+			som = "%d × %d =" % [r, per]
 			liever = [goed - per, goed + per, goed - r]
 	var schoon: Array = []
 	for l in liever:
 		if int(l) > 0 and int(l) != goed and not schoon.has(int(l)):
 			schoon.append(int(l))
 	return {"band": band, "soort": s, "patronen": patronen, "goed": goed,
-		"regel": regel, "liever": schoon, "n": n, "beurt_nr": beurt_nr}
+		"regel": regel, "som": som, "liever": schoon, "n": n, "beurt_nr": beurt_nr}
 
 ## The sentence as the card shows it: the pictogram first.
 static func zin(beurt: Dictionary) -> String:

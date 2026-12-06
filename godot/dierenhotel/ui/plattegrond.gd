@@ -5,15 +5,16 @@ extends Control
 ## Owner, 2026-09-24: the hotel has to feel big and tall, like Habbo Hotel, so
 ## the map is a cross-section of the building — one row per floor
 ## (`Kamer.etage`), the top floor at the top and the cellar at the bottom.  In
-## every row the room the stairs reach comes first; the floor's other rooms
+## every row the room the lift stops in comes first; the floor's other rooms
 ## follow in the order their doors join them, so a door between two cells side
 ## by side is drawn in the gap between them (a gate dashed).  Down the left runs
-## the stairwell: a line through one small round floor button per row
+## the lift shaft: a line through one small round floor button per row
 ## (`Rooms.etage_teken`), lit on the floor the child is on, and that floor's
 ## whole row wears a faint sunny band.  Every cell wears its own floor colour
 ## and the room you are in is the sunny one, so the plan reads as a building
-## and not as a menu (`scenes/main.gd::_toren`).  Until 2026-10-01 it was the
-## stairs' panel too; the stairs go one floor up or down a tap now.
+## and not as a menu (`scenes/main.gd::_toren`).  It is the lift's panel too
+## (2026-09-24..25, and again since 2026-11-19: "Ik wil de trap weghalen en
+## weer vervangen voor een selectie menu").
 ##
 ## The table is COMPUTED from `Rooms` (`kaart()`), never written down: a room
 ## added later gets a cell on its own floor without anyone touching this file.
@@ -52,7 +53,7 @@ const CEL_HOOG := 0.6     ## a floor of a tower is wide and low
 const CEL_HOOG_MIN := 56
 const LUCHT := 4.0        ## between a cell's edge and its text
 const LUCHT_KRAP := 2.0   ## ... in a cell under CEL_WENS, where "Zwembad" needs it all
-const SCHACHT := 36       ## the stairwell column on the left, its air included
+const SCHACHT := 36       ## the lift shaft column on the left, its air included
 const SCHACHT_KRAP := 24  ## ... on a phone
 const SCHACHT_DIK := 4.0  ## the shaft line
 const KNOP_R_MAX := 14.0  ## radius of a floor button in the shaft
@@ -85,7 +86,7 @@ var _bezig := false
 # ------------------------------------------------------------------ de toren
 
 ## `kamer id -> Vector2i(kolom, rij)`, one-based: row 1 is the top floor
-## (`Rooms.etages()`), column 1 the room the stairs reach on that floor.
+## (`Rooms.etages()`), column 1 the room the lift stops in on that floor.
 ## Computed from `Rooms` every time, so every room of `lijst()` has a cell.
 static func kaart() -> Dictionary:
 	var uit: Dictionary = {}
@@ -109,18 +110,18 @@ static func kolommen() -> int:
 static func rijen() -> int:
 	return maxi(1, Rooms.etages().size())
 
-## The rooms of floor `e` from left to right.  The stairs' room first; every next
+## The rooms of floor `e` from left to right.  The lift's room first; every next
 ## cell is then a room with a door to the cell before it when there is one, so
 ## rooms joined by a door stand side by side wherever one row allows it (the
 ## door is drawn in their gap); otherwise the nearest room left on the floor —
-## breadth-first over the floor's own doors from the stairs — and a room without
+## breadth-first over the floor's own doors from the lift — and a room without
 ## a door on its floor last, in `lijst()` order.
 static func rij_van(e: int) -> Array[String]:
 	var alle := Rooms.op_etage(e)
 	var rij: Array[String] = []
 	if alle.is_empty():
 		return rij
-	var begin := Rooms.trap_kamer(e)
+	var begin := Rooms.lift_kamer(e)
 	if begin.is_empty():
 		begin = alle[0]
 	var dichtbij: Array[String] = [begin]
@@ -271,7 +272,7 @@ func _wacht(id: String) -> int:
 ## door the tower cannot show (two rooms of one floor that are not side by
 ## side, like the gang's doors to kamer 2 and the kitchen, or two rooms a
 ## wrapped floor put on different lines) is left out rather than drawn across
-## the map; the stairs are no door and are the stairwell instead.  Found again
+## the map; the lift is no door and is the lift shaft instead.  Found again
 ## with every layout: where a floor wraps decides who stands side by side.
 func _zoek_deuren() -> void:
 	_deuren.clear()
@@ -342,7 +343,7 @@ func _leg_uit() -> void:
 		return
 	_bezig = true
 	var breedte := _beschikbaar()
-	# On a narrow sheet this gives way in turn: first the gaps, then the stairwell
+	# On a narrow sheet this gives way in turn: first the gaps, then the lift
 	# shaft, then the air round the text, and only then the cells — a floor
 	# with more rooms than fit wraps onto a second line rather than one cell
 	# dropping under 56 (a 48 tap target plus air) or one name breaking in two.
@@ -616,7 +617,7 @@ func _zet_cel(c: Dictionary) -> void:
 # ------------------------------------------------------------------ tekenen
 
 ## Under the cells, back to front: the sunny band of the floor the child is on,
-## the stairwell with its floor buttons, and the doors in the gaps.
+## the lift shaft with its floor buttons, and the doors in the gaps.
 func _draw() -> void:
 	if _cellen.is_empty():
 		return
@@ -637,7 +638,7 @@ func _teken_band() -> void:
 	var band := Rect2(0.0, y, _breedte(), n * _cel.y + n * _gat)
 	draw_style_box(UiThema.vlak(Color(UiThema.ZON, BAND_ALFA), 10), band)
 
-## The stairwell: one line from the top floor down to the cellar, and on it a
+## The lift shaft: one line from the top floor down to the cellar, and on it a
 ## small round button per floor with the floor's sign (`Rooms.etage_teken`) —
 ## like the floor signs on a tall building's landings.  The button of the floor
 ## the child is on is lit.  They are drawn, not tapped: the whole row of a floor
@@ -727,9 +728,9 @@ func per_lijn() -> int:
 func lijnen() -> int:
 	return _lijnen
 
-## The floor button of floor `e` in the stairwell, as the square around its circle
+## The floor button of floor `e` in the lift shaft, as the square around its circle
 ## in this control's own units, on the middle of the floor's first line (where
-## the stairs' room stands); an empty rectangle for a floor not on the map.
+## the lift's room stands); an empty rectangle for a floor not on the map.
 func etage_knop(e: int) -> Rect2:
 	var i := _etages.find(e)
 	if i < 0:

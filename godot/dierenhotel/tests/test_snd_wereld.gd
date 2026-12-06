@@ -165,7 +165,7 @@ func test_luid_genoeg_en_nooit_hard() -> void:
 	var winst := db_to_linear(Snd.LUID_DB)
 	var luidst := 0.0
 	var wie := ""
-	var alles: Array = Snd.namen() + Snd.dier_namen() + ["ding", "trap_op", "trap_af"] \
+	var alles: Array = Snd.namen() + Snd.dier_namen() + ["ding", "lift_op", "lift_af"] \
 		+ Snd.wereld_namen()
 	for naam in alles:
 		var p: float = _meet(Snd.monster(str(naam)))["piek"]

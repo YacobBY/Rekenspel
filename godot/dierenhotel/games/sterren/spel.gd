@@ -272,7 +272,7 @@ func _toon() -> void:
 	if _kaart != null or _stap() != "som":
 		return
 	var goed := int(B["goed"])
-	_kaart = ctx.ui.somkaart(TELESCOOP_ID, "", {
+	_kaart = ctx.ui.somkaart(TELESCOOP_ID, str(B.get("som", "")), {
 		"id": KAART_ID, "kamer": KAMER, "hoog": KAART_HOOG, "icoon": Beurt.ICOON,
 		"regel": str(B["regel"]), "goed": goed, "liever": B["liever"], "min": 1,
 		"max": Beurt.cijfers(goed), "dier": _gast_id(), "titel": "de sterren",

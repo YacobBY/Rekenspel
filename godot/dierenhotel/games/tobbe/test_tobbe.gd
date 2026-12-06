@@ -622,7 +622,7 @@ func test_de_sopvraag_past_in_de_regels() -> void:
 				var zin := "%d schepjes, %d tobbes" % [int(r["T"]), int(r["M"])]
 				waar(Ui.keur_regel("tb_vraag", zin), "de regel past: %s" % zin)
 				waar(Ui.mist_tekens(zin).is_empty(), "alle tekens bestaan: %s" % zin)
-				var som := ("helft van %d =" % int(r["T"])) if int(r["M"]) == 2 \
+				var som: String = load("res://games/tobbe/spel.gd").half_som(int(r["T"]), band) if int(r["M"]) == 2 \
 					else ("%d : %d =" % [int(r["T"]), int(r["M"])])
 				waar(Ui.mist_tekens(som).is_empty(), "alle tekens bestaan: %s" % som)
 	waar(gezien > 20, "er zijn genoeg eerlijke recepten nagekeken (%d)" % gezien)

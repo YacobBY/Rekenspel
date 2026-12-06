@@ -404,6 +404,7 @@ func test_kindteksten_staan_er_verbatim() -> void:
 			"👉 Tik op de kar", "👉 Tik op een deur", "👉 Tik op het bakje", "👉 🚪 Gang",
 			"✅ Alle bakjes vol!", "😋 4 koekjes elk",
 			"🍪 Hoeveel koekjes gaan in het bakje?", "Elke gast krijgt 1 koekje",
+			"4 gasten, elk 5 koekjes",
 			"2 × 4 =", "4 + 4 + 4 =", "🔄 Nog een keer",
 			"🐶 Boef 12 · 8 eraf", "🐱 🐰 🦆 🐾", "🛒 de voerkar: nog 2 kamers"]:
 		for c in Ui.mist_tekens(zin):
@@ -500,8 +501,8 @@ func _hele_beurt(band: int, n: int, dag: int) -> void:
 	for id in ["vk_zak", "vk_klaar", "vk_opnieuw", "vk___pot", "karhot"]:
 		waar(Hits.spot(id) == null, "band %d: %s is er niet" % [band, id])
 	var lading := int(som["k"]) * g.size()
-	gelijk(_lading_tekst(), "🍪 Hoeveel koekjes gaan op de kar? | Elke gast krijgt %s | %s" % [
-		Ui.meervoud(int(som["k"]), "koekje", "koekjes"),
+	gelijk(_lading_tekst(), "🍪 Hoeveel koekjes gaan op de kar? | %s | %s" % [
+		spel.elk_zin(g.size(), int(som["k"])),
 		_verwachte_som(band, g.size(), int(som["k"]))], "band %d: de som van de kar" % band)
 	waar(_getallen_op(LADING).has(lading) and _getallen_op(LADING).size() == 4,
 		"band %d: vier getallen, het goede erbij (%s)" % [band, str(_getallen_op(LADING))])
@@ -538,8 +539,8 @@ func _hele_beurt(band: int, n: int, dag: int) -> void:
 			if str(gg.get("kamer", "")) == kamer:
 				hier += 1
 		var goed := int(som["k"]) * hier
-		gelijk(_som_tekst(), "🍪 Hoeveel koekjes gaan in het bakje? | Elke gast krijgt %s | %s" % [
-			Ui.meervoud(int(som["k"]), "koekje", "koekjes"),
+		gelijk(_som_tekst(), "🍪 Hoeveel koekjes gaan in het bakje? | %s | %s" % [
+			spel.elk_zin(hier, int(som["k"])),
 			_verwachte_som(band, hier, int(som["k"]))], "band %d: de kaart bij het bakje" % band)
 		gelijk(int(spel.bak_goed(kamer)), goed, "band %d: %d gasten × %d" % [band, hier, int(som["k"])])
 		waar(_getallen().has(goed) and _getallen().size() == 4,

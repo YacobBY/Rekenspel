@@ -121,6 +121,12 @@ func _draai_bestand(pad: String) -> void:
 		var reken := root.get_node_or_null(^"Reken")
 		if reken != null and reken.has_method("voor_test"):
 			reken.call("voor_test")
+		# The dutje against guessing (`ui/dutje.gd`) as well: awake, an empty
+		# meter, no file — and OFF, because a test about something else taps
+		# wrong answers quickly on purpose.  `tests/test_dutje.gd` switches it on.
+		var ui := root.get_node_or_null(^"Ui")
+		if ui != null and ui.has_method("dutje_voor_test"):
+			ui.call("dutje_voor_test")
 		var voor := _teller.aantal
 		_teller.neem()
 		# `await` is mandatory here, also for a test without one.  A test method

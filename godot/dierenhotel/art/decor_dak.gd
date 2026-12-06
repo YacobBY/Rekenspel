@@ -10,7 +10,7 @@ class_name ArtDecorDak
 ## aan via `definitie().modellen` als `sterren_telescoop`
 ## (`games/sterren/spel.gd`), zoals de kas zijn tafel en de speelzaal zijn
 ## ezel; die staat als RUSTSPUL op het dak (`definitie().rust`), dus de knop van
-## het spel hangt aan de telescoop.  De reling, het trappenhuis en de lampjes
+## het spel hangt aan de telescoop.  De reling, het lifthuis en de lampjes
 ## zijn geen modellen: die tekent de vloer (`scenes/vloer.gd`, `Kamer.nacht`;
 ## integratie I1b: `reling`, `lampjes` en `PLAATSING` zijn weg).
 ##

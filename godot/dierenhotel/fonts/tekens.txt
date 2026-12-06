@@ -65,3 +65,7 @@ FE0F               # variation selector-16: 🛎️ ☀️ 🛏️ carry it
 1F453 231A 1F3C0 1F3BE 1FA70 1F973   # 👓 ⌚ 🏀 🎾 🩰 🥳 accessoires
 1F5BC 1F420 1F56F 1F7EA   # 🖼 🐠 🕯 🟪 versiering
 1F4F7 1F39E          # 📷 🎞 de camera
+1F6D7                # 🛗 de lift weer in plaats van de trap (2026-11-19)
+1F634 1F971          # 😴 🥱 het dier valt in slaap na te veel gokken (2026-11-19)
+1F36D 1F36B 1F37F 1F3AC 1F3A5 1F4FD 1F964   # 🍭 🍫 🍿 🎬 🎥 📽 🥤 snoeppot en zomerbioscoop (2026-11-19)
+1F331 1F33E 1FAB5 1F4CF 1F955 1F3C1 1F3AA 1F9F1   # 🌱 🌾 🪵 📏 🥕 🏁 🎪 🧱 hekjes, pakje (2026-11-19)

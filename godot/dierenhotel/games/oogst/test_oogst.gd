@@ -131,6 +131,10 @@ func _kaart_tekst(deel: String) -> String:
 	var k := _knoop(KAART)
 	if k == null:
 		return ""
+	# the sum line as the game wrote it: with a gap the box stands IN it
+	# ("57 +" · box · "= 80", 2026-12-06), so the line is read from the card
+	if deel == "Kolom/Rij/Som" and k is UiSomkaart:
+		return (k as UiSomkaart).som_tekst()
 	var l := k.get_node_or_null(deel) as Label
 	return "" if l == null else l.text
 
@@ -420,6 +424,12 @@ func test_een_beurt_in_groep_4() -> void:
 	gelijk(_kaart_tekst("Kolom/Regel"), "🍓 " + str(Beurt.vraag_bij(o)[0]), "de zin van de tweede vraag")
 	gelijk(_kaart_tekst("Kolom/Rij/Som"), "%d + __ = %d" % [int(o["T"]), 10 * int(o["doel"])],
 		"de aanvulsom over het tiental heen")
+	var kk := _knoop(KAART)
+	if kk != null:
+		gelijk((kk.get_node("Kolom/Rij/Som") as Label).text, "%d +" % int(o["T"]),
+			"voor het vakje: het getal en het plusteken")
+		gelijk((kk.get_node("Kolom/Rij/SomNa") as Label).text, "= %d" % (10 * int(o["doel"])),
+			"het vakje staat in het gat, de uitkomst erachter")
 	waar(_strook().has(int(o["nodig"])), "het goede antwoord staat op de strook")
 	_kies(int(o["nodig"]))
 	await _wacht_kaart()

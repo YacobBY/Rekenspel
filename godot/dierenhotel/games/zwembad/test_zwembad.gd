@@ -280,7 +280,7 @@ func test_de_zinnen_staan_er_woordelijk() -> void:
 	gelijk(ZwembadBeurt.EIND_PRECIES, "Precies aan de overkant!", "eindregel precies")
 	gelijk(ZwembadBeurt.HULP_TITEL, "hoeveel meter zwemt hij?", "titel van de strook")
 	gelijk(ZwembadBeurt.regel_start(43), "Het bad is 43 meter lang", "kaart 1, regel 1")
-	gelijk(ZwembadBeurt.regel2_start(30), "Max 30 meter per keer", "kaart 1, regel 2")
+	gelijk(ZwembadBeurt.regel2_start(30), "Max 30 meter per keer. Hoe ver nu?", "kaart 1, regel 2")
 	gelijk(ZwembadBeurt.som_start(43), "nog 43 m", "kaart 1, sombalk")
 	gelijk(ZwembadBeurt.regel_verder("Muis", 30), "Muis is bij 30 meter", "kaart n, regel 1")
 	gelijk(ZwembadBeurt.regel2_verder(), "Nog hoeveel meter?", "kaart n, regel 2")

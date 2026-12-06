@@ -459,7 +459,8 @@ func _kaart_neer() -> void:
 		var br := _brief()
 		if br.is_empty():
 			return
-		o["regel"] = Beurt.T_VRAAG
+		o["regel"] = Beurt.T_VRAAG if str(br["tekst"]) == str(int(br["getal"])) \
+			else Beurt.T_VRAAG_SOM
 		o["keuze_titel"] = Beurt.T_KEUZE_TITEL
 		o["keuzes"] = _vak_keuzes()
 		# a maths question without a number answer: the room bar and the door

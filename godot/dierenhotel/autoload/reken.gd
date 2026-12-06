@@ -174,6 +174,8 @@ func goed(bron: String = "") -> void:
 		_totaal["goed"] = int(_totaal["goed"]) + 1
 		if not Games.actief().is_empty():
 			_beurt["goed"] = int(_beurt["goed"]) + 1
+		# ... and the animal that got tired of guessing perks up (`UiDutje`)
+		Ui.dutje.goed()
 	if _moment and _budget > 0:
 		_zet_moment(false)
 	_herzie()
@@ -263,6 +265,12 @@ func totaal() -> Dictionary:
 # -------------------------------------------------------------- de poort
 
 func _poort(soort: String, bron: String, knop: Control, vrij_actie: bool, spot) -> bool:
+	# The dutje (owner, 2026-11-19, `ui/dutje.gd`): while the animal sleeps
+	# after too much guessing, a maths tap or drop does nothing — the button
+	# shakes, as a refused free tap does; the strips are shut anyway.
+	if soort == "reken" and Ui.dutje.slaapt():
+		_schud(knop)
+		return false
 	match _beslis(soort, bron, spot, vrij_actie):
 		Besluit.WEIGER:
 			_weiger(bron, knop, spot)

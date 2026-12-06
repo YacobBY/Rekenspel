@@ -86,7 +86,7 @@ func _ready() -> void:
 	Hotel.hud_veranderd.connect(_ververs_chroom)
 	Hotel.dag_veranderd.connect(func(_d: int) -> void: _meld_stand("dag"))
 	Hotel.bord_veranderd.connect(_ververs_chroom)
-	Hotel.trap_genomen.connect(_trap_genomen)
+	Hotel.lift_gevraagd.connect(_lift)
 	Rooms.kamers_veranderd.connect(_nieuwe_kamers)
 	World.kamer_veranderd.connect(func(_k: String) -> void: kamerbalk.ververs())
 	if OS.has_feature("web"):
@@ -421,14 +421,18 @@ func _brievenmuur() -> void:
 
 ## The map (owner, 2026-09-24: the hotel is a tower): a floor is a row, and a
 ## tap on a room rides there (`World.naar` slides the new floor in from above
-## or below).  Until 2026-10-01 the stairs opened this same tower; they have a
-## flight up and a flight down now, one floor a tap (`Hotel.neem_trap`).
+## or below).
 func _plattegrond() -> void:
 	_toren(UiTekst.KAART_TITEL, UiTekst.KAART_HINT)
 
-## The child took the stairs: one line, so `tools/speel.js` can follow the ride.
-func _trap_genomen(van: String, naar: String, richting: String) -> void:
-	print("[probe] trap ", richting, " van=", van, " naar=", naar)
+## The lift's panel (owner, 2026-11-19: "Ik wil de trap weghalen en weer
+## vervangen voor een selectie menu"; from 2026-10-01 the stairs went one floor
+## a tap): the same tower as the map, under the lift's own title — a floor is a
+## row, and a tap on a room rides there.  One `[probe]` line, so
+## `tools/speel.js` can follow it.
+func _lift(kamer: String) -> void:
+	print("[probe] lift open kamer=", kamer)
+	_toren(UiTekst.LIFT_BLAD, UiTekst.LIFT_HINT)
 
 func _toren(titel: String, hint: String) -> void:
 	var kaart := UiPlattegrond.new()
@@ -751,16 +755,16 @@ func _na_plaatsing() -> void:
 ## hotel lays its buttons out for THAT day, and a probe that kept tapping the
 ## boot rectangles would tap empty glass (I1 finding 1).
 ## In another room the buttons stand elsewhere: once the camera has slid in
-## (`World.TRAP_S`, the longer of the two rides), a probe hears where — so
-## `tools/speel.js` can take the stairs twice in one run.
+## (`World.LIFT_S`, the longer of the two rides), a probe hears where — so
+## `tools/speel.js` can take the lift twice in one run.
 func _meld_na_de_rit() -> void:
-	await get_tree().create_timer(World.TRAP_S + 0.25).timeout
+	await get_tree().create_timer(World.LIFT_S + 0.25).timeout
 	if is_inside_tree():
 		_meld_knoppen()
 
 func _meld_knoppen() -> void:
 	await _na_plaatsing()
-	# the room these buttons are in: `tools/speel.js` resolves `trap:op` with it
+	# the room these buttons are in: `tools/speel.js` resolves `lift` with it
 	print("[probe] kamer_nu=", World.kamer_nu())
 	for id in Hits.debug().keys():
 		var s := Hits.spot(id)

@@ -119,16 +119,16 @@ func test_cellen_passen_op_het_blad() -> void:
 			waar(kolom.size.y <= rol.size.y + 0.5,
 				"op het grote scherm past het hele blad met de toren zonder rollen (%s in %s)"
 					% [str(kolom.size), str(rol.size)])
-		# the stairwell stays a narrow column: every floor button left of the
+		# the lift shaft stays a narrow column: every floor button left of the
 		# first room column, inside the tower
 		var eerste := INF
-		for id in Rooms.trap_kamers():
+		for id in Rooms.lift_kamers():
 			eerste = minf(eerste, kaart.knop_van(id).position.x)
 		for e in Rooms.etages():
 			var lk := kaart.etage_knop(e)
 			waar(lk.size.x >= 20.0, "etage %s heeft een etageknop bij %s (%s)" % [e, str(kader), str(lk)])
 			waar(lk.position.x >= 0.0 and lk.end.x <= eerste,
-				"de etageknop van etage %s staat in het trappenhuis bij %s (%s, kolom 1 op %.1f)"
+				"de etageknop van etage %s staat in de liftschacht bij %s (%s, kolom 1 op %.1f)"
 					% [e, str(kader), str(lk), eerste])
 		for id in Rooms.lijst():
 			var knop: Button = kaart.get_node_or_null("P" + id)
@@ -162,7 +162,7 @@ func test_de_plattegrond_is_een_toren() -> void:
 	var uit: Array = await _open(Vector2(1000, 648))
 	var kaart: UiPlattegrond = uit[1]
 	var vorige := -INF
-	var trap_x := NAN
+	var lift_x := NAN
 	for e in Rooms.etages():
 		var ids := Rooms.op_etage(e)
 		waar(not ids.is_empty(), "etage %s heeft kamers" % e)
@@ -178,19 +178,19 @@ func test_de_plattegrond_is_een_toren() -> void:
 		waar(y0 > vorige + 0.5, "etage %s staat onder de etage erboven (%.1f > %.1f)"
 			% [e, y0, vorige])
 		vorige = y0
-		var trap := Rooms.trap_kamer(e)
-		if not trap.is_empty():
-			gelijk(kaart.plek_van(trap).x, 1, "de trap van etage %s staat vooraan (%s)" % [e, trap])
-			var lx := kaart.knop_van(trap).position.x
-			if is_nan(trap_x):
-				trap_x = lx
-			waar(absf(lx - trap_x) <= 0.5, "%s staat in de trapkolom (%.1f vs %.1f)"
-				% [trap, lx, trap_x])
-			var cel := kaart.knop_van(trap).get_rect()
+		var lift := Rooms.lift_kamer(e)
+		if not lift.is_empty():
+			gelijk(kaart.plek_van(lift).x, 1, "de lift van etage %s staat vooraan (%s)" % [e, lift])
+			var lx := kaart.knop_van(lift).position.x
+			if is_nan(lift_x):
+				lift_x = lx
+			waar(absf(lx - lift_x) <= 0.5, "%s staat in de liftkolom (%.1f vs %.1f)"
+				% [lift, lx, lift_x])
+			var cel := kaart.knop_van(lift).get_rect()
 			var knop := kaart.etage_knop(e)
 			waar(absf(knop.get_center().y - cel.get_center().y) <= 0.5,
 				"de etageknop van etage %s staat midden op zijn rij" % e)
-			waar(knop.end.x <= cel.position.x, "en links van %s, in het trappenhuis" % trap)
+			waar(knop.end.x <= cel.position.x, "en links van %s, in de liftschacht" % lift)
 	# the building reads top-down: the guest rooms over the lobby, the lobby on the
 	# ground, the laundry in the cellar
 	var gang := (kaart.get_node("Pgang") as Control).get_global_rect()
@@ -205,12 +205,12 @@ func test_de_plattegrond_is_een_toren() -> void:
 	# room behind the glass house ends the ground floor
 	gelijk(UiPlattegrond.rij_van(1),
 		["gang", "kamer1", "kamer2", "keuken", "bakkerij"] as Array[String],
-		"de eerste verdieping: de gang bij de trap, dan de kamers erlangs, de bakkerij achter de keuken")
+		"de eerste verdieping: de gang bij de lift, dan de kamers erlangs, de bakkerij achter de keuken")
 	gelijk(UiPlattegrond.rij_van(0),
 		["receptie", "tuin", "zwembad", "kas", "postkamer"] as Array[String],
 		"de begane grond: receptie, tuin, en door de tuin naar buiten, de postkamer achter de kas")
 	gelijk(UiPlattegrond.rij_van(3), ["speelzaal", "muziekkamer"] as Array[String],
-		"de speelzaal bij de trap, de muziekkamer ernaast")
+		"de speelzaal bij de lift, de muziekkamer ernaast")
 	gelijk(UiPlattegrond.rij_van(4), ["dakterras"] as Array[String], "het dakterras bovenop")
 	# every door between two cells side by side, once per pair: on the first floor
 	# gang|kamer1 (kamer 2 and the kitchen also open onto the gang but cannot
@@ -266,11 +266,11 @@ func test_een_etage_loopt_door_op_een_smal_blad() -> void:
 				"%s: het woord past heel op een regel (%s)" % [ids[i], nm.text])
 		waar(boven > vorige_onder, "etage %d staat onder de etage erboven" % e)
 		vorige_onder = onder
-		var trap := Rooms.trap_kamer(e)
-		if not trap.is_empty():
-			gelijk(ids[0], trap, "etage %d begint bij de trap" % e)
+		var lift := Rooms.lift_kamer(e)
+		if not lift.is_empty():
+			gelijk(ids[0], lift, "etage %d begint bij de lift" % e)
 			var knop := kaart.etage_knop(e)
-			var cel := kaart.knop_van(trap).get_rect()
+			var cel := kaart.knop_van(lift).get_rect()
 			waar(absf(knop.get_center().y - cel.get_center().y) <= 0.5,
 				"de etageknop van etage %d staat midden op zijn eerste regel" % e)
 	_af()

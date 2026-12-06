@@ -505,9 +505,9 @@ func test_de_rekenknop_op_vier_schermen() -> void:
 			if str(id) != Reken.KNOP and (Hits.debug()[id]["rect"] as Rect2).intersects(r):
 				anderen += 1
 		gelijk(anderen, 0, "%s: er ligt niets op de knop" % str(maat))
-		# a refused tap on the stairs: the bubble stands at the button, on
+		# a refused tap on the lift: the bubble stands at the button, on
 		# every screen, whole and inside the frame
-		waar(_druk(Hotel.trap_knop_id("receptie", "op")), "%s: tik op de trap" % str(maat))
+		waar(_druk(Hotel.lift_knop_id("receptie")), "%s: tik op de lift" % str(maat))
 		await _frames(3)
 		var w: Dictionary = Hits.debug().get(Reken.WOLK, {})
 		waar(not w.is_empty(), "%s: de wolk staat in het kader" % str(maat))

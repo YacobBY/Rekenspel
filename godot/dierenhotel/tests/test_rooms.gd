@@ -45,8 +45,8 @@ func test_elke_kamer_is_compleet() -> void:
 		waar(not r.icoon.strip_edges().is_empty(), id + " heeft een pictogram")
 		waar(VLOEREN.has(r.vloer), "%s heeft een bekende vloer (%s)" % [id, r.vloer])
 		waar(UiPlattegrond.kaart().has(id), id + " heeft een vak op de plattegrond")
-		waar(r.deuren.size() >= 1 or not r.trap.is_empty(),
-			id + " heeft minstens één deur of de trap")
+		waar(r.deuren.size() >= 1 or not r.lift.is_empty(),
+			id + " heeft minstens één deur of de lift")
 		for dr in r.deuren:
 			var naar := String(dr["naar"])
 			waar(Rooms.bestaat(naar), "%s: de deur naar %s gaat ergens heen" % [id, naar])
@@ -115,20 +115,20 @@ func test_kamerkaders() -> void:
 ## The full door table of world.md §1.2, both the point and the inside step.
 func test_deurpunten() -> void:
 	var verwacht := [
-		# 2026-09-24, the tower: the stairs in the lobby stand where the door to
+		# 2026-09-24, the tower: the lift in the lobby stands where the door to
 		# the gang was (the left wall — owner decision, §13 Q-X1-13), and in
-		# every other stairs room where its door down to the lobby was, so these
-		# points did not move.  2026-10-01 (owner: "een trap omhoog en een
-		# omlaag"): a ride UP starts at the flight up, a ride DOWN at the flight
-		# down — in the lobby at the front of the same wall
+		# every other lift room where its door down to the lobby was, so these
+		# points did not move.  2026-11-19 (owner: "Ik wil de trap weghalen en
+		# weer vervangen voor een selectie menu"): one lift again, so every
+		# ride up or down starts at the same opening
 		["receptie", "gang", 0, 30, 8, 30],
 		["receptie", "speelzaal", 0, 30, 8, 30],
 		["receptie", "winkels", 0, 30, 8, 30],
-		["receptie", "wasserij", 0, 108, 8, 108],
-		# the guest rooms on the first floor (owner, 2026-10-01): down at the
-		# front of the short left wall, up round the corner, left of kamer 1
+		["receptie", "wasserij", 0, 30, 8, 30],
+		# the guest rooms on the first floor (owner, 2026-10-01): the lift at
+		# the front of the short left wall
 		["gang", "receptie", 0, 28, 8, 28],
-		["gang", "winkels", 13, 0, 13, 8],
+		["gang", "winkels", 0, 28, 8, 28],
 		["gang", "kamer1", 30, 0, 30, 8],
 		["gang", "kamer2", 66, 0, 66, 8],
 		["gang", "keuken", 102, 0, 102, 8],
@@ -141,19 +141,17 @@ func test_deurpunten() -> void:
 		["tuin", "receptie", 0, 40, 8, 40],
 		["tuin", "zwembad", 44, 0, 44, 8],
 		["zwembad", "tuin", 0, 66, 8, 66],
-		# the laundry in the cellar: the stairs where its kitchen door was
+		# the laundry in the cellar: the lift where its kitchen door was
 		["wasserij", "receptie", 68, 0, 68, 8],
 		["speelzaal", "receptie", 63, 0, 63, 8],
-		# the playroom is the top floor (2026-10-01): every ride goes down
 		["speelzaal", "gang", 63, 0, 63, 8],
+		["speelzaal", "dakterras", 63, 0, 63, 8],
 		# R3: de glazen deur van de kas in de achtergevel, waar het keukenraam
 		# hing, en de tuindeur van de kas midden in haar achterwand
 		["tuin", "kas", 0, 68, 8, 68],
 		["kas", "tuin", 58, 0, 58, 8],
 		["winkels", "receptie", 0, 30, 8, 30],
-		# the arcade's two flights stand side by side; a guest steps onto
-		# either at the landing between them (`punt`)
-		["winkels", "speelzaal", 0, 26, 8, 26],
+		["winkels", "speelzaal", 0, 30, 8, 30],
 		["winkels", "gang", 0, 30, 8, 30],
 	]
 	for rij in verwacht:
@@ -171,9 +169,9 @@ func test_deurpunten() -> void:
 	# back wall and a door in the hotel's facade in the garden
 	waar(not Rooms.deur("receptie", "tuin")["poort"], "de receptie heeft een echte tuindeur")
 	waar(not Rooms.deur("tuin", "receptie")["poort"], "de tuin gaat door een deur de receptie in")
-	waar(not Rooms.via_trap("receptie", "tuin"), "naar de tuin loop je, zonder trap")
-	waar(Rooms.via_trap("receptie", "winkels"), "naar de winkels neem je de trap")
-	waar(Rooms.via_trap("wasserij", "gang"), "de trap gaat van de kelder naar boven")
+	waar(not Rooms.via_lift("receptie", "tuin"), "naar de tuin loop je, zonder lift")
+	waar(Rooms.via_lift("receptie", "winkels"), "naar de winkels neem je de lift")
+	waar(Rooms.via_lift("wasserij", "gang"), "de lift gaat van de kelder naar boven")
 	waar(Rooms.deur("keuken", "tuin").is_empty(), "de keuken heeft geen tuindeur meer")
 
 ## `pad()` is a BFS that includes the start room.
@@ -383,9 +381,9 @@ func test_niemand_loopt_door_de_balie() -> void:
 				"%s staat op de balie" % stuk["n"])
 	# and there is exactly one door out of the receptie now, to the garden
 	# (2026-09-24, the tower: every other room is a floor up or down), plus
-	# the stairs
+	# the lift
 	gelijk(r.deuren.size(), 1, "de receptie heeft één deur")
-	waar(not r.trap.is_empty(), "en de trap")
+	waar(not r.lift.is_empty(), "en de lift")
 	# The garden door is BEHIND the end of the desk, so the straight line to it
 	# would cut the counter: every walk to it goes round (`om_het_water`), and
 	# no leg of that walk touches the desk.
@@ -838,9 +836,9 @@ func test_de_receptie_heeft_een_voordeur_buiten_de_deurgraaf() -> void:
 	# it is not a door of the graph: the door pairs, points and paths stay as
 	# they were, and outside is no room
 	gelijk(r.deuren.size(), 1, "de receptie houdt één deur")
-	# one to the garden and one per other floor the stairs go to — one door
-	# button and one stairs button
-	gelijk(r.deur_punten.size(), 1 + Rooms.trap_kamers().size() - 1,
+	# one to the garden and one per other floor the lift goes to — one door
+	# button and one lift button
+	gelijk(r.deur_punten.size(), 1 + Rooms.lift_kamers().size() - 1,
 		"en een deurpunt voor de tuin en elke andere verdieping")
 	for dr in r.deuren:
 		waar(str(dr["wand"]) != "z" or float(dr["at"]) + float(dr["breed"]) <= a - 2.0
@@ -980,7 +978,7 @@ func test_de_kas_is_een_glazen_kas_achter_het_hotel() -> void:
 		waar(not _vloerkleuren(Rooms.get_kamer(id)).has(pad.to_html()),
 			"%s heeft het terracotta van de kas niet" % id)
 	# the games' floor
-	gelijk(kas.mijd.size(), 3, "de pluktafel, de weegschaal en de rij gewichten")
+	gelijk(kas.mijd.size(), 4, "de pluktafel, de weegschaal, de rij gewichten en de aardbeienbak van hekjes")
 	for p in kas.plekken:
 		for m in kas.mijd:
 			waar(not (p[0] >= m["x0"] and p[0] <= m["x1"] and p[1] >= m["z0"] and p[1] <= m["z1"]),
@@ -1038,26 +1036,26 @@ func test_het_hotel_is_een_toren() -> void:
 	waar(Rooms.etage("winkels") != 0, "de winkels liggen op een andere verdieping")
 	waar(Rooms.op_etage(Rooms.etage("winkels")).size() == 1,
 		"de winkels hebben een verdieping voor zich alleen")
-	# one stairs room per floor, and a door never leaves its floor
+	# one lift room per floor, and a door never leaves its floor
 	for e in etages:
-		var trap := Rooms.trap_kamer(e)
-		waar(not trap.is_empty(), "de trap komt op verdieping %d" % e)
+		var lift := Rooms.lift_kamer(e)
+		waar(not lift.is_empty(), "de lift komt op verdieping %d" % e)
 		for id in Rooms.op_etage(e):
 			var r := Rooms.get_kamer(id)
 			for dr in r.deuren:
 				gelijk(Rooms.etage(str(dr["naar"])), e,
 					"de deur %s -> %s blijft op de verdieping" % [id, dr["naar"]])
-			# every room of a floor is reached from its stairs room on foot
-			var pad := Rooms.pad(trap, id)
+			# every room of a floor is reached from its lift room on foot
+			var pad := Rooms.pad(lift, id)
 			for stap in pad:
-				gelijk(Rooms.etage(stap), e, "%s -> %s loopt over de verdieping" % [trap, id])
-	gelijk(Rooms.trap_kamers().size(), etages.size(), "de trap komt één keer per verdieping")
+				gelijk(Rooms.etage(stap), e, "%s -> %s loopt over de verdieping" % [lift, id])
+	gelijk(Rooms.lift_kamers().size(), etages.size(), "de lift komt één keer per verdieping")
 	# a ride is one step, whatever the distance
-	for van in Rooms.trap_kamers():
-		for naar in Rooms.trap_kamers():
+	for van in Rooms.lift_kamers():
+		for naar in Rooms.lift_kamers():
 			if van != naar:
-				gelijk(Rooms.pad(van, naar).size(), 2, "%s -> %s is één keer de trap" % [van, naar])
-				waar(Rooms.via_trap(van, naar), "%s -> %s gaat met de trap" % [van, naar])
+				gelijk(Rooms.pad(van, naar).size(), 2, "%s -> %s is één keer de lift" % [van, naar])
+				waar(Rooms.via_lift(van, naar), "%s -> %s gaat met de lift" % [van, naar])
 	gelijk(Rooms.etage_teken(-1), "K", "de kelder heet K in de toren")
 	gelijk(Rooms.etage_teken(2), "2", "een verdieping heet naar haar nummer")
 
@@ -1073,7 +1071,7 @@ const DECORATIE_KAMERS := ["kamer1", "kamer2", "gang", "speelzaal"]
 
 ## Every wall place hangs ON a wall of an indoor room — the back wall at z = 1
 ## or the left wall at x = 1, the whole picture inside the wall — and never in
-## or beside a door, a flight of stairs or the front door, nor on a fixed wall
+## or beside a door, the lift or the front door, nor on a fixed wall
 ## piece.  Outdoors and in the glass kas there are none.  The bedrooms and the
 ## playroom have room for a picture; the corridor has none (its two walls carry
 ## three doors, both flights and three posters and racks).
@@ -1097,8 +1095,8 @@ func test_wandplekken_hangen_aan_de_muur() -> void:
 			waar(a - Rooms.WAND_HALF >= 0.0 and a + Rooms.WAND_HALF <= lengte,
 				"%s %s: het hele schilderij hangt op de muur" % [id, p["id"]])
 			var gaten: Array = r.deuren.duplicate()
-			for richting in r.trap:
-				gaten.append(r.trap[richting])
+			if not r.lift.is_empty():
+				gaten.append(r.lift)
 			if not r.ingang.is_empty():
 				gaten.append(r.ingang)
 			for g in gaten:

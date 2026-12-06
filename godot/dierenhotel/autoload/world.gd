@@ -33,11 +33,11 @@ const DICHT_KLEIN := 900    ## short side under this -> density lower bound 2
 const REIS_S := 0.300       ## camera slide between two rooms
 const REIS_ZIJ := 0.40      ## it starts 40 % of the frame width sideways
 const REIS_ALFA := 0.35     ## ... and at this alpha
-## Up or down the stairs to another floor (`Kamer.etage`): the new floor comes in
+## Up or down by lift to another floor (`Kamer.etage`): the new floor comes in
 ## from above (going up) or from below, a little slower than a walk through a
 ## door, so the child sees the hotel is a tower.
-const TRAP_S := 0.55
-const TRAP_OP := 0.55      ## it starts 55 % of the frame height up or down
+const LIFT_S := 0.55
+const LIFT_OP := 0.55      ## it starts 55 % of the frame height up or down
 
 const MATRAS := 7           ## the top of a mattress, in voxels
 const ZWEM_DIEP := ArtEffect.ZWEM_DIEP   ## a swimmer sinks this many voxels
@@ -507,23 +507,22 @@ func vlak_van_deur(kamer_id: String, naar: String) -> Rect2:
 		for p in hoeken:
 			vak = vak.expand(p)
 		return vak
-	# up or down the stairs: the opening of the flight that goes that way,
-	# whichever floor it goes to
-	if Rooms.via_trap(kamer_id, naar):
-		return vlak_van_trap(kamer_id, Rooms.trap_richting(kamer_id, naar))
+	# by lift: its one opening, whichever floor it goes to
+	if Rooms.via_lift(kamer_id, naar):
+		return vlak_van_lift(kamer_id)
 	return Rect2()
 
-## The screen rectangle of one flight of the stairs in a room (`Kamer.trap`,
-## `richting` `op` or `af`): its opening, measured exactly as a door's
-## (`vlak_van_deur`), so its sign hangs where a door's sign hangs — only the
-## opening, never more over the lintel: when the lift's floor lights were
-## counted in, the sign rose a band and on a phone took the place over the head
-## of a guest in front of it.  `Rect2()` where that flight is not.
-func vlak_van_trap(kamer_id: String, richting: String) -> Rect2:
+## The screen rectangle of the lift in a room (`Kamer.lift`): its opening,
+## measured exactly as a door's (`vlak_van_deur`), so its sign hangs where a
+## door's sign hangs — only the opening, never the floor lights over the lintel:
+## counted in (2026-09-24), they lifted the sign a band and on a phone it took
+## the place over the head of a guest in front of it.  `Rect2()` for a room the
+## lift does not stop in.
+func vlak_van_lift(kamer_id: String = "") -> Rect2:
 	var r := Rooms.get_kamer(kamer_id if kamer_id != "" else _kamer_nu)
-	if r == null or not r.trap.has(richting):
+	if r == null or r.lift.is_empty():
 		return Rect2()
-	var dr: Dictionary = r.trap[richting]
+	var dr: Dictionary = r.lift
 	var a := float(dr.get("at", 0))
 	var b := a + float(dr.get("breed", 12))
 	var h := float(Rooms.deur_hoog(r, dr))
@@ -625,6 +624,18 @@ func vlak_van_dier(id: String) -> Rect2:
 		return Rect2()
 	return vlak_van(d.model, d.x, d.z, d.hoogte, d.params, Art.DIER_ANKER)
 
+## The rectangle a guest takes standing quietly (`rust`, his own outfit) at
+## floor point (x, z) — for a button or card that waits for him there.  It
+## does not change with the frame he is drawn in: his walk, his wings, a blink
+## or a wag gave the check-in card a box that changed every frame, and the
+## 🍬 Snoeppot button jumped with it (owner, 2026-12-06, `tests/test_flikker.gd`).
+func vlak_in_rust(id: String, x: float, z: float) -> Rect2:
+	var d: Dier = _dieren.get(id)
+	if d == null:
+		return Rect2()
+	return vlak_van(d.model, x, z, 0.0,
+		{"pose": "rust", "acc": ArtGasten.acc_sleutel(d.acc)}, Art.DIER_ANKER)
+
 ## Where the name plate of a guest hangs, in frame units (world.md §2.10).
 func naam_punt(id: String) -> Vector2:
 	var d: Dier = _dieren.get(id)
@@ -659,11 +670,11 @@ func naar(kamer_id: String) -> void:
 		_reis = 1.0
 		_cam = _cam_doel
 	elif op != 0 and Rooms.bestaat(oud):
-		# another floor, by the stairs — the new floor slides in from above
-		# when you go up, from below when you go down
+		# another floor, by lift — the new floor slides in from above when
+		# you go up, from below when you go down
 		_reis = 0.0
-		_reis_duur = TRAP_S
-		_reis_zij = Vector2(0.0, (-TRAP_OP if op > 0 else TRAP_OP) * float(_viewport.size.y))
+		_reis_duur = LIFT_S
+		_reis_zij = Vector2(0.0, (-LIFT_OP if op > 0 else LIFT_OP) * float(_viewport.size.y))
 		_cam = _cam_doel + _reis_zij
 	else:
 		_reis = 0.0

@@ -49,10 +49,10 @@ const LENGTE := {
 	"deur": 0.20, "kar": 0.30, "munt": 0.20, "ster": 0.40, "plons": 0.30,
 	"au": 0.30, "klok": 0.60, "hup": 0.12,
 	"ding": 1.70,
-	"trap_op": 0.62, "trap_af": 0.62,
+	"lift_op": 1.70, "lift_af": 1.70,
 }
-## Seconds between two footfalls on the stairs (`trap`).
-const TRAP_STAP := 0.14
+## When the lift's chime strikes (`lift`): after the hum of the ride.
+const LIFT_DING := 0.40
 ## The four that use `papier()`: fresh noise per call, never cached (§15.4).
 const RUIS := ["brief", "deur", "kar", "plons"]
 
@@ -463,13 +463,15 @@ func bel() -> void:
 func ding() -> void:
 	_speel("ding", _bouw.bind("ding"))
 
-## TIK-TIK-TIK-TIK — voetstappen op de trap naar een andere verdieping
-## (eigenaar, 2026-09-25: "Ik wil graag de lift vervangen voor een trap").  Vier
-## houten treden, elke stap een doffe tik met een klikje erop: naar boven klimt
-## de toon, naar beneden zakt hij.  Niet uit de tabel van de HTML, net als
-## `ding`, en zonder ruis, dus elke keer hetzelfde.
-func trap(op: bool) -> void:
-	var naam := "trap_op" if op else "trap_af"
+## ZOEM ... DING-DONG — de lift naar een andere verdieping (eigenaar,
+## 2026-11-19: "Ik wil de trap weghalen en weer vervangen voor een selectie
+## menu"; tot 2026-09-25 en weer sinds 2026-11-19 een lift, daartussen
+## voetstappen op de trap).  Een zacht gezoem dat omhoog glijdt of omlaag zakt,
+## en bij aankomst twee aangeslagen toontjes: naar boven klimmen ze, naar
+## beneden dalen ze.  Niet uit de tabel van de HTML, net als `ding`, en zonder
+## ruis, dus elke keer hetzelfde.
+func lift(op: bool) -> void:
+	var naam := "lift_op" if op else "lift_af"
 	_speel(naam, _bouw.bind(naam))
 
 ## een deur die opengaat en weer dichtvalt
@@ -567,15 +569,25 @@ func _bouw(naam: String, hand := 0) -> PackedFloat32Array:
 			_slag(b, 3639.1, 0.50, 0.13, 0.0)
 			_slag(b, 7119.9, 0.16, 0.05, 0.0)
 			_slag(b, 2637.0, 0.05, 0.06, 0.0)
-		"trap_op", "trap_af":
-			# four footfalls on wooden treads, TRAP_STAP apart: a dull thump
-			# that drops a fifth and a short click of the heel on the nosing;
-			# each step a whole tone higher going up, lower going down
-			for i in 4:
-				var toon := pow(2.0, (float(i) if naam == "trap_op" else float(3 - i)) / 6.0)
-				var t := TRAP_STAP * float(i)
-				_noot(b, 190.0 * toon, 125.0 * toon, 0.08, "sine", 0.34, t)
-				_noot(b, 880.0 * toon, 620.0 * toon, 0.025, "triangle", 0.09, t)
+		"lift_op", "lift_af":
+			# the ride: a soft hum gliding a fourth up or down, and its octave
+			var op := naam == "lift_op"
+			var laag := 196.0
+			var hoog := 261.6
+			_noot(b, laag if op else hoog, hoog if op else laag, 0.46, "sine", 0.16, 0.0)
+			_noot(b, 2.0 * (laag if op else hoog), 2.0 * (hoog if op else laag), 0.40,
+				"sine", 0.05, 0.0)
+			# the arrival: ding ... dong, two soft struck tones a third apart
+			# (C6 then E6 going up, E6 then C6 going down), each with its
+			# shimmer and a little overtone
+			var een := 1046.5 if op else 1318.5
+			var twee := 1318.5 if op else 1046.5
+			_slag(b, een, 0.70, 0.30, LIFT_DING)
+			_slag(b, een + 3.0, 0.60, 0.10, LIFT_DING)
+			_slag(b, een * 2.76, 0.20, 0.05, LIFT_DING)
+			_slag(b, twee, 0.90, 0.30, LIFT_DING + 0.36)
+			_slag(b, twee + 2.5, 0.80, 0.10, LIFT_DING + 0.36)
+			_slag(b, twee * 2.76, 0.25, 0.05, LIFT_DING + 0.36)
 		"deur":
 			_noot(b, 250, 190, 0.11, "sine", 0.26, 0.0)
 			_papier(b, 0.09, 520, 0.22, 0.06)

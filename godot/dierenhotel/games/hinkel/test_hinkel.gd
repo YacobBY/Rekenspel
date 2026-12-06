@@ -753,7 +753,7 @@ func test_kindtekst_staat_woordelijk_in_het_bestand() -> void:
 	f.close()
 	for zin in ["Hinkelen", "%s wil hinkelen", "Hinkel op de stenen",
 			"nog geen gasten", "van %d naar %d",
-			"%s staat op %d, trap bij %d", "Kies je sprong",
+			"%s staat op %d, trap bij %d", "Welke sprong komt op %d?",
 			"%s springt %d", " terug", " per keer", "Hoeveel sprongen?",
 			"%s hinkelt", "Tel maar mee", "Precies op de trap!",
 			"sprong %d", "terug %d", "%d keer", "kies je sprong",

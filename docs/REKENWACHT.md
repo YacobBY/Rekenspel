@@ -10,19 +10,19 @@ De wens van de eigenaar (2026-10-09, letterlijk):
 > zonder te rekenen. Minigames mogen een klein extra spel element hebben maar het moet niet
 > mogelijk zijn om rekenen over te slaan en rekenen moet minstens 50% van de interactie zijn."
 
-Er zijn twee lagen: de **Rekenwacht** voor het hele hotel (rondlopen, deuren, trappen, bladen,
+Er zijn twee lagen: de **Rekenwacht** voor het hele hotel (rondlopen, deuren, de lift, bladen,
 de winkelstraat bekijken) en **per spelletje** de regel dat rekenen het grootste deel van de
 beurt is en niet over te slaan valt.
 
 ## 1. Wat het kind merkt
 
 - **Vrij rondkijken mag, maar niet eindeloos.**  Elk kind begint met **12 vrije tikken**:
-  een deur, een trap, een kamerchip, een wolkje, het meubelboek openslaan.  Elk goed antwoord
+  een deur, de lift, een kamerchip, een wolkje, het meubelboek openslaan.  Elk goed antwoord
   verdient vrije tikken terug.
 - **Is het tegoed op, dan is er een rekenmoment** (buiten een spelletje; in een rekenspel
   speelt het kind gewoon verder, zie §2 regel 4).  Wat geen rekenen is, doet dan niets: de
   knop schudt even en een doorkijkwolkje zegt **"➕ Eerst even rekenen!"** (4 seconden, zodat
-  een kind van zes het kan lezen).  De kamerbalk en de deur- en trapbordjes worden bleker.
+  een kind van zes het kan lezen).  De kamerbalk en de deur- en liftbordjes worden bleker.
   Onderin het beeld staat één grote, zacht kloppende knop **"➕ Rekenen"**, in elke kamer en op
   elk scherm op dezelfde plek.
 - **Die knop leidt altijd naar een som**, nooit naar een doodlopend pad.  Hij kiest, in deze
@@ -44,7 +44,7 @@ beurt is en niet over te slaan valt.
   rekenkaarten erop, 's avonds de familie aan de balie en de lamp als er iemand uitcheckt, de
   knoppen van de rekening); de spelbalk (⬅ Terug, het dier kiezen); de knoppen van een blad
   (een blad dichtdoen); het geluid aan of uit.
-- **Tijdens een rekenmoment mag niet:** deuren, trappen, kamerchips, kamers op de plattegrond,
+- **Tijdens een rekenmoment mag niet:** deuren, de lift, kamerchips, kamers op de plattegrond,
   💰 💌 🏨, 🌙 zonder iemand die uitcheckt, "Morgen ▸", wenswolkjes, 👀 Volg, bakjes, de
   speelmand, de 🧶-kaart op het prikbord en de ingang van de paskamer.
 - **"🐾 Vrij spelen"** is alleen de naam van het dagdeel boven in beeld, geen uitweg: daar

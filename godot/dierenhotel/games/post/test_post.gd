@@ -322,7 +322,8 @@ func test_een_tweede_ronde_is_een_nieuwe_stapel() -> void:
 func test_elke_zin_past() -> void:
 	if Ui.thema == null or Ui.thema.default_font == null:
 		Ui._bouw_thema(17)
-	for paar in [[Beurt.ICOON, Beurt.T_VRAAG], [Beurt.ICOON_AF, Beurt.T_AF]]:
+	for paar in [[Beurt.ICOON, Beurt.T_VRAAG], [Beurt.ICOON, Beurt.T_VRAAG_SOM],
+			[Beurt.ICOON_AF, Beurt.T_AF]]:
 		var zin := "%s %s" % [paar[0], paar[1]]
 		waar(Ui.keur_regel("post", paar[1]), "binnen het budget: %s" % paar[1])
 		waar(zin.length() <= 40, "met het pictogram ≤ 40 tekens: %s (%d)" % [zin, zin.length()])
@@ -393,7 +394,7 @@ func test_de_kamer_bestaat_en_hangt_aan_de_kas() -> void:
 	waar(not Rooms.deur("postkamer", "kas").is_empty(), "en de postkamer terug")
 	gelijk(Rooms.pad("receptie", "postkamer"), ["receptie", "tuin", "kas", "postkamer"],
 		"vanuit de receptie door de tuin en de kas")
-	waar(Rooms.get_kamer("postkamer").trap.is_empty(), "geen trap: die blijft in de trapkamers")
+	waar(Rooms.get_kamer("postkamer").lift.is_empty(), "geen lift: die blijft in de liftkamers")
 	gelijk(Rooms.get_kamer("postkamer").icoon, "📮", "de kamer draagt de brievenbus, net als het spel")
 
 func test_de_modellen_bakken() -> void:
@@ -493,7 +494,9 @@ func test_een_beurt_in_groep_4() -> void:
 		waar(teksten[j].begins_with(Beurt.ICOON), "pictogram en woord (%s)" % teksten[j])
 	# the card: the question, the letter's number on the sum line, no answer box
 	var br: Dictionary = o["brieven"][0]
-	gelijk(_kaart_tekst("Kolom/Regel"), Beurt.ICOON + " " + Beurt.T_VRAAG, "de vraag op de kaart")
+	# a letter with a sum says "work it out" first (2026-12-06)
+	gelijk(_kaart_tekst("Kolom/Regel"), Beurt.ICOON + " " + (Beurt.T_VRAAG
+		if str(br["tekst"]) == str(int(br["getal"])) else Beurt.T_VRAAG_SOM), "de vraag op de kaart")
 	gelijk(_kaart_tekst("Kolom/Rij/Som"), str(br["tekst"]), "het adres op de somregel")
 	gelijk(_tag_tekst(ADRES), Beurt.adres(br), "en op de bovenste brief op de kar")
 	waar(Ui.is_som(KAART), "de vraag telt als som: de kamerbalk wacht")
