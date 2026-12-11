@@ -1364,10 +1364,21 @@ the round name and the buttons `📋 Prikbord` and `🌙 Avond`.
 ### 3.9 The band and the number factories (`state.js`)
 
 * `bandVanN(N)`: `N ≤ 3 → 3`, `N ≤ 6 → 4`, else `5`.
-* Adaptive signal: `State.tel(goed, ms)` pushes `{g: 0|1, t: clamp(ms, 0, 20000)}`, keeping
+* Adaptive signal: `State.tel(goed, ms)` pushes `{g: 0|1, t: clamp(t, 0, 20000)}`, keeping
   the last **10**. With ≥ 6 items: accuracy ≥ 0.8 **and** mean time < 7000 ms **and**
   `kunnen < 5` → `kunnen++` and the buffer is cleared; accuracy < 0.5 and `kunnen > 3` →
   `kunnen--` and cleared. `kunnen` starts at 3.
+* The time `t` is **thinking time** (2026-12-11, ANALYSIS.md §4c): `Ui` times every tap on
+  a maths strip (`Ui.kaart_rekent`), right or wrong, from the moment the strip opened
+  (`Ui.OPEN_META`, the dutje's clock: it opens again after a miss pause and after a nap) or
+  from that card's previous timed tap, whichever is later, each answer clamped to 20000 ms,
+  and sums them per turn (the running game and `Games.beurt()`, its start count; a new start drops the
+  sum of the old turn). `State.tel` takes `t` = the mean answer time of the turn
+  (`Ui.denktijd_neem()`, which also empties the sum); when no strip was timed in the turn
+  (a game whose maths is graded manipulatives only: the clock, coins, a drag) `t = ms`, the
+  turn's own time as before. Signature and call sites of `tel` are unchanged; so are the
+  thresholds. Before, `t` was always `ms`, the whole turn (the voerkar's cart rides
+  included), so band 5 was nearly unreachable in a long game.
 * Final band: `band = max(3, min(bandVanN(N), kunnen + 1))`.
   Right/wrong **never** buys stars or access — only the size of the next sum.
 * `sommen.deel(N, band, dag)` → `{T, k, r, band}` with `T = k·N + r`, `0 ≤ r < k`.

@@ -971,10 +971,14 @@ var vloer := BAND_MIN
 func band() -> int:
 	return maxi(vloer, mini(Sommen.band_van_n(n_gasten()), int(s["kunnen"]) + 1))
 
-## `State.tel(goed, ms)` — the adaptive signal (world.md §3.9).
+## `State.tel(goed, ms)` — the adaptive signal (world.md §3.9).  The time is the
+## child's thinking time: the mean answer time of this turn's maths strips as
+## `Ui` timed it (`Ui.denktijd_neem`, 2026-12-11) when there was one, else `ms`
+## — the whole turn, for a game whose maths is graded manipulatives only.
 func tel(goed: bool, ms: int) -> void:
+	var denk := Ui.denktijd_neem()
 	var sig: Array = s["signaal"]
-	sig.append({"g": 1 if goed else 0, "t": clampi(ms, 0, 20000)})
+	sig.append({"g": 1 if goed else 0, "t": clampi(denk if denk >= 0 else ms, 0, 20000)})
 	while sig.size() > SIGNAAL_MAX:
 		sig.pop_front()
 	_herbereken()

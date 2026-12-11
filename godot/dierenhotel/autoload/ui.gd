@@ -1314,6 +1314,61 @@ func dutje_voor_test() -> void:
 		wolk_weg(DUTJE_WOLK + str(id))
 	_dutje_kaarten.clear()
 	dutje.voor_test()
+	# ... and no answer time of an earlier test counts in this one
+	denktijd_neem()
+
+# -------------------------------------------------------------- de denktijd
+
+## The adaptive signal measures thinking, not the length of a turn (ANALYSIS.md
+## §4c, world.md §3.9): a voerkar turn with its cart rides took far over 7 s, so
+## band 5 was out of reach in a long game.  Every tap on a maths strip
+## (`kaart_rekent`), right or wrong, is timed from the moment the strip opened
+## (`OPEN_META`, the dutje's clock — it opens again after a miss and after a
+## nap) or from this card's previous timed tap, whichever is later, and summed
+## per turn (the running game and `Games.beurt()`).  `State.tel` takes the
+## mean (`denktijd_neem`) and falls back to its own `ms` without one.
+const DENK_META := "denk_s"        ## on a card: when its last answer tap was timed
+const DENK_MAX_MS := 20000         ## one answer counts at most this long (the signal's clamp)
+var _denk_ms := 0                  ## summed answer times of this turn, ms
+var _denk_n := 0                   ## ... and how many answers
+var _denk_beurt := ""              ## the turn they belong to (`_denk_sleutel`)
+
+func _denk_sleutel() -> String:
+	return "%s#%d" % [Games.actief(), Games.beurt()]
+
+## One answer tap on the strip of card `k` (from `roep`, before the answer runs).
+func _denk_meet(k: Kaart) -> void:
+	if k == null or k.pauze or not kaart_rekent(k):
+		return
+	var open := float(k.get_meta(OPEN_META, -1.0))
+	if open < 0.0:
+		return
+	var nu := dutje.nu()
+	var van := maxf(open, float(k.get_meta(DENK_META, -1.0)))
+	k.set_meta(DENK_META, nu)
+	var sleutel := _denk_sleutel()
+	if sleutel != _denk_beurt:
+		# another turn began since the last answer: its times do not count here
+		_denk_beurt = sleutel
+		_denk_ms = 0
+		_denk_n = 0
+	_denk_ms += clampi(int(round((nu - van) * 1000.0)), 0, DENK_MAX_MS)
+	_denk_n += 1
+
+## The mean answer time in ms of this turn's maths strips, or -1 when none was
+## timed in this turn.  It empties the sum: the next turn starts at zero.
+func denktijd_neem() -> int:
+	var uit := -1
+	if _denk_n > 0 and _denk_beurt == _denk_sleutel():
+		uit = int(round(float(_denk_ms) / float(_denk_n)))
+	_denk_ms = 0
+	_denk_n = 0
+	_denk_beurt = ""
+	return uit
+
+## How many answers this turn has timed so far (tests, probes).
+func denktijd_aantal() -> int:
+	return _denk_n if _denk_beurt == _denk_sleutel() else 0
 
 
 func _strook_slot(kaart: Kaart, aan: bool) -> void:
@@ -1660,6 +1715,10 @@ func op_kader(fn: Callable) -> Callable:
 func roep(cb: Callable, args: Array) -> Variant:
 	if not cb.is_valid():
 		return null
+	# a tap on an answer strip (`UiKeuzes` calls `kies` with [keuze id, card]):
+	# time it for the adaptive signal before the answer does anything
+	if args.size() == 2 and args[0] is String and args[1] is Kaart:
+		_denk_meet(args[1])
 	var n := cb.get_argument_count()
 	if n >= args.size():
 		return cb.callv(args)
