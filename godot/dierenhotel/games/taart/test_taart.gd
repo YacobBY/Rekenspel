@@ -22,7 +22,7 @@ func _alle(band: int) -> Array:
 func _schaal(n: int, b: Dictionary, laag: int, hoog: int) -> void:
 	var t := int(b["totaal"])
 	gelijk(t, int(b["k"]) * n + int(b["r"]), "T = k·N + r (%d)" % t)
-	waar(int(b["r"]) >= 0 and int(b["r"]) <= 3, "r 0 … 3")
+	waar(int(b["r"]) >= 0 and int(b["r"]) < n, "r 0 … N − 1")
 	waar(t >= laag and t <= hoog, "T %d tussen %d en %d" % [t, laag, hoog])
 	waar(t % 2 == 0, "T is even: de helft is heel (%d)" % t)
 
@@ -76,8 +76,11 @@ func test_voorbeelden_van_het_ontwerp() -> void:
 		var b := Beurt.maak(4, band, 3)
 		var t := int(b["totaal"])
 		waar(t >= 20 and t <= 100, "groep %d, N 4, dag 3: T %d" % [band, t])
-		print("    [taart] groep %d N 4 dag 3: %s %s" % [band, b["soort"],
-			str(b["kaarten"].map(func(k): return "%s %d" % [k["som"], k["goed"]]))])
+		var regels: Array = b["kaarten"].map(func(k): return "%s %d" % [k["som"], k["goed"]])
+		print("    [taart] groep %d N 4 dag 3: %s %s" % [band, b["soort"], str(regels)])
+		# pinned (golf3 minor finding): a change of the generator is noticed
+		var vast: Array = ["80 : 2 = 40", "40 : 2 = 20"] if band == 4 else ["96 : 4 = 24", "96 − 24 = 72"]
+		gelijk(regels, vast, "groep %d, N 4, dag 3: de vastgezette beurt" % band)
 
 ## Groep 5: een kwart van een plaat tot 100, dan "hoeveel blijven er over?" na
 ## ½ en ¼ (½ + ¼ + ¼: de rest is weer een kwart).
@@ -98,9 +101,14 @@ func test_groep5_kwart_en_wat_er_over_is() -> void:
 		gelijk(str(k1["regel"]), Beurt.T_KWART, "de kaart vraagt een kwart")
 		waar(q >= 10 and q <= 25, "een kwart 10 … 25 (%d)" % q)
 		var k2 := Beurt.kaart(b, 1)
-		gelijk(str(k2["som"]), "%d − %d − %d =" % [t, h, q], "wat er over is na ½ en ¼")
-		gelijk(int(k2["goed"]), t - h - q, "de rest")
-		gelijk(int(k2["goed"]), q, "½ + ¼ + ¼ = de hele plaat")
+		gelijk(str(k2["som"]), "%d − %d =" % [t, q], "wat er over is na ¼")
+		gelijk(int(k2["goed"]), t - q, "de rest")
+		# finding 1 (golf3): card 2's answer is never card 1's and never a
+		# number printed in its own sum line
+		waar(int(k2["goed"]) != int(k1["goed"]), "kaart 2 is niet het antwoord van kaart 1")
+		waar(not (str(k2["som"]).split(" ") as Array).has(str(int(k2["goed"]))),
+			"het antwoord staat niet in de somregel: " + str(k2["som"]))
+		waar(h > 0, "h gebruikt")
 		gelijk(str(k2["regel"]), Beurt.T_OVER, "de kaart vraagt wat er over is")
 		gelijk(str(k2["deel"]), "over", "het deksel gaat eraf")
 
@@ -160,6 +168,53 @@ func test_een_goed_antwoord_tussen_vier() -> void:
 				gelijk(alle.size(), 4, "vier verschillende getallen: %s %s" % [k["som"], str(liever)])
 				waar(Beurt.keur(b, (b["kaarten"] as Array).find(k), goed), "keur kent het antwoord")
 
+## Findings 1 and 2 (golf3): the place of the right answer on the sorted strip,
+## built as the game screen builds it (`spreid`, the card's own seed, max 99),
+## is first / second / third / last in 15–35 % of the turns per band and card.
+func test_plek_van_het_antwoord_verspreid() -> void:
+	for band in [4, 5]:
+		var plek := [0, 0, 0, 0]
+		var totaal := 0
+		for n in range(1, 9):
+			for dag in range(1, DAGEN + 1):
+				var b := Beurt.maak(n, band, dag)
+				for nr in range(Beurt.aantal(b)):
+					var k := Beurt.kaart(b, nr)
+					var zaad: int = (hash(Spel.KAART_ID) % 100003) + dag * 17 + nr * 5
+					var rij := Afleiders.vier(int(k["goed"]), zaad,
+						{"min": 1, "max": 99, "liever": k["liever"], "spreid": true})
+					gelijk(rij.size(), 4, "vier knoppen: " + str(k["som"]))
+					var i := rij.find(int(k["goed"]))
+					waar(i >= 0, "het antwoord staat op de strook: " + str(k["som"]))
+					if i >= 0:
+						plek[i] += 1
+					totaal += 1
+					gelijk(Afleiders.vier(int(k["goed"]), zaad,
+						{"min": 1, "max": 99, "liever": k["liever"], "spreid": true}), rij,
+						"dezelfde strook bij hetzelfde zaad (R2)")
+		for i in 4:
+			var aandeel := float(plek[i]) / float(totaal)
+			waar(aandeel >= 0.15 and aandeel <= 0.35,
+				"groep %d: plek %d heeft het antwoord in %.0f %% (%s)" % [band, i + 1, aandeel * 100.0, str(plek)])
+
+## Finding 3 (golf3): at a fixed N no question comes back more than 6 times in
+## 60 days (band 4 and 5), and every N sees at least 12 different trays.
+func test_variatie_per_aantal_gasten() -> void:
+	for band in [4, 5]:
+		for n in range(1, 9):
+			var tel := {}
+			var platen := {}
+			for dag in range(1, DAGEN + 1):
+				var b := Beurt.maak(n, band, dag)
+				var sleutel := str(b["kaarten"].map(func(k): return k["som"]))
+				tel[sleutel] = int(tel.get(sleutel, 0)) + 1
+				platen[int(b["totaal"])] = true
+			var meest := 0
+			for v in tel.values():
+				meest = maxi(meest, int(v))
+			waar(meest <= 6, "groep %d, N %d: een vraag hooguit 6 keer in 60 dagen (%d)" % [band, n, meest])
+			waar(platen.size() >= 12, "groep %d, N %d: minstens 12 platen (%d)" % [band, n, platen.size()])
+
 ## The distractors are the classic slips of halving and quartering.
 func test_afleiders_zijn_de_vergissingen() -> void:
 	var vlag := {}
@@ -185,8 +240,8 @@ func test_afleiders_zijn_de_vergissingen() -> void:
 		var l1: Array = Beurt.kaart(b, 0)["liever"]
 		waar(l1.has(t / 2), "de helft waar een kwart gevraagd is: %d → %s" % [t, str(l1)])
 		var l2: Array = Beurt.kaart(b, 1)["liever"]
-		waar(l2.has(t / 2), "alleen de helft eraf: " + str(l2))
-		waar(l2.has(t / 2 + t / 4), "wat er weg is in plaats van wat er over is: " + str(l2))
+		waar(l2.has(t / 2), "de helft in plaats van driekwart: " + str(l2))
+		waar(l2.has(t / 4), "wat er weg is in plaats van wat er over is: " + str(l2))
 
 # ------------------------------------------------------- plaat en bordjes
 
@@ -207,8 +262,9 @@ func test_de_plaat_en_de_bordjes_per_stap() -> void:
 			gelijk((begin["borden"] as Array).size(), 0, "voor het eerste goede antwoord: lege bordjes")
 			gelijk(int(begin["plaat"]), t, "de hele plaat")
 			var na1 := Beurt.toestand(b, 1)
-			gelijk(str(na1["borden"][0]["deel"]), Beurt.HALF, "het eerste bordje is ½")
-			gelijk(int(na1["borden"][0]["n"]), t / 2, "met de helft erop")
+			if str(b["soort"]) != "kwart5":
+				gelijk(str(na1["borden"][0]["deel"]), Beurt.HALF, "het eerste bordje is ½")
+				gelijk(int(na1["borden"][0]["n"]), t / 2, "met de helft erop")
 			match str(b["soort"]):
 				"kwart":
 					gelijk((na1["borden"] as Array).size(), 1, "kwart: na kaart 1 alleen ½")
@@ -216,7 +272,9 @@ func test_de_plaat_en_de_bordjes_per_stap() -> void:
 					gelijk(str(na2["borden"][1]["deel"]), Beurt.KWART, "dan ¼")
 					gelijk(int(na2["borden"][1]["n"]), t / 4, "met een kwart erop")
 				"kwart5":
-					gelijk((na1["borden"] as Array).size(), 2, "kwart5: ½ en ¼ na kaart 1")
+					gelijk((na1["borden"] as Array).size(), 1, "kwart5: alleen ¼ na kaart 1")
+					gelijk(str(na1["borden"][0]["deel"]), Beurt.KWART, "het bordje is ¼")
+					gelijk(int(na1["borden"][0]["n"]), t / 4, "met een kwart erop")
 					waar(bool(na1["deksel"]), "de rest onder het deksel tot kaart 2 goed is")
 					waar(not bool(Beurt.toestand(b, 2)["deksel"]), "na kaart 2 gaat het deksel eraf")
 					waar(not bool(begin["deksel"]), "voor kaart 1: geen deksel, de hele plaat")

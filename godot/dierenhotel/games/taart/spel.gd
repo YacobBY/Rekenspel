@@ -256,6 +256,9 @@ func _kaart_neer() -> void:
 		o["regel"] = str(k["regel"])
 		o["goed"] = int(k["goed"])
 		o["liever"] = k["liever"]
+		# the place of the right answer on the sorted strip comes from the seed
+		# (first … last, each as likely): never readable from the strip's shape
+		o["spreid"] = true
 		o["min"] = 1
 		# the strip's seed is the turn's own day and card, not today's: an open
 		# question keeps its four numbers across a new day

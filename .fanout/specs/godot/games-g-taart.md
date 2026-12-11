@@ -9,7 +9,8 @@ het teleurgestelde dier (`Ui.misser`) en dezelfde vraag, geen hulp, één ster v
 statisch, leest alleen `Sommen.Prng`).
 
 **Domein.**  Breuken als delen van een geheel: **alleen ½ en ¼**, als taartpunt-plaatje op een
-bordje — nooit derden, nooit "driekwart" als woord.  Overlap: `tobbe` (eerlijk delen als getal) en
+bordje — nooit derden, nooit "driekwart" als woord.  Overlap: `tobbe` (eerlijk delen als getal; groep 4 `helft` herhaalt tobbe's `T : 2 =` en
+zijn cijferhelft-vergissing — wat taart toevoegt is ¼ / de helft van de rest en groep 5) en
 `koekjes` (`verdeel`, delen met rest); hier is het deel van ÉÉN plaat het punt.
 
 ## 1. De plek
@@ -33,8 +34,8 @@ bordje — nooit derden, nooit "driekwart" als woord.  Overlap: `tobbe` (eerlijk
    (`kind: "eigen"`, zoals `KoekjesBord`): T pannenkoeken in **stapels van tien** en de losse
    (`Beurt.stapels`: 36 → 3 stapels + 6), met het getal T als label.  Ernaast de bordjes, elk met
    zijn taartpunt-plaatje (½ = een halve cirkel, ¼ = een kwart cirkel; getekend, geen glyph).
-2. **Kaart 1** (rekenbalk): de vraag + de som, strook van vier (`goed: n` + `liever`,
-   `ui/afleiders.gd` ongewijzigd, dus het dutje geeft vanzelf nieuwe foute keuzes).
+2. **Kaart 1** (rekenbalk): de vraag + de som, strook van vier (`goed: n` + `liever` +
+   `spreid: true`, `ui/afleiders.gd`, dus het dutje geeft vanzelf nieuwe foute keuzes).
 3. **Fout:** `Ui.misser` (centraal bij een `goed: n` strook): het dier is sip, `🔄 Nog een
    keer`, de strook even dicht, dezelfde som met dezelfde vier getallen.  Er beweegt NIETS op de
    plaat: geen pannenkoek gaat naar een bordje, niets wordt gesneden (commit first, then watch).
@@ -47,25 +48,34 @@ bordje — nooit derden, nooit "driekwart" als woord.  Overlap: `tobbe` (eerlijk
 
 ## 3. De som per band (`beurt.gd`)
 
-Eén schaalregel: **T = k·N + r**, k zo dat k·N in het bereik valt, r = 0 … 3 maakt T even
-(`helft`: T ≡ 2 mod 4, de helft is oneven) of een viervoud.  Zaad: `ZAAD + dag·31 + N·7 + band`.
+Eén schaalregel: **T = k·N + r** (k = T div N, r = T mod N).  T loopt een dagcyclus langs ELKE
+toegestane waarde van het bereik (even; `helft`: T ≡ 2 mod 4, de helft is oneven; anders een
+viervoud), met een stap die geen deler deelt met het aantal waarden en een verschuiving per N en
+band: op één N komt geen plaat vaker dan ⌈60 / aantal⌉ keer in 60 dagen terug (golf3-fix,
+bevinding 3; `test_variatie_per_aantal_gasten`).  Zaad (groep 4: welke soort): `ZAAD + dag·31 +
+N·7 + band`.  Open: N maakt de som niet groter (het bereik is voor elke N hetzelfde).
 
 | groep | soort | T | kaart 1 | kaart 2 |
 |---|---|---|---|---|
-| 3 (vloer, `groep3()`) | `helft3` | even, 4 … 20 | `helft van 8 =` → 4 | — |
+| 3 (vloer, `groep3()`) | `helft3` | even, 4 … 18 | `helft van 8 =` → 4 | — |
 | 4 | `helft` | ≡ 2 (mod 4), 22 … 98 | `70 : 2 =` → 35, `38 : 2 =` → 19 | — |
 | 4 | `kwart` | viervoud, 20 … 100 | `36 : 2 =` → 18 (bordje ½) | `18 : 2 =` → 9 (bordje **¼**) |
-| 5 | `kwart5` | viervoud, 40 … 100 | `60 : 4 =` → 15 | `60 − 30 − 15 =` → 15 |
+| 5 | `kwart5` | viervoud, 40 … 100 | `60 : 4 =` → 15 | `60 − 15 =` → 45 (bordje ¼, rest onder het deksel) |
 
 - Groep 4: HOTEL.md §9 wil `50 : 2 =` vanaf groep 4, niet "helft van".  De tweede kaart vraagt
   "de helft van de rest"; dat het een KWART van de plaat is, laat het bordje ¼ zien na het goede
   antwoord ("shown as such").  Groep 4 deelt nooit door 4.
-- Groep 5: na kaart 1 legt de kok ½ (30) en ¼ (15) op hun bordjes en de rest gaat **onder een
+- Groep 5: na kaart 1 legt de kok ¼ (15) op zijn bordje en de rest gaat **onder een
   deksel**: de rest is niet te tellen tot kaart 2 goed is (anders telt het kind in plaats van te
-  rekenen).  Het antwoord is weer een kwart: ½ + ¼ + ¼ = de hele plaat.
-- **Gekozen** (AGENTS.md §0): kaart 2 van groep 5 heeft hetzelfde getal als kaart 1.  Het
-  alternatief (een andere plaat, of "hoeveel samen weg?") laat het inzicht ½ + ¼ + ¼ = 1 los;
-  de afleiders vangen wie gokt.  Ook gekozen: groep 4 kent twee soorten per dag (½ alleen, of ½
+  rekenen).  Kaart 2: `T − ¼ =` (60 − 15 → 45, driekwart van de plaat, zonder het woord).
+- **Gewijzigd** (golf3-fix, blinde controle bevinding 1): eerst was kaart 2 `60 − 30 − 15 =` → 15,
+  hetzelfde getal als kaart 1 en het laatste getal van de eigen somregel: af te lezen zonder
+  te rekenen (AGENTS.md §1 regel 6).  Nu is het antwoord nooit dat van kaart 1 en staat het nooit
+  in de somregel (`test_groep5_kwart_en_wat_er_over_is`).
+- **Plek op de strook:** elke kaart gaat met `spreid: true` naar `Afleiders.vier`: de plek van het
+  goede antwoord (1e … 4e) volgt uit het zaad van de kaart, elk even vaak (15–35 % per plek per
+  band, `test_plek_van_het_antwoord_verspreid`); hetzelfde zaad geeft dezelfde strook (R2).
+  Ook gekozen: groep 4 kent twee soorten per dag (½ alleen, of ½
   en dan ½ van de rest), zodat 70 → 35 en 90 → 45 (oneven helften) ook voorkomen.
 
 **Afleiders** (`liever`, de eerste drie geldige uit de lijst, geen nul, geen dubbele):
@@ -75,7 +85,7 @@ Eén schaalregel: **T = k·N + r**, k zo dat k·N in het bereik valt, r = 0 … 
 | helft van T | elk cijfer apart gehalveerd (70 → 30, 36 → 13, `cijferhelft`), een tiental ernaast (±10), ±1 |
 | helft van de rest h | cijferhelft(h), h zelf (vergeten te halveren), +10, ±1 |
 | kwart van T (g5) | de helft (gevraagd ¼, gegeven ½), +10, −5, ±1 |
-| wat over is (g5) | de helft (alleen ½ eraf), ½ + ¼ (wat weg is in plaats van over), +10 |
+| wat over is (g5) | ¼ (wat weg is in plaats van over), de helft, ±10, T zelf, ±1 |
 
 ## 4. R1, R2, R4
 

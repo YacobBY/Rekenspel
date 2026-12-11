@@ -10,9 +10,9 @@ class_name TaartBeurt
 ##
 ## Breuken als DELEN VAN EEN PLAAT: alleen ½ en ¼ (nooit derden, nooit ¾ als
 ## woord).  De kok bakt een plaat met T pannenkoeken; T volgt de schaalregel
-## T = k·N + r (N = het aantal gasten, r 0 … 3 maakt T even of een viervoud).
+## T = k·N + r (N = het aantal gasten; T loopt per dag elke toegestane waarde af).
 ##
-##   groep 3  (vloer, alleen via `groep3()`)  `helft3`: T even 4 … 20,
+##   groep 3  (vloer, alleen via `groep3()`)  `helft3`: T even 4 … 18,
 ##            "helft van 8 =" → 4 (één kaart)
 ##   groep 4  (eind groep 4, de normale stand)
 ##            `helft`: T ≡ 2 (mod 4), 22 … 98 → de helft is oneven en gaat vaak
@@ -22,8 +22,9 @@ class_name TaartBeurt
 ##                     dan de helft van de REST "18 : 2 =" → 9; na het goede
 ##                     antwoord ligt dat bordje er als ¼ van de plaat
 ##   groep 5  `kwart5`: T een viervoud, 40 … 100: een kwart "60 : 4 =" → 15,
-##                     dan liggen ½ (30) en ¼ (15) op hun bordjes en de rest
-##                     onder het deksel: "60 − 30 − 15 =" → 15 (½ + ¼ + ¼)
+##                     dan ligt ¼ (15) op zijn bordje en de rest onder het
+##                     deksel: "60 − 15 =" → 45 (nooit het antwoord van kaart 1,
+##                     nooit een getal uit de eigen somregel)
 ##
 ## Afleiders zijn de klassieke vergissingen: elk cijfer apart halveren (70 → 30,
 ## 36 → 13), de helft waar een kwart gevraagd is, vergeten te halveren, een
@@ -82,7 +83,7 @@ static func maak(n_gasten: int, band: int, dag: int) -> Dictionary:
 			return _groep5(n, dag, rnd)
 
 static func _groep3(n: int, dag: int, rnd: Sommen.Prng) -> Dictionary:
-	var s := _schaal(n, rnd, 4, 18, 2, 0)
+	var s := _schaal(n, rnd, 4, 18, 2, 0, dag, 3)
 	var t := int(s["t"])
 	@warning_ignore("integer_division")
 	var h := t / 2
@@ -93,7 +94,7 @@ static func _groep3(n: int, dag: int, rnd: Sommen.Prng) -> Dictionary:
 static func _groep4(n: int, dag: int, rnd: Sommen.Prng) -> Dictionary:
 	if rnd.volgende() < 0.5:
 		# twee kaarten: de helft, dan de helft van de rest (= een kwart)
-		var s := _schaal(n, rnd, 20, 100, 4, 0)
+		var s := _schaal(n, rnd, 20, 100, 4, 0, dag, 4)
 		var t := int(s["t"])
 		@warning_ignore("integer_division")
 		var h := t / 2
@@ -105,7 +106,7 @@ static func _groep4(n: int, dag: int, rnd: Sommen.Prng) -> Dictionary:
 			_liever(q, [cijferhelft(h), h, q + 10, q + 1, q - 1]), KWART)
 		return _beurt("kwart", 4, n, dag, s, [k1, k2])
 	# één kaart: T ≡ 2 (mod 4), dus de helft is oneven (70 → 35, 38 → 19)
-	var s2 := _schaal(n, rnd, 22, 96, 4, 2)
+	var s2 := _schaal(n, rnd, 22, 98, 4, 2, dag, 4)
 	var t2 := int(s2["t"])
 	@warning_ignore("integer_division")
 	var h2 := t2 / 2
@@ -114,7 +115,7 @@ static func _groep4(n: int, dag: int, rnd: Sommen.Prng) -> Dictionary:
 	return _beurt("helft", 4, n, dag, s2, [k3])
 
 static func _groep5(n: int, dag: int, rnd: Sommen.Prng) -> Dictionary:
-	var s := _schaal(n, rnd, 40, 100, 4, 0)
+	var s := _schaal(n, rnd, 40, 100, 4, 0, dag, 5)
 	var t := int(s["t"])
 	@warning_ignore("integer_division")
 	var h := t / 2
@@ -122,20 +123,44 @@ static func _groep5(n: int, dag: int, rnd: Sommen.Prng) -> Dictionary:
 	var q := t / 4
 	var k1 := _kaart(T_KWART, "%d : 4 =" % t, q,
 		_liever(q, [h, q + 10, q - 5, q + 1, q - 1]), KWART)
-	var k2 := _kaart(T_OVER, "%d − %d − %d =" % [t, h, q], q,
-		_liever(q, [h, h + q, q + 10, q - 5, q + 1]), "over")
+	# card 2: a quarter went to its plate, how many stay?  T − ¼ = ¾ of the
+	# tray: never card 1's answer and never a number of its own sum line
+	var a := t - q
+	var k2 := _kaart(T_OVER, "%d − %d =" % [t, q], a,
+		_liever(a, [q, h, a - 10, a + 10, t, a - 1, a + 1]), "over")
 	return _beurt("kwart5", 5, n, dag, s, [k1, k2])
 
 ## T = k·N + r tussen `laag` en `hoog`: k zo dat k·N in het bereik valt, r de
 ## kleinste 0 … mod − 1 die T ≡ `rest` (mod `mod`) maakt.
-static func _schaal(n: int, rnd: Sommen.Prng, laag: int, hoog: int, mod: int,
-		rest: int) -> Dictionary:
-	var kmin := maxi(1, ceili(float(laag) / float(n)))
-	var kmax := maxi(kmin, floori(float(hoog) / float(n)))
-	var k := kmin + _tot(rnd, kmax - kmin + 1)
-	var basis := k * n
-	var r := posmod(rest - basis, mod)
-	return {"t": basis + r, "k": k, "r": r}
+##
+## Golf3-fix (bevinding 3, variatie): T walks a day cycle over EVERY allowed
+## value (stride coprime with their count, offset by N and band), so no tray
+## comes back more than ⌈60 / count⌉ times in 60 days at one N; then
+## k = T div N and r = T mod N (T = k·N + r, r < N).  `rnd` is kept in the
+## signature: the band-4 choice of kind before it still draws from it.
+static func _schaal(n: int, _rnd: Sommen.Prng, laag: int, hoog: int, mod: int,
+		rest: int, dag: int = 0, band: int = 4) -> Dictionary:
+	var waarden: Array[int] = []
+	for v in range(laag, hoog + 1):
+		if posmod(v, mod) == posmod(rest, mod):
+			waarden.append(v)
+	var aantal_w := waarden.size()
+	var stap := 1
+	for p in [7, 11, 13, 17, 19, 23]:
+		if _ggd(p, aantal_w) == 1:
+			stap = p
+			break
+	var t := waarden[posmod(dag * stap + n * 5 + band, aantal_w)]
+	@warning_ignore("integer_division")
+	var k := t / n
+	return {"t": t, "k": k, "r": t - k * n}
+
+static func _ggd(a: int, b: int) -> int:
+	while b != 0:
+		var c := a % b
+		a = b
+		b = c
+	return absi(a)
 
 static func _kaart(regel: String, som: String, goed: int, liever: Array,
 		deel: String) -> Dictionary:
@@ -233,9 +258,8 @@ static func toestand(b: Dictionary, stap: int) -> Dictionary:
 				plaat = t - h - q
 		"kwart5":
 			if stap >= 1:
-				borden.append({"deel": HALF, "n": h})
 				borden.append({"deel": KWART, "n": q})
-				plaat = t - h - q
+				plaat = t - q
 				deksel = stap < 2
 	return {"plaat": plaat, "deksel": deksel, "borden": borden}
 
