@@ -254,7 +254,7 @@ func _toon() -> void:
 	_kaart = ctx.ui.somkaart(WIP_ID, str(B["som"]), {
 		"id": KAART_ID, "kamer": KAMER, "hoog": KAART_HOOG, "icoon": Beurt.ICOON,
 		"regel": str(B["regel"]), "goed": int(B["goed"]), "liever": B["liever"],
-		"min": Beurt.MIN, "max_getal": Beurt.MAX, "zaad": int(B["zaad"]),
+		"min": Beurt.MIN, "max_getal": Beurt.MAX, "zaad": int(B["zaad"]), "spreid": true,
 		"dier": _gast_id(), "titel": "de wip", "keuze_titel": Beurt.T_STROOK,
 		"on_ok": _antwoord,
 	})

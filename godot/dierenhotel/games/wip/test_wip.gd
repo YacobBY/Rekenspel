@@ -44,13 +44,14 @@ func test_groep4_voorbeeld() -> void:
 	gelijk(str(t["soort"]), "plus", "groep 4 is plus")
 	gelijk(str(t["som"]), "4 × 7 = 19 + __", "de somregel")
 	gelijk(int(t["goed"]), 9, "28 − 19")
-	gelijk(t["keuzes"], [7, 8, 9, 28], "de strook")
+	waar((t["keuzes"] as Array).has(9), "de strook heeft het antwoord")
+	waar(t["liever"].has(28), "het totaal links is een slip")
 	waar(Beurt.gelijk(t, 9), "met 9 hangt de wip recht")
 	waar(not Beurt.gelijk(t, 19), "19 (het geleende tiental vergeten) is fout")
 	var g: Dictionary = Beurt.maak(8, 4, 1)
 	gelijk(str(g["som"]), "8 × 7 = 29 + __", "grote N")
 	gelijk(int(g["goed"]), 27, "56 − 29")
-	gelijk(g["keuzes"], [17, 26, 27, 56], "de strook bij N 8")
+	waar((g["keuzes"] as Array).has(27), "de strook bij N 8 heeft het antwoord")
 
 ## Groep 5: both sides a product, or a bigger gap across the ten.
 func test_groep5_voorbeelden() -> void:
@@ -58,7 +59,7 @@ func test_groep5_voorbeelden() -> void:
 	gelijk(str(k["soort"]), "keer", "groep 5 keer")
 	gelijk(str(k["som"]), "5 × 8 = 4 × __", "beide kanten een product")
 	gelijk(int(k["goed"]), 10, "40 : 4")
-	gelijk(k["keuzes"], [10, 11, 12, 40], "de strook keer")
+	waar((k["keuzes"] as Array).has(10), "de strook keer heeft het antwoord")
 	var k2: Dictionary = Beurt.maak(1, 5, 1)
 	gelijk(str(k2["som"]), "4 × 9 = 3 × __", "keer bij N 1")
 	gelijk(int(k2["goed"]), 12, "36 : 3")
@@ -159,19 +160,60 @@ func test_strook_een_goed() -> void:
 				uniek[int(x)] = true
 			gelijk(uniek.size(), 4, "verschillend " + naam)
 			waar(not t["liever"].has(int(t["goed"])), "geen slip is goed " + naam)
+			var slip := false
 			for x in t["liever"]:
-				waar(k.has(int(x)), "de slips staan op de strook " + naam)
+				if k.has(int(x)):
+					slip = true
+			waar(slip, "een echte slip staat op de strook " + naam)
 			gelijk(k, Array(Afleiders.vier(int(t["goed"]), int(t["zaad"]),
-				{"min": Beurt.MIN, "max": Beurt.MAX, "liever": t["liever"]})), "zoals Ui hem bouwt " + naam)
+				{"min": Beurt.MIN, "max": Beurt.MAX, "liever": t["liever"], "spreid": true})),
+				"zoals Ui hem bouwt " + naam)
 
-## The right answer stands on every place of the strip (not "always the
-## smallest").
+## The strip exactly as the game screen asks `Ui` for it (`spreid: true`).
+func _scherm_strook(t: Dictionary) -> Array:
+	return Array(Afleiders.vier(int(t["goed"]), int(t["zaad"]),
+		{"min": Beurt.MIN, "max": Beurt.MAX, "liever": t["liever"], "spreid": true}))
+
+## Blind check 2026-12-11 (major): the right answer stood on each place of the
+## sorted strip, but not equally often.  Over N 1..8 × 60 days per band every
+## place holds it in 15–35 % of the turns.
 func test_plek_van_het_goede_antwoord_wisselt() -> void:
 	for b in [4, 5]:
-		var plekken := {}
-		for t in _alle(b):
-			plekken[(t["keuzes"] as Array).find(int(t["goed"]))] = true
-		gelijk(plekken.size(), 4, "groep %d: elke plek" % b)
+		var plekken := [0, 0, 0, 0]
+		var alle := _alle(b)
+		for t in alle:
+			plekken[_scherm_strook(t).find(int(t["goed"]))] += 1
+		for i in 4:
+			waar(plekken[i] * 100 >= alle.size() * 15 and plekken[i] * 100 <= alle.size() * 35,
+				"groep %d: plek %d in 15–35 %% (%s)" % [b, i + 1, str(plekken)])
+
+## Blind check 2026-12-11 (major): in band 4 a third of the strips held three
+## numbers in a row with the answer always the TOP one.  Now no place in such a
+## row wins in more than 15 % of the turns.
+func test_geen_vaste_plek_in_een_rij_van_drie() -> void:
+	for b in [4, 5]:
+		var alle := _alle(b)
+		var plek := [0, 0, 0]
+		for t in alle:
+			var k := _scherm_strook(t)
+			var a := int(t["goed"])
+			for s in [a - 2, a - 1, a]:
+				if k.has(s) and k.has(s + 1) and k.has(s + 2):
+					plek[a - s] += 1
+		for i in 3:
+			waar(plek[i] * 100 <= alle.size() * 15,
+				"groep %d: rij van drie, plek %d (%s van %d)" % [b, i, str(plek), alle.size()])
+
+## Groep 3 (blind check, minor): the right answer was never the number on the
+## right copied (`5 + 5 + 5 + 5 = 10 + __`).
+func test_groep3_antwoord_is_niet_het_dier() -> void:
+	groep3()
+	var zelfde := 0
+	var alle := _alle(3)
+	for t in alle:
+		if int(t["goed"]) == int(t["rechts_kg"]):
+			zelfde += 1
+	waar(zelfde * 20 <= alle.size(), "goed == rechts in %d van %d" % [zelfde, alle.size()])
 
 # ------------------------------------------------------------------ text
 

@@ -66,7 +66,7 @@ static func maak(n: int, band: int, dag: int) -> Dictionary:
 	t["dag"] = dag
 	t["zaad"] = zaad
 	t["min"] = MIN
-	t["max"] = MAX
+	t["max_getal"] = MAX
 	t["som"] = som_regel(t)
 	t["liever"] = liever(t)
 	t["keuzes"] = keuzes(t)
@@ -89,7 +89,7 @@ static func _groep3(rnd: Sommen.Prng, g: int) -> Dictionary:
 		if a < 1 or a > 10:
 			continue
 		alle.append(w)
-		if w != k and (p < 10 or w % 10 <= p % 10):
+		if w != k and a != w and (p < 10 or w % 10 <= p % 10):
 			rustig.append(w)
 	var kan: Array = rustig if not rustig.is_empty() else alle
 	var w: int = kan[mini(kan.size() - 1, int(rnd.volgende() * float(kan.size())))]
@@ -161,11 +161,11 @@ static func som_regel(t: Dictionary) -> String:
 		return "%s = %d × %s" % [links, int(t["rechts_aantal"]), T_GAT]
 	return "%s = %d + %s" % [links, int(t["rechts_kg"]), T_GAT]
 
-## The slips a child really makes, most likely first; Afleiders puts the
-## first three on the strip.  Where the right answer stands on the sorted strip
-## (1st … 4th) is drawn from the turn's seed (`plek`): that many slips are
-## taken from those BELOW the answer, the rest from those above, so "always the
-## smallest" is never a rule to learn.
+## The slips a child really makes, most likely first, on BOTH sides of the
+## answer.  The card asks `Afleiders.vier` for a `spreid` strip: the place of the
+## right answer on the sorted strip (1st … 4th) is drawn from the turn's seed,
+## each as likely, and the slips are taken per side in this order — so neither
+## "always the smallest" nor "the top of three in a row" is a rule to learn.
 ##   plus: the left total itself ("=" read as "write the answer"), the
 ##         borrowed ten forgotten (28 − 19 → 19), smaller-from-bigger per digit
 ##         (28 − 19 → 11), a ten too many off, counting on off by one;
@@ -178,42 +178,31 @@ static func liever(t: Dictionary) -> Array:
 	var p := int(t["links"])
 	var kandidaten: Array = []
 	if int(t.get("band", 4)) <= 3:
-		kandidaten = [p, int(t["rechts_kg"]), a + 1, a - 1, a + 2, a - 2]
+		kandidaten = [p, int(t["rechts_kg"]), a - 1, a + 1]
 	elif str(t["soort"]) == "keer":
 		var m := int(t["links_aantal"])
 		var k := int(t["links_kg"])
 		var r := int(t["rechts_aantal"])
-		kandidaten = [k + (m - r), k, p, m, a + 1, a - 1, a + 2, a - 2]
+		kandidaten = [k + (m - r), k, p, m, a - 1, a + 1]
 	else:
 		var w := int(t["rechts_kg"])
 		@warning_ignore("integer_division")
 		var tien := (p / 10 - w / 10) * 10
 		var cijfer := tien + absi(p % 10 - w % 10)
-		kandidaten = [p, a + 10, cijfer, a - 10, a - 1, a + 1, a - 2, a + 2]
-	var onder: Array = []
-	var boven: Array = []
+		kandidaten = [p, cijfer, a - 10, a + 10, a - 1, a + 1]
+	var uit: Array = []
 	for v in kandidaten:
 		var x := int(v)
-		if x == a or x < MIN or x > MAX or onder.has(x) or boven.has(x):
+		if x == a or x < MIN or x > MAX or uit.has(x):
 			continue
-		if x < a:
-			onder.append(x)
-		else:
-			boven.append(x)
-	@warning_ignore("integer_division")
-	var plek := (int(t.get("zaad", 0)) / 3) % 4
-	var nb := mini(plek, onder.size())
-	if boven.size() < 3 - nb:
-		nb = mini(3 - boven.size(), onder.size())
-	var uit: Array = onder.slice(0, nb)
-	uit.append_array(boven.slice(0, 3 - nb))
+		uit.append(x)
 	return uit
 
 ## The four numbers of the strip exactly as `Ui` draws them for this card
 ## (`Ui._getal_keuzes` with the turn's own seed, `liever`, `min` and `max`).
 static func keuzes(t: Dictionary) -> Array:
 	var v := Afleiders.vier(int(t["goed"]), int(t["zaad"]),
-		{"min": MIN, "max": MAX, "liever": t.get("liever", liever(t))})
+		{"min": MIN, "max": MAX, "liever": t.get("liever", liever(t)), "spreid": true})
 	return Array(v)
 
 ## Is the seesaw level with `x` in the gap?

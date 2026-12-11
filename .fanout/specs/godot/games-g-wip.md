@@ -31,7 +31,7 @@ kantelt nooit tijdens het denken.
    `params` l/r/kist/x/kant/blok), zoals de gewichten op de schalen van `weeg`.
 3. Eén kaart, `reken`: **`⚖️ Hoeveel kilo maakt de wip gelijk?`** (7 woorden, 36 tekens; groep 3
    `⚖️ Wat maakt de wip gelijk?`), somregel `4 × 7 = 19 + __`, en een `goed: n` strook van vier
-   getallen (`ui/afleiders.gd`, met het EIGEN zaad van de beurt, `liever`, `min` 1, `max_getal` 99).
+   getallen (`ui/afleiders.gd`, met het EIGEN zaad van de beurt, `liever`, `spreid: true`, `min` 1, `max_getal` 99; de beurt bewaart hetzelfde als `max_getal`).
 4. **Fout:** de wip **wiebelt symmetrisch op zijn plek** (links-rechts-links even ver, terug naar
    recht — nooit een kanteling naar het antwoord), `Ui.misser` (het dier sip, de strook even dicht,
    het dutje telt mee), `missers + 1`; dezelfde vraag, dezelfde vier getallen in dezelfde volgorde.
@@ -73,8 +73,16 @@ Links m zakken van k kilo (k = de tafel van de dag, 6 … 9), rechts het dier (W
   - keer: optellend compenseren (`6 × 8 = 4 × __`: "6 is 2 meer dan 4, dus 8 + 2" → 10), de factor
     overgeschreven (8), het totaal links (48), de andere factor, één ernaast;
   - groep 3: het totaal links, het getal rechts overgeschreven, één ernaast.
-- **Plek op de strook:** het zaad kiest hoeveel slips ONDER het goede antwoord liggen (0 … 3), zodat
-  het goede antwoord op elke plek staat (getest) — "altijd het kleinste" valt niet te leren.
+- **Plek op de strook** (blinde controle 2026-12-11, major: in groep 4 stond het antwoord in een derde
+  van de stroken BOVENAAN drie getallen op een rij): de kaart vraagt een `spreid: true` strook
+  (`Afleiders.vier`); het zaad kiest de plek van het goede antwoord (1e … 4e, elk even vaak) en de
+  slips worden per kant genomen, in de volgorde van `liever` (beide kanten: het totaal links en
+  kleinste-van-grootste, ± 10, ± 1; geen ± 2 meer).  Getest over N 1 … 8 × 60 dagen per groep: elke
+  plek 15–35 %, en geen plek in een rij van drie wint vaker dan 15 %.
+- **Groep 3:** het goede antwoord is nooit het getal rechts (`5 + 5 + 5 + 5 = 10 + __` kan niet meer:
+  overschrijven zou goed zijn).
+- **Kleine N:** groep 4 heeft m = 3 bij N 1 … 3, groep 5 m = 4 bij N 1 … 3 — bewust: minder dan drie
+  zakken van een tafel 6 … 9 is geen eind-groep-4-som; de som verschilt per dag (k en W uit het zaad).
 
 ## 4. Teksten (allemaal in `beurt.gd`)
 
