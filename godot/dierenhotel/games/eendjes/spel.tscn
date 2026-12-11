@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://games/eendjes/spel.gd" id="1_ee"]
+
+[node name="Eendjes" type="Node"]
+script = ExtResource("1_ee")
