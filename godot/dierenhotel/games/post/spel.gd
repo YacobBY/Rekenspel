@@ -187,7 +187,7 @@ func start(_c: SpelCtx) -> void:
 		S["gast"] = _kies_postbode(kies, wil, n, dag)
 	d["stand"] = S
 	ctx.speelt(_gast_id())
-	O = Beurt.maak(int(S["band"]), int(S["N"]), int(S["dag"]), int(S["ronde"]))
+	O = Beurt.maak(int(S["band"]), int(S["N"]), int(S["dag"]), int(S["ronde"]), int(S["regel"]))
 	S["i"] = clampi(int(S["i"]), 0, (O["brieven"] as Array).size())
 	_t0 = Time.get_ticks_msec()
 	_kaart = null
@@ -265,12 +265,15 @@ static func deuren_tot_kar(gast_id: String) -> float:
 
 func _nieuwe_stand(gast: String, n: int, band: int, dag: int, ronde: int) -> Dictionary:
 	return {"gast": gast, "dag": dag, "N": n, "band": band, "ronde": ronde,
-		"stap": "sorteer", "i": 0, "pog": 0, "missers": 0, "ster": 0}
+		"stap": "sorteer", "i": 0, "pog": 0, "missers": 0, "ster": 0, "regel": Beurt.REGEL}
 
-## A turn that came through the save is JSON: every number a float.
+## A turn that came through the save is JSON: every number a float.  A turn
+## without `regel` comes from a save before 2026-12-11: number rule 1, so its
+## pile (and an open letter with a miss on it) is the one it was (R2).
 static func _normaliseer(st: Dictionary) -> Dictionary:
 	for k in ["dag", "N", "band", "ronde", "i", "pog", "missers", "ster"]:
 		st[k] = int(st.get(k, 0))
+	st["regel"] = maxi(1, int(st.get("regel", 1)))
 	st["gast"] = str(st.get("gast", ""))
 	var stap := str(st.get("stap", "sorteer"))
 	st["stap"] = stap if stap in ["sorteer", "af"] else "sorteer"

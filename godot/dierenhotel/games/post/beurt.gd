@@ -51,6 +51,23 @@ const VAKJES := 4
 const MIN_BRIEVEN := 2
 const MAX_BRIEVEN := 6
 
+## Which number rule a turn was made with (2026-12-11, audit golf 3 §2 #2).  A
+## turn keeps the rule it was dealt in its own save (`stand.regel`): a turn
+## from an older save has no `regel` and is rule 1, so its pile — and an open
+## letter with a miss on it — comes back unchanged (R2).  Only new turns get
+## the current rule.
+##   1  until 2026-12-11: groep 4 every letter across the ten, two letters in
+##      three with a one-digit second number ("tens of the first number, one
+##      hole further for plus" sorted it without adding); groep 5 products of
+##      the tables ≤ 100 in tens holes — no harder than groep 4.
+##   2  groep 4: the second number has two digits in at least two letters of
+##      three, one letter in four stays inside its ten, never both numbers
+##      ≤ 20, and the forgotten ten has a hole of its own on the shelf;
+##      groep 5: holes per HUNDRED (`300 - 399`) up to 999 with `6 × 40`,
+##      `250 + 80`, `400 − 35` — one plus/minus letter in four stays inside
+##      its hundred.
+const REGEL := 2
+
 ## One letter per guest, never fewer than two or more than six.
 static func aantal(n_gasten: int) -> int:
 	return clampi(n_gasten, MIN_BRIEVEN, MAX_BRIEVEN)
@@ -59,12 +76,21 @@ static func aantal(n_gasten: int) -> int:
 static func venster(n: int, dag: int) -> int:
 	return posmod(n + dag, 7)
 
+## The first hundred of the groep 5 window (rule 2): 1..6, so the four holes
+## run from 100 - 199 at the lowest to 900 - 999 at the highest.
+static func venster5(n: int, dag: int) -> int:
+	return 1 + posmod(n + dag, 6)
+
 ## The four pigeonholes, left to right: [{van, tot}, …].
-static func vakjes(band: int, n: int, dag: int) -> Array:
+static func vakjes(band: int, n: int, dag: int, regel: int = REGEL) -> Array:
 	var uit: Array = []
 	if band <= 3:
 		for j in VAKJES:
 			uit.append({"van": 1 + 5 * j, "tot": 5 + 5 * j})
+	elif band >= 5 and regel >= 2:
+		var h := venster5(n, dag)
+		for j in VAKJES:
+			uit.append({"van": 100 * (h + j), "tot": 100 * (h + j) + 99})
 	else:
 		var a := venster(n, dag)
 		for j in VAKJES:
@@ -106,11 +132,15 @@ static func adres(brief_: Dictionary) -> String:
 
 ## Letter `i` of the day: {getal, tekst, vak}.  `tekst` is what the letter
 ## shows — the number itself, or in groep 5 the keersom that makes it.
-static func brief(band: int, n: int, dag: int, i: int, ronde: int = 0) -> Dictionary:
-	var vakken := vakjes(band, n, dag)
+static func brief(band: int, n: int, dag: int, i: int, ronde: int = 0,
+		regel: int = REGEL) -> Dictionary:
+	var vakken := vakjes(band, n, dag, regel)
 	if band <= 3:
 		var g := 1 + posmod(i * 7 + dag * 3 + n + ronde * 11, 20)
 		return {"getal": g, "tekst": str(g), "vak": vak_van(g, vakken)}
+	if regel >= 2:
+		var t := brief4(n, dag, i, ronde) if band == 4 else brief5(n, dag, i, ronde)
+		return {"getal": waarde(t), "tekst": t, "vak": vak_van(waarde(t), vakken)}
 	var a := venster(n, dag)
 	var laag := 10 * a
 	var hoog := laag + 39
@@ -157,6 +187,139 @@ static func som4(g: int, soort: int, zaad: int) -> String:
 		plus = not plus
 	return str(g)
 
+## Rule 2, groep 4: the sum on letter `i` (end of groep 4: + and − up to 100).
+## The house number g is spread over the forty numbers of the window as in
+## rule 1; what kind of sum makes it comes from the letter's place:
+##   * every third letter (i = 2, 5) a one-digit second number, the others two
+##     digits ("68 + 27", "91 − 46") — so "the tens of the first number" no
+##     longer sorts the letter;
+##   * one letter in four (by i + day + round) stays inside its ten ("43 + 25",
+##     "68 − 25") — so "always one hole further" is no rule either;
+##   * never both numbers ≤ 20 ("5 + 5", "10 − 8" are groep 3);
+##   * across the ten the forgotten ten has its own hole: a plus never lands in
+##     the leftmost hole, a minus never in the rightmost.
+## When no sum fits the wish (g = 10 has no plus with a number over 20) the
+## nearest one does: the other sign first, then the other length, then inside
+## the ten, then without the hole for the slip.
+static func brief4(n: int, dag: int, i: int, ronde: int) -> String:
+	var a := venster(n, dag)
+	var zaad := i * 13 + dag * 7 + n * 3 + ronde * 17
+	var g := 10 * a + posmod(zaad, 40)
+	if g == 0:
+		g = 1 + posmod(i + dag + ronde, 9)   # 0 has no sum: a number of the first hole
+	var j := floori(g / 10.0) - a
+	var twee := posmod(i, 3) != 2
+	var over := posmod(i + dag + ronde, 4) != 0
+	var plus := posmod(i + dag + n + ronde, 2) == 0
+	for w in [[plus, over, twee, true], [not plus, over, twee, true],
+			[plus, over, not twee, true], [not plus, over, not twee, true],
+			[plus, not over, twee, true], [not plus, not over, twee, true],
+			[plus, over, twee, false], [not plus, over, twee, false],
+			[plus, not over, not twee, true], [not plus, not over, not twee, true]]:
+		var k := _sommen4(g, j, w[0], w[1], w[2], w[3])
+		if not k.is_empty():
+			return str(k[posmod(i * 7 + dag * 5 + n + ronde * 3, k.size())])
+	return str(g)
+
+## Every groep 4 sum with answer `g` (in hole `j`) of one kind; see `brief4`.
+static func _sommen4(g: int, j: int, plus: bool, over: bool, twee: bool, slip: bool) -> Array:
+	var uit: Array = []
+	if over and slip and ((plus and j == 0) or (not plus and j == VAKJES - 1)):
+		return uit
+	for y in range(2, 100):
+		if (y >= 10) != twee or posmod(y, 10) == 0:
+			continue
+		var x := g - y if plus else g + y
+		if x < 10 or x > 100 or maxi(x, y) <= 20:
+			continue
+		var t := ("%d + %d" if plus else "%d − %d") % [x, y]
+		if over_de_tien(t) == over:
+			uit.append(t)
+	return uit
+
+## Rule 2, groep 5: the sum on letter `i`, its answer in one of the four
+## hundreds of the window (the hole goes round with the letter, so a pile fills
+## several holes).  Three kinds in turn: a table with a ten (`6 × 40`, also
+## `3 × 200`), tens across the hundred (`250 + 80`) and back across it
+## (`400 − 35`, `430 − 60`).  One plus/minus letter in four stays inside its
+## hundred (`320 + 50`, `480 − 60`), so "one hundred further" is no rule; across
+## the hundred the forgotten hundred has its own hole, as in groep 4.
+static func brief5(n: int, dag: int, i: int, ronde: int) -> String:
+	var h := venster5(n, dag)
+	var zaad := i * 13 + dag * 7 + n * 3 + ronde * 17
+	var j := posmod(zaad, VAKJES)
+	var soort := posmod(i + dag + ronde, 3)          # 0 keer, 1 plus, 2 min
+	var over := posmod(i + 2 * dag + ronde, 4) != 0
+	var lijst := [[soort, over, true], [posmod(soort + 1, 3), over, true],
+		[posmod(soort + 2, 3), over, true], [soort, not over, true],
+		[posmod(soort + 1, 3), not over, true], [posmod(soort + 2, 3), not over, true],
+		[soort, over, false], [posmod(soort + 1, 3), over, false], [posmod(soort + 2, 3), over, false]]
+	for w in lijst:
+		var k := _sommen5(100 * (h + j), w[0], w[1], w[2], j)
+		if not k.is_empty():
+			return str(k[posmod(i * 7 + dag * 5 + n + ronde * 3, k.size())])
+	return str(100 * (h + j) + 50)
+
+## Every groep 5 sum of one kind whose answer lies in the hundred starting at
+## `laag` (hole `j`); see `brief5`.
+static func _sommen5(laag: int, soort: int, over: bool, slip: bool, j: int) -> Array:
+	var uit: Array = []
+	var hoog := laag + 99
+	if soort == 0:
+		# a product has no "inside the hundred": `over` is the plus and minus
+		# letters' business only
+		for k in range(2, 10):
+			for t in range(2, 10):
+				if k * t * 10 >= laag and k * t * 10 <= hoog:
+					uit.append("%d × %d" % [k, t * 10])
+			for t in range(2, 5):
+				if k * t * 100 >= laag and k * t * 100 <= hoog:
+					uit.append("%d × %d" % [k, t * 100])
+		return uit
+	var plus := soort == 1
+	if over and slip and ((plus and j == 0) or (not plus and j == VAKJES - 1)):
+		return uit
+	for g in range(laag, hoog + 1):
+		if plus:
+			if posmod(g, 10) != 0:
+				continue
+			for y in range(20, 100, 10):
+				var x := g - y
+				if x < 110 or posmod(x, 100) == 0:
+					continue
+				if (_honderd(x) != _honderd(g)) == over:
+					uit.append("%d + %d" % [x, y])
+		else:
+			if over and posmod(g, 10) != 0:
+				# a round hundred minus a two-digit number: 400 − 35
+				var y := (_honderd(g) + 1) * 100 - g
+				if y >= 11 and y <= 99:
+					uit.append("%d − %d" % [g + y, y])
+				continue
+			if posmod(g, 10) != 0:
+				continue
+			for y in range(20, 100, 10):
+				var x := g + y
+				if x > 1000 or posmod(x, 100) == 0:
+					continue
+				if (_honderd(x) != _honderd(g)) == over:
+					uit.append("%d − %d" % [x, y])
+	return uit
+
+## The hundreds of `v` (no integer division warning).
+static func _honderd(v: int) -> int:
+	return floori(v / 100.0)
+
+## True when the sum on a letter crosses the hundred (groep 5, for the tests).
+static func over_de_honderd(tekst: String) -> bool:
+	if " + " in tekst:
+		var d := tekst.split(" + ")
+		return _honderd(int(d[0])) != _honderd(int(d[0]) + int(d[1]))
+	if " − " in tekst:
+		var d := tekst.split(" − ")
+		return _honderd(int(d[0])) != _honderd(int(d[0]) - int(d[1]))
+	return false
+
 ## True when the sum on a letter crosses the ten (for the tests).
 static func over_de_tien(tekst: String) -> bool:
 	if " + " in tekst:
@@ -193,19 +356,22 @@ static func _tafels_in(laag: int, hoog: int) -> Array:
 ## The whole turn: the holes and the pile, in the order the child gets them.
 ## Every letter of one pile is a different letter (a text that came up already
 ## is skipped), so the child never sorts the same letter twice in a row.
-static func maak(band: int, n_gasten: int, dag: int, ronde: int = 0) -> Dictionary:
+## `regel` is the number rule the turn was dealt with (`REGEL`; an older save's
+## turn is rule 1 and keeps its own pile).
+static func maak(band: int, n_gasten: int, dag: int, ronde: int = 0,
+		regel: int = REGEL) -> Dictionary:
 	var n := aantal(n_gasten)
 	var brieven: Array = []
 	var gehad := {}
 	var i := 0
 	while brieven.size() < n and i < 200:
-		var br := brief(band, n, dag, i, ronde)
+		var br := brief(band, n, dag, i, ronde, regel)
 		i += 1
 		if gehad.has(str(br["tekst"])):
 			continue
 		gehad[str(br["tekst"])] = true
 		brieven.append(br)
-	return {"vakjes": vakjes(band, n, dag), "brieven": brieven}
+	return {"vakjes": vakjes(band, n, dag, regel), "brieven": brieven}
 
 ## How many letters lie in each hole once the first `klaar` letters are sorted.
 static func vol(brieven: Array, klaar: int) -> Array:

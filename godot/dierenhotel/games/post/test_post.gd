@@ -223,11 +223,14 @@ func test_groep_3_vakjes_van_vijf_tot_twintig() -> void:
 	gelijk(Beurt.vak_van(16, vk), 3, "16 hoort in 16 - 20")
 	gelijk(Beurt.vak_van(21, vk), -1, "21 past nergens")
 
+## Groep 4 (and groep 5 under the old rule 1): four tens up to 100.  Groep 5
+## under rule 2 (2026-12-11): four HUNDREDS, from 100 - 199 up to 900 - 999.
 func test_groep_4_en_5_vier_tientallen_tot_honderd() -> void:
-	for band in [4, 5]:
+	for geval in [[4, Beurt.REGEL], [4, 1], [5, 1]]:
+		var band: int = geval[0]
 		for dag in range(1, 15):
 			for n in range(2, 7):
-				var vk := Beurt.vakjes(band, n, dag)
+				var vk := Beurt.vakjes(band, n, dag, geval[1])
 				gelijk(vk.size(), 4, "vier vakjes")
 				for j in 4:
 					gelijk(int(vk[j]["tot"]) - int(vk[j]["van"]), 9, "een vakje is een tiental")
@@ -235,6 +238,16 @@ func test_groep_4_en_5_vier_tientallen_tot_honderd() -> void:
 					if j > 0:
 						gelijk(int(vk[j]["van"]), int(vk[j - 1]["tot"]) + 1, "de vakjes sluiten aan")
 				waar(int(vk[0]["van"]) >= 0 and int(vk[3]["tot"]) <= 99, "alles onder de honderd")
+	for dag in range(1, 15):
+		for n in range(2, 7):
+			var vk := Beurt.vakjes(5, n, dag)
+			for j in 4:
+				gelijk(int(vk[j]["tot"]) - int(vk[j]["van"]), 99, "groep 5: een vakje is een honderdtal")
+				gelijk(int(vk[j]["van"]) % 100, 0, "groep 5: een vakje begint op een honderdtal")
+				if j > 0:
+					gelijk(int(vk[j]["van"]), int(vk[j - 1]["tot"]) + 1, "de vakjes sluiten aan")
+			waar(int(vk[0]["van"]) >= 100 and int(vk[3]["tot"]) <= 999, "groep 5: van 100 tot 999")
+	gelijk(Beurt.plaat(Beurt.vakjes(5, 2, 1)[0]), "400 - 499", "groep 5, 2 gasten, dag 1: 400 - 499 eerst")
 	gelijk(Beurt.vak_van(34, [{"van": 30, "tot": 39}, {"van": 40, "tot": 49}]), 0, "34 hoort in 30 - 39")
 
 ## Every band, every day, every hotel size and four rounds: every letter has
@@ -259,17 +272,8 @@ func test_elke_brief_past_in_een_vakje() -> void:
 						if j >= 0:
 							waar(int(br["getal"]) >= int(vk[j]["van"]) and int(br["getal"]) <= int(vk[j]["tot"]),
 								"brief %d ligt in zijn vakje %s" % [int(br["getal"]), Beurt.plaat(vk[j])])
-						if band >= 5:
-							waar(" × " in str(br["tekst"]), "groep 5: een keersom op de brief (%s)" % str(br["tekst"]))
-							var delen := str(br["tekst"]).split(" × ")
-							gelijk(int(delen[0]) * int(delen[1]), int(br["getal"]), "de keersom klopt")
-							waar(int(delen[0]) >= 2 and int(delen[0]) <= 10 and int(delen[1]) >= 2 and int(delen[1]) <= 10,
-								"uit de tafels van 2 tot 10")
-						elif band == 4:
-							gelijk(Beurt.waarde(str(br["tekst"])), int(br["getal"]),
-								"groep 4: de som op de brief is het huisnummer (%s)" % str(br["tekst"]))
-							waar(Beurt.over_de_tien(str(br["tekst"])),
-								"eind groep 4: de som gaat over het tiental (%s)" % str(br["tekst"]))
+						if band >= 4:
+							_keur_som(band, str(br["tekst"]), int(br["getal"]))
 						else:
 							gelijk(str(br["tekst"]), str(br["getal"]), "groep 3: het getal zelf op de brief")
 						if band == 3:
@@ -313,6 +317,127 @@ func test_een_tweede_ronde_is_een_nieuwe_stapel() -> void:
 		gelijk(str(a["vakjes"]), str(b["vakjes"]), "groep %d: dezelfde kast" % band)
 		waar(str(a["brieven"]) != str(b["brieven"]), "groep %d: andere brieven" % band)
 		gelijk(str(a["brieven"]), str(Beurt.maak(band, 4, 3, 0)["brieven"]), "groep %d: vast per ronde" % band)
+
+## One letter of rule 2 (2026-12-11): the sum on it is its house number, with
+## the numbers of its group.  Groep 4: + or − up to 100, never both numbers
+## ≤ 20.  Groep 5: `6 × 40` / `3 × 200`, tens across the hundred `250 + 80`,
+## back across it `400 − 35` / `430 − 60`, every number ≤ 1000, nothing below 0.
+func _keur_som(band: int, tekst: String, getal: int) -> void:
+	gelijk(Beurt.waarde(tekst), getal, "groep %d: de som op de brief is het huisnummer (%s)" % [band, tekst])
+	var op := " + " if " + " in tekst else (" − " if " − " in tekst else (" × " if " × " in tekst else ""))
+	waar(not op.is_empty(), "groep %d: een som op de brief (%s)" % [band, tekst])
+	if op.is_empty():
+		return
+	var d := tekst.split(op)
+	var x := int(d[0])
+	var y := int(d[1])
+	waar(x >= 1 and y >= 1 and getal >= 0, "%s: geen negatieve getallen" % tekst)
+	if band == 4:
+		waar(op != " × ", "groep 4: plus of min (%s)" % tekst)
+		waar(x >= 10 and x <= 100 and y <= 99, "groep 4: getallen tot 100 (%s)" % tekst)
+		waar(x > 20 or y > 20, "groep 4: nooit beide getallen ≤ 20 (%s)" % tekst)
+	else:
+		waar(x <= 1000 and y <= 1000 and getal <= 999, "groep 5: getallen tot 1000 (%s)" % tekst)
+		waar(getal >= 100, "groep 5: het huisnummer heeft drie cijfers (%s)" % tekst)
+		if op == " × ":
+			waar(x >= 2 and x <= 9 and (y % 10 == 0) and y >= 20, "groep 5: een tafel met een nul (%s)" % tekst)
+		else:
+			waar(y % 10 == 0 or x % 100 == 0, "groep 5: tientallen, of van een honderdtal af (%s)" % tekst)
+
+## Rule 2 over a month (audit golf 3 §2 #2): N = 2, 5, 8 and days 1..30, the
+## pile of every turn.  Groep 4 is no longer sorted by one rule — the second
+## number has two digits in at least two letters of three, about one letter in
+## four stays inside its ten, never both numbers ≤ 20, and "the tens of the
+## first number, one further for plus, one back for minus" hits less than one
+## letter in three (it hit every letter before).  Groep 5 holes are hundreds
+## (100..999) with all three kinds of sum.  Every letter: its number in exactly
+## one hole; across the ten (hundred) the forgotten ten (hundred) has a hole of
+## its own, so the classic slip is a real choice on the strip.  And variety:
+## a hotel that stays the same size gets new letters every day.
+func test_regel_2_een_maand_post() -> void:
+	for band in [4, 5]:
+		var eenheid := 10 if band == 4 else 100
+		var tot := 0
+		var twee := 0
+		var binnen := 0
+		var plusmin := 0
+		var raak := 0
+		var soorten := {}
+		var per_vak := [0, 0, 0, 0]
+		for n in [2, 5, 8]:
+			var gezien := {}
+			for dag in range(1, 31):
+				var o := Beurt.maak(band, n, dag, 0)
+				gelijk(str(o), str(Beurt.maak(band, n, dag, 0)), "groep %d: dezelfde n/dag, dezelfde stapel" % band)
+				var vk: Array = o["vakjes"]
+				for br in o["brieven"]:
+					tot += 1
+					var t := str(br["tekst"])
+					var g := int(br["getal"])
+					gezien[t] = true
+					_keur_som(band, t, g)
+					var hits := 0
+					for v in vk:
+						if g >= int(v["van"]) and g <= int(v["tot"]):
+							hits += 1
+					gelijk(hits, 1, "groep %d: %s past in precies één vakje" % [band, t])
+					var j := int(br["vak"])
+					if j >= 0:
+						per_vak[j] += 1
+					var op := " + " if " + " in t else (" − " if " − " in t else " × ")
+					soorten[op] = int(soorten.get(op, 0)) + 1
+					if op == " × ":
+						continue
+					plusmin += 1
+					var d := t.split(op)
+					if int(d[1]) >= 10:
+						twee += 1
+					var over: bool = Beurt.over_de_tien(t) if band == 4 else Beurt.over_de_honderd(t)
+					if not over:
+						binnen += 1
+					else:
+						var slip := g + (-eenheid if op == " + " else eenheid)
+						waar(Beurt.vak_van(slip, vk) >= 0,
+							"groep %d: %s — de vergeten %d (%d) heeft een vakje" % [band, t, eenheid, slip])
+					var gok := Beurt.vak_van(int(d[0]), vk) + (1 if op == " + " else -1)
+					if gok == j:
+						raak += 1
+			waar(gezien.size() >= 2 * 30 * mini(Beurt.aantal(n), 4) / 5 or gezien.size() >= 45,
+				"groep %d, %d gasten: veel verschillende brieven in een maand (%d)" % [band, n, gezien.size()])
+		print("[post] groep %d: %d brieven, tweecijferig %d, binnen %d van %d +/−, regel raakt %d, soorten %s, vakjes %s"
+			% [band, tot, twee, binnen, plusmin, raak, str(soorten), str(per_vak)])
+		for j in 4:
+			waar(per_vak[j] >= tot / 6, "groep %d: vakje %d krijgt ook post (%d)" % [band, j, per_vak[j]])
+		if band == 4:
+			waar(twee * 3 >= tot * 2, "groep 4: ≥ 2/3 tweecijferig tweede getal (%d/%d)" % [twee, tot])
+			waar(binnen * 5 >= tot and binnen * 3 <= tot, "groep 4: ongeveer 1 op 4 binnen het tiental (%d/%d)" % [binnen, tot])
+			waar(raak * 3 < tot, "groep 4: de gokregel raakt < 1/3 (%d/%d)" % [raak, tot])
+		else:
+			for op in [" + ", " − ", " × "]:
+				waar(int(soorten.get(op, 0)) * 5 >= tot, "groep 5: genoeg%ssommen (%s)" % [op, str(soorten)])
+			waar(binnen * 5 >= plusmin and binnen * 3 <= plusmin,
+				"groep 5: ongeveer 1 op 4 plus/min binnen het honderdtal (%d/%d)" % [binnen, plusmin])
+			waar(raak * 2 < tot, "groep 5: de gokregel raakt < 1/2 (%d/%d)" % [raak, tot])
+
+## Concrete letters of rule 2 (the examples in games-e.md §4).
+func test_regel_2_voorbeelden() -> void:
+	var b4 := Beurt.maak(4, 2, 1, 0)
+	gelijk(Beurt.plaat(b4["vakjes"][0]), "30 - 39", "groep 4, 2 gasten, dag 1: 30 - 39 tot 60 - 69")
+	gelijk(str((b4["brieven"] as Array).map(func(b): return b["tekst"])), str(["81 − 38", "27 + 29"]),
+		"groep 4, 2 gasten, dag 1")
+	var b5 := Beurt.maak(5, 5, 1, 0)
+	gelijk(Beurt.plaat(b5["vakjes"][0]), "100 - 199", "groep 5, 5 gasten, dag 1: 100 - 199 tot 400 - 499")
+	gelijk(str((b5["brieven"] as Array).map(func(b): return b["tekst"])),
+		str(["270 + 40", "8 × 50", "3 × 60", "170 + 70", "400 − 61"]), "groep 5, 5 gasten, dag 1")
+	gelijk(Beurt.waarde("6 × 40"), 240, "6 × 40 = 240")
+	gelijk(Beurt.waarde("400 − 35"), 365, "400 − 35 = 365")
+	waar(Beurt.over_de_honderd("250 + 80") and Beurt.over_de_honderd("400 − 35")
+		and not Beurt.over_de_honderd("320 + 50") and not Beurt.over_de_honderd("480 − 60"),
+		"over het honderdtal of niet")
+	# the old rule is still there for turns from an older save
+	gelijk(str(Beurt.maak(5, 7, 1, 0, 1)["brieven"].map(func(b): return b["tekst"])).contains(" × "), true,
+		"regel 1, groep 5: keersommen in tientallen")
+	gelijk(int(Beurt.maak(5, 7, 1, 0, 1)["vakjes"][3]["tot"]) <= 99, true, "regel 1: vakjes onder de honderd")
 
 # ---------------------------------------------------------- tekst en tekens
 
@@ -573,13 +698,16 @@ func test_een_beurt_in_groep_3() -> void:
 	gelijk(int((State.s["signaal"] as Array).back()["g"]), 1, "in één keer goed")
 	_af()
 
-## Groep 5: a product of the tables on every letter, the holes are tens.
+## Groep 5: a sum up to 1000 on every letter, the holes are hundreds.
 func test_een_beurt_in_groep_5() -> void:
 	_op()
 	_wereld(8, 5)
 	waar(Games.start(SPEL), "het spel start")
 	var br := _brief()
-	waar(str(br.get("tekst", "")).contains(" × "), "een keersom op de brief (%s)" % str(br.get("tekst", "")))
+	gelijk(int(_stand().get("regel", 0)), Beurt.REGEL, "een nieuwe beurt krijgt de regel van nu")
+	waar(str(br.get("tekst", "")) != str(br.get("getal", "")), "een som op de brief (%s)" % str(br.get("tekst", "")))
+	waar(int(br.get("getal", 0)) >= 100 and int(br.get("getal", 0)) <= 999, "tot 1000 (%s)" % str(br.get("getal", "")))
+	gelijk(int((_opzet()["vakjes"] as Array)[0]["van"]) % 100, 0, "vakjes per honderd")
 	gelijk(_kaart_tekst("Kolom/Rij/Som"), str(br["tekst"]), "op de somregel")
 	gelijk(_tag_tekst(ADRES), Beurt.adres(br), "en op de kar")
 	gelijk((_opzet()["brieven"] as Array).size(), 6, "zes brieven bij een vol hotel")
@@ -1158,6 +1286,45 @@ func test_een_gemiste_brief_komt_onveranderd_terug() -> void:
 	waar(Games.start(SPEL), "na de stapel")
 	gelijk(int(_stand().get("i", -1)), 0, "een nieuwe stapel")
 	gelijk(int(_stand().get("dag", -1)), 3, "van vandaag")
+	_af()
+
+## R2 across the rule change of 2026-12-11: a turn from an older save has no
+## `regel`, so it is rule 1 and its pile comes back exactly as it was dealt —
+## a missed letter in groep 4 (one-digit across the ten) and one in groep 5
+## (a product in tens holes), with the same strip.  Only the next pile is
+## rule 2.
+func test_een_oude_beurt_blijft_de_oude_regel() -> void:
+	_op()
+	_wereld(4, 4, 2)
+	for band in [4, 5]:
+		var oud := Beurt.maak(band, 4, 2, 0, 1)
+		var nieuw := Beurt.maak(band, 4, 2, 0)
+		waar(str(oud) != str(nieuw), "groep %d: de oude stapel is een andere dan de nieuwe" % band)
+		# as an older save wrote it: JSON floats, no `regel`
+		State.spel_data(SPEL)["stand"] = {"gast": "", "dag": 2.0, "N": 4.0, "band": float(band),
+			"ronde": 0.0, "stap": "sorteer", "i": 1.0, "pog": 1.0, "missers": 1.0, "ster": 0.0}
+		waar(Games.start(SPEL), "groep %d: het spel start" % band)
+		gelijk(int(_stand().get("regel", 0)), 1, "groep %d: de oude beurt houdt regel 1" % band)
+		gelijk(str(_opzet().get("brieven", [])), str(oud["brieven"]), "groep %d: dezelfde oude stapel" % band)
+		gelijk(str(_opzet().get("vakjes", [])), str(oud["vakjes"]), "groep %d: dezelfde oude kast" % band)
+		gelijk(_kaart_tekst("Kolom/Rij/Som"), str(oud["brieven"][1]["tekst"]), "groep %d: de gemiste brief" % band)
+		var keuzes := _strook_teksten()
+		gelijk(keuzes.size(), 4, "groep %d: vier vakjes op de strook" % band)
+		for j in mini(4, keuzes.size()):
+			waar(keuzes[j].contains(Beurt.plaat(oud["vakjes"][j])) or keuzes[j].contains(Beurt.kort(oud["vakjes"][j])),
+				"groep %d: de oude vakjes op de strook (%s)" % [band, keuzes[j].replace("\n", "|")])
+		# and once more after a stop: nothing changes
+		Games.stop()
+		waar(Games.start(SPEL), "groep %d: weer gestart" % band)
+		gelijk(_kaart_tekst("Kolom/Rij/Som"), str(oud["brieven"][1]["tekst"]), "groep %d: nog steeds die brief" % band)
+		gelijk(str(_strook_teksten()), str(keuzes), "groep %d: dezelfde strook" % band)
+		Games.stop()
+	# a finished old pile: the next one is dealt with the rule of now
+	State.spel_data(SPEL)["stand"] = {"gast": "", "dag": 2.0, "N": 4.0, "band": 4.0,
+		"ronde": 0.0, "stap": "af", "i": 4.0, "pog": 0.0, "missers": 0.0, "ster": 1.0}
+	waar(Games.start(SPEL), "na de oude stapel")
+	gelijk(int(_stand().get("regel", 0)), Beurt.REGEL, "de nieuwe stapel heeft de regel van nu")
+	gelijk(str(_opzet().get("brieven", [])), str(Beurt.maak(4, 4, 2, 1)["brieven"]), "de tweede ronde, regel 2")
 	_af()
 
 # ------------------------------------------- VA: de echte Rekenwacht (R1)

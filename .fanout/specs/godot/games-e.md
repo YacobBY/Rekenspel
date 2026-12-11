@@ -322,26 +322,39 @@ dezelfde vakjes.
 | groep | vakjes | op de brief | stapel van dag 1 (nagerekend) |
 |---|---|---|---|
 | 3 | 1-5 · 6-10 · 11-15 · 16-20 | een los getal 1..20 | 1 gast (2 brieven): 6, 13 |
-| 4 | vier tientallen a0-a9 … d9, a = (N + dag) mod 7 | eind groep 4 (2026-11-15): een plus- of minsom over het tiental heen met de uitkomst in dat venster (`Beurt.som4`: om de brief + of −, elke derde brief een tweede getal van twee cijfers) | "35 + 7" → 40 - 49, "50 − 8" → 40 - 49, "61 − 19" → 40 - 49; de vergeten tien is het vakje ernaast |
-| 5 | hetzelfde venster | een keersom k × m (2..10) met het product in het venster | 7 gasten (6 brieven): 3 × 2, 3 × 7, 4 × 3, 4 × 8, 5 × 5, 6 × 4 in 0..39 |
+| 4 | vier tientallen a0-a9 … d9, a = (N + dag) mod 7 | eind groep 4, **regel 2** (2026-12-11, `Beurt.brief4`): een plus- of minsom tot 100 met de uitkomst in het venster; het tweede getal heeft twee cijfers in ≥ 2/3 van de brieven (brief i = 2, 5 eencijferig), 1 op 4 brieven blijft BINNEN het tiental ((i + dag + ronde) mod 4 = 0), nooit beide getallen ≤ 20, en over het tiental heeft de vergeten tien een eigen vakje (een plus nooit in het linker, een min nooit in het rechter vakje) | 2 gasten dag 1: "81 − 38", "27 + 29" (30 - 39 … 60 - 69); 5 gasten dag 3: "27 + 19", "60 − 41", "23 + 9", "28 + 17", "90 − 72" |
+| 5 | vier **honderdtallen** h00-h99 … , h = 1 + (N + dag) mod 6 (100 - 199 … 900 - 999) | **regel 2** (`Beurt.brief5`), om de beurt: een tafel met een nul (`6 × 40`, `3 × 200`), tientallen over het honderdtal (`250 + 80`) en terug (`400 − 35`, `430 − 60`); 1 op 4 plus/min-brieven blijft binnen het honderdtal (`320 + 50`, `480 − 60`); getallen ≤ 1000, nooit onder 0; de vergeten honderd heeft een eigen vakje | 5 gasten dag 1: "270 + 40", "8 × 50", "3 × 60", "170 + 70", "400 − 61" (100 - 199 … 400 - 499) |
 
-`7 × 8` hoort in "50 - 59" en `9 × 9` in "80 - 89" (`test_de_voorbeelden_uit_het_ontwerp`).
-**Groep 5:** keersommen op de brieven zijn gebouwd; zegels betalen met wisselgeld en pakketten in
+**Regel 1 → regel 2 (2026-12-11, audit golf 3 §2 #2).**  Regel 1 (tot 2026-12-11): groep 4 elke
+brief over het tiental, 71 % met een eencijferig tweede getal — "tiental van het eerste getal,
+één vakje op bij +, één neer bij −" sorteerde elke brief zonder te rekenen; groep 5 alleen
+tafelproducten ≤ 100 in tientallen-vakjes (niet moeilijker dan groep 4).  Regel 2, gemeten over
+N = 2, 5, 8 × dag 1..30 (390 brieven per groep, `test_regel_2_een_maand_post`): groep 4 300/390
+tweecijferig, 113/390 binnen het tiental, 0 met beide getallen ≤ 20, de gokregel raakt 91/390;
+groep 5 153 ×, 108 +, 129 −, 72/237 plus/min binnen het honderdtal, de gokregel ("één honderd
+verder") raakt 165/390.  De beurt bewaart `regel` (`stand.regel`); een beurt uit een oudere save
+heeft er geen, is regel 1 en komt met zijn eigen stapel terug (R2) — alleen nieuwe beurten krijgen
+`Beurt.REGEL`.
+
+`7 × 8` hoort in "50 - 59" en `9 × 9` in "80 - 89" (regel 1, `test_de_voorbeelden_uit_het_ontwerp`);
+`6 × 40` = 240 hoort in "200 - 299", `400 − 35` = 365 in "300 - 399" (regel 2, `test_regel_2_voorbeelden`).
+**Groep 5:** sommen tot 1000 op de brieven zijn gebouwd; zegels betalen met wisselgeld en pakketten in
 kilo's zijn niet gebouwd (die vragen de geldstrook en de muntregels van `games/_winkel`, een
 tweede stap met een eigen kaart; PLAN.md §4 `E5`).
 
 **Kindtekst, letterlijk** (`beurt.gd`; `ICOON` 📮, `ICOON_AF` ✅): kaart "📮 In welk vakje hoort
 deze brief?" (7 woorden, 33 tekens) · slot "✅ Alle post is gesorteerd!" · strooktitel "kies een
-vakje" · knoppen "📮 30 - 39" / kort "📮⏎30-39" · adres "📮 34" / "📮 7 × 8" · knop `📮 Post` ·
+vakje" · knoppen "📮 30 - 39" / kort "📮⏎30-39" · adres "📮 34" / "📮 7 × 8" / "📮 400 − 35" · knop `📮 Post` ·
 taak `📮 Sorteer de post` · kamer `📮 Postkamer`.  💌 blijft het hotelpictogram voor brieven
 ("💌 Er is post!", de brievenmuur).
 
-**Bewaren.**  `stand = {gast, dag, N, band, ronde, stap, i, pog, missers, ster}`, na elke stap
-bewaard; de stapel wordt herberekend uit (band, N, dag, ronde), dus na herladen dezelfde brief
+**Bewaren.**  `stand = {gast, dag, N, band, ronde, stap, i, pog, missers, ster, regel}`, na elke stap
+bewaard; de stapel wordt herberekend uit (band, N, dag, ronde, regel; zonder `regel` = 1), dus na herladen dezelfde brief
 en liggen de gesorteerde brieven nog in hun vakjes.  Een volle stapel van vandaag → `ronde + 1`;
 een andere dag, N of band → een nieuwe beurt.
 
-**Tests** (`games/post/test_post.gd`, 22): `test_een_brief_per_gast_tussen_twee_en_zes`,
+**Tests** (`games/post/test_post.gd`, 30; 2026-12-11 erbij: `test_regel_2_een_maand_post`,
+`test_regel_2_voorbeelden`, `test_een_oude_beurt_blijft_de_oude_regel`): `test_een_brief_per_gast_tussen_twee_en_zes`,
 `test_groep_3_vakjes_van_vijf_tot_twintig`, `test_groep_4_en_5_vier_tientallen_tot_honderd`,
 `test_elke_brief_past_in_een_vakje`, `test_de_voorbeelden_uit_het_ontwerp`,
 `test_een_tweede_ronde_is_een_nieuwe_stapel`, `test_elke_zin_past`, `test_definitie_en_scene`,
