@@ -281,7 +281,8 @@ func test_de_getallen_per_band() -> void:
 			waar(int(o["nodig"]) >= 11 and int(o["nodig"]) <= 39, "over het tiental heen (%d)" % int(o["nodig"]))
 			waar(int(o["nodig"]) % 10 + int(o["T"]) % 10 == 10, "de eenheden gaan over de tien")
 		for n in [7, 8, 9, 10]:
-			var o := Beurt.opzet(n, 5, dag)
+			# rule 1: a band-5 turn saved before 2026-12-11 (R2)
+			var o := Beurt.opzet(n, 5, dag, 1)
 			waar(int(o["vol"]) >= 5 and int(o["vol"]) <= 8, "groep 5: vijf tot acht volle bakjes")
 			gelijk(int(o["doel"]), 10, "groep 5: tot alle tien vol zijn")
 			gelijk(int(o["nodig"]), 100 - int(o["T"]), "aanvullen tot 100")
@@ -289,9 +290,12 @@ func test_de_getallen_per_band() -> void:
 	for band in [3, 4, 5]:
 		for dag in range(1, 8):
 			var o := Beurt.opzet(4, band, dag)
-			gelijk(int(o["T"]), 10 * int(o["vol"]) + int(o["los"]), "T is tientallen en eenheden")
-			gelijk(int(o["T"]) + int(o["nodig"]), 10 * int(o["doel"]), "na het plukken is alles vol")
-			waar(int(o["los"]) >= 1 and int(o["los"]) <= 9, "het open bakje is nooit leeg of vol")
+			gelijk(int(o["T"]), 100 * int(o["kist"]) + 10 * int(o["vol"]) + int(o["los"]),
+				"T is honderdtallen, tientallen en eenheden")
+			gelijk(int(o["T"]) + int(o["nodig"]), int(o["D"]), "na het plukken is het doel bereikt")
+			if band < 5:
+				gelijk(int(o["D"]), 10 * int(o["doel"]), "het doel is een tiental")
+				waar(int(o["los"]) >= 1 and int(o["los"]) <= 9, "het open bakje is nooit leeg of vol")
 			gelijk(str(Beurt.opzet(4, band, dag)), str(o), "dezelfde dag, dezelfde tafel")
 
 ## The four answers carry the slips a child really makes: the digits turned
@@ -301,22 +305,24 @@ func test_de_vier_antwoorden() -> void:
 		for dag in range(1, 10):
 			var n: int = [2, 5, 8][band - 3]
 			var o := Beurt.opzet(n, band, dag)
-			var tel := Afleiders.vier(int(o["T"]), dag, {"max": 100, "liever": Beurt.liever_tel(o)})
+			var m := Beurt.max_getal(o)
+			var tel := Afleiders.vier(int(o["T"]), dag, {"max": m, "liever": Beurt.liever_tel(o)})
 			gelijk(tel.size(), 4, "vier antwoorden op de telvraag")
 			waar(tel.has(int(o["T"])), "het goede staat erbij")
-			if int(o["vol"]) > 0 and int(o["los"]) != int(o["vol"]):
+			if int(o["vol"]) > 0 and int(o["los"]) != int(o["vol"]) and int(o["kist"]) == 0:
 				waar(tel.has(10 * int(o["los"]) + int(o["vol"])), "en de omgedraaide cijfers (%s)" % str(tel))
-			var bij := Afleiders.vier(int(o["nodig"]), dag, {"max": 100, "liever": Beurt.liever_bij(o)})
+			var bij := Afleiders.vier(int(o["nodig"]), dag, {"max": m, "liever": Beurt.liever_bij(o)})
 			waar(bij.has(int(o["nodig"])), "de aanvulvraag heeft het goede antwoord")
 			for v in tel + bij:
-				waar(v >= 0 and v <= 100, "nooit buiten 0 … 100 (%d)" % v)
+				waar(v >= 0 and v <= m, "nooit buiten 0 … %d (%d)" % [m, v])
 
 ## The punnets on the table follow the picking: one berry at a time into the
 ## open punnet, then (band 5) a whole punnet per tap; the table always holds
 ## what the sum line says.
 func test_plukken_via_de_tien() -> void:
 	for band in [3, 4, 5]:
-		var o := Beurt.opzet([2, 4, 8][band - 3], band, 3)
+		# band 5 here is rule 1 (an old saved turn); rule 2: test_groep_5_plukt_kisten
+		var o := Beurt.opzet([2, 4, 8][band - 3], band, 3, 1)
 		var geplukt := 0
 		var tikken := 0
 		while Beurt.pluk_stap(o, geplukt) > 0 and tikken < 100:
@@ -365,6 +371,14 @@ func test_elke_zin_past() -> void:
 		gelijk(Ui.mist_tekens(zin).size(), 0, "alle tekens bestaan: %s" % zin)
 	var o5 := {"band": 5, "vol": 6, "los": 3, "T": 63, "doel": 10, "nodig": 37}
 	gelijk(Beurt.som_bij(o5), "63 + __ = 100", "de aanvulsom tot honderd")
+	var o6 := {"band": 5, "vol": 7, "los": 0, "T": 370, "doel": 50, "nodig": 130,
+		"kist": 3, "D": 500}
+	gelijk(Beurt.som_bij(o6), "370 + __ = 500", "groep 5: tot 500 in tientallen")
+	gelijk(str(Beurt.vraag_bij(o6)[0]), "Hoeveel nog tot 500?", "de vraag naar 500")
+	for zin in [Beurt.T_KIST, Beurt.T_TOT % 1000, Beurt.T_TOT % 150]:
+		waar(Ui.keur_regel("oogst", zin), "binnen het budget: %s" % zin)
+		waar((Beurt.ICOON + " " + zin).length() <= 40, "met het pictogram ≤ 40 tekens: %s" % zin)
+		gelijk(Ui.mist_tekens(zin).size(), 0, "alle tekens bestaan: %s" % zin)
 	# the help ladder is gone (owner, 2026-09-24): no counting line, no ghost
 	var namen: Array[String] = []
 	for m in (Beurt as Script).get_script_method_list():
@@ -465,10 +479,14 @@ func test_een_beurt_in_groep_5() -> void:
 	_wereld(8, 5)
 	waar(Games.start(SPEL), "het spel start")
 	var o := Beurt.opzet(8, 5, 2)
+	gelijk(int(o["kist"]), 0, "N 8, dag 2: twee stappen, via de honderd")
+	waar(int(o["D"]) >= 110 and int(o["D"]) <= 150, "voorbij de honderd (%d)" % int(o["D"]))
+	gelijk(int(_stand().get("regel", 0)), Beurt.REGEL, "een nieuwe beurt volgt regel 2")
 	_kies(int(o["T"]))
 	await _wacht_kaart()
-	gelijk(_kaart_tekst("Kolom/Regel"), "🍓 " + Beurt.T_HONDERD, "hoeveel nog tot 100")
-	gelijk(_kaart_tekst("Kolom/Rij/Som"), "%d + __ = 100" % int(o["T"]), "de som tot honderd")
+	gelijk(_kaart_tekst("Kolom/Regel"), "🍓 " + Beurt.T_TOT % int(o["D"]), "hoeveel nog tot D")
+	gelijk(_kaart_tekst("Kolom/Rij/Som"), "%d + __ = %d" % [int(o["T"]), int(o["D"])],
+		"de som voorbij honderd")
 	_kies(int(o["nodig"]))
 	await _wacht_kaart()
 	gelijk(_stand().get("stap", ""), "pluk", "plukken")
@@ -483,10 +501,11 @@ func test_een_beurt_in_groep_5() -> void:
 			bakjes_stappen += 1
 		else:
 			gelijk(stap, 1, "eerst één aardbei per stap (%s)" % str(reeks))
-	gelijk(_stand().get("stap", ""), "af", "tot honderd")
-	gelijk(bakjes_stappen, 9 - int(o["vol"]), "de lege bakjes elk in één stap")
-	gelijk(_kaart_tekst("Kolom/Rij/Vak"), "100", "honderd aardbeien")
-	gelijk(_kaart_tekst("Kolom/Regel2"), Beurt.T_AF2 % 100, "honderd voor de gasten")
+	gelijk(_stand().get("stap", ""), "af", "tot het doel")
+	gelijk(bakjes_stappen, int((int(o["D"]) - 10 * (int(o["vol"]) + 1)) / 10.0),
+		"de lege bakjes elk in één stap")
+	gelijk(_kaart_tekst("Kolom/Rij/Vak"), str(int(o["D"])), "het doel aan aardbeien")
+	gelijk(_kaart_tekst("Kolom/Regel2"), Beurt.T_AF2 % int(o["D"]), "zoveel voor de gasten")
 	_af()
 
 ## Groep 3: one open punnet (and sometimes one full one beside it); the only
@@ -834,7 +853,7 @@ func test_groep_5_op_de_telefoon() -> void:
 	gelijk(Ui.balk_kaart(), KAART, "de telvraag staat in de rekenbalk")
 	_kies(int(o["T"]))
 	await _wacht_kaart()
-	gelijk(_kaart_tekst("Kolom/Regel"), "🍓 " + Beurt.T_HONDERD, "de vraag tot 100")
+	gelijk(_kaart_tekst("Kolom/Regel"), "🍓 " + Beurt.T_TOT % int(o["D"]), "de vraag voorbij 100")
 	gelijk(Ui.balk_kaart(), KAART, "en die staat ook in de rekenbalk")
 	Games.stop()
 	Ui.naamplaten_leeg()
@@ -1033,3 +1052,132 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+# ------------------------------- groep 5 voorbij de honderd (2026-12-11)
+
+## Concrete tables of rule 2 (audit golf 3 #9: band 5 was always "tot 100").
+func test_groep_5_voorbeelden() -> void:
+	var gezien := {}
+	for dag in range(1, 31):
+		for n in [2, 5, 8]:
+			var o := Beurt.opzet(n, 5, dag)
+			gezien["%d -> %d" % [int(o["T"]), int(o["D"])]] = int(o["nodig"])
+	print("[oogst] groep 5 voorbeelden: ", gezien)
+	var tientallen := 0
+	var twee := 0
+	for k in gezien.keys():
+		var d := int(str(k).split(" -> ")[1])
+		if d >= 200:
+			tientallen += 1
+		else:
+			twee += 1
+	waar(tientallen >= 10, "aanvullen tot 200 / 500 / 1000 komt voor (%d)" % tientallen)
+	waar(twee >= 10, "aanvullen via 100 komt voor (%d)" % twee)
+	var o6 := Beurt.opzet(5, 5, 2)
+	gelijk(Beurt.som_bij(o6), "%d + __ = %d" % [int(o6["T"]), int(o6["D"])], "de som met het gat")
+
+## N = 2, 5, 8 over 30 days: the level (never easier than band 4), variety,
+## exactly one right answer on both strips, and the slips share the last digit.
+func test_groep_5_niveau_en_slips() -> void:
+	for n in [2, 5, 8]:
+		var paren := {}
+		for dag in range(1, 31):
+			var o := Beurt.opzet(n, 5, dag)
+			var t := int(o["T"])
+			var d := int(o["D"])
+			var nodig := int(o["nodig"])
+			paren["%d/%d" % [t, nodig]] = true
+			gelijk(t + nodig, d, "N %d dag %d: T + nodig = doel" % [n, dag])
+			waar(t <= 1000 and d <= 1000, "nooit boven 1000 (%d -> %d)" % [t, d])
+			waar(nodig >= 21, "groep 5 niet makkelijker dan groep 4 (%d -> %d = %d)" % [t, d, nodig])
+			waar(int(t / 100.0) < int(d / 100.0), "over de honderd heen (%d -> %d)" % [t, d])
+			if int(o["kist"]) > 0:
+				waar(d in [200, 500, 1000], "tientallen: tot 200, 500 of 1000 (%d)" % d)
+				gelijk(t % 10, 0, "tientallen: hele bakjes (%d)" % t)
+				waar(nodig >= 100, "tientallen: minstens honderd te gaan (%d)" % nodig)
+			else:
+				waar(t >= 51 and t <= 89 and d >= 110 and d <= 150 and d % 10 == 0,
+					"twee stappen: %d -> %d" % [t, d])
+			var m := Beurt.max_getal(o)
+			gelijk(m, 1000, "de strook mag tot 1000")
+			for vraag in [[t, Beurt.liever_tel(o)], [nodig, Beurt.liever_bij(o)]]:
+				var goed := int(vraag[0])
+				var vier := Afleiders.vier(goed, dag, {"max": m, "liever": vraag[1]})
+				gelijk(vier.size(), 4, "vier keuzes (%s)" % str(vier))
+				gelijk(vier.count(goed), 1, "precies één goed antwoord (%d in %s)" % [goed, str(vier)])
+				var uniek := {}
+				for v in vier:
+					uniek[int(v)] = true
+					waar(int(v) >= 0 and int(v) <= m, "binnen 0 … %d (%d)" % [m, int(v)])
+				gelijk(uniek.size(), 4, "vier verschillende keuzes (%s)" % str(vier))
+				var zelfde := 0
+				for v in vier:
+					if int(v) != goed and int(v) % 10 == goed % 10:
+						zelfde += 1
+				waar(goed < 20 or zelfde >= 2,
+					"%d: twee foute keuzes eindigen op hetzelfde cijfer (%s)" % [goed, str(vier)])
+			gelijk(str(Beurt.opzet(n, 5, dag)), str(o), "dezelfde dag, dezelfde tafel")
+		waar(paren.size() >= 18, "N %d: genoeg variatie over 30 dagen (%d)" % [n, paren.size()])
+
+## Rule 2 picking: the open punnet berry by berry, then punnets, a full table
+## becomes a crate, and from a full table a crate per step while a hundred is
+## still to go.  The table plus the crates always hold T + geplukt.
+func test_groep_5_plukt_kisten() -> void:
+	for n in [2, 5, 8]:
+		for dag in range(1, 11):
+			var o := Beurt.opzet(n, 5, dag)
+			var geplukt := 0
+			var stappen := 0
+			while Beurt.pluk_stap(o, geplukt) > 0 and stappen < 200:
+				var stap := Beurt.pluk_stap(o, geplukt)
+				waar(stap in [1, 10, 100], "een aardbei, een bakje of een kist (%d)" % stap)
+				geplukt += stap
+				stappen += 1
+				var b := Beurt.bakjes(o, geplukt)
+				gelijk(b.size(), 10, "tien plekken")
+				gelijk(_berries(b) + 100 * Beurt.kisten(o, geplukt), int(o["T"]) + geplukt,
+					"N %d dag %d: tafel + kisten = T + geplukt" % [n, dag])
+			gelijk(geplukt, int(o["nodig"]), "precies het antwoord geplukt")
+			waar(stappen <= 25, "het plukken duurt niet te lang (%d stappen)" % stappen)
+			gelijk(Beurt.kisten(o, 0), int(o["kist"]), "de kisten van het begin")
+	var b370 := {"band": 5, "vol": 7, "los": 0, "T": 370, "doel": 50, "nodig": 130,
+		"kist": 3, "D": 500}
+	gelijk(Beurt.bakjes(b370, 0), [10, 10, 10, 10, 10, 10, 10, 0, 0, 0], "370: zeven volle, drie lege")
+	gelijk(Beurt.kisten(b370, 30), 3, "400: de volle tafel staat er nog")
+	gelijk(Beurt.pluk_stap(b370, 30), 100, "dan een hele kist per stap")
+	gelijk(Beurt.kisten(b370, 130), 4, "500: vier kisten en een volle tafel")
+	waar(Modellen.tafel({"b": Beurt.bakjes(b370, 0), "k": 3}).size()
+		> Modellen.tafel({"b": Beurt.bakjes(b370, 0)}).size(), "de kisten staan in het model")
+
+## R2: a band-5 question saved BEFORE rule 2 (no `regel` in the stand) with a
+## miss open comes back unchanged — tot 100, the same sum — and only a new
+## turn gets the new rule.
+func test_oude_beurt_in_groep_5_blijft() -> void:
+	_op()
+	_wereld(8, 5)
+	waar(Games.start(SPEL), "het spel start")
+	await _wacht(1.2)
+	Games.stop()
+	var st: Dictionary = State.spel_data(SPEL)["stand"]
+	st.erase("regel")
+	st["stap"] = "bij"
+	st["pog"] = 1
+	st["missers"] = 1
+	var oud := Beurt.opzet(8, 5, 2, 1)
+	State.s["dag"] = 3                     # a new day: the open miss still holds
+	World.zet_dag(3)
+	waar(Games.start(SPEL), "de oude beurt")
+	await _wacht(1.2)
+	gelijk(int(_stand().get("regel", 0)), 1, "de oude beurt blijft regel 1")
+	gelijk(_kaart_tekst("Kolom/Rij/Som"), "%d + __ = 100" % int(oud["T"]), "dezelfde oude som")
+	waar(_strook().has(int(oud["nodig"])), "het oude antwoord staat op de strook")
+	_kies(int(oud["nodig"]))
+	await _wacht_kaart()
+	gelijk(_stand().get("stap", ""), "pluk", "het oude antwoord gaat verder")
+	await _wacht_tot_af()
+	gelijk(_stand().get("stap", ""), "af", "en de oude beurt eindigt op 100")
+	gelijk(_kaart_tekst("Kolom/Rij/Vak"), "100", "honderd aardbeien")
+	Games.stop()
+	waar(Games.start(SPEL), "een nieuwe beurt")
+	gelijk(int(_stand().get("regel", 0)), Beurt.REGEL, "een nieuwe beurt volgt regel 2")
+	_af()

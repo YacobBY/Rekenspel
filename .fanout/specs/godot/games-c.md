@@ -145,13 +145,42 @@ opzet(N, band, dag):                   rnd = Prng(60617 + dag·7919 + N·131 + b
   band 3: vol = 0 als N = 1 of (dag + N) even, anders 1
           los = 3 … 9 (vol = 0) of 1 … 9 (vol = 1)
   band 4: los = 1 … 9, vol = clamp(N + 1 + rnd(0..1), 3, 8)     // eind groep 4 (2026-11-15)
-  band 5: vol = clamp(N − 1, 5, 8),  los = 1 … 9
+  band 5: zie "Groep 5, regel 2" hieronder; regel 1 (een beurt bewaard vóór
+          2026-12-11, R2): vol = clamp(N − 1, 5, 8),  los = 1 … 9
   T     = 10·vol + los                 // tientallen en eenheden
   doel  = band 5 ? 10 : vol + 1        // bakjes die aan het eind vol zijn
           band 4: min(10, vol + 2 + rnd(0..2))   // een tot drie tientallen verder, of 100
   nodig = 10·doel − T                  // band 3: 10 − los; band 4: 37 + __ = 60, 64 + __ = 100;
-                                       // band 5: 100 − T
+                                       // band 5 regel 1: 100 − T
 ```
+
+**Groep 5, regel 2 (2026-12-11, audit golf 3 #9: groep 5 was altijd "tot 100", het
+zwaarste van groep 4).**  Een nieuwe beurt bewaart `regel: 2` in `stand`; een beurt
+zonder `regel` is regel 1 en komt onveranderd terug (R2).  Per dag één van twee soorten:
+
+```
+_opzet5(N, dag):                        (dag + N) oneven → tientallen, anders twee stappen
+  tientallen:   kist = 1 … 8 (kisten van 100 naast de tafel), vol = 1 … 9, los = 0
+                T = 100·kist + 10·vol   (110 … 890)
+                D = de eerste van 200 / 500 / 1000 met D − T ≥ 100
+                // 370 + __ = 500 (130), 120 + __ = 500 (380), 650 + __ = 1000 (350)
+  twee stappen: kist = 0, vol = clamp(N − 1 + rnd(0..1), 5, 8), los = 1 … 9
+                D = 100 + 10·(1 … 5)    (110 … 150)
+                // 64 + __ = 120 (56: via 100), 87 + __ = 140 (53)
+  nodig = D − T,  doel = D / 10,  max_getal 1000
+```
+
+Vraag 1 bij kisten: regel2 "Een kist heeft 100 aardbeien" (`T_KIST`); liever `T + 100`,
+`T − 100` (of `T + 10` bij één kist) en `10·kist + vol` (kisten als tientallen).
+Twee stappen: liever de omgedraaide cijfers, `T ± 10`.  Vraag 2 "Hoeveel nog tot D?":
+tientallen liever `nodig + 100`, `100 − T mod 100` (alleen tot het volgende honderd),
+`nodig + 10` (`nodig − 100`, `nodig − 10` als reserve); twee stappen `100 − T` (alleen
+tot 100), `nodig ± 10` (`nodig + 20` als reserve) — telkens minstens twee foute keuzes
+met hetzelfde eenhedencijfer als het antwoord.  Plukken: één aardbei tot het open bakje
+vol is, dan een bakje per stap; een volle tafel wordt een kist (`kisten(o, geplukt)`,
+het model tekent ze rechts naast de tafel, `params.k`), en vanaf een volle tafel een hele
+kist per stap zolang er nog 100 te gaan is.  *Nagerekend* in `test_groep_5_niveau_en_slips`,
+`test_groep_5_plukt_kisten`, `test_oude_beurt_in_groep_5_blijft`.
 
 Eén vol bakje per gast behalve de gast van de beurt, wiens bakje het open bakje is: het
 getal groeit met het hotel (T = 10·(N − 1) + r, HOTEL.md §3).
@@ -160,7 +189,7 @@ getal groeit met het hotel (T = 10·(N − 1) + r, HOTEL.md §3).
 |---|---|---|---|
 | 3 | 3 … 19 | 1 … 9: splitsen tot 10 | tot 20, splitsingen t/m 10 |
 | 4 | 31 … 89 | 11 … 39: aanvullen over het tiental tot een tiental verder of 100 ("Hoeveel nog tot 60?") | eind groep 4: tot 100 over het tiental |
-| 5 | 51 … 89 | 11 … 49: aanvullen tot 100 | tot 100 via de tientallen |
+| 5 | 51 … 89 of 110 … 890 | 21 … 99: via 100 tot 110 … 150; of 100 … 590 in tientallen tot 200/500/1000 (regel 1: 11 … 49 tot 100) | groep 5: getallen tot 1000, aanvullen over het honderdtal |
 
 **De vier antwoorden** (`Afleiders.vier`, `max_getal` 100): vraag 1 liever de
 omgedraaide cijfers (`10·los + vol`: "veertien" is vier-tien, dus 14 wordt 41 — de
@@ -185,6 +214,9 @@ tafel zou eronder verdwijnen; één model, één plaat.  Een bakje is 12 × 6, g
 aardbeien van 2 × 2 × 2 in twee rijen van vijf (het tienveld: eerst de achterste rij);
 elke aardbei heeft een eigen groen kroontje, zodat twee aardbeien die elkaar raken er
 twee blijven.  Plek 0..4 is de linker kolom van achter naar voor, 5..9 de rechter.
+Groep 5 regel 2 (2026-12-11): `params.k` = volle kisten van 100 op de vloer rechts naast
+de tafel (x 15 … 24, drie langs z, tot drie hoog); een kist is 10 × 3 × 9 hout met op de
+bovenkant tien rode blokjes in twee rijen van vijf (tien bakjes van tien).
 
 ### 2.5 Waar alles hangt
 
@@ -243,7 +275,7 @@ nooit een ster minder.
 | spelbalk | "Aardbeien plukken" |
 | prikbord | "🍓 Pluk de aardbeien", eronder "in de kas" |
 | vraag 1 | "🍓 Hoeveel aardbeien liggen er?" (+ groep 3: "Een vol bakje heeft 10 aardbeien") |
-| vraag 2 | "🍓 Hoeveel passen er nog bij?" · groep 5 "🍓 Hoeveel nog tot 100?" (niet "… tot 100 aardbeien?": te lang voor de rekenbalk van een telefoon van 360 breed) |
+| vraag 2 | "🍓 Hoeveel passen er nog bij?" · groep 5 "🍓 Hoeveel nog tot 100?" (niet "… tot 100 aardbeien?": te lang voor de rekenbalk van een telefoon van 360 breed); groep 5 regel 2 (2026-12-11) "🍓 Hoeveel nog tot 500?" (`T_TOT`, doel 110 … 1000) en bij kisten op vraag 1 de tweede regel "Een kist heeft 100 aardbeien" (`T_KIST`) |
 | plukken | "🍓 Pluk er nog %d" · knop "🍓 Pluk" / "🧺 Pluk een bakje" |
 | klaar | "✅ Alle bakjes zijn vol!" · "%d aardbeien voor de gasten" · wolkje "😋 lekker!" |
 | niemand | wolkje "🛏 nog geen gasten" bij de aardbeienbak, na 1,8 s dicht |

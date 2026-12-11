@@ -136,7 +136,8 @@ func start(_c: SpelCtx) -> void:
 		S = _nieuwe_stand(g, n, band, dag)
 	d["stand"] = S
 	ctx.speelt(_gast_id())
-	O = Beurt.opzet(int(S["N"]), int(S["band"]), int(S["dag"]))
+	# rule 2 only for a NEW turn: a turn saved without `regel` keeps its table (R2)
+	O = Beurt.opzet(int(S["N"]), int(S["band"]), int(S["dag"]), int(S["regel"]))
 	_t0 = Time.get_ticks_msec()
 	_kaart = null
 	_kaart_stap = ""
@@ -189,13 +190,15 @@ func _meld_leeg() -> void:
 
 func _nieuwe_stand(g: Dictionary, n: int, band: int, dag: int) -> Dictionary:
 	return {"gast": str(g.get("id", "")), "dag": dag, "N": n, "band": band,
-		"stap": "tel", "geplukt": 0, "pog": 0, "missers": 0, "ster": 0}
+		"stap": "tel", "geplukt": 0, "pog": 0, "missers": 0, "ster": 0,
+		"regel": Beurt.REGEL}
 
 ## A turn that came through the save is JSON: every number a float.
 static func _normaliseer(st: Dictionary) -> Dictionary:
 	for k in ["dag", "N", "band", "geplukt", "pog", "missers", "ster"]:
 		st[k] = int(st.get(k, 0))
 	st["gast"] = str(st.get("gast", ""))
+	st["regel"] = int(st.get("regel", 1))       # saved before 2026-12-11: rule 1
 	var stap := str(st.get("stap", "tel"))
 	st["stap"] = stap if stap in ["tel", "bij", "pluk", "af"] else "tel"
 	return st
@@ -296,15 +299,17 @@ func _kaart_neer() -> void:
 			o["regel"] = Beurt.T_TEL
 			if int(O["band"]) <= 3 and int(O["vol"]) > 0:
 				o["regel2"] = Beurt.T_TEL2
+			elif int(O.get("kist", 0)) > 0:
+				o["regel2"] = Beurt.T_KIST
 			o["goed"] = int(O["T"])
 			o["liever"] = Beurt.liever_tel(O)
-			o["max_getal"] = 100
+			o["max_getal"] = Beurt.max_getal(O)
 			o["on_ok"] = _antwoord
 		"bij":
 			o["regel"] = str(Beurt.vraag_bij(O)[0])
 			o["goed"] = int(O["nodig"])
 			o["liever"] = Beurt.liever_bij(O)
-			o["max_getal"] = 100
+			o["max_getal"] = Beurt.max_getal(O)
 			o["on_ok"] = _antwoord
 			som = Beurt.som_bij(O)
 		"pluk":
@@ -446,7 +451,7 @@ func _zet_tafel() -> void:
 		"x": float(TAFEL_X), "z": float(TAFEL_Z), "params": _tafel_params()})
 
 func _tafel_params() -> Dictionary:
-	return {"b": Beurt.bakjes(O, int(S["geplukt"]))}
+	return {"b": Beurt.bakjes(O, int(S["geplukt"])), "k": Beurt.kisten(O, int(S["geplukt"]))}
 
 ## Everything on the table and around it, but never the card (see `_kaart_neer`).
 func _teken() -> void:

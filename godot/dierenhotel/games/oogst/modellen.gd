@@ -57,7 +57,22 @@ static func tafel(params: Dictionary = {}) -> Array:
 		if n < 0:
 			continue
 		_bakje(v, plek(i), clampi(n, 0, 10))
+	# band 5: full crates of a hundred on the floor right of the table, three
+	# along z, stacked up to three high (games-c.md §2.3, 2026-12-11)
+	for k in clampi(int(params.get("k", 0)), 0, 9):
+		_kist(v, 15, 3 * int(k / 3), -15 + (k % 3) * 11)
 	return v
+
+## One crate of a hundred: a wooden box 10 × 3 × 9 whose top shows its ten
+## punnets of ten as two rows of five red blocks (the hundred-field).
+static func _kist(v: Array, x0: int, y0: int, z0: int) -> void:
+	ArtVorm.bx(v, x0, y0, z0, 10, 3, 9, HOUT_D)
+	ArtVorm.verf(v, x0, x0 + 9, y0 + 2, y0 + 2, z0, z0 + 8, HOUT)
+	for i in 10:
+		var bx := x0 + (i % 5) * 2
+		var bz := z0 + 1 + int(i / 5) * 4
+		ArtVorm.verf(v, bx, bx + 1, y0 + 2, y0 + 2, bz, bz + 2, AARDBEI)
+		ArtVorm.verf(v, bx, bx, y0 + 2, y0 + 2, bz, bz, AARDBEI_L)
 
 ## One green punnet at `p` on the top: a tray with a rim, and in it up to ten
 ## berries in two rows of five (the ten-frame): the back row first, left to
