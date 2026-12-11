@@ -66,8 +66,9 @@ nooit "raden" of "gokken": het kind vergelijkt de pot met een maat waarvan het d
 uitdelen en sluiten gaan vanzelf.  Bewezen met de echte `Reken.beurt()` per groep, kleine en grote
 N (`test_rekenaandeel`).
 
-**R2:** de beurt bewaart alleen haar zaad (`stand`: gast, dag, N, band, nr, zaad, stap, missers,
-ster); pot en strook komen uit `Beurt.maak(band, N, nr, zaad)`.  Een vraag met een misser komt
+**R2:** de beurt bewaart alleen haar zaad (`stand`: gast, dag, N, band, nr, zaad, per, stap,
+missers, ster); pot en strook komen uit `Beurt.maak(band, N, nr, zaad, per)` (`per` 0 of afwezig =
+de oude vaste k).  Een vraag met een misser komt
 onveranderd terug na ⬅ Terug, herladen (JSON), `Hotel.morgen()`, een andere groep, een gast
 minder en de dierwissel op de spelbalk (`test_een_gemiste_vraag_komt_onveranderd_terug`).  Vóór
 het goede antwoord: geen ster, geen vinkje, geen getal, geen omgevallen pot.
@@ -75,6 +76,32 @@ het goede antwoord: geen ster, geen vinkje, geen getal, geen omgevallen pot.
 ## 3. De som (`beurt.gd`)
 
 Eén schaalregel: **T = k·N + r**, goed antwoord **R = k·N**.
+
+**De dagregel (2026-12-11, audit golf 3 §0 bevinding 4).**  Met een vaste k hing het antwoord
+alleen aan N (30 van 30 dagen "50" bij vijf gasten).  Een NIEUWE beurt trekt k per gast uit het
+dagzaad en het beurtnummer (`Beurt.per_van_dag(band, N, ZAAD + dag, nr)`), en bewaart die k in
+`stand.per`:
+
+| groep | maat | k (per gast) | R = k·N | r | plafond ladder | voorbeeld |
+|---|---|---|---|---|---|---|
+| 3 (vloer) | bakje van 5 | 5 (vast) | — | 1 … min(2, R/4) | 320 | N 2: echt 11 → 5 / **10** / 20 / 40 |
+| 4 | bekertje van 10 | 10 … 25 | ≤ 200 | 1 … min(9, R/4) | 400 | N 5, k 16: echt 85 → 20 / 40 / **80** / 160 |
+| 5 | zakje van 100 | 30 … 90 | ≤ 500 | 1 … min(30, R/4) | 1000 | N 4, k 60: echt 255 → 30 / 60 / 120 / **240** |
+
+- Alleen de k waarvoor R ≤ R_MAX (de pot die het glas nog tekent: ≤ 209 resp. ≤ 530 snoepjes) én
+  R op minstens **twee** plekken van de strook kan staan (alle sporten heel, de bovenste onder het
+  plafond — zo kan het dutje R verplaatsen) worden getrokken (`Beurt.per_kandidaten`).  Bij een
+  oneven N valt een deel af (een oneven R kan alleen onderaan staan): groep 4 N 7 houdt 12, 16,
+  24 (R 84, 112, 168).
+- Groep 5 ligt altijd boven groep 4: k ≥ 30 > 25.  Alle getallen ≤ 1000, geen komma's.
+- Variatie over 30 dagen (gemeten, `test_de_dagregel_over_dertig_dagen`): groep 4 N 2/5/8 →
+  15 / 5 / 13 verschillende antwoorden, groep 5 → 23 / 10 / 22 (was 1 / 1 / 1).
+- **R2 over de regelwissel heen:** een beurt zonder `per` (bewaard vóór 2026-12-11) houdt de oude
+  regel — groep 4 k = 10, groep 5 k = 50, het oude plafond (groep 5: 1600) — dus dezelfde pot en
+  dezelfde strook (`test_een_oude_open_vraag_blijft_de_oude`).  Pas de volgende beurt volgt de
+  dagregel.
+
+De oude regel (vóór 2026-12-11, geldt nog voor bewaarde beurten zonder `per`):
 
 | groep | maat | k | r | voorbeeld |
 |---|---|---|---|---|
@@ -87,7 +114,8 @@ Eén schaalregel: **T = k·N + r**, goed antwoord **R = k·N**.
   1,5·R even ver).  Bij N = 1 is r dus klein (groep 4: 11 of 12, groep 5: 51 … 62).
 - **De ladder.**  R/2^p, …, R·2^(3−p): R staat op plek p (1e … 4e).  Alleen plekken waar alle
   vier getallen heel zijn en het grootste onder het plafond blijft (groep 3: 320, groep 4: 400,
-  groep 5: 1600 — zo heeft ook groep 5 met N 7 een ladder: 175 / 350 / 700 / 1400).  De plek
+  groep 5: 1600 — zo heeft ook groep 5 met N 7 een ladder: 175 / 350 / 700 / 1400; voor een
+  nieuwe beurt van de dagregel groep 5: 1000, `PLAFOND_DAG`).  De plek
   wordt per beurt uit het zaad gekozen: in groep 4 en 5 komt het goede getal op elke plek voor.
 - **De vorm** van de pot (`hoog`: smal en hoog, `breed`: laag en breed) komt ook uit het zaad
   (zaad = `ZAAD + dag`): elke dag een andere pot, zodat er geen plek te onthouden is.
@@ -110,7 +138,7 @@ Elk teken staat in de fonts (`Ui.mist_tekens`); 🍬 stond al in `fonts/tekens.t
 
 `games/snoeppot/spel.tscn`, `spel.gd` (het spel), `beurt.gd` (de som, puur), `glas.gd`
 (`SnoeppotGlas`, de grote pot, de maat en de rijen), `modellen.gd` (`SnoeppotModellen`, het
-voxelmodel `snoeppot_pot`), `test_snoeppot.gd` (18 tests).  Geen gedeeld bestand veranderd.
+voxelmodel `snoeppot_pot`), `test_snoeppot.gd` (22 tests).  Geen gedeeld bestand veranderd.
 
 ## 6. Open
 

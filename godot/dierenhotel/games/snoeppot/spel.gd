@@ -209,12 +209,15 @@ func _meld_leeg() -> void:
 	ctx.sluit()
 
 func _nieuwe_stand(g: Dictionary, n: int, band: int, dag: int, nr: int) -> Dictionary:
+	# `per`: the turn's own k from the day seed (the day rule of 2026-12-11)
 	return {"gast": str(g.get("id", "")), "dag": dag, "N": n, "band": band, "nr": nr,
-		"zaad": Beurt.ZAAD + dag, "stap": "som", "missers": 0, "ster": 0}
+		"zaad": Beurt.ZAAD + dag, "per": Beurt.per_van_dag(band, n, Beurt.ZAAD + dag, nr),
+		"stap": "som", "missers": 0, "ster": 0}
 
-## A turn that came through the save is JSON: every number a float.
+## A turn that came through the save is JSON: every number a float.  A turn
+## saved before the day rule has no `per` (0): it keeps the old fixed k.
 static func _normaliseer(st: Dictionary) -> Dictionary:
-	for k in ["dag", "N", "band", "nr", "zaad", "missers", "ster"]:
+	for k in ["dag", "N", "band", "nr", "zaad", "per", "missers", "ster"]:
 		st[k] = int(st.get(k, 0))
 	st["gast"] = str(st.get("gast", ""))
 	var stap := str(st.get("stap", "som"))
@@ -224,7 +227,7 @@ static func _normaliseer(st: Dictionary) -> Dictionary:
 ## The jar and the question of a turn, from its seed.
 static func _beurt_uit(st: Dictionary) -> Dictionary:
 	return Beurt.maak(int(st.get("band", 4)), int(st.get("N", 1)), int(st.get("nr", 0)),
-		int(st.get("zaad", Beurt.ZAAD)))
+		int(st.get("zaad", Beurt.ZAAD)), int(st.get("per", 0)))
 
 ## A saved turn whose question is still asked and was already answered wrong
 ## at least once: it may not be swapped for an easier or a fresh one (R2).
@@ -307,7 +310,7 @@ func _toon() -> void:
 func _keuzes(wissel := 0) -> Array:
 	var getallen: Array = B["keuzes"]
 	if wissel > 0:
-		var mogelijk: Array = Beurt.plekken(int(B["band"]), int(B["goed"]))
+		var mogelijk: Array = B.get("plekken", [int(B["plek"])])
 		var i := maxi(0, mogelijk.find(int(B["plek"])))
 		var ander := Beurt.ladder(int(B["goed"]), int(mogelijk[(i + wissel) % mogelijk.size()]))
 		if ander.size() == 4:

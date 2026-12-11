@@ -262,6 +262,100 @@ func test_elke_beurt_heeft_een_eerlijk_beste_antwoord() -> void:
 			waar((plekken[band] as Dictionary).has(p), "groep %d: het goede getal staat ook eens op plek %d" % [band, p + 1])
 	waar(vormen.has("hoog") and vormen.has("breed"), "de pot is hoog en breed (%s)" % str(vormen.keys()))
 
+## THE DAY RULE (2026-12-11): concrete turns per band with k from the day.
+func test_de_dagregel_met_echte_getallen() -> void:
+	var b4 := Beurt.maak(4, 5, 0, Beurt.ZAAD + 2, 16)
+	gelijk(int(b4["goed"]), 80, "groep 4, vijf gasten, 16 per gast: 16 · 5 = 80")
+	waar(int(b4["echt"]) >= 81 and int(b4["echt"]) <= 89, "groep 4: echt 81 … 89 (%d)" % int(b4["echt"]))
+	gelijk(Beurt.ladder(80, 2), [20, 40, 80, 160], "groep 4: 85 → 20 / 40 / 80 / 160")
+	var b4b := Beurt.maak(4, 8, 0, Beurt.ZAAD + 2, 25)
+	gelijk(int(b4b["goed"]), 200, "groep 4, acht gasten, 25 per gast = 200")
+	waar((b4b["keuzes"] as Array).has(200) and int((b4b["keuzes"] as Array)[3]) <= 400, "groep 4: 200 op een ladder tot 400")
+	var b5 := Beurt.maak(5, 4, 0, Beurt.ZAAD + 2, 60)
+	gelijk(int(b5["goed"]), 240, "groep 5, vier gasten, 60 per gast: 60 · 4 = 240")
+	waar(int(b5["echt"]) >= 241 and int(b5["echt"]) <= 270, "groep 5: echt 241 … 270 (%d)" % int(b5["echt"]))
+	gelijk(Beurt.ladder(240, 3), [30, 60, 120, 240], "groep 5: 255 → 30 / 60 / 120 / 240")
+	gelijk(Beurt.per_kandidaten(3, 4), [5], "groep 3 (de vloer) houdt k = 5")
+	# a turn without k is the OLD rule: the same jar as before the day rule
+	gelijk(int(Beurt.maak(4, 5, 0, Beurt.ZAAD + 2)["goed"]), 50, "zonder k: de oude regel 10 · 5")
+	gelijk(int(Beurt.maak(5, 6, 0, Beurt.ZAAD + 2)["goed"]), 300, "zonder k: de oude regel 50 · 6")
+
+## N = 2, 5, 8 over 30 days, per band: k in the band's range (groep 5 always
+## above groep 4), R = k·N in the jar, the answer varies with the day, exactly
+## one nearest, the ×2 ladder within 1000, R on at least two places (the nap
+## can move it), the "slips" are the other rungs: half, double, four times.
+func test_de_dagregel_over_dertig_dagen() -> void:
+	for band in [4, 5]:
+		var bereik: Array = Beurt.K_BEREIK[band]
+		for n in [2, 5, 8]:
+			var antwoorden := {}
+			var plekken := {}
+			for dag in range(1, 31):
+				var zaad := Beurt.ZAAD + dag
+				var k := Beurt.per_van_dag(band, n, zaad, 0)
+				var wat := "groep %d, N %d, dag %d" % [band, n, dag]
+				waar(k >= int(bereik[0]) and k <= int(bereik[1]), wat + ": k %d in %s" % [k, str(bereik)])
+				var b := Beurt.maak(band, n, 0, zaad, k)
+				var goed := int(b["goed"])
+				var echt := int(b["echt"])
+				var kz: Array = b["keuzes"]
+				gelijk(goed, k * n, wat + ": goed = k · N")
+				waar(goed <= int(Beurt.R_MAX[band]), wat + ": %d past in de pot" % goed)
+				if band == 5:
+					waar(goed > 25 * n, wat + ": groep 5 boven elke groep 4 (%d)" % goed)
+				waar(echt > goed and echt * 4 <= goed * 5, wat + ": echt %d tussen goed en 1,25 · goed" % echt)
+				gelijk(kz.size(), 4, wat + ": vier getallen")
+				for i in range(1, 4):
+					gelijk(int(kz[i]), int(kz[i - 1]) * 2, wat + ": ×2 (%s)" % str(kz))
+				waar(int(kz[0]) >= 1 and int(kz[3]) <= 1000, wat + ": 1 … 1000 (%s)" % str(kz))
+				waar(int(kz[3]) <= int(Beurt.PLAFOND_DAG[band]), wat + ": onder het plafond (%s)" % str(kz))
+				var dichtst := 0
+				for g in kz:
+					if absi(int(g) - echt) == absi(goed - echt):
+						dichtst += 1
+					elif int(g) != goed:
+						waar(2 * (absi(int(g) - echt) - absi(goed - echt)) >= goed, wat + ": %d duidelijk verder" % int(g))
+				gelijk(dichtst, 1, wat + ": precies één antwoord het dichtst bij (%s, echt %d)" % [str(kz), echt])
+				gelijk(Beurt.dichtst(kz, echt), goed, wat + ": goed ligt het dichtst bij")
+				waar((b["plekken"] as Array).size() >= 2, wat + ": goed kan op twee plekken staan")
+				for g in kz:
+					gelijk(Ui.mist_tekens("%s %d" % [Beurt.ICOON, int(g)]).size(), 0, wat + ": %d in de letters" % int(g))
+				gelijk(b, Beurt.maak(band, n, 0, zaad, k), wat + ": hetzelfde zaad, dezelfde beurt")
+				antwoorden[goed] = true
+				plekken[int(b["plek"])] = true
+			print("[dagregel] groep %d N %d: %d antwoorden %s" % [band, n, antwoorden.size(), str(antwoorden.keys())])
+			waar(antwoorden.size() >= 3, "groep %d, N %d: het antwoord hangt aan de dag (%s)" % [band, n,
+				str(antwoorden.keys())])
+			waar(plekken.size() >= 2, "groep %d, N %d: goed staat op meer plekken (%s)" % [band, n, str(plekken.keys())])
+
+## R2 across the change of rule: a turn saved BEFORE the day rule (no `per` in
+## `stand`) with a miss comes back unchanged — the old k, the old jar, the same
+## strip — and only the next turn uses the day rule.
+func test_een_oude_open_vraag_blijft_de_oude() -> void:
+	alleen_spellen([SPEL])
+	_op()
+	var gasten := _wereld(5, 4, 2)
+	var oud := {"gast": str(gasten[0]["id"]), "dag": 2, "N": 5, "band": 4, "nr": 0,
+		"zaad": Beurt.ZAAD + 2, "stap": "som", "missers": 1, "ster": 0}
+	State.spel_data(SPEL)["stand"] = JSON.parse_string(JSON.stringify(oud))
+	var verwacht := Beurt.maak(4, 5, 0, Beurt.ZAAD + 2)
+	gelijk(int(verwacht["goed"]), 50, "de oude regel: 10 · 5 = 50")
+	waar(Games.start(SPEL), "het spel start met de oude vraag")
+	gelijk(_beurt(), verwacht, "dezelfde pot als voor de dagregel")
+	gelijk(_strook(), _knopnamen(verwacht), "dezelfde vier getallen in dezelfde volgorde")
+	gelijk(int(_stand().get("per", -1)), 0, "de oude beurt krijgt geen k van de dag")
+	Games.stop()
+	waar(Games.start(SPEL), "herladen")
+	gelijk(_beurt(), verwacht, "na herladen nog steeds de oude pot")
+	_druk("Kn50")
+	gelijk(str(_stand().get("stap", "")), "af", "50 is goed")
+	Games.stop()
+	waar(Games.start(SPEL), "de volgende beurt")
+	var k := int(_stand().get("per", 0))
+	waar(k >= 10 and k <= 25, "de volgende beurt heeft een k van de dag (%d)" % k)
+	gelijk(int(_beurt()["goed"]), k * 5, "en goed = k · N")
+	_af()
+
 func test_dezelfde_argumenten_dezelfde_beurt() -> void:
 	var a := Beurt.maak(4, 3, 5, Beurt.ZAAD + 9)
 	var b := Beurt.maak(4, 3, 5, Beurt.ZAAD + 9)
@@ -433,7 +527,10 @@ func test_een_beurt_per_band() -> void:
 		waar(World.decor_plek(RUST, KAMER).is_empty(), "band %d: de rustende pot is weg" % band)
 		gelijk(str(_stand().get("stap", "")), "som", "band %d: de vraag" % band)
 		var b := _beurt()
-		gelijk(b, Beurt.maak(band, n, 0, Beurt.ZAAD + 2), "band %d: de beurt komt uit het zaad" % band)
+		var k_dag := Beurt.per_van_dag(band, n, Beurt.ZAAD + 2, 0)
+		gelijk(int(_stand().get("per", 0)), k_dag, "band %d: de beurt bewaart haar k van de dag" % band)
+		gelijk(b, Beurt.maak(band, n, 0, Beurt.ZAAD + 2, k_dag), "band %d: de beurt komt uit het zaad" % band)
+		gelijk(int(b["goed"]), k_dag * n, "band %d: goed = k · N" % band)
 		gelijk(str((World.decor_plek(POT, KAMER).get("params", {}) as Dictionary).get("vorm", "")),
 			str(b["vorm"]), "band %d: de pot heeft de vorm van de dag" % band)
 		var gast := str(_stand().get("gast", ""))
