@@ -290,9 +290,10 @@ func test_de_getallen_per_band() -> void:
 				gelijk(vier.size(), 4, wie + " vier getallen")
 				waar(vier.has(goed), wie + " het goede getal staat erbij")
 				waar(vier.max() <= 99, wie + " hooguit twee cijfers")
-				# the rhythm a child sits through: never longer than 20 s, and a
-				# tick never quicker than TIK_MIN_S
-				waar(Beurt.duur(o) <= 20.0, wie + " het ritme duurt hooguit 20 s (%.1f)" % Beurt.duur(o))
+				# the rhythm: never longer than 25 s (9 bars of 10, rule 2 — the
+				# card asks after KAART_NA_S anyway, the pale stave shows every
+				# bar from the start), and a tick never quicker than TIK_MIN_S
+				waar(Beurt.duur(o) <= 25.0, wie + " het ritme duurt hooguit 25 s (%.1f)" % Beurt.duur(o))
 				waar(Beurt.tik_s(o) >= Beurt.TIK_MIN_S, wie + " een tik is te volgen")
 				match soort:
 					"tel":
@@ -312,18 +313,22 @@ func test_de_getallen_per_band() -> void:
 						gelijk(band, 4, wie + " sprongen zijn groep 4")
 						waar(k >= 2 and k <= 10, wie + " eind groep 4: alle tafels tot 10")
 						waar((o["liever"] as Array).has(k + m), wie + " + in plaats van × is een keuze")
-						gelijk(m, Beurt.maten_voor(n), wie + " één maat per gast")
+						gelijk(m, Beurt.maten_van_dag(dag, 0), wie + " de maten komen uit de dag")
 						gelijk(goed, k * m, wie + " k × m")
+						waar(goed >= 18 and goed <= 100, wie + " eind groep 4: 18..100 (%d)" % goed)
 						gelijk(goed, int(o["tikken"]), wie + " alle tikken")
+						waar(dag % 3 != 0, wie + " niet de derde beurt")
 					"tafel":
 						gelijk(band, 5, wie + " tafels zijn groep 5")
 						waar(Beurt.TAFELS.has(k), wie + " k uit de tafels")
-						gelijk(m, Beurt.maten_voor(n), wie + " één maat per gast")
+						gelijk(m, Beurt.maten_van_dag(dag, 0), wie + " de maten komen uit de dag")
 						gelijk(goed, k * m, wie + " k × m")
+						waar(goed >= 24, wie + " groep 5: minstens 24 (%d)" % goed)
 						waar(dag % 2 == 1, wie + " oneven dag")
 					"omgekeerd":
-						gelijk(band, 5, wie + " omgekeerd is groep 5")
-						waar(dag % 2 == 0, wie + " even dag")
+						waar(band >= 4, wie + " omgekeerd is eind groep 4 en groep 5")
+						waar(dag % (3 if band == 4 else 2) == 0, wie + " elke derde (4) of tweede (5) beurt")
+						gelijk(m, Beurt.maten_van_dag(dag, 0), wie + " de maten komen uit de dag")
 						gelijk(goed, m, wie + " het antwoord is het aantal maten")
 						gelijk(int(o["doel"]), k * m, wie + " het doel is k × m")
 						gelijk(int(o["toon_maten"]), 1, wie + " de balk toont één maat")
@@ -340,7 +345,8 @@ func test_eind_groep_4_alle_tafels() -> void:
 		for dag in range(1, 40):
 			var o := Beurt.opzet(n, 4, dag)
 			gezien[int(o["k"])] = true
-			waar(int(o["goed"]) <= 60, "hooguit 6 maten van 10")
+			var d := int(o["k"]) * int(o["m"])
+			waar(d >= 18 and d <= 100, "tikken 18..100 (%d)" % d)
 	for k in [2, 3, 4, 5, 6, 7, 8, 9, 10]:
 		waar(gezien.has(k), "band 4: de tafel van %d komt voor" % k)
 	for k in Beurt.TAFELS:
@@ -657,7 +663,7 @@ func test_een_hele_beurt() -> void:
 ## sum line, the right answer is on the strip and earns the star.
 func test_een_beurt_in_groep_4_en_5() -> void:
 	alleen_spellen([SPEL])
-	for geval in [[4, 4, "maten", 6.0], [8, 5, "omgekeerd", 3.5]]:
+	for geval in [[4, 4, "maten", 8.0], [8, 5, "omgekeerd", 3.5], [2, 4, "omgekeerd", 3.5]]:
 		var n: int = geval[0]
 		var band: int = geval[1]
 		var soort: String = geval[2]
@@ -678,7 +684,7 @@ func test_een_beurt_in_groep_4_en_5() -> void:
 			gelijk(balk.maten.size(), 1, "band %d: de balk toont één maat" % band)
 			gelijk(balk.aantal(), int(o["k"]), "band %d: van k noten" % band)
 		else:
-			gelijk(balk.maten.size(), Beurt.maten_voor(n), "band %d: een maat per gast" % band)
+			gelijk(balk.maten.size(), int(o["m"]), "band %d: de maten van de dag" % band)
 			gelijk(balk.aantal(), int(o["goed"]), "band %d: M × k noten" % band)
 			for m in balk.maten.size():
 				gelijk((balk.maten[m] as Array).size(), int(o["k"]), "band %d: maat %d heeft k noten" % [band, m])
@@ -704,7 +710,7 @@ func test_een_beurt_in_groep_4_en_5() -> void:
 ## keeper would bring him back within a second and hide it.
 func test_het_dier_blijft_bij_de_trommel() -> void:
 	alleen_spellen([SPEL])
-	var dag := _dag_voor(4, 4, "maten", 6.0)
+	var dag := _dag_voor(4, 4, "maten", 8.0)
 	_op()
 	_wereld(4, 4, dag)
 	var o := Beurt.opzet(4, 4, dag)
@@ -741,14 +747,25 @@ func test_een_lang_ritme_laat_de_kaart_niet_wachten() -> void:
 	var o := Beurt.opzet(4, 4, dag)
 	waar(Beurt.duur(o) > Beurt.KAART_NA_S + 1.0, "een lang ritme (%.1f s)" % Beurt.duur(o))
 	waar(Games.start(SPEL), "het spel start")
-	# the card asks at the first tick after KAART_NA_S
-	await _wacht(Beurt.KAART_NA_S + Beurt.tik_s(o) + 0.3)
+	# the card asks at the first tick after KAART_NA_S (watched frame by frame:
+	# every tick is a `na()`, so a busy machine makes it a little later)
+	var boom := Engine.get_main_loop() as SceneTree
+	var t0 := Time.get_ticks_msec()
+	var tot := t0 + int((Beurt.KAART_NA_S + Beurt.tik_s(o) + 2.0) * 1000.0)
+	while str(_stand().get("stap", "")) != "som" and Time.get_ticks_msec() < tot:
+		await boom.process_frame
+	waar(float(Time.get_ticks_msec() - t0) / 1000.0 >= Beurt.KAART_NA_S - 0.2,
+		"de kaart wacht wel eerst %.0f s" % Beurt.KAART_NA_S)
 	var balk := _balk()
 	gelijk(_stand().get("stap", ""), "som", "na %.0f s vraagt de kaart al" % Beurt.KAART_NA_S)
 	waar(_knoop(KAART) != null, "de kaart staat er")
 	waar(_spel().speelt(), "terwijl de trommel nog speelt")
 	waar(balk != null and balk.aantal_aan() < balk.aantal(), "en nog niet alle noten aan zijn")
-	await _wacht(Beurt.duur(o) - Beurt.KAART_NA_S - Beurt.tik_s(o) + 0.1)
+	# every tick is a `na()`, a frame late at most: on a long rhythm (rule 2: up
+	# to 9 bars) that adds up, so wait for the last note with some slack
+	var eind := Time.get_ticks_msec() + int((Beurt.duur(o) - Beurt.KAART_NA_S + 3.0) * 1000.0)
+	while balk != null and balk.aantal_aan() < balk.aantal() and Time.get_ticks_msec() < eind:
+		await boom.process_frame
 	waar(balk != null and balk.aantal_aan() == balk.aantal(), "tot de laatste noot")
 	_druk("Kn%d" % int(o["goed"]))
 	gelijk(_stand().get("stap", ""), "af", "goed")
@@ -760,7 +777,7 @@ func test_een_lang_ritme_laat_de_kaart_niet_wachten() -> void:
 ## day starts afresh.
 func test_herladen_hervat_de_beurt() -> void:
 	alleen_spellen([SPEL])
-	var dag := _dag_voor(4, 4, "maten", 6.0)
+	var dag := _dag_voor(4, 4, "maten", 8.0)
 	_op()
 	_wereld(4, 4, dag)
 	var o := Beurt.opzet(4, 4, dag)
@@ -778,7 +795,7 @@ func test_herladen_hervat_de_beurt() -> void:
 	gelijk(int(_stand().get("missers", 0)), 1, "met de misser")
 	# through the JSON of a reload: every number a float
 	var st: Dictionary = State.spel_data(SPEL)["stand"]
-	for k in ["dag", "N", "band", "nr", "missers", "pog", "ster"]:
+	for k in ["dag", "N", "band", "nr", "missers", "pog", "ster", "regel"]:
 		st[k] = float(st[k])
 	waar(Games.start(SPEL), "opnieuw gestart")
 	gelijk(typeof(_stand()["missers"]), TYPE_INT, "missers is weer een geheel getal")
@@ -866,7 +883,8 @@ func test_op_vier_schermen() -> void:
 	var boom := Engine.get_main_loop() as SceneTree
 	# groep 5 with six bars, groep 4 with four, groep 3 with ONE short bar
 	# (narrow and tall: it must stay in its band, not slide onto the drum)
-	for geval in [[8, 5, 1], [4, 4, 2], [1, 3, 1]]:
+	# (rule 2: band 4 on day 13 has NINE bars — the fullest stave there is)
+	for geval in [[8, 5, 1], [4, 4, 13], [1, 3, 1]]:
 		for maat in SCHERMEN:
 			var vp := SubViewport.new()
 			vp.size = maat
@@ -884,7 +902,8 @@ func test_op_vier_schermen() -> void:
 			var wat := "%s, %d gasten" % [str(maat), n]
 			# the turn that comes back: the card asks at once
 			State.spel_data(SPEL)["stand"] = {"gast": str(gasten[0]["id"]), "dag": dag, "N": n,
-				"band": State.band(), "nr": 0, "stap": "som", "pog": 0, "missers": 0, "ster": 0}
+				"band": State.band(), "nr": 0, "stap": "som", "pog": 0, "missers": 0, "ster": 0,
+				"regel": Beurt.REGEL}
 			waar(Games.start(SPEL), "%s: het spel start" % wat)
 			for _f in 6:
 				await boom.process_frame
@@ -1004,8 +1023,12 @@ func test_rekenaandeel() -> void:
 		if not mis:
 			# the free replay: when the first rhythm is over the drum plays it
 			# again without a tap
-			var al := float(Time.get_ticks_msec() - t0) / 1000.0
-			await _wacht(maxf(0.0, Beurt.duur(o) + _gratis_s() + 0.3 - al))
+			# (rule 2: the shortest turn is often ONE bar of 2 or 3 ticks, so
+			# watch for the replay instead of looking at one fixed moment)
+			var boom := Engine.get_main_loop() as SceneTree
+			var eind := Time.get_ticks_msec() + int((Beurt.duur(o) + _gratis_s() + 1.0) * 1000.0)
+			while _spel() != null and not _spel().speelt() and Time.get_ticks_msec() < eind:
+				await boom.process_frame
 			waar(_spel() != null and _spel().speelt(), "%s: de trommel speelt het nog eens, vanzelf" % wat)
 			gelijk(int(_stand().get("gratis", 0)), 1, "%s: de gratis herhaling is gebruikt" % wat)
 		else:
@@ -1122,3 +1145,110 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+# ------------------------------- regel 2 (2026-12-11): eind groep 4, groep 5
+
+## The strip a turn really gets (`spel.gd::_kaart_neer`: its seed is the
+## card's id and the turn's own day).
+func _vier_van(o: Dictionary) -> Array[int]:
+	var zaad := (hash(KAART) % 100003) + int(o["dag"]) * 17
+	return Afleiders.vier(int(o["goed"]), zaad, {"min": o["min"], "max": o["max"], "liever": o["liever"]})
+
+## Band 4 and 5, N = 2, 5, 8 over 30 days (90 turns a band): no `2 × 2` any
+## more — the bars come from the day (3..9, also in a hotel of two), every
+## product is 18..100 (band 5: 24..100, tables without 2, 5, 10), the inverse
+## comes every third (band 4) or second (band 5) turn; every day another sum;
+## exactly one right answer on the strip; and where the answer is 20 or more,
+## two of the three wrong ones share its last digit (the tens slipped).
+func test_regel2_niveau_en_variatie() -> void:
+	var laagste := {4: 999, 5: 999}
+	var omgekeerd := {4: 0, 5: 0}
+	for band in [4, 5]:
+		for n in [2, 5, 8]:
+			var sommen := {}
+			var maten := {}
+			for dag in range(1, 31):
+				var o := Beurt.opzet(n, band, dag)
+				var wie := "band %d N=%d dag %d (%s)" % [band, n, dag, str(o["som"])]
+				var k := int(o["k"])
+				var m := int(o["m"])
+				var goed := int(o["goed"])
+				sommen[str(o["som"])] = true
+				maten[m] = true
+				gelijk(m, 3 + dag % 7, wie + ": m = 3 + dag % 7")
+				waar(k * m >= (18 if band == 4 else 24) and k * m <= 100, wie + ": product in het bereik")
+				laagste[band] = mini(int(laagste[band]), k * m)
+				if band == 5:
+					waar(Beurt.TAFELS.has(k), wie + ": groep 5 zonder de tafels van 2, 5, 10")
+				var vier := _vier_van(o)
+				gelijk(vier.size(), 4, wie + ": vier keuzes")
+				gelijk(vier.count(goed), 1, wie + ": het goede antwoord één keer")
+				var fouten: Array[int] = []
+				for v in vier:
+					if v != goed:
+						fouten.append(v)
+				if str(o["soort"]) == "omgekeerd":
+					omgekeerd[band] = int(omgekeerd[band]) + 1
+					gelijk(goed * k, int(o["doel"]), wie + ": D : k = m")
+					var deelt := 0
+					for v in vier:
+						if v * k == int(o["doel"]):
+							deelt += 1
+					gelijk(deelt, 1, wie + ": maar één keuze maal k is D")
+					waar(fouten.has(m + 1) or fouten.has(m - 1), wie + ": een maat ernaast is een keuze")
+				else:
+					var eind := 0
+					for v in fouten:
+						if v % 10 == goed % 10:
+							eind += 1
+					if goed >= 20:
+						waar(eind >= 2, wie + ": twee foute met hetzelfde eindcijfer %s" % str(vier))
+					# no middle giveaway: not only goed - 10 and goed + 10 around it
+					var midden := fouten.has(goed - 10) and fouten.has(goed + 10) \
+						and not fouten.has(goed + 20) and not fouten.has(goed - 20) and k != 10
+					waar(not midden, wie + ": het goede antwoord staat niet zomaar in het midden %s" % str(vier))
+				if dag <= 3 and n == 5:
+					print("[BAND-VOORBEELD] band %d N=%d dag %d: %s %s goed=%d strook=%s" % [band, n, dag,
+						Beurt.vraag(o), str(o["som"]), goed, str(vier)])
+			waar(sommen.size() >= 15, "band %d N=%d: elke dag een andere som (%d van 30)" % [band, n, sommen.size()])
+			gelijk(maten.size(), 7, "band %d N=%d: 3..9 maten komen allemaal voor" % [band, n])
+	gelijk(int(omgekeerd[4]), 30, "band 4: elke derde beurt omgekeerd (10 van 30 per N)")
+	gelijk(int(omgekeerd[5]), 45, "band 5: elke tweede beurt omgekeerd (15 van 30 per N)")
+	waar(int(laagste[5]) >= int(laagste[4]), "band 5 is niet makkelijker dan band 4 (%d, %d)" % [laagste[5], laagste[4]])
+
+## The next turns of ONE day walk on through the rule: turn nr counts as day + nr.
+func test_regel2_de_volgende_beurt_van_de_dag() -> void:
+	for nr in 7:
+		var o := Beurt.opzet(2, 4, 7, nr)
+		gelijk(int(o["m"]), 3 + (7 + nr) % 7, "beurt %d: m = 3 + (dag + nr) %% 7" % nr)
+		gelijk(str(o["soort"]) == "omgekeerd", (7 + nr) % 3 == 0, "beurt %d: elke derde omgekeerd" % nr)
+
+## R2 across the change of rule: a question an OLDER save kept open (no
+## `regel` in the drawer: rule 1, `2 × k` for two guests) comes back exactly
+## as it was asked — the same sum, the same strip — through the JSON of a
+## reload.  Only after its right answer does the next turn use rule 2.
+func test_een_oude_open_vraag_blijft_bij_regel_1() -> void:
+	alleen_spellen([SPEL])
+	var dag := 3
+	_op()
+	var gasten := _wereld(2, 4, dag)
+	var oud := Beurt.opzet(2, 4, dag, 0, 1)
+	gelijk(int(oud["m"]), 2, "regel 1: twee maten voor twee gasten")
+	waar(str(oud["som"]) != str(Beurt.opzet(2, 4, dag)["som"]), "regel 2 vraagt iets anders (%s)" % str(oud["som"]))
+	State.spel_data(SPEL)["stand"] = {"gast": str(gasten[0]["id"]), "dag": float(dag), "N": 2.0,
+		"band": 4.0, "nr": 0.0, "stap": "som", "pog": 1.0, "missers": 1.0, "ster": 0.0, "gratis": 1.0}
+	waar(Games.start(SPEL), "het spel start")
+	gelijk(int(_stand().get("regel", -1)), 1, "de oude beurt blijft regel 1")
+	gelijk(str(_spel().opzet()["som"]), str(oud["som"]), "dezelfde som als in de oude save")
+	gelijk(_kaart_tekst("Kolom/Rij/Som"), str(oud["som"]), "op de kaart")
+	var namen: Array[String] = []
+	for v in _vier_van(oud):
+		namen.append("Kn%d" % v)
+	gelijk(str(_strook()), str(namen), "dezelfde vier getallen")
+	_druk("Kn%d" % int(oud["goed"]))
+	gelijk(_stand().get("stap", ""), "af", "goed")
+	Games.stop()
+	waar(Games.start(SPEL), "de volgende beurt")
+	gelijk(int(_stand().get("regel", -1)), Beurt.REGEL, "een nieuwe beurt gaat volgens regel 2")
+	gelijk(int(_spel().opzet()["m"]), Beurt.maten_van_dag(dag, 1), "met de maten van dag + nr")
+	_af()

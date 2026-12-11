@@ -130,7 +130,8 @@ De knop `🥁 Dierenband` (was 🔔) hangt op de trommel (`hotspot.obj` muziekdo
 3. Het ritme: `hup`, 0,6 s, dan per tik `plop(j)` (de toon stijgt in de maat), de noot licht op
    (rood; het tweede ritme van "samen" blauw), een vonkje van het trommelvel en het dier knikt.
    Tussen twee maten `klok` + 0,5 s rust.  Tempo: groep 3 0,42 s per tik; groep 4/5 een maat in
-   ±2,1 s (`clamp(2,1 / k, 0,22, 0,42)`).  Langste ritme (6 maten van 10) 16,3 s.  Een stomme
+   ±2,1 s (`clamp(2,1 / k, 0,22, 0,42)`).  Langste ritme (9 maten van 10, regel 2) 24,4 s — de
+   kaart vraagt na 8 s en de bleke balk toont alle maten vanaf het begin.  Een stomme
    tablet mist niets: elke tik is ook een lichtje.
 4. De kaart komt na het eerste ritme, of na `KAART_NA_S` = 8 s terwijl de trommel doorspeelt.
 5. **Fout:** `Ui.misser`, `zacht`, `missers + 1`, dezelfde vraag en dezelfde vier getallen.  🔁
@@ -140,20 +141,34 @@ De knop `🥁 Dierenband` (was 🔔) hangt op de trommel (`hotspot.obj` muziekdo
    speelt!" met regel 2 "%d tikken, goed geteld", een gloed over de hele balk, `hoera`, vonken,
    elk dier in de muziekkamer juicht, wolk "😍 mooi!", `tover`, 3,4 s later dicht.
 
-**Het rekenen** (`games/band/beurt.gd` `opzet(n, band, dag, nr)`, zaad `60487 + dag·7919 + N·131 + band·17 +
-nr·104729`; één maat per gast, M = N begrensd 2..6; `nr` telt de afgemaakte beurten van vandaag,
-zodat een tweede beurt een ander ritme is en herladen hetzelfde):
+**Het rekenen** (`games/band/beurt.gd` `opzet(n, band, dag, nr, regel)`, zaad `60487 + dag·7919 + N·131 + band·17 +
+nr·104729`; `nr` telt de afgemaakte beurten van vandaag, zodat een tweede beurt een ander ritme is
+en herladen hetzelfde).  **Regel 2 (2026-12-11, eind groep 4 / begin groep 5; audit
+`tmp/golf3/audit-niveau.md` §2 #3: 55 van 90 producten waren ≤ 20, N = 2 gaf altijd `2 × k`):**
+in groep 4 en 5 komt het aantal maten uit de dag, niet uit N: **M = 3 + (dag + nr) % 7** (3..9);
+k uit de tafels zó dat k·M in het bereik ligt (`Beurt.tafels_voor`).  N kiest via het zaad nog
+mee welke tafel.  Regel 1 (tot 2026-12-11: één maat per gast, M = N begrensd 2..6, groep 4 nooit
+omgekeerd, groep 5 omgekeerd op even dagen) blijft bestaan voor een beurt die een oudere save
+open hield (R2, zie Bewaren).
 
 | groep | soort | wat het kind hoort en ziet | som | kaartzin |
 |---|---|---|---|---|
 | 3 | `tel` | één ritme van T tikken, T 2..10 | — (alleen het getal) | "🥁 Hoeveel tikken hoorde je?" |
 | 3 | `samen` (vanaf dag 3, de helft van de keren) | twee ritmes, a 3..10 en c 2..10, rood en blauw | `a + c =` (≤ 20) | "🥁 Hoeveel tikken samen?" |
-| 4 | `maten` | M maten van k, k = alle tafels 2..10 (3, 4, 5 dubbel zo vaak; eind groep 4, 2026-11-15; ≤ 6 × 10) | `M × k =`, bijvoorbeeld `4 × 7 =` | "🥁 Hoeveel tikken in 4 maten?" |
-| 5 | `tafel` (oneven dagen) | M maten van k, k ∈ {3, 4, 6, 7, 8, 9} | `M × k =`, bijvoorbeeld `6 × 6 =` (raster 3 × 2) | "🥁 Hoeveel tikken in %d maten?" |
-| 5 | `omgekeerd` (even dagen) | één maat van k wordt getoond, D = k·M | `D : k =`, antwoord M; bijvoorbeeld "Hoeveel maten voor 48 tikken?" met k = 8 → 6 | "🥁 Hoeveel maten voor %d tikken?" |
+| 4 | `maten` (twee van de drie beurten) | M maten van k, k = alle tafels 2..10 (3, 4, 5 dubbel zo vaak), k·M ∈ 18..100 | `M × k =`, bijvoorbeeld `4 × 9 =`, `5 × 4 =`, `9 × 8 =` | "🥁 Hoeveel tikken in 4 maten?" |
+| 4 | `omgekeerd` (elke derde beurt: (dag + nr) % 3 = 0) | één maat van k wordt getoond, D = k·M ∈ 18..100 (deeltafel) | `D : k =`, antwoord M; bijvoorbeeld `54 : 9 =` → 6 | "🥁 Hoeveel maten voor 54 tikken?" |
+| 5 | `tafel` ((dag + nr) oneven) | M maten van k, k ∈ {3, 4, 6, 7, 8, 9}, k·M ∈ 24..100 | `M × k =`, bijvoorbeeld `6 × 9 =` | "🥁 Hoeveel tikken in %d maten?" |
+| 5 | `omgekeerd` ((dag + nr) even) | één maat van k wordt getoond, D = k·M ∈ 24..100 | `D : k =`, antwoord M; bijvoorbeeld "Hoeveel maten voor 30 tikken?" met k = 6 → 5 | "🥁 Hoeveel maten voor %d tikken?" |
 
-Afleiders (`liever`, de echte vergissingen): één tik ernaast, één maat ernaast (`k·(M−1)`,
-`k·(M+1)`), de tikken van één maat, `k + M` in plaats van `k × M`; bij `omgekeerd` M ± 1 en k.
+Groep 5 is nergens makkelijker dan groep 4: zwaardere tafels (zonder 2, 5, 10), een hogere
+ondergrens (24) en vaker omgekeerd (de helft tegen een derde).
+
+Afleiders (`liever`, de echte vergissingen), regel 2: twee keer het tiental fout (`goed ± 10`,
+`goed ± 20`, nooit `goed − 10` én `goed + 10` samen — dan stond het goede antwoord in het midden;
+`Beurt.tiental_slips`), zodat vanaf 20 twee van de drie foute keuzes het eindcijfer van het
+antwoord delen; één maat ernaast (de buurtafel `k·(M+1)`, of `k·(M−1)` boven 99); `k + M` in plaats
+van `k × M` als reserve; min 1, max 99.  Bijvoorbeeld `4 × 9`: 36 tussen 45, 46, 56.  Bij
+`omgekeerd` M ± 1 en k (max 10).  Regel 1: één maat ernaast, de tikken van één maat, `k + M`.
 
 **Kindtekst, letterlijk** (`beurt.gd`): taak "Speel mee in de band" · knop "Dierenband" ·
 "Luister en kijk goed" · "Hoeveel tikken hoorde je?" · "Hoeveel tikken samen?" · "Hoeveel tikken in
@@ -163,21 +178,25 @@ Pictogrammen: `ICOON` 🥁 (was 🔔), `ICOON_LUISTER` 👂 (was 🔔), `ICOON_N
 de knop én 🔄 op de mokwolk stonden er twee "nog een keer" tegelijk), `ICOON_AF` 🎉, `ICOON_AF2`
 🎵 (was 🔔), `ICOON_LEEG` 🛏, `ICOON_BLIJ` 😍.
 
-**Bewaren.**  `stand = {gast, dag, N, band, nr, stap: luister|som|af, pog, missers, ster}`; het
-ritme zelf wordt bij elke start opnieuw berekend.  Herladen midden in de beurt: hetzelfde ritme,
+**Bewaren.**  `stand = {gast, dag, N, band, nr, stap: luister|som|af, pog, missers, ster, gratis,
+regel}`; het ritme zelf wordt bij elke start opnieuw berekend, met de regel van de beurt zelf: een
+nieuwe beurt krijgt `regel: 2`, een stand zonder `regel` (een oudere save) is regel 1 en komt
+precies zo terug als hij gevraagd werd (R2).  Herladen midden in de beurt: hetzelfde ritme,
 dezelfde vraag, dezelfde strook, de misser telt nog; in stap `som` staat de kaart er meteen en
 speelt het ritme nog één keer.  Een afgemaakte beurt van vandaag → `nr + 1`; een nieuwe dag →
 `nr = 0`.
 
 **Tests** (`games/band/test_band.gd`, 16): `test_aanmelding`, `test_een_maat_per_gast`,
-`test_de_getallen_per_band` (+ strook, duur ≤ 20 s), `test_hetzelfde_zaad_hetzelfde_ritme`,
+`test_de_getallen_per_band` (+ strook, duur ≤ 25 s), `test_hetzelfde_zaad_hetzelfde_ritme`,
 `test_elke_zin_past`, `test_de_modellen_bakken`, `test_de_notenbalk_telt_zijn_lichtjes`,
 `test_de_notenbalk_groepeert_de_maten`, `test_een_hele_beurt` (tikken in de maat, plops =
 lichtjes, misser zonder hulp, 🔁, ja/hoera/tover, ster), `test_een_beurt_in_groep_4_en_5`,
 `test_het_dier_blijft_bij_de_trommel` (elk frame bekeken: een knik eindigt het spel zelf, anders
 liep het dier midden in het ritme weg — in de export gevonden), `test_een_lang_ritme_laat_de_kaart_niet_wachten`,
 `test_herladen_hervat_de_beurt`, `test_de_rustende_band`, `test_zonder_gasten`,
-`test_op_vier_schermen`.
+`test_op_vier_schermen` (groep 4 met negen maten); regel 2: `test_regel2_niveau_en_variatie`
+(groep 4 en 5, N = 2, 5, 8 × 30 dagen: bereik, variatie, één goed antwoord, eindcijfer-slips),
+`test_regel2_de_volgende_beurt_van_de_dag`, `test_een_oude_open_vraag_blijft_bij_regel_1`.
 
 ---
 

@@ -15,15 +15,21 @@ extends RefCounted
 ##   band 3 (groep 3): one rhythm of T ticks (T ≤ 10)       "hoeveel tikken?"   T
 ##                     from day 3 half the time two short rhythms, two colours
 ##                                                          "hoeveel samen?"    A + B ≤ 20
-##   band 4 (eind groep 4, owner 2026-11-15): a pattern of k ticks repeated
-##                     over M bars, k = every table 2 … 10 (3, 4, 5 twice as
-##                     often)                               "tikken in M maten?" k × M ≤ 60
-##   band 5 (groep 5): k ∈ {3, 4, 6, 7, 8, 9} ticks × M bars "tikken in M maten?" k × M
-##                     on even days the inverse: ONE bar of k ticks is shown,
-##                     "hoeveel maten voor D tikken?"       D ÷ k = M
+##   band 4 (eind groep 4, rule 2 of 2026-12-11): M = 3 + (dag + nr) % 7 bars
+##                     (3..9, NOT one per guest: a small hotel asked `2 × 2`),
+##                     k = a table 2 … 10 with k × M in 18..100
+##                                                          "tikken in M maten?" k × M
+##                     every third turn ((dag + nr) % 3 == 0) the inverse, a
+##                     deeltafel: ONE bar of k is shown     "maten voor D tikken?" D : k = M
+##   band 5 (groep 5): the same M, k ∈ {3, 4, 6, 7, 8, 9} with k × M in 24..100,
+##                     every other turn ((dag + nr) % 2 == 0) the inverse
+##   (rule 1, before 2026-12-11: M = N clamped 2..6, band 4 never inverse, band 5
+##   inverse on even days — still played for a turn an older save kept open, R2)
 ## Distractors come from `ui/afleiders.gd` through `goed`, `min`, `max` and
-## `liever` — the slips a child really makes: one tick off, one bar off, the
-## ticks of ONE bar, k + M instead of k × M.
+## `liever` — the slips a child really makes: one bar off (the neighbouring
+## table, k × (M ± 1)), the tens wrong (two of them, so the last digit never
+## gives the answer away: `56` among `46`, `76`, `63`), k + M instead of k × M;
+## for the inverse one bar off (M ± 1) and the ticks of ONE bar (k).
 ##
 ## A day has more than one turn: `nr` counts the turns finished today (the
 ## game keeps it in its save drawer), so the second turn of a day is another
@@ -55,8 +61,19 @@ const T_AF2 := "%d tikken, goed geteld"                 ## 4 woorden, ≤ 23 tek
 const T_LEEG := "nog geen gasten"                       ## wolk: niemand heeft een bed
 const T_BLIJ := "mooi!"                                 ## wolk boven het dier van de beurt
 
+## The rule a NEW turn is made by (kept in the turn's save drawer as `regel`).
+## A turn an older save kept open has no `regel` and is rule 1: it comes back
+## exactly as it was asked (R2).
+const REGEL := 2
 const MATEN_MIN := 2
 const MATEN_MAX := 6
+## Rule 2: the bars of a turn come from the day, 3..9, and the product lies in
+## these bounds (band 5 from its own, higher floor).
+const DAG_MATEN_MIN := 3
+const DAG_MATEN_MAX := 9
+const PRODUCT_MIN_4 := 18
+const PRODUCT_MIN_5 := 24
+const PRODUCT_MAX := 100
 ## Eind groep 4: every table up to 10 (the brief of 2026-11-15 relaxes
 ## IDEAS.md's "7 × 8 is groep 5" for band 4: allowed as a harder item); the
 ## tables of 3, 4 and 5 twice, the others once.
@@ -79,20 +96,43 @@ const KAART_NA_S := 8.0
 ## The `hup` that says "here it comes", then the first tick this much later.
 const VOOR_S := 0.6
 
-## One bar per guest, never fewer than two, never more than the stave holds.
+## Rule 1: one bar per guest, never fewer than two, never more than six.
 static func maten_voor(n: int) -> int:
 	return clampi(n, MATEN_MIN, MATEN_MAX)
+
+## Rule 2: the bars of a turn, 3..9, from the day and the turn number — every
+## count comes round within a week, whatever the size of the hotel.
+static func maten_van_dag(dag: int, nr: int) -> int:
+	return DAG_MATEN_MIN + posmod(dag + maxi(nr, 0), DAG_MATEN_MAX - DAG_MATEN_MIN + 1)
+
+## Rule 2: the tables `k` from `tafels` whose product with `m` lies in
+## `laag`..PRODUCT_MAX (never empty for m in 3..9).
+static func tafels_voor(m: int, tafels: Array, laag: int) -> Array:
+	var uit: Array = []
+	for t in tafels:
+		var k := int(t)
+		if not uit.has(k) and k * m >= laag and k * m <= PRODUCT_MAX:
+			uit.append(k)
+	uit.sort()
+	return uit
 
 ## The turn for `n` guests in `band` on `dag`:
 ##   {soort, band, n, dag, nr, maten: [[1..k], …], toon_maten, goed, min, max,
 ##    liever, vraag, som, tikken, k, m [, doel]}
 ## `toon_maten` is how many bars the stave SHOWS while the drum plays; only the
 ## inverse question shows fewer than it has.
-static func opzet(n: int, band: int, dag: int, nr: int = 0) -> Dictionary:
+## `regel` is the rule the turn was made by (`REGEL` for a new turn, 1 for a
+## turn an older save kept open); band 3 is the same under both.
+static func opzet(n: int, band: int, dag: int, nr: int = 0, regel: int = REGEL) -> Dictionary:
 	var b := clampi(band, 3, 5)
 	var gasten := maxi(n, 1)
 	var rnd := Sommen.Prng.new(ZAAD + dag * 7919 + gasten * 131 + b * 17 + maxi(nr, 0) * 104729)
 	var o := {"band": b, "n": gasten, "dag": dag, "nr": maxi(nr, 0), "k": 0, "m": 1}
+	if b >= 4 and regel >= 2:
+		_regel2(o, rnd, b, dag, maxi(nr, 0))
+		o["toon_maten"] = 1 if o["soort"] == "omgekeerd" else (o["maten"] as Array).size()
+		o["tikken"] = tel_tikken(o["maten"])
+		return o
 	match b:
 		3:
 			if dag >= 3 and _tussen(rnd, 0, 1) == 1:
@@ -158,6 +198,56 @@ static func opzet(n: int, band: int, dag: int, nr: int = 0) -> Dictionary:
 	o["toon_maten"] = 1 if o["soort"] == "omgekeerd" else (o["maten"] as Array).size()
 	o["tikken"] = tel_tikken(o["maten"])
 	return o
+
+## Rule 2 for band 4 and 5 (2026-12-11, "eind groep 4, begin groep 5"): M bars
+## from the day, k from the tables whose product fits, the inverse every third
+## (band 4) or every other (band 5) turn.
+static func _regel2(o: Dictionary, rnd, b: int, dag: int, nr: int) -> void:
+	var m := maten_van_dag(dag, nr)
+	var reeks: Array = TAFELS_4 if b == 4 else TAFELS
+	var kan := tafels_voor(m, reeks, PRODUCT_MIN_4 if b == 4 else PRODUCT_MIN_5)
+	# the weights of the list stay: a table twice in TAFELS_4 comes twice as often
+	var pot: Array = []
+	for t in reeks:
+		if kan.has(int(t)):
+			pot.append(int(t))
+	var k: int = pot[_tussen(rnd, 0, pot.size() - 1)]
+	o["k"] = k
+	o["m"] = m
+	o["maten"] = herhaal(k, m)
+	if posmod(dag + nr, 3 if b == 4 else 2) == 0:
+		o["soort"] = "omgekeerd"
+		o["doel"] = k * m
+		o["goed"] = m
+		o["vraag"] = T_OMGEKEERD % (k * m)
+		o["som"] = "%d : %d =" % [k * m, k]
+		o["min"] = 1
+		o["max"] = 10
+		o["liever"] = [m + 1, m - 1, k]
+		return
+	var goed := k * m
+	o["soort"] = "maten" if b == 4 else "tafel"
+	o["goed"] = goed
+	o["vraag"] = T_MATEN % m
+	o["som"] = "%d × %d =" % [m, k]
+	o["min"] = 1
+	o["max"] = 99
+	var tien := tiental_slips(goed, _tussen(rnd, 0, 1) == 1)
+	var buur := k * (m + 1) if k * (m + 1) <= 99 else k * (m - 1)
+	o["liever"] = [tien[0], buur, tien[1], k + m]
+
+## Two wrong answers with the last digit of `goed` (the tens slipped), never
+## one on each side at the same distance — then the middle one would be the
+## answer.  Inside 1..99: every `goed` in 18..90 has such a pair.
+static func tiental_slips(goed: int, op: bool) -> Array:
+	var kandidaten: Array = [[10, 20], [-10, 20], [10, -20], [-10, -20]] if op \
+		else [[-10, -20], [10, -20], [-10, 20], [10, 20]]
+	for paar in kandidaten:
+		var a: int = goed + int(paar[0])
+		var c: int = goed + int(paar[1])
+		if a >= 1 and a <= 99 and c >= 1 and c <= 99:
+			return [a, c]
+	return [goed + 10, goed - 10]
 
 ## `m` bars of `k` ticks each.
 static func herhaal(k: int, m: int) -> Array:

@@ -13,7 +13,8 @@ extends MiniGame
 ##      every bar line.  The lit notes stay lit: with the sound off the child
 ##      counts them — the number lives in the world.
 ##   3. The card asks (`beurt.gd`): how many ticks (groep 3), how many ticks in
-##      M bars (groep 4/5), how many bars for D ticks (groep 5, even days);
+##      M bars (groep 4/5, M from the day since rule 2), how many bars for D
+##      ticks (groep 4 every third turn, groep 5 every other);
 ##      four numbers on the strip.  "🔁 Nog een keer luisteren" plays the
 ##      rhythm again whenever the child wants — it stands there from the
 ##      start, it is not a help that a miss unlocks.
@@ -169,7 +170,9 @@ func start(_c: SpelCtx) -> void:
 		S = _nieuwe_stand(g, n, band, dag, nr)
 	d["stand"] = S
 	ctx.speelt(_gast_id())
-	O = Beurt.opzet(int(S["N"]), int(S["band"]), int(S["dag"]), int(S["nr"]))
+	# a turn keeps the rule it was made by: an open question of an older save
+	# (no `regel`, rule 1) comes back exactly as it was asked (R2)
+	O = Beurt.opzet(int(S["N"]), int(S["band"]), int(S["dag"]), int(S["nr"]), int(S["regel"]))
 	_t0 = Time.get_ticks_msec()
 	_kaart = null
 	_kaart_stap = ""
@@ -227,12 +230,14 @@ func _meld_leeg() -> void:
 ## (the card asks), then "af".
 static func _nieuwe_stand(g: Dictionary, n: int, band: int, dag: int, nr: int) -> Dictionary:
 	return {"gast": str(g.get("id", "")), "dag": dag, "N": n, "band": band, "nr": nr,
-		"stap": "luister", "pog": 0, "missers": 0, "ster": 0, "gratis": 0}
+		"stap": "luister", "pog": 0, "missers": 0, "ster": 0, "gratis": 0, "regel": Beurt.REGEL}
 
-## A turn that came through the save is JSON: every number a float.
+## A turn that came through the save is JSON: every number a float.  A turn
+## without `regel` was saved before rule 2 (2026-12-11): rule 1.
 static func _normaliseer(st: Dictionary) -> Dictionary:
 	for k in ["dag", "N", "band", "nr", "pog", "missers", "ster", "gratis"]:
 		st[k] = int(st.get(k, 0))
+	st["regel"] = int(st.get("regel", 1))
 	st["gast"] = str(st.get("gast", ""))
 	var stap := str(st.get("stap", "luister"))
 	st["stap"] = stap if stap in ["luister", "som", "af"] else "luister"
