@@ -6,7 +6,7 @@ extends MiniGame
 ## animal of the turn has slid his discs already (scripted): most lie in the
 ## four gates — worth 2 · 3 · 4 · 1 — a few slid back.  The board comes forward
 ## LARGE (`SjoelBord`) and two cards ask (`beurt.gd`):
-##   * groep 4: the points of one gate (7 discs in vakje 4 → 28), then — the
+##   * groep 4: the points of one gate (7 discs in the gate of 4 → 28), then — the
 ##     points of every gate now shown — all of them together (≤ 100);
 ##   * groep 5: the plate "20" shows the rule (a disc in every gate is a row of
 ##     20); how many points the complete rows make, then — the rows moved onto
@@ -272,6 +272,8 @@ func _kaart_neer() -> void:
 	_kaart = ctx.ui.somkaart(BAK_ID, str(k.get("som", "")), {
 		"id": KAART_ID, "kamer": KAMER, "hoog": KAART_HOOG, "icoon": Beurt.ICOON,
 		"regel": str(k["regel"]), "goed": goed, "liever": k["liever"], "min": 1,
+		# the place of the right answer comes from the seed, not from the slips
+		"spreid": true,
 		"max": 3 if goed >= 100 else 2, "dier": _gast_id(), "titel": "de sjoelbak",
 		# the strip's seed is the turn's own day and card, not today's: an open
 		# question keeps its four numbers across a new day (R2)

@@ -31,7 +31,7 @@ geen ander spel: sterren telt patronen, voerkar k·N, hier tellen dingen elk iet
    vier schijven erop (een uit elk vakje) — de regel staat er, en bij het begin van de beurt zegt
    het wolkje `🪵 Een rijtje is 20 punten` het één keer (2,4 s).
 3. **Kaart 1** (rekenbalk of zwevend bij de bak, `goed: n`, strook van vier):
-   - groep 4 `vak`: **`🪵 Hoeveel punten in vakje 4?`** (of vakje 3) → c × v.
+   - groep 4 `vak`: **`🪵 Hoeveel punten in het vak van 4?`** (of van 3; the gate named by its VALUE, not its place — the gates stand 2·3·4·1) → c × v.
    - groep 5 `rijtjes`: **`🪵 Hoeveel punten voor de rijtjes?`** → 20 × s.
    - groep 3 (vloer, alleen `groep3()`): meteen kaart 2.
 4. Goed → pas DAN: groep 4: boven elk vakje komt zijn puntental (`getal_tag`); groep 5: de s
@@ -52,7 +52,7 @@ Poortjes `WAARDEN = [2, 3, 4, 1]`; schijven in de vakjes **S = k·N + r**; elk v
 |---|---|---|---|
 | 3 (vloer) | 3 + N/3, ≤ 3 per vakje, totaal ≤ 20 | `samen` | N 3: 0 / 2 / 1 / 1 → 6 + 4 + 1 = **11** |
 | 4 | 2·N + 4 … 6, elk vakje ≥ 1, vraagvakje 3 … 9 | `vak`, `samen` (≤ 100) | N 6: 5 / 4 / 4 / 4 → vakje 3: 4 × 3 = **12**; 10 + 12 + 16 + 4 = **42** |
-| 5 | 3·N + 3 … 6, s = 1 … 6 rijtjes, ≥ 2 over | `rijtjes`, `samen` (≤ 150) | N 8: 6 / 6 / 9 / 7 → 6 rijtjes = **120**; 120 + 12 + 1 = **133** |
+| 5 | 3·N + 3 … 6 (minstens 4·s + 2), s = 2 … 6 rijtjes, ≥ 2 over | `rijtjes`, `samen` (≤ 150) | N 8: 6 / 6 / 9 / 7 → 6 rijtjes = **120**; 120 + 12 + 1 = **133** |
 
 Onderzoeksvoorbeelden als vaste toets: 4 / 3 / 5 / 2 → zonder bonus 39, met 59; 8 / 7 / 9 / 4 → 117.
 
@@ -63,13 +63,21 @@ Onderzoeksvoorbeelden als vaste toets: 4 / 3 / 5 / 2 → zonder bonus 39, met 59
 - `samen` groep 5: zonder bonus, maar één rijtje bonus, ±10.
 - `samen` groep 3: alleen de schijven geteld, ±1.
 
+**Plek van het goede antwoord** (blinde check 2026-12-11): elke `goed: n`-kaart geeft
+`spreid: true` mee, zodat `Afleiders.vier` de plek van het goede antwoord uit het zaad
+trekt (eerste/tweede/derde/laatste even vaak) en de genoemde slips per kant neemt;
+zonder dat stond het antwoord in groep 4 ALTIJD op de derde knop.  Groep 5 vraagt
+minstens TWEE rijtjes: het bordje toont al dat één rijtje 20 is, dus s = 1 zou het
+getal van het bordje vragen.  `test_de_plek_van_het_goede_antwoord_wisselt`,
+`test_groep_5_vraagt_minstens_twee_rijtjes`.
+
 ## 4. Teksten (allemaal in `beurt.gd`)
 
 | wat | tekst |
 |---|---|
 | ingang | `🪵 Sjoelbak` |
 | briefje | `🪵 Sjoel met de gasten` |
-| kaart | `🪵 Hoeveel punten in vakje 4?` · `🪵 Hoeveel punten voor de rijtjes?` · `🪵 Hoeveel punten samen?` |
+| kaart | `🪵 Hoeveel punten in het vak van 4?` · `🪵 Hoeveel punten voor de rijtjes?` · `🪵 Hoeveel punten samen?` |
 | regel (groep 5) | `🪵 Een rijtje is 20 punten` |
 | zonder gasten | `nog geen gasten` |
 

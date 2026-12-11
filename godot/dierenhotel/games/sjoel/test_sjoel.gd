@@ -251,7 +251,9 @@ func test_elke_groep_elke_dag_klopt() -> void:
 							waar(int(c) >= 1, wat + ": elk vakje heeft er een")
 						gelijk(int(b["totaal"]), Beurt.score(vak, false), wat + ": samen = de vakjes")
 					5:
-						waar(s >= 3 * n + 3 and s <= 3 * n + 6, wat + ": S = 3N + 3..6")
+						# at least two rows + two over (blind check 2026-12-11): N = 1 may go to 10
+						waar(s >= 3 * n + 3 and s <= maxi(3 * n + 6, 4 * int(b["rijtjes"]) + 2),
+							wat + ": S = 3N + 3..6 (of 2 rijtjes + 2)")
 						var r := int(b["rijtjes"])
 						gelijk(r, Beurt.rijtjes_in(vak), wat + ": de rijtjes zijn het kleinste vakje")
 						waar(r >= 1 and r <= 6, wat + ": 1 … 6 rijtjes")
@@ -662,3 +664,37 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+
+## Blind check 2026-12-11 (blocker): the right answer may not be learnt from its
+## PLACE on the strip.  The strip built as the game screen builds it (`spreid`,
+## the card's own seed, `min` 1, the plafond): over N = 1..8 × 60 days per band
+## each of the four places holds the right answer in 15–35 % of the cards.
+func test_de_plek_van_het_goede_antwoord_wisselt() -> void:
+	for band in [4, 5]:
+		var plek := [0, 0, 0, 0]
+		var totaal := 0
+		for n in range(1, 9):
+			for dag in range(1, 61):
+				var b := Beurt.maak(n, band, dag)
+				for k in (b["kaarten"] as Array).size():
+					var kaart: Dictionary = b["kaarten"][k]
+					var goed := int(kaart["goed"])
+					var zaad: int = (hash("sj_som") % 100003) + int(b["dag"]) * 17 + k * 7 + int(b["nr"]) * 3
+					var vier := Afleiders.vier(goed, zaad, {"min": 1, "max": Beurt.plafond(goed),
+						"liever": kaart["liever"], "spreid": true})
+					plek[vier.find(goed)] += 1
+					totaal += 1
+		for i in 4:
+			var deel: float = 100.0 * int(plek[i]) / totaal
+			waar(deel >= 15.0 and deel <= 35.0, "groep %d: plek %d heeft %.1f %% (%s)" % [band, i + 1, deel, str(plek)])
+
+## Blind check 2026-12-11 (major): band 5 never asks for ONE row — the plate shows
+## "een rijtje is 20", so a one-row card would ask for the number on the plate.
+func test_groep_5_vraagt_minstens_twee_rijtjes() -> void:
+	for n in range(1, 9):
+		for dag in range(1, 61):
+			var b := Beurt.maak(n, 5, dag)
+			waar(int(b["rijtjes"]) >= 2, "N %d dag %d: %d rijtjes" % [n, dag, int(b["rijtjes"])])
+			waar(int(Beurt.kaart(b, 0)["goed"]) != Beurt.RIJTJE, "N %d dag %d: niet het getal van het bordje" % [n, dag])
+			gelijk(Beurt.rijtjes_in(b["vakken"]), int(b["rijtjes"]), "N %d dag %d: de rijtjes kloppen" % [n, dag])

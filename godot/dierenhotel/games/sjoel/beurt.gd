@@ -13,7 +13,7 @@ extends RefCounted
 ##   groep 3 (vloer)  S = 3 + N/3, hooguit 3 per vakje, totaal ≤ 20:
 ##                    `samen` "3 + 2 + 8 + 1 =" → 14
 ##   groep 4          S = 2·N + (4 … 6):
-##                    `vak`   tel de schijven in vakje 3 of 4 → c × v (7 × 4 = 28)
+##                    `vak`   tel de schijven in het vak van 3 of 4 → c × v (7 × 4 = 28)
 ##                    `samen` de vier vakjes samen, de som staat eronder
 ##                            ("4 + 9 + 28 + 2 =" → 43), totaal ≤ 100
 ##   groep 5          S = 3·N + (3 … 6), de rijtjesbonus: één schijf in elk
@@ -32,7 +32,7 @@ const T_LEEG := "nog geen gasten"          ## bubble without guests
 ## The rule plate of groep 5, said once when it is shown (pictogram in front).
 const T_REGEL := "Een rijtje is 20 punten"
 ## Card sentences WITHOUT the pictogram (`zin()` puts it in front).
-const T_VAK := "Hoeveel punten in vakje %d?"
+const T_VAK := "Hoeveel punten in het vak van %d?"
 const T_RIJTJES := "Hoeveel punten voor de rijtjes?"
 const T_SAMEN := "Hoeveel punten samen?"
 
@@ -161,10 +161,13 @@ static func maak(n: int, band: int, dag: int, nr := 0, zaad := ZAAD) -> Dictiona
 	else:
 		var aantal := 3 * n + rng.randi_range(3, 6)
 		@warning_ignore("integer_division")
-		var s_max := clampi((aantal - 2) / 4, 1, 6)
+		var s_max := clampi((aantal - 2) / 4, 2, 6)
 		@warning_ignore("integer_division")
-		var s_min := clampi(n / 2, 1, s_max)
+		var s_min := clampi(n / 2, 2, s_max)
 		s = rng.randi_range(s_min, s_max)
+		# at least two rows (the plate shows that ONE row is 20: a turn of one
+		# row would ask for the number on the plate), and room for two over
+		aantal = maxi(aantal, 4 * s + 2)
 		vakken = [s, s, s, s]
 		var leeg := rng.randi_range(0, 3)              # this gate has nothing over
 		var anderen: Array = [0, 1, 2, 3]
