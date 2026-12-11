@@ -15,9 +15,12 @@ extends RefCounted
 ## en na elk dier dat erbij komt: wat kost de foto nu?
 ##   groep 3: €2 + €2 + €2 =      herhaald optellen, prijs €2 … €5, tot €20
 ##   groep 4: 3 × €7 =            alle tafels (eind groep 4, eigenaar 2026-11-15):
-##                                €2 … €10, tot 4 × €10 = €40
-##   groep 5: 4 × €14 =           de tafels van 6 … 9 en tweecijferige prijzen
-##                                (€11, €14, €15, €18), tot 4 × €18 = €72
+##                                drie of vier dieren zodra er drie mogen, €3 …
+##                                €10 met 6 … 9 dubbel zo vaak; een hokje van
+##                                twee kost €6 … €9 per dier (2026-12-11: niet
+##                                meer "2 × €5"), tot 4 × €10 = €40
+##   groep 5: 3 × €17 =           tweecijferige prijzen €12 … €19, drie of vier
+##                                dieren (keer met splitsen), tot 4 × €19 = €76
 ## Dan het geld erin: welke munten en briefjes zijn precies dat bedrag
 ## (`games/_winkel/beurt.gd`, dezelfde handjes geld als in de winkels).  Zo
 ## rekent het kind na elke keuze, en is rekenen meer dan de helft van de tikken
@@ -30,13 +33,24 @@ const ZAAD := 60317
 const MIN_DIEREN := 2
 const MAX_DIEREN := 4
 
-## De prijzen van groep 4: alle tafels tot 10 (eind groep 4, 2026-11-15) — de
-## tafels van 2, 3, 4, 5 en 10 eerst, dan 6, 7, 8 en 9.
-const TAFELS_4 := [2, 3, 4, 5, 10, 6, 7, 8, 9]
-## De prijzen van groep 5: nooit makkelijker dan groep 4 — de lastige tafels en
-## tweecijferige prijzen (keer met splitsen, 4 × €14), elk antwoord in hooguit
-## vier munten en briefjes te betalen (dus geen €12: 4 × €12 = €48 is er vijf).
-const PRIJZEN_5 := [6, 7, 8, 9, 11, 14, 15, 18]
+## De prijzen van groep 4 bij drie of vier dieren: alle tafels tot 10 (eind
+## groep 4, 2026-11-15), de lastige 6, 7, 8 en 9 dubbel zo vaak (2026-12-11);
+## geen €2 meer (`3 × €2` is begin groep 4) — de tafel van 2 vraagt elke foto
+## toch, bij het tweede dier (`2 × €7 =`).
+const TAFELS_4 := [3, 4, 5, 10, 6, 7, 8, 9, 6, 7, 8, 9]
+## Groep 4 met maar twee dieren (twee gasten met een bed): alleen de lastige
+## tafels, `2 × €8`, nooit meer `2 × €2`.
+const TAFELS_4_TWEE := [6, 7, 8, 9]
+## De prijzen van groep 5: nooit makkelijker dan groep 4 — tweecijferige
+## prijzen, keer met splitsen (`3 × €17 = 3 × €10 + 3 × €7`).  Prijs en aantal
+## samen zo dat het bedrag in hooguit vier munten en briefjes past (`prijs`
+## slaat `3 × €13 = €39`, `4 × €12 = €48`, `4 × €17 = €68`, `2 × €19 = €38`
+## over: die zijn er vijf).
+const PRIJZEN_5 := [12, 13, 14, 15, 16, 17, 18, 19]
+## Vanaf hier vraagt de antwoordstrook bij een bedrag van 20 of meer
+## tientalslips (`goed ± 10`, de vergeten overdracht) — zie `liever`.
+const REGEL := 2
+const Geld := preload("res://games/_winkel/beurt.gd")
 
 # ------------------------------------------------------------ de kindtekst
 
@@ -61,8 +75,11 @@ static func euro(n: int) -> String:
 static func groep(band: int) -> int:
 	return clampi(band, 3, 5)
 
-## De prijs per dier van vandaag: k·N + r in het bereik van de groep.
-static func prijs(n: int, band: int, dag: int) -> int:
+## De prijs per dier van vandaag: k·N + r in het bereik van de groep.  Hangt
+## ook aan het aantal dieren op de foto (`aantal`, uit `aantal()`): groep 4 met
+## twee dieren kiest uit 6 … 9, groep 5 slaat een prijs over die met dit aantal
+## niet in vier stuks geld te betalen is.  Groep 3 is ongewijzigd.
+static func prijs(n: int, band: int, dag: int, aantal_: int) -> int:
 	var b := groep(band)
 	var gasten := maxi(1, n)
 	var rnd := Sommen.Prng.new(ZAAD + dag * 7919 + gasten * 131 + b * 17)
@@ -71,21 +88,35 @@ static func prijs(n: int, band: int, dag: int) -> int:
 		3:
 			return 2 + (gasten + r) % 4                      # €2 … €5
 		4:
-			var r4 := int(rnd.volgende() * float(TAFELS_4.size()))
-			return int(TAFELS_4[(gasten + r + r4) % TAFELS_4.size()])
+			var lijst: Array = TAFELS_4_TWEE if aantal_ <= MIN_DIEREN else TAFELS_4
+			var r4 := int(rnd.volgende() * float(lijst.size()))
+			return int(lijst[(gasten + r + r4) % lijst.size()])
 	var r5 := int(rnd.volgende() * float(PRIJZEN_5.size()))
-	return int(PRIJZEN_5[(2 * gasten + r + r5) % PRIJZEN_5.size()])
+	var k := 2 * gasten + r + r5
+	for i in PRIJZEN_5.size():
+		var p := int(PRIJZEN_5[(k + i) % PRIJZEN_5.size()])
+		if betaalbaar(maxi(MIN_DIEREN, aantal_) * p, band):
+			return p
+	return int(PRIJZEN_5[k % PRIJZEN_5.size()])
+
+## Het bedrag past in hooguit vier munten en briefjes (de handjes geld van de
+## winkels, `Geld.STUKS_MAX`).
+static func betaalbaar(bedrag: int, band: int) -> bool:
+	return Geld.stapel(bedrag, band).size() <= Geld.STUKS_MAX
 
 ## Hoeveel dieren er vandaag op de foto gaan: twee, drie of vier, en nooit meer
-## dan er mogen (`pool`, de dieren met een bed, hooguit vier).  Een functie van
-## het hotel, de groep en de dag, zoals de prijs; de beurt bewaart het.
+## dan er mogen (`pool`, de dieren met een bed, hooguit vier).  Vanaf groep 4
+## drie of vier zodra er drie mogen (2026-12-11: eind groep 4 is meer dan
+## `2 × €5`).  Een functie van het hotel, de groep en de dag, zoals de prijs;
+## de beurt bewaart het.
 static func aantal(n: int, band: int, dag: int, pool: int) -> int:
 	var hoog := mini(MAX_DIEREN, pool)
 	if hoog <= MIN_DIEREN:
 		return MIN_DIEREN
+	var laag := MIN_DIEREN if groep(band) == 3 else MIN_DIEREN + 1
 	var rnd := Sommen.Prng.new(ZAAD + 4241 + dag * 613 + maxi(1, n) * 29 + groep(band) * 5)
-	var keuzes := hoog - MIN_DIEREN + 1
-	return MIN_DIEREN + int(rnd.volgende() * float(keuzes)) % keuzes
+	var keuzes := hoog - laag + 1
+	return laag + int(rnd.volgende() * float(keuzes)) % keuzes
 
 ## Wat er in moet: zoveel dieren keer de prijs per dier.
 static func goed(aantal: int, prijs_: int) -> int:
@@ -103,10 +134,32 @@ static func som(aantal: int, prijs_: int, band: int) -> String:
 	return "%d × %s =" % [aantal, euro(prijs_)]
 
 ## De vergissingen die een kind echt maakt, voor de antwoordstrook
-## (`Afleiders.vier`): één dier te weinig of te veel, het aantal en de prijs
-## opgeteld in plaats van keer, en de prijs van één dier.
-static func liever(aantal: int, prijs_: int) -> Array:
-	return [(aantal - 1) * prijs_, (aantal + 1) * prijs_, aantal + prijs_, prijs_]
+## (`Afleiders.vier`, dat de eerste drie die passen neemt): één dier te weinig
+## of te veel, het aantal en de prijs opgeteld in plaats van keer, en de prijs
+## van één dier.  Vanaf `regel` 2 (2026-12-11) en een bedrag van 20 of meer
+## eerst twee tientalslips met hetzelfde eenhedencijfer (`17 + 17 + 17` → 41
+## of 61; de vergeten overdracht `3 × 17` → 31), zodat alleen de enen
+## uitrekenen niet genoeg is, en dan één telslip; welke kant de tientallen op
+## gaan wisselt per som, zodat het goede bedrag niet altijd het middelste is.
+## Een beurt uit een oudere save (`regel` 1) houdt de strook die hij had.
+static func liever(aantal_: int, prijs_: int, regel := REGEL) -> Array:
+	var oud: Array = [(aantal_ - 1) * prijs_, (aantal_ + 1) * prijs_, aantal_ + prijs_, prijs_]
+	var g := aantal_ * prijs_
+	if regel < 2 or g < 20:
+		return oud
+	var tel: Array = [aantal_ + prijs_, (aantal_ - 1) * prijs_, (aantal_ + 1) * prijs_]
+	var k := (aantal_ + prijs_) % tel.size()
+	tel = tel.slice(k) + tel.slice(0, k)
+	var tien: Array
+	match (aantal_ * 7 + prijs_) % 3:
+		0: tien = [g - 10, g + 10, g + 20, g - 20]
+		1: tien = [g + 10, g + 20, g - 10, g - 20]
+		_: tien = [g - 10, g - 20, g + 10, g + 20]
+	var draag := int(float(aantal_ * (prijs_ % 10)) / 10.0)
+	if prijs_ >= 10 and draag >= 1:
+		tien.erase(g - 10 * draag)
+		tien.push_front(g - 10 * draag)
+	return [tien[0], tien[1], tel[0], tien[2], tel[1], tien[3], tel[2], prijs_]
 
 ## Het zaad van de antwoordstrook: dezelfde vier bedragen in dezelfde volgorde
 ## zolang het dezelfde vraag is.

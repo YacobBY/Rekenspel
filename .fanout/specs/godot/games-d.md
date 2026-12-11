@@ -424,10 +424,27 @@ schoenenkraam.  Knop `📸 Foto` (`spel_foto`), open vanaf twee gasten met een b
 | groep | prijs per dier | som | bereik |
 |---|---|---|---|
 | 3 | €2 … €5 | `€2 + €2 + €2 =` (herhaald optellen: wat onder elk vakje staat) | tot €20 |
-| 4 | €2 … €10, alle tafels (eind groep 4, 2026-11-15; 2, 3, 4, 5, 10 eerst) | `3 × €7 =` | tot €40 |
-| 5 | €6 … €9, €11, €14, €15, €18 (`PRIJZEN_5`, keer met splitsen) | `4 × €14 =` | tot €72 |
+| 4 | €3 … €10, alle tafels (eind groep 4, 2026-11-15), 6 … 9 dubbel zo vaak (`TAFELS_4`); een hokje van twee: €6 … €9 (`TAFELS_4_TWEE`) | `3 × €7 =` | €12 … €40 |
+| 5 | €12 … €19 (`PRIJZEN_5`, keer met splitsen) | `3 × €17 =` | €24 … €76 |
 
-Afleiders: één dier te weinig of te veel, aantal + prijs, de prijs van één dier.
+**Notitie (2026-12-11, niveau eind groep 4 / groep 5).** Het audit mat 70 van 90 antwoorden
+≤ €20 in groep 4 (`2 × €2`, `2 × €5`). Nu: vanaf groep 4 neemt het hokje **drie of vier
+dieren zodra er drie mogen** (`Beurt.aantal`, pool ≥ 3; groep 3 ongewijzigd 2..4); alleen bij
+twee gasten met een bed blijft het twee, en dan kost een dier €6 … €9. De prijs hangt
+daarom ook aan het aantal: `Beurt.prijs(n, band, dag, aantal)`; de beurt trekt eerst het
+aantal, dan de prijs. Groep 5 slaat een prijs over die met dit aantal niet in vier stuks geld
+past (`3 × €13 = €39`, `3 × €16 = €48`, `4 × €12`, `4 × €17 = €68`, `2 × €19 = €38`;
+`Beurt.betaalbaar`). Elke foto vraagt onderweg ook `2 × €p` (de tafel van 2). Alles hele
+euro's, ≤ €100. R2: een beurt uit een oudere save houdt zijn opgeslagen `prijs`, `aantal`
+en zijn oude strook (`regel` ontbreekt = 1); alleen een nieuwe beurt (`regel: 2`) gebruikt
+de nieuwe regel.
+
+Afleiders: één dier te weinig of te veel, aantal + prijs, de prijs van één dier. Vanaf
+`regel` 2 en een bedrag van €20 of meer eerst twee **tientalslips** met hetzelfde
+eenhedencijfer (`goed ± 10`, `goed ± 20`, de vergeten overdracht `3 × 17 → 31`), dan één
+telslip (`aantal + prijs`, `(aantal − 1) × prijs` of `(aantal + 1) × prijs`, per som een
+andere); de richting van de tientallen wisselt per som, zodat het goede bedrag niet altijd
+het middelste van de drie is.
 
 **Kindtekst, letterlijk:** knop `📸 Foto` · "📸 Wie gaan er op de foto?" · knop `📸 Klaar` ·
 "💶 Hoeveel geld gooi je erin?" · "✨ Klik! Wat een mooie foto!" · "😞 Dat klopt niet" ·

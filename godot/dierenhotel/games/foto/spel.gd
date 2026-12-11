@@ -165,13 +165,15 @@ func start(_c: SpelCtx) -> void:
 	ctx.speelt("")
 	# the price and the size of the photo belong to the turn: a resumed turn
 	# keeps the day, the hotel size and the band it began with
-	if int(S["prijs"]) <= 0:
-		S["prijs"] = Beurt.prijs(int(S["N"]), int(S["band"]), int(S["dag"]))
+	# (a turn of an older save keeps both as they were stored: only a NEW turn
+	# draws them, the size first — the price of groep 4/5 depends on it)
 	var pool := _pool(alle, int(S["N"]), int(S["dag"]))
 	if int(S["aantal"]) < Beurt.MIN_DIEREN:
 		S["aantal"] = Beurt.aantal(int(S["N"]), int(S["band"]), int(S["dag"]), pool.size())
 	S["aantal"] = clampi(int(S["aantal"]), maxi(Beurt.MIN_DIEREN, _dieren().size()),
 		maxi(_dieren().size(), mini(Beurt.MAX_DIEREN, pool.size())))
+	if int(S["prijs"]) <= 0:
+		S["prijs"] = Beurt.prijs(int(S["N"]), int(S["band"]), int(S["dag"]), int(S["aantal"]))
 	# the first animal goes by itself: the child chooses who joins him
 	if _stap() == "kies" and _dieren().is_empty() and not pool.is_empty():
 		_dieren().append(str(pool[0]))
@@ -249,12 +251,16 @@ func _meld_leeg() -> void:
 ## `prijs` and `aantal` (how many go on the photo) are filled in by `start`.
 func _nieuwe_stand(n: int, band: int, dag: int) -> Dictionary:
 	return {"dag": dag, "N": n, "band": band, "stap": "kies", "dieren": [],
-		"pog": 0, "missers": 0, "weg": 0, "ster": 0, "prijs": 0, "aantal": 0}
+		"pog": 0, "missers": 0, "weg": 0, "ster": 0, "prijs": 0, "aantal": 0,
+		"regel": Beurt.REGEL}
 
 ## A turn that came through the save is JSON: every number a float.
 static func _normaliseer(st: Dictionary) -> Dictionary:
 	for k in ["dag", "N", "band", "pog", "missers", "weg", "ster", "prijs", "aantal"]:
 		st[k] = int(st.get(k, 0))
+	# the rule of the answer strip the turn began with (`Beurt.liever`): a turn
+	# of a save from before 2026-12-11 has none and keeps its old four amounts
+	st["regel"] = int(st.get("regel", 1))
 	var stap := str(st.get("stap", "kies"))
 	st["stap"] = stap if stap in ["kies", "som", "betaal", "af"] else "kies"
 	var dieren: Array = []
@@ -289,6 +295,15 @@ func zet_aantal(k: int) -> void:
 	var pool: Array = O.get("pool", [])
 	S["aantal"] = clampi(k, maxi(Beurt.MIN_DIEREN, _dieren().size()),
 		maxi(_dieren().size(), mini(Beurt.MAX_DIEREN, pool.size())))
+	# no sum asked yet: the price follows the new size, as a new turn draws it
+	# (groep 4 with two animals €6 … €9, groep 5 payable in four pieces)
+	if _dieren().size() < Beurt.MIN_DIEREN and int(S.get("missers", 0)) == 0:
+		S["prijs"] = Beurt.prijs(int(S["N"]), int(S["band"]), int(S["dag"]), _aantal())
+		O["prijs"] = int(S["prijs"])
+		var sch := _scherm()
+		if sch != null:
+			sch.zet(_prijs())
+		_teken()
 	_bewaar()
 
 func _prijs() -> int:
@@ -707,7 +722,7 @@ func _geld_keuzes() -> Array:
 	var aantal := _dieren().size()
 	var zaad := Beurt.zaad(int(S["N"]), int(S["band"]), int(S["dag"]), aantal)
 	var getallen := Afleiders.vier(_goed(), zaad,
-		{"min": 1, "max": 99, "liever": Beurt.liever(aantal, _prijs())})
+		{"min": 1, "max": 99, "liever": Beurt.liever(aantal, _prijs(), int(S.get("regel", 1)))})
 	var uit: Array = []
 	for g in getallen:
 		var n: int = g

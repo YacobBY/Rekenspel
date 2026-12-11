@@ -211,81 +211,219 @@ func test_aanmelding() -> void:
 
 # ------------------------------------------------------------- het rekenen
 
-## Every band, many days and hotel sizes: one price per animal in the band's
-## range (groep 4: its own tables), and for two, three and four animals the sum
-## of the band, its answer, and four wrong amounts the strip prefers.
+## Every band, many days and hotel sizes: how many go on the photo for every
+## pool, the price per animal for that many (groep 4: its own tables, two
+## animals €6 … €9; groep 5: €12 … €19), and for every animal on the way the sum
+## of the band, its answer and the strip; the money for the full photo.
 func test_de_prijs_en_de_som() -> void:
 	for band in [3, 4, 5]:
 		var gezien := {}
 		for dag in range(1, 20):
 			for n in [2, 3, 4, 6, 8]:
-				var p := Beurt.prijs(n, band, dag)
-				var wat := "band %d, dag %d, %d gasten" % [band, dag, n]
-				gezien[p] = true
-				gelijk(p, Beurt.prijs(n, band, dag), "%s: dezelfde dag, dezelfde prijs" % wat)
-				match band:
-					3: waar(p >= 2 and p <= 5, "%s: €2 … €5 (%d)" % [wat, p])
-					4: waar(Beurt.TAFELS_4.has(p), "%s: een tafel van groep 4 (%d)" % [wat, p])
-					5: waar(Beurt.PRIJZEN_5.has(p), "%s: een prijs van groep 5 (%d)" % [wat, p])
-				for aantal in range(Beurt.MIN_DIEREN, Beurt.MAX_DIEREN + 1):
-					var goed := Beurt.goed(aantal, p)
-					gelijk(goed, aantal * p, "%s: %d dieren keer de prijs" % [wat, aantal])
-					waar(goed <= [20, 40, 72][band - 3], "%s: binnen het getallengebied (%d)" % [wat, goed])
-					var som := Beurt.som(aantal, p, band)
-					if band == 3:
-						gelijk(som.count("+"), aantal - 1, "%s: groep 3 telt de prijzen op (%s)" % [wat, som])
-						waar(not som.contains("×"), "%s: groep 3 heeft geen keersom" % wat)
-					else:
-						gelijk(som, "%d × €%d =" % [aantal, p], "%s: de keersom" % wat)
-					var vier := Afleiders.vier(goed, Beurt.zaad(n, band, dag, aantal),
-						{"min": 1, "max": 99, "liever": Beurt.liever(aantal, p)})
-					gelijk(vier.size(), 4, "%s: vier bedragen" % wat)
-					waar(vier.has(goed), "%s: het goede bedrag staat erbij" % wat)
-					# the money: four real handfuls, exactly one of them right
-					var geld := Spel.Geld.betaal_keuzes(goed, band, Beurt.zaad(n, band, dag, aantal) + 7)
+				for pool in range(2, 6):
+					var k := Beurt.aantal(n, band, dag, pool)
+					var wat := "band %d, dag %d, %d gasten, %d mogen" % [band, dag, n, pool]
+					waar(k >= Beurt.MIN_DIEREN and k <= mini(Beurt.MAX_DIEREN, maxi(2, pool)),
+						"%s: %d dieren op de foto" % [wat, k])
+					if band >= 4 and pool >= 3:
+						waar(k >= 3, "%s: vanaf groep 4 drie of vier zodra er drie mogen (%d)" % [wat, k])
+					gelijk(k, Beurt.aantal(n, band, dag, pool), "%s: dezelfde dag, hetzelfde aantal" % wat)
+					var p := Beurt.prijs(n, band, dag, k)
+					gezien[p] = true
+					gelijk(p, Beurt.prijs(n, band, dag, k), "%s: dezelfde dag, dezelfde prijs" % wat)
+					match band:
+						3: waar(p >= 2 and p <= 5, "%s: €2 … €5 (%d)" % [wat, p])
+						4:
+							if k == 2:
+								waar(Beurt.TAFELS_4_TWEE.has(p), "%s: twee dieren, €6 … €9 (%d)" % [wat, p])
+							else:
+								waar(Beurt.TAFELS_4.has(p), "%s: een tafel van groep 4 (%d)" % [wat, p])
+						5: waar(p >= 12 and p <= 19, "%s: €12 … €19 (%d)" % [wat, p])
+					for m in range(Beurt.MIN_DIEREN, k + 1):
+						var goed := Beurt.goed(m, p)
+						gelijk(goed, m * p, "%s: %d dieren keer de prijs" % [wat, m])
+						waar(goed <= [20, 40, 76][band - 3], "%s: binnen het getallengebied (%d)" % [wat, goed])
+						var som := Beurt.som(m, p, band)
+						if band == 3:
+							gelijk(som.count("+"), m - 1, "%s: groep 3 telt de prijzen op (%s)" % [wat, som])
+							waar(not som.contains("×"), "%s: groep 3 heeft geen keersom" % wat)
+						else:
+							gelijk(som, "%d × €%d =" % [m, p], "%s: de keersom" % wat)
+						var vier := Afleiders.vier(goed, Beurt.zaad(n, band, dag, m),
+							{"min": 1, "max": 99, "liever": Beurt.liever(m, p)})
+						gelijk(vier.size(), 4, "%s: vier bedragen" % wat)
+						waar(vier.has(goed), "%s: het goede bedrag staat erbij" % wat)
+					# the money of the full photo: real handfuls, exactly one of them right
+					var vol := Beurt.goed(k, p)
+					waar(Beurt.betaalbaar(vol, band), "%s: €%d in hooguit vier stuks" % [wat, vol])
+					var geld := Spel.Geld.betaal_keuzes(vol, band, Beurt.zaad(n, band, dag, k) + 7)
 					waar(geld.size() == 4 or geld.size() == 3, "%s: vier handjes geld (drie brede)" % wat)
 					var raak := 0
 					for st in geld:
 						waar((st as Array).size() <= 4, "%s: hooguit vier stuks geld (%s)" % [wat, str(st)])
-						if Spel.Geld.tel(st) == goed:
+						if Spel.Geld.tel(st) == vol:
 							raak += 1
 					gelijk(raak, 1, "%s: precies één handje is het goede bedrag" % wat)
-				# how many go on the photo: two to four, never more than may go
-				for pool in range(2, 6):
-					var k := Beurt.aantal(n, band, dag, pool)
-					waar(k >= Beurt.MIN_DIEREN and k <= mini(Beurt.MAX_DIEREN, maxi(2, pool)),
-						"%s: %d dieren op de foto bij %d die mogen" % [wat, k, pool])
 		waar(gezien.size() >= 3, "band %d: de prijs verschilt van dag tot dag (%s)" % [band, str(gezien.keys())])
 
-## End of groep 4 (owner, 2026-11-15): the booth asks every table to 10, the
-## hard ones (6, 7, 8, 9) too, written `3 × €7 =`; groep 5 is never easier —
-## its prices are on average higher and it has two-digit prices.
+## End of groep 4 (owner, 2026-11-15; 2026-12-11 "meer dan 2 × €5"): every
+## table to 10 is a price, the hard ones (6, 7, 8, 9) twice as often, written
+## `3 × €7 =`; groep 5 is never easier — €12 … €19, every price above every
+## price of groep 4.
 func test_groep4_eind_alle_tafels() -> void:
 	var tafels := {}
-	var som4 := 0
-	var som5 := 0
+	var prijzen5 := {}
+	var zwaar := 0
 	var tel := 0
 	for dag in range(1, 40):
 		for n in range(1, 9):
-			var p4 := Beurt.prijs(n, 4, dag)
-			var p5 := Beurt.prijs(n, 5, dag)
+			var k4 := Beurt.aantal(n, 4, dag, mini(n, 4))
+			var p4 := Beurt.prijs(n, 4, dag, k4)
+			var p5 := Beurt.prijs(n, 5, dag, Beurt.aantal(n, 5, dag, mini(n, 4)))
 			tafels[p4] = true
-			som4 += p4
-			som5 += p5
+			prijzen5[p5] = true
+			if p4 >= 6 and p4 <= 9:
+				zwaar += 1
 			tel += 1
+			waar(p5 > p4, "dag %d, %d gasten: groep 5 (€%d) duurder dan groep 4 (€%d)" % [dag, n, p5, p4])
 			gelijk(Beurt.som(3, p4, 4), "3 × €%d =" % p4, "groep 4: de keersom")
-	for t in [6, 7, 8, 9]:
+	for t in [6, 7, 8, 9, 3, 4, 5, 10]:
 		waar(tafels.has(t), "groep 4: de tafel van %d komt voor (%s)" % [t, str(tafels.keys())])
-	for t in [2, 3, 4, 5, 10]:
-		waar(tafels.has(t), "groep 4: de tafel van %d blijft" % t)
-	waar(som5 > som4, "groep 5 (gem. %.1f) duurder dan groep 4 (gem. %.1f)"
-		% [float(som5) / tel, float(som4) / tel])
-	waar(Beurt.PRIJZEN_5.any(func(p: int) -> bool: return p > 10), "groep 5: tweecijferige prijzen")
+	waar(not tafels.has(2), "groep 4: geen €2 meer per dier")
+	waar(zwaar * 2 > tel, "groep 4: 6 … 9 meer dan de helft (%d van %d)" % [zwaar, tel])
+	for p in range(12, 20):
+		waar(prijzen5.has(p), "groep 5: €%d komt voor (%s)" % [p, str(prijzen5.keys())])
 	# groep 3 as it was: €2 … €5 from the same draw
 	for dag in range(1, 8):
 		for n in [2, 4]:
-			var p3 := Beurt.prijs(n, 3, dag)
+			var p3 := Beurt.prijs(n, 3, dag, Beurt.aantal(n, 3, dag, n))
 			waar(p3 >= 2 and p3 <= 5, "groep 3 ongewijzigd: €2 … €5 (%d)" % p3)
+
+## The level as the audit of 2026-12-11 measured it: a hotel of 2, 5 and 8
+## guests (all with a bed) over 30 days, the full photo per band.  Groep 4: a
+## photo of two only when only two may go, and then €6 … €9; at most a third of
+## the answers ≤ €20 (it was 70 of 90).  Groep 5: `3 × €17`, never below €24.
+## Variety per hotel size, exactly one right amount on every strip, and from
+## €20 up at least two of the three wrong amounts are tens slips with the same
+## last digit as the answer (`ui/afleiders.gd`: only the ones is not enough).
+func test_niveau_band4_en_band5() -> void:
+	for band in [4, 5]:
+		var klein := 0
+		var tel := 0
+		for n in [2, 5, 8]:
+			var antwoorden := {}
+			for dag in range(1, 31):
+				var pool := mini(n, Beurt.MAX_DIEREN)
+				var k := Beurt.aantal(n, band, dag, pool)
+				var p := Beurt.prijs(n, band, dag, k)
+				var goed := Beurt.goed(k, p)
+				var wat := "band %d, %d gasten, dag %d: %d × €%d = %d" % [band, n, dag, k, p, goed]
+				antwoorden[goed] = true
+				# a hotel of two is a photo of two: by rule 2 × €6 … €9 (12 … 18)
+				if n >= 3:
+					tel += 1
+					if goed <= 20:
+						klein += 1
+				if dag <= 2:
+					print("[foto] voorbeeld %s, strook %s" % [wat, str(Afleiders.vier(goed,
+						Beurt.zaad(n, band, dag, k), {"min": 1, "max": 99, "liever": Beurt.liever(k, p)}))])
+				if n >= 3:
+					waar(k >= 3, "%s: drie of vier dieren" % wat)
+				else:
+					gelijk(k, 2, "%s: twee gasten, twee dieren" % wat)
+				if band == 4:
+					waar(p >= 3 and p <= 10, "%s: een tafel tot 10" % wat)
+					if k == 2:
+						waar(p >= 6 and p <= 9, "%s: twee dieren kosten €6 … €9" % wat)
+					waar(goed >= 12, "%s: nooit meer 2 × €5" % wat)
+				else:
+					waar(p >= 12 and p <= 19, "%s: €12 … €19" % wat)
+					waar(goed >= 24 and goed <= 100, "%s: €24 … €100" % wat)
+				waar(Beurt.betaalbaar(goed, band), "%s: in hooguit vier stuks te betalen" % wat)
+				for m in range(Beurt.MIN_DIEREN, k + 1):
+					var g := Beurt.goed(m, p)
+					var vier := Afleiders.vier(g, Beurt.zaad(n, band, dag, m),
+						{"min": 1, "max": 99, "liever": Beurt.liever(m, p)})
+					gelijk(vier.size(), 4, "%s: vier bedragen bij %d dieren" % [wat, m])
+					gelijk(vier.count(g), 1, "%s: precies één goed bedrag bij %d dieren" % [wat, m])
+					var zelfde := 0
+					for v in vier:
+						waar(v >= 1 and v <= 99, "%s: geen gek bedrag (%d)" % [wat, v])
+						if v != g and v % 10 == g % 10:
+							zelfde += 1
+					if g >= 20:
+						waar(zelfde >= 2, "%s: %d × €%d: twee tientalslips (%s)" % [wat, m, p, str(vier)])
+					# a counting slip stays: one animal too few or too many, or the plus
+					waar(g < 20 or vier.has((m - 1) * p) or vier.has(m + p) or vier.has((m + 1) * p),
+						"%s: %d × €%d: ook een telslip (%s)" % [wat, m, p, str(vier)])
+			waar(antwoorden.size() >= (4 if n == 2 else 8),
+				"band %d, %d gasten: verschillende bedragen over 30 dagen (%s)" % [band, n, str(antwoorden.keys())])
+		print("[foto] band %d, 5 en 8 gasten: %d van %d antwoorden <= 20" % [band, klein, tel])
+		waar(klein * 3 <= tel, "band %d, 5 en 8 gasten: hooguit een derde ≤ €20 (%d van %d)" % [band, klein, tel])
+	# the answer is not always the middle of the three with its last digit
+	var midden := 0
+	var drie := 0
+	for k in [2, 3, 4]:
+		for p in range(3, 20):
+			var g: int = int(k) * int(p)
+			if g < 20:
+				continue
+			var vier := Afleiders.vier(g, 7, {"min": 1, "max": 99, "liever": Beurt.liever(k, p)})
+			var rij: Array = []
+			for v in vier:
+				if v % 10 == g % 10:
+					rij.append(v)
+			if rij.size() == 3:
+				drie += 1
+				if int(rij[1]) == g:
+					midden += 1
+	waar(drie > 0 and midden < drie, "het goede bedrag is niet altijd het middelste (%d van %d)" % [midden, drie])
+
+## R2 for a turn of a save from before 2026-12-11: an open question with a
+## miss — groep 4, two animals at €2, no `regel` — comes back with its own
+## price, size and its OLD four amounts; the next new turn draws by the new rule.
+func test_r2_oude_beurt_blijft() -> void:
+	_op()
+	_wereld(4, 4)
+	var ids: Array = []
+	for g in State.s["gasten"]:
+		ids.append(str(g["id"]))
+	var oud := {"dag": 2.0, "N": 4.0, "band": 4.0, "stap": "som", "dieren": [ids[0], ids[1]],
+		"pog": 0.0, "missers": 1.0, "weg": 0.0, "ster": 0.0, "prijs": 2.0, "aantal": 2.0}
+	State.spel_data(SPEL)["stand"] = oud
+	State.s["dag"] = 5
+	waar(Games.start(SPEL), "het hokje start met de oude beurt")
+	await _wacht(Spel.SOM_S + MARGE)
+	var st := _stand()
+	gelijk(int(st.get("prijs", 0)), 2, "de oude prijs blijft")
+	gelijk(int(st.get("aantal", 0)), 2, "het oude aantal blijft")
+	gelijk(int(st.get("regel", 0)), 1, "de oude strook-regel blijft")
+	gelijk(str(st.get("stap", "")), "som", "dezelfde vraag")
+	gelijk(_kaart_tekst("Kolom/Rij/Som"), "2 × €2 =", "dezelfde som")
+	var verwacht := Afleiders.vier(4, Beurt.zaad(4, 4, 2, 2),
+		{"min": 1, "max": 99, "liever": Beurt.liever(2, 2, 1)})
+	var knoppen: Array[String] = []
+	for v in verwacht:
+		knoppen.append("Kn%d" % v)
+	gelijk(str(_strook()), str(knoppen), "dezelfde vier bedragen als voor de update")
+	Games.stop()
+	waar(Games.start(SPEL), "terug, na een reload")
+	await _wacht(Spel.SOM_S + MARGE)
+	gelijk(str(_strook()), str(knoppen), "na nog een keer: dezelfde strook")
+	_druk("Kn4")
+	await _wacht(Spel.SOM_S + MARGE)
+	gelijk(str(_stand().get("stap", "")), "betaal", "goed: de oude foto gaat verder")
+	_druk("Kg4")
+	gelijk(str(_stand().get("stap", "")), "af", "betaald: de oude foto is af")
+	Games.stop()
+	Games.hersteek()
+	waar(Games.start(SPEL), "een nieuwe foto")
+	st = _stand()
+	gelijk(int(st.get("dag", 0)), 5, "van vandaag")
+	gelijk(int(st.get("regel", 0)), Beurt.REGEL, "met de nieuwe regel")
+	waar(int(st.get("aantal", 0)) >= 3, "drie of vier dieren (%d)" % int(st.get("aantal", 0)))
+	gelijk(_prijs_nu(), Beurt.prijs(4, 4, 5, int(st.get("aantal", 0))), "de prijs van de nieuwe regel")
+	_af()
 
 ## Every sentence the child reads fits the card rules (HOTEL.md §9) and every
 ## character is in the font subset.
@@ -301,7 +439,7 @@ func test_elke_zin_past() -> void:
 	for kind in Hotel.DIER_ICOON:
 		alles.append(str(Hotel.DIER_ICOON[kind]))
 	for band in [3, 4, 5]:
-		alles.append(Beurt.som(4, Beurt.prijs(4, band, 2), band))
+		alles.append(Beurt.som(4, Beurt.prijs(4, band, 2, 4), band))
 	for zin in alles:
 		gelijk(Ui.mist_tekens(str(zin)).size(), 0, "elk teken staat in de fontsubset: %s" % zin)
 
@@ -322,8 +460,9 @@ func test_een_beurt_per_band() -> void:
 		waar(Games.start(SPEL), "band %d: het spel start" % band)
 		_spel().zet_aantal(aantal)
 		gelijk(int(_stand().get("aantal", 0)), aantal, "band %d: %d dieren op deze foto" % [band, aantal])
-		var prijs := Beurt.prijs(n, band, 2)
-		gelijk(str(_stand().get("stap", "")), "kies", "band %d: eerst kiezen wie er op de foto gaat" % band)
+		var prijs := Beurt.prijs(n, band, 2, aantal)
+		gelijk(_prijs_nu(), prijs, "band %d: de prijs hoort bij %d dieren" % [band, aantal])
+		gelijk(str(_stand().get("stap", "")), "kies","band %d: eerst kiezen wie er op de foto gaat" % band)
 		gelijk(_kaart_tekst("Kolom/Regel"), "📸 " + Beurt.T_KIES, "band %d: de vraag" % band)
 		var eerste := str((_stand().get("dieren", []) as Array)[0])
 		waar(not _dieren_op_de_strook().has(eerste), "band %d: het eerste dier gaat vanzelf" % band)
@@ -374,7 +513,7 @@ func test_een_beurt_per_band() -> void:
 		gelijk(str(_stand().get("stap", "")), "betaal", "band %d: het hokje is vol, nu het geld" % band)
 		gelijk(_kaart_tekst("Kolom/Regel"), "💶 " + Beurt.T_BETAAL, "band %d: welk geld erin gaat" % band)
 		gelijk(_kaart_tekst("Kolom/Rij/Som"), Beurt.euro(goed), "band %d: het bedrag" % band)
-		gelijk(_strook().size(), 4, "band %d: vier handjes geld" % band)
+		waar(_strook().size() in [3, 4], "band %d: vier handjes geld (drie brede)" % band)
 		waar(_strook().has("Kg%d" % goed), "band %d: het goede geld staat erbij (%s)" % [band, str(_strook())])
 		gelijk(int(State.s["sterren"]), sterren, "band %d: nog geen ster voor het betalen" % band)
 		# the shutter comes after the countdown (3 × TEL_S), so listen to the
@@ -445,7 +584,7 @@ func test_verkeerd_geld_stuurt_ze_weg() -> void:
 	for id in gekozen:
 		waar(World.verstopt(id), "%s zit in het hokje" % id)
 	var voor := _strook()
-	var goed := 3 * Beurt.prijs(4, 4, 2)
+	var goed := 3 * _prijs_nu()
 	var fout_k := _foute_keuze(goed)
 	waar(not fout_k.is_empty(), "er staat een verkeerd bedrag op de strook")
 	# straight from the signal: `Snd.gehoord()` keeps only the last 32 sounds,
@@ -522,7 +661,7 @@ func test_herladen_hervat_de_beurt() -> void:
 	st["missers"] = 0.0
 	st["N"] = 4.0
 	st["aantal"] = 3.0
-	st["prijs"] = float(Beurt.prijs(4, 4, 2))
+	st["prijs"] = float(Beurt.prijs(4, 4, 2, 3))
 	Games.stop()
 	waar(Games.start(SPEL), "na een JSON-ronde")
 	gelijk(typeof(_stand()["missers"]), TYPE_INT, "missers is weer een geheel getal")
@@ -618,7 +757,7 @@ func test_aftellen_klik_en_weer_naar_buiten() -> void:
 	gelijk(str(_stand().get("stap", "")), "som", "nu wat de foto kost")
 	for id in gekozen:
 		waar(World.verstopt(id), "%s zit in het hokje" % id)
-	var goed := 2 * Beurt.prijs(4, 4, 2)
+	var goed := 2 * _prijs_nu()
 	var gehoord: Array[String] = []
 	var was := _luister_aan(gehoord)
 	await _betaal_goed(goed)
@@ -856,7 +995,7 @@ func test_op_vier_schermen() -> void:
 		gelijk(_strook().size(), 4, "%s: vier bedragen op de strook" % str(maat))
 		_keur_scherm("%s wat kost het" % str(maat))
 		# right: the money, four handfuls of coins and notes
-		var goed := 3 * Beurt.prijs(4, 4, 2)
+		var goed := 3 * _prijs_nu()
 		_druk("Kn%d" % goed)
 		await _wacht(Spel.SOM_S + MARGE)
 		for _f in 4:
@@ -1042,7 +1181,7 @@ func test_r2_misser_blijft_na_een_andere_band() -> void:
 	await _zelfde_geldvraag(voor, "band 3")
 	# answered right now: the photo goes on with the price it began with
 	var goed := (_stand().get("dieren", []) as Array).size() * _prijs_nu()
-	gelijk(_prijs_nu(), Beurt.prijs(4, 4, 2), "de prijs van de beurt zelf")
+	gelijk(_prijs_nu(), Beurt.prijs(4, 4, 2, int(_stand().get("aantal", 0))), "de prijs van de beurt zelf")
 	_druk("Kn%d" % goed)
 	await _wacht(Spel.SOM_S + MARGE)
 	waar(str(_stand().get("stap", "")) in ["kies", "betaal"], "goed beantwoord: verder")
