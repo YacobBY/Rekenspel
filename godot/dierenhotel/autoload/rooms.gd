@@ -1506,7 +1506,11 @@ func _bouw_kamers() -> void:
 		# the easel of `spiegel` (Spiegelmaskers, 2026-09-25) and the spot of
 		# the guest who makes the mask: no wander place, no bought furniture
 		"mijd": [{"x0": 10, "x1": 32, "z0": 46, "z1": 86},
-			{"x0": 74, "x1": 86, "z0": 38, "z1": 50}],
+			{"x0": 74, "x1": 86, "z0": 38, "z1": 50},
+			# 2026-12-11 (`bouwplan`, "Het bouwplan"): the drawing on its stand,
+			# the castle site and the box of blocks, between the lift and the
+			# ball pit (tmp/golf3/plekken.md)
+			{"x0": 66, "x1": 86, "z0": 18, "z1": 44}],
 		"decor": [
 			{"n": "klimrek", "x": 16, "z": 14},
 			{"n": "ballenbak", "x": 96, "z": 14},
