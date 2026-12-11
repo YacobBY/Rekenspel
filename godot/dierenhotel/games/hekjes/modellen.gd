@@ -74,8 +74,8 @@ static func midden(t: Vector2i, a: int, b: int) -> Vector2:
 ## in the order of `HekjesBeurt.zijde`), plant (tiles with a plant, in the order
 ## of `HekjesBeurt.tegel`), stapel (layers of the stack, 0 … 4).
 static func bak(p: Dictionary = {}) -> Array:
-	var a := clampi(int(p.get("a", 4)), 1, 9)
-	var b := clampi(int(p.get("b", 3)), 1, 5)
+	var a := clampi(int(p.get("a", 4)), 1, HekjesBeurt.A_MAX)
+	var b := clampi(int(p.get("b", 3)), 1, HekjesBeurt.B_MAX)
 	var om := HekjesBeurt.omtrek(a, b)
 	var hek := clampi(int(p.get("hek", 0)), 0, om)
 	var plant := clampi(int(p.get("plant", 0)), 0, a * b)
@@ -137,13 +137,15 @@ static func bak(p: Dictionary = {}) -> Array:
 			for y in LATTEN_Y:
 				_zet(m, q2.x, y, q2.y, HEK)
 			q2 += stap
-	# the stack of fence pieces still to put up: white planks, crosswise per layer
+	# the stack of fence pieces still to put up: white planks, crosswise per layer,
+	# beside the rim (a bed of six wide pushes it out, 2026-12-11)
+	var sx := maxi(STAPEL_X, bx1 + 2)
 	for l in lagen:
 		for i in STAPEL_W:
 			for j in STAPEL_D:
 				var dwars := (j if l % 2 == 0 else i) % 2 == 0
 				if dwars:
-					_zet(m, STAPEL_X + i, l, STAPEL_Z + j, HEK if (i + j + l) % 3 else PAAL)
+					_zet(m, sx + i, l, STAPEL_Z + j, HEK if (i + j + l) % 3 else PAAL)
 	return m.values()
 
 static func _zet(m: Dictionary, x: int, y: int, z: int, kl: Color) -> void:

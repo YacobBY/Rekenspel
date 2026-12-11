@@ -93,8 +93,9 @@ const STAPPEN := ["hek", "zet", "plant", "groei", "af"]
 ## The turn.  Lives in `ctx.data()["stand"]`; every number is read back through
 ## `int()`, because JSON hands them back as floats.
 var S: Dictionary = {}
-## The bed of today — purely a function of N, band and day (`HekjesBeurt.maak`),
-## so it is recomputed at every start and never saved.
+## The bed of the turn — its sides `a`/`b` are kept in the stand (a turn of an
+## older save without them is rebuilt from its N, band and day with the old
+## rule, `bak_van_stand`); the rest is recomputed at every start.
 var B: Dictionary = {}
 var _kaart = null            ## Ui.Kaart
 var _kaart_stap := ""        ## the step the card on screen was built for
@@ -187,7 +188,7 @@ func start(_c: SpelCtx) -> void:
 		S["konijn"] = kies_konijn(kies, _gast_id())
 	d["stand"] = S
 	ctx.speelt(_gast_id())
-	B = Beurt.maak(int(S["N"]), int(S["band"]), int(S["dag"]))
+	B = bak_van_stand(S)
 	_t0 = Time.get_ticks_msec()
 	_kaart = null
 	_kaart_stap = ""
@@ -261,13 +262,28 @@ func _meld_leeg() -> void:
 	ctx.sluit()
 
 func _nieuwe_stand(tuinier: String, n: int, band: int, dag: int) -> Dictionary:
+	# the bed's two sides go into the turn itself (2026-12-11): the rule may
+	# change again, the question of this turn may not (R2)
+	var bak := Beurt.maak(n, band, dag)
 	return {"gast": tuinier, "konijn": "", "dag": dag, "N": n, "band": band,
+		"a": int(bak["a"]), "b": int(bak["b"]),
 		"stap": "hek", "hek": 0, "plant": 0, "pog": 0, "missers": 0, "ster": 0}
+
+## The bed of a saved turn: its own sides when it has them; a turn from a save
+## of before 2026-12-11 (no `a`/`b`) is rebuilt with the rule it was asked
+## under, the same bed and the same four choices (R2).
+static func bak_van_stand(st: Dictionary) -> Dictionary:
+	if int(st.get("a", 0)) > 0 and int(st.get("b", 0)) > 0:
+		return Beurt.bak_van(int(st["a"]), int(st["b"]), int(st["band"]))
+	return Beurt.maak_oud(int(st["N"]), int(st["band"]), int(st["dag"]))
 
 ## A turn that came through the save is JSON: every number a float.
 static func _normaliseer(st: Dictionary) -> Dictionary:
 	for k in ["dag", "N", "band", "hek", "plant", "pog", "missers", "ster"]:
 		st[k] = int(st.get(k, 0))
+	for k in ["a", "b"]:
+		if st.has(k):
+			st[k] = int(st[k])
 	st["gast"] = str(st.get("gast", ""))
 	st["konijn"] = str(st.get("konijn", ""))
 	var stap := str(st.get("stap", "hek"))

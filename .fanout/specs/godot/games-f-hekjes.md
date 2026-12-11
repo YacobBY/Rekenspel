@@ -77,19 +77,28 @@ beide kaarten zijn `goed: n`-stroken (`Ui` betaalt centraal terug).
 ## 4. Het rekenen
 
 `HekjesBeurt.maak(n, band, dag)`, zaad `Sommen.Prng.new(61403 + dag·31 + n·7 + band)`,
-N = `State.n_gasten()` begrensd 1..8.  **a = clamp(N + 0..2, 2, 8)** (de dag kiest 0..2, zoals de
-rijen van `koekjes`; zie §6), b = 3 (groep 4) of 4 (groep 5).  Omtrek 2a + 2b = 2·N + r
-(T = k·N + r, k = 2), oppervlakte a·b.
+N = `State.n_gasten()` begrensd 1..8.  **Sinds 2026-12-11 komt de bak uit het dagzaad** (audit
+`tmp/golf3/audit-niveau.md` §0.4: met ≥ 6 gasten was het elke dag `8 × 3` / `8 × 4`):
+**a = 4..9** (de dag kiest; N alleen als ondergrens: a ≥ clamp(N, 4, 7), groep 5 a ≥ 5), dan
+**b = 3..6** (groep 5: **4..6**), altijd korter dan a (lang boven, kort links; b ≤ a − 1).  Omtrek
+2a + 2b = 2·N + r (T = k·N + r, k = 2; r uit de dag), oppervlakte a·b; hoogstens 9 × 6 → 30
+hekjes en 54 plantjes.  Een nieuwe beurt bewaart **a en b in zijn stand**; een beurt uit een
+oudere opslag (zonder `a`/`b`) wordt met de oude regel herbouwd (`HekjesBeurt.maak_oud`: a =
+clamp(N + 0..2, 2, 8), b = 3 of 4, met de oude afleiders), zodat een gemiste vraag daar
+onveranderd terugkomt (R2).  Groep 3 houdt de oude strook.
 
 | groep | bak | vraag | voorbeeld | afleiders (`liever`) |
 |---|---|---|---|---|
 | 3 (vloer, `Proef.groep3()`) | strook 1 × a, a 2..6 | omtrek | 1 × 4 → 10 | a + b, +4, a·b, −4, ±2 |
-| 4 | a × 3, tegels te zien | omtrek | 7 × 3 → **20** | 10 (a + b), 24 (hoeken dubbel), 21 (de tegels) |
-| 5 | a × 4 onder stro, zijden als getal | omtrek | 8 × 4 → **24** | 12, 28, 32 |
-| 5 | (zelfde bak, hek staat) | oppervlakte | 8 × 4 → **32** | 24 (de omtrek), 12 (a + b), 36 (een rij te veel) |
+| 4 | a × b, b 3..6, tegels te zien | omtrek | 7 × 3 → **20**, 9 × 5 → **28**, 4 × 3 → **14** | 20: 10 (a + b), 30 (tiental te veel), 24 (hoeken dubbel); 28: 14, 18, 38; 14: 7, 18, 12 |
+| 5 | a × b, b 4..6, onder stro, zijden als getal | omtrek | 8 × 4 → **24**, 8 × 5 → **26** | 24: 12, 14, 34; 26: 13, 16, 36 |
+| 5 | (zelfde bak, hek staat) | oppervlakte | 8 × 4 → **32**, 9 × 6 → **54** | 32: 24 (de omtrek), 22, 42; 54: 30, 44, 64 |
 
-Afleiders: altijd > 0, nooit het antwoord, geen dubbele, drie; bij een samenvallende waarde
-(6 × 3: omtrek = oppervlakte = 18; 4 × 4: 16 en 16) schuift de volgende kandidaat door.
+Afleiders: altijd > 0, nooit het antwoord, geen dubbele, drie.  **Vanaf 20** (audit §0.1) zijn
+het a + b (omtrek) of de omtrek (oppervlakte) plus het tiental vergeten / één te veel (t ∓ 10),
+zodat minstens twee van de drie op hetzelfde cijfer eindigen als het antwoord; daaronder de
+oude rij (+4, a·b, −4, ±2 · a + b, ± een rij).  Bij een samenvallende waarde (7 × 3: a + b =
+t − 10 = 10) schuift de volgende kandidaat door.
 
 ## 5. Kindtekst, letterlijk (`beurt.gd`)
 
@@ -99,15 +108,18 @@ Afleiders: altijd > 0, nooit het antwoord, geen dubbele, drie; bij een samenvall
 knop `🪵 Hekjes` · taak `🪵 Zet hekjes om de aardbeien`.  Alle pictogrammen staan al in
 `fonts/tekens.txt` (🍓 sinds de kas, 🪵 🌱 sinds 2026-11-19); `Ui.mist_tekens` = [] voor elke zin.
 
-**Bewaren.**  `spel.hekjes.stand = {gast, konijn, dag, N, band, stap: hek|zet|plant|groei|af,
-hek, plant, pog, missers, ster}` (JSON-floats worden ints); `spel.hekjes.tuin` na de beurt.
+**Bewaren.**  `spel.hekjes.stand = {gast, konijn, dag, N, band, a, b, stap: hek|zet|plant|groei|af,
+hek, plant, pog, missers, ster}` (JSON-floats worden ints; `a`/`b` sinds 2026-12-11); `spel.hekjes.tuin` na de beurt.
 Herladen midden in het hek of het groeien gaat verder vanaf wat er staat.
 
 ## 6. Beslissingen (de eigenaar kan ze terugdraaien)
 
 - **a = N + 0..2 in plaats van a = N** (ontwerp §A4): met een vast hotel kreeg een kind anders
-  elke dag precies dezelfde bak.  Nog steeds T = 2·N + r; terugzetten = `_tot(rnd, 3)` → 0 in
-  `HekjesBeurt.maak`.
+  elke dag precies dezelfde bak.  **Vervangen 2026-12-11** door a = 4..9 en b = 3..6 uit de dag
+  (zie §4): met ≥ 6 gasten bleef het anders `8 × 3` / `8 × 4`.  Groep 5 krijgt b ≥ 4 en a ≥ 5,
+  zodat hij nergens makkelijker is dan groep 4.  De stapel hekjes schuift naast een bak van 5
+  of 6 breed (`Modellen.bak`: x ≥ de rand + 2); de grootste bak (9 × 6 met stapel) past nog in
+  de `mijd` van de kas.
 - **Een grote plattegrond** naast de bak: op een telefoon is een tegel in de kas ±6 px (niet te
   tellen).  Het referentiespel `oogst` heeft er geen; `koekjes` wel, die vorm is gekopieerd.
 - **Groep 4 krijgt de plantjes ook** (zonder vraag), zodat "het hek en de aardbeien blijven
@@ -115,9 +127,12 @@ Herladen midden in het hek of het groeien gaat verder vanaf wat er staat.
 - De tuinier is geen konijn zolang er een ander is; het konijn zit aan de wandkant, de tuinier
   achter de bak: geen van beiden verbergt de bak.
 
-## 7. Tests (`games/hekjes/test_hekjes.gd`, 20)
+## 7. Tests (`games/hekjes/test_hekjes.gd`, 23)
 
-`test_groep4_telt_de_hekjes_om_een_bak_van_a_bij_3`, `test_groep5_omtrek_en_dan_oppervlakte`,
+`test_de_bak_komt_uit_de_dag` (N 2/5/8 × 30 dagen: a 4..9, b < a, ≥ 6 bakken en ≥ 4 omtrekken),
+`test_groep5_nooit_makkelijker_dan_groep4`, `test_een_oude_beurt_houdt_de_oude_bak` (R2: een
+stand zonder a/b), `test_groep4_telt_de_hekjes_om_een_bak_van_a_bij_b` (elke N, 30 dagen, de
+afleiders vanaf 20 met twee keer het eenhedencijfer), `test_groep5_omtrek_en_dan_oppervlakte`,
 `test_groep3_telt_rond_een_strook`, `test_de_rand_en_de_tegels` (elk hekje één tegelzijde, het
 hek sluit rond, elke tegel één plantje), `test_zinnen_volgen_de_tekstregels`, `test_de_bak_bakt`
 (paaltjes, aardbeien, geen dubbele voxel, past in de `mijd` van de kas),

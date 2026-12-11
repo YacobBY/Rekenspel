@@ -12,19 +12,29 @@ class_name HekjesBeurt
 ## hekje per tegelzijde aan de rand, dus de OMTREK 2a + 2b.  Groep 5 vraagt
 ## daarna hoeveel plantjes erin passen: één per tegel, de OPPERVLAKTE a × b.
 ##
-## Eén schaalregel (HOTEL.md §3): a = N + 0 … 2 (de dag kiest, net als de rijen
-## van `koekjes`), b = 3 (groep 4) of 4 (groep 5).  De omtrek is dan
-## 2·N + r: T = k·N + r met k = 2.
+## De bak komt uit het DAGZAAD (2026-12-11, audit-niveau §0.4: met ≥ 6 gasten
+## was het vroeger elke dag `8 × 3` / `8 × 4`): a = 4 … 9, met N alleen als
+## ondergrens (a ≥ clamp(N, 4, 7)), dan b = 3 … 6 (groep 5: 4 … 6), altijd
+## korter dan a (lang boven, kort links).  De omtrek is 2a + 2b = 2·N + r.
+## Een beurt in een oude opslag (zonder `a`/`b` in de stand) wordt met de oude
+## regel herbouwd (`maak_oud`), met zijn oude afleiders (R2).
 ##
 ##   groep 3  (alleen nog als vloer voor `Proef.groep3()`) een strook 1 × a,
 ##            a = 2 … 6: rondom tellen, 6 … 14 hekjes
-##   groep 4  a × 3, de tegels te zien en te tellen: 7 × 3 → 20 hekjes
-##            (afleiders 10 = a + b, 24 = de hoeken dubbel, 21 = de oppervlakte)
-##   groep 5  a × 4, de tegels onder stro, alleen de zijden als getal: 8 × 4 →
-##            24 hekjes (afleiders 12, 28, 32), dan 32 plantjes (afleiders 24 =
-##            de omtrek, 12 = a + b, 36 = een rij te veel)
+##   groep 4  a × b, b 3 … 6, de tegels te zien en te tellen: 7 × 3 → 20
+##            hekjes (afleiders 10 = a + b, 10 en 30 = een tiental vergeten /
+##            te veel), 9 × 5 → 28 (afleiders 14, 18, 38)
+##   groep 5  a × b, b 4 … 6, de tegels onder stro, alleen de zijden als getal:
+##            8 × 5 → 26 hekjes (afleiders 13, 16, 36), dan 40 plantjes
+##            (afleiders 26 = de omtrek, 30, 50)
 
 const ZAAD := 61403
+## De maten van een nieuwe bak (groep 4 en 5): a langs boven, b links.
+const A_MIN := 4
+const A_MAX := 9
+const B_MIN := 3
+const B5_MIN := 4
+const B_MAX := 6
 
 ## De pictogrammen vóór de zinnen (de kaart zet ze ervoor).  Alle staan in de
 ## lettertypen (`fonts/tekens.txt`: 🍓 sinds de kas, 🪵 🌱 sinds 2026-11-19).
@@ -59,30 +69,64 @@ static func vragen() -> Array[String]:
 
 ## De bak van vandaag voor `n_gasten` gasten in groep `band` (3, 4, 5).
 ## Sleutels: band, a, b, stro, tweede, omtrek, opp, liever_hek, liever_plant.
+## Hetzelfde n, band en dag geven altijd dezelfde bak.
 static func maak(n_gasten: int, band: int, dag: int) -> Dictionary:
+	var n := clampi(n_gasten, 1, 8)
+	var g := clampi(band, 3, 5)
+	if g == 3:
+		return maak_oud(n_gasten, band, dag)
+	var rnd := Sommen.Prng.new(ZAAD + dag * 31 + n_gasten * 7 + band)
+	var lo := clampi(n, A_MIN, A_MAX - 2)
+	if g >= 5:
+		lo = maxi(lo, B5_MIN + 1)
+	var a := lo + _tot(rnd, A_MAX - lo + 1)
+	var b_lo := B5_MIN if g >= 5 else B_MIN
+	var b := b_lo + _tot(rnd, mini(B_MAX, a - 1) - b_lo + 1)
+	return bak_van(a, b, g)
+
+## De bak met vaste zijden (een nieuwe beurt bewaart a en b in zijn stand).
+static func bak_van(a: int, b: int, band: int) -> Dictionary:
+	var g := clampi(band, 3, 5)
+	return {"band": g, "a": a, "b": b, "stro": g >= 5, "tweede": g >= 5,
+		"omtrek": omtrek(a, b), "opp": a * b,
+		"liever_hek": liever_hek(a, b), "liever_plant": liever_plant(a, b)}
+
+## De regel tot 2026-12-11 (a = N + 0 … 2, b = 3 of 4), met zijn eigen
+## afleiders: alleen nog voor een beurt die zonder `a`/`b` in de opslag staat,
+## zodat een gemiste vraag daar onveranderd terugkomt (R2).
+static func maak_oud(n_gasten: int, band: int, dag: int) -> Dictionary:
 	var n := clampi(n_gasten, 1, 8)
 	var g := clampi(band, 3, 5)
 	var rnd := Sommen.Prng.new(ZAAD + dag * 31 + n_gasten * 7 + band)
 	var b := 1 if g == 3 else (3 if g == 4 else 4)
 	var a := clampi(n + _tot(rnd, 3), 2, 6 if g == 3 else 8)
+	var t := omtrek(a, b)
 	return {"band": g, "a": a, "b": b, "stro": g >= 5, "tweede": g >= 5,
-		"omtrek": omtrek(a, b), "opp": a * b,
-		"liever_hek": liever_hek(a, b), "liever_plant": liever_plant(a, b)}
+		"omtrek": t, "opp": a * b,
+		"liever_hek": _liever(t, [a + b, t + 4, a * b, t - 4, t + 2, t - 2]),
+		"liever_plant": _liever(a * b, [t, a + b, a * b + b, a * b - b, a * b + a, a * b - a])}
 
 static func omtrek(a: int, b: int) -> int:
 	return 2 * a + 2 * b
 
-## De bekende fouten bij de omtrek: alleen de lengte en de breedte (a + b), elke
-## hoek dubbel (+ 4), de tegels in plaats van de hekjes (a × b), de randtegels
-## (− 4), en dan de buren.
+## De bekende fouten bij de omtrek: alleen de lengte en de breedte (a + b),
+## en vanaf 20 het tiental vergeten of één te veel bij het optellen (t ∓ 10:
+## dan delen twee van de drie het eenhedencijfer, audit §0.1).  Daaronder:
+## elke hoek dubbel (+ 4), de tegels in plaats van de hekjes (a × b), de
+## randtegels (− 4), en dan de buren.
 static func liever_hek(a: int, b: int) -> Array:
 	var t := omtrek(a, b)
+	if t >= 20:
+		return _liever(t, [a + b, t - 10, t + 10, t + 4, a * b, t - 4, t + 2, t - 2])
 	return _liever(t, [a + b, t + 4, a * b, t - 4, t + 2, t - 2])
 
-## De bekende fouten bij de oppervlakte: de omtrek (het hek van net), a + b,
-## een rij te veel of te weinig.
+## De bekende fouten bij de oppervlakte: de omtrek (het hek van net), vanaf 20
+## een tiental mis in de tafel (t ∓ 10), daaronder a + b en een rij te veel
+## of te weinig.
 static func liever_plant(a: int, b: int) -> Array:
 	var t := a * b
+	if t >= 20:
+		return _liever(t, [omtrek(a, b), t - 10, t + 10, t + b, t - b, a + b])
 	return _liever(t, [omtrek(a, b), a + b, t + b, t - b, t + a, t - a])
 
 ## Afleiders: anders dan het goede antwoord, groter dan nul, geen dubbele, drie.
@@ -150,8 +194,8 @@ static func rust_stand(s: Dictionary) -> Dictionary:
 	var lade = spel.get("hekjes", {}) if spel is Dictionary else {}
 	var tuin = lade.get("tuin", null) if lade is Dictionary else null
 	if tuin is Dictionary and int(tuin.get("a", 0)) > 0 and int(tuin.get("b", 0)) > 0:
-		var a := clampi(int(tuin["a"]), 1, 8)
-		var b := clampi(int(tuin["b"]), 1, 4)
+		var a := clampi(int(tuin["a"]), 1, A_MAX)
+		var b := clampi(int(tuin["b"]), 1, B_MAX)
 		return {"model": "hekjes_tuin", "params": {"a": a, "b": b,
 			"stro": bool(tuin.get("stro", false)), "hek": omtrek(a, b), "plant": a * b,
 			"stapel": 0}}
