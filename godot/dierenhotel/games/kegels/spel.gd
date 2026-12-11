@@ -9,10 +9,10 @@ extends MiniGame
 ##      fall are swept away at once — only the standing ones stay.
 ##   2. Cards, one after the other, each a strip of four numbers:
 ##      `⚽ Hoeveel kegels vielen om?` (10 − 3 =), band 4/5 then
-##      `📋 Hoeveel punten is deze worp?` (7 × 8 =), band 5 "samen" then
+##      `📋 Hoeveel punten is deze worp waard?` (7 × 8 =), band 5 "samen" then
 ##      `📋 Hoeveel punten zijn het samen?` (35 + 49 =).  Band 5 "terug": the
 ##      board already says `📋 48 punten`, nothing has rolled yet:
-##      `⚽ Hoeveel kegels vielen er om?` (__ × 8 = 48) — the ball rolls only
+##      `⚽ Hoeveel kegels moeten er om?` (__ × 8 = 48) — the ball rolls only
 ##      after the right answer (commit first, then watch).
 ##   3. Wrong: the strip's central miss (`Ui.misser` on the bowler) and
 ##      nothing else — no pin comes back, no ball rolls, the SAME card.
@@ -292,7 +292,7 @@ func _toon() -> void:
 		"id": KAART_ID, "kamer": KAMER, "hoog": KAART_HOOG, "icoon": str(k["icoon"]),
 		"regel": str(k["regel"]), "goed": int(k["goed"]), "liever": k["liever"],
 		"min": int(k["min"]), "max_getal": int(k["max"]), "dier": _gast_id(),
-		"titel": "de kegels", "zaad": int(k["zaad"]), "on_ok": _antwoord,
+		"titel": "de kegels", "zaad": int(k["zaad"]), "spreid": true, "on_ok": _antwoord,
 	})
 	_meld()
 

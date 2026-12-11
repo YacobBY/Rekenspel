@@ -44,9 +44,9 @@ const ICOON_VEGEN := "🧹"
 const T_TITEL := "Gooi de kegels om"                    ## taakkaart: 4 woorden
 const T_KNOP := "Kegels"                                ## de knop op de baan
 const T_VALLEN := "Hoeveel kegels vielen om?"           ## ⚽ + 4 woorden, 27 tekens
-const T_PUNTEN := "Hoeveel punten is deze worp?"        ## 📋 + 5 woorden, 30 tekens
+const T_PUNTEN := "Hoeveel punten is deze worp waard?"  ## 📋 + 6 woorden, 36 tekens
 const T_SAMEN := "Hoeveel punten zijn het samen?"       ## 📋 + 5 woorden, 32 tekens
-const T_TERUG := "Hoeveel kegels vielen er om?"         ## ⚽ + 5 woorden, 30 tekens
+const T_TERUG := "Hoeveel kegels moeten er om?"         ## ⚽ + 5 woorden, 30 tekens
 ## Line 2 names the numbers of the sum, in its order (HOTEL.md §9 "Wat moet
 ## ik doen?"): the pins, the value, the first throw.
 const T_REGEL_VALLEN := "Er stonden %d kegels"          ## ≤ 20 tekens
@@ -169,7 +169,7 @@ static func _vallen(f: int) -> Dictionary:
 	var s := KEGELS - f
 	return {"id": "vallen", "icoon": ICOON, "regel": T_VALLEN,
 		"regel2": T_REGEL_VALLEN % KEGELS, "som": "%d − %d =" % [KEGELS, s], "goed": f,
-		"liever": _liever(f, [s, f + 1, f - 1]), "min": 0, "max": KEGELS}
+		"liever": _liever(f, [s, f + 1, f - 1]), "min": 1, "max": KEGELS}
 
 ## The points of this throw: fallen × value.  Slips: the neighbour tafel
 ## (one pin more or less), + for ×.

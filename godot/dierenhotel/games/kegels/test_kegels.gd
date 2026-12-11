@@ -29,7 +29,7 @@ var _rust_voor := false
 ## The strip a card gets from `Ui` (`_getal_keuzes`): the same options.
 func _strook_van(k: Dictionary) -> Array[int]:
 	return Afleiders.vier(int(k["goed"]), int(k["zaad"]),
-		{"min": k["min"], "max": k["max"], "liever": k["liever"]})
+		{"min": k["min"], "max": k["max"], "liever": k["liever"], "spreid": true})
 
 func test_de_sommen_per_band() -> void:
 	# band 4: how many fell, then fallen × value
@@ -138,12 +138,13 @@ func test_de_strook() -> void:
 						uniek[g] = true
 						waar(g >= int(k["min"]) and g <= int(k["max"]), "binnen de strook: %d" % g)
 					gelijk(uniek.size(), 4, "vier verschillende getallen: %s" % [s])
-					# plausible: at least two of the named slips are on the strip
+					# plausible: at least one named slip is on the strip (spreid puts
+					# the answer on any place, so one side may hold only one slip)
 					var slips := 0
 					for l in k["liever"]:
 						if s.has(int(l)):
 							slips += 1
-					waar(slips >= 2, "minstens twee echte vergissingen op %s: %s" % [k["som"], s])
+					waar(slips >= 1, "minstens één echte vergissing op %s: %s" % [k["som"], s])
 	# the slips themselves, one example per card
 	var o4 := Beurt.maak(4, 4, 2)
 	var f := int(o4["vallen"])
@@ -152,6 +153,35 @@ func test_de_strook() -> void:
 	var lp: Array = Beurt.kaart(o4, "punten")["liever"]
 	waar(lp.has(f * v + v) and lp.has(f * v - v) and lp.has(f + v),
 		"de buurtafel en + in plaats van ×: %s" % [lp])
+
+## Finding 1 (blind check 2026-12-11): the right answer stood on the same
+## button every turn (points: always the 3rd).  Over N 1..8 × 60 days per band,
+## built as the game screen builds it (spreid), each of the four places holds
+## the right answer in 15–35 % of the cards, and on every card kind it is
+## sometimes the first and sometimes the last button.
+func test_de_plek_van_het_goede_antwoord() -> void:
+	for band in [3, 4, 5]:
+		var plek := [0, 0, 0, 0]
+		var per_soort := {}
+		var totaal := 0
+		for n in range(1, 9):
+			for dag in range(1, 61):
+				for k in Beurt.maak(n, band, dag)["kaarten"]:
+					var s := _strook_van(k)
+					var i := s.find(int(k["goed"]))
+					plek[i] += 1
+					totaal += 1
+					var id := str(k["id"])
+					if not per_soort.has(id):
+						per_soort[id] = [0, 0, 0, 0]
+					per_soort[id][i] += 1
+		for i in 4:
+			var deel := float(plek[i]) / float(totaal)
+			waar(deel >= 0.15 and deel <= 0.35,
+				"band %d plek %d: %d van %d" % [band, i + 1, plek[i], totaal])
+		for id in per_soort:
+			waar(per_soort[id][0] > 0 and per_soort[id][3] > 0,
+				"band %d %s: soms eerste, soms laatste %s" % [band, id, str(per_soort[id])])
 
 func test_dezelfde_vraag_na_een_misser() -> void:
 	# the strip of a card depends only on the turn's own numbers and seed:

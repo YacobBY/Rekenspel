@@ -27,9 +27,9 @@ Elke kegel draagt hetzelfde waardeplaatje v; punten = gevallen × v.
    Band 5 "terug": hier rolt er nog niets — het bord zegt al `📋 63 punten`, alle tien staan.
 2. Kaarten, één voor één, met `goed: n` (strook van `ui/afleiders.gd`, zaad van de beurt zelf):
    - `⚽ Hoeveel kegels vielen om?` som `10 − 3 =`
-   - `📋 Hoeveel punten is deze worp?` som `7 × 8 =`
+   - `📋 Hoeveel punten is deze worp waard?` som `7 × 8 =`
    - (band 5 samen) `📋 Hoeveel punten zijn het samen?` som `56 + 40 =`
-   - (band 5 terug) `⚽ Hoeveel kegels vielen er om?` som `__ × 9 = 63` (vakje in het gat)
+   - (band 5 terug) `⚽ Hoeveel kegels moeten er om?` som `__ × 9 = 63` (vakje in het gat)
    Regel 2 (`T_REGEL_*`, bv. "7 kegels, elk 8 punten") staat in de data maar het spel toont hem
    **niet**: één regel + de som, want een tweede regel houdt de kaart op een telefoon van de balk
    (HOTEL.md §9).  Alternatief: regel 2 tonen op de tablet alleen — niet gedaan, de som noemt al
@@ -66,8 +66,16 @@ De koppen valt altijd (de bal raakt eerst de voorste); welke andere vallen komt 
 - punten: de buurtafel (f·v + v, f·v − v: een kegel te veel/te weinig), + in plaats van × (f + v).
 - samen: het tiental vergeten of dubbel (t − 10, t + 10), één te veel (t + 1).
 - terug: de buurtafel (f ± 1), de waarde zelf (v), de staande kegels (10 − f).
-De test eist per kaart: vier verschillende, precies één goed, binnen min..max, minstens twee van
-de genoemde vergissingen op de strook (N 1/4/8, 60 dagen, groep 3/4/5).
+Elke kaart vraagt de strook met `spreid: true` (blinde controle 2026-12-11: met drie vaste
+vergissingen stond het goede antwoord altijd op dezelfde knop — punten altijd de 3e, samen altijd
+de 2e — en kon een kind de som overslaan).  `Afleiders.vier` trekt dan de plek van het goede
+antwoord uit het zaad (eerste … laatste, even vaak) en neemt per kant eerst de genoemde
+vergissingen; de genoemde vergissingen liggen aan beide kanten van het antwoord.  Vallen heeft
+`min` 1 (0 is geen antwoord: de koppen valt altijd).
+De test eist per kaart: vier verschillende, precies één goed, binnen min..max, minstens één van
+de genoemde vergissingen op de strook (N 1/4/8, 60 dagen, groep 3/4/5); en over N 1..8 × 60
+dagen per band staat het goede antwoord op elk van de vier plekken in 15–35 % van de kaarten,
+op elke soort kaart soms eerst en soms laatst (`test_de_plek_van_het_goede_antwoord`).
 
 ## 4. Rekenen gaat voor
 
@@ -88,7 +96,7 @@ de genoemde vergissingen op de strook (N 1/4/8, 60 dagen, groep 3/4/5).
 ## 5. Kindtekst, letterlijk (`beurt.gd`)
 
 taak "Gooi de kegels om" · knop "Kegels" · "Hoeveel kegels vielen om?" · "Hoeveel punten is deze
-worp?" · "Hoeveel punten zijn het samen?" · "Hoeveel kegels vielen er om?" · wolk "🎈 elk %d" ·
+worp waard?" · "Hoeveel punten zijn het samen?" · "Hoeveel kegels moeten er om?" · wolk "🎈 elk %d" ·
 bord "📋 %d punten" · slot "%s gooit %d punten!" / "%s gooit %d kegels om!" · "🥳 Hoera!" ·
 "🧹 Weg ermee!".  Pictogrammen ⚽ 📋 🎉 🥳 🧹 🎈 — **er is geen 🎳 in de fontsubset**: ⚽ (de bal)
 staat voor het spel, 📋 voor het scorebord.  Elke zin ≤ 8 woorden en ≤ 40 tekens mét pictogram
