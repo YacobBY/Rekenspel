@@ -151,8 +151,10 @@ func start(_c: SpelCtx) -> void:
 	var hervat := not (S.is_empty() or g.is_empty() or int(S["dag"]) != dag
 			or int(S["N"]) != n or int(S["band"]) != band or _stap() == "af")
 	var weg := ""
-	# R2: an open question that had a miss comes back UNCHANGED after any exit
-	if open_vraag(S):
+	# R2: an open question that had a miss comes back UNCHANGED after any exit;
+	# a castle that is being built (the answer was right, the star is given)
+	# always goes on, only the builder may change
+	if open_vraag(S) or (not S.is_empty() and _stap() == "bouw"):
 		hervat = true
 		if not wil.is_empty() and wil != _gast_id():
 			weg = _gast_id()
@@ -311,6 +313,9 @@ func _kaart_neer() -> void:
 			# its four numbers across a new day
 			o["zaad"] = (hash(KAART_ID) % 100003) + int(S["dag"]) * 17
 			o["on_ok"] = _antwoord
+			# the right answer's PLACE on the sorted strip varies (else band 4
+			# is always the 2nd number): slips on both sides, `Afleiders._gespreid`
+			o["spreid"] = true
 			som = str(B["som"])
 		"bouw":
 			o["icoon"] = Beurt.ICOON_TEL
@@ -352,6 +357,7 @@ func _antwoord(n, k) -> void:
 	ctx.snd.ja()
 	S["pog"] = 0
 	S["stap"] = "bouw"
+	_beloon()
 	_bewaar()
 	_meld()
 	if not await na(SOM_S):
@@ -399,17 +405,24 @@ func _bouw() -> void:
 		return
 	_klaar()
 
+## At the right tap (not after the show): the adaptive signal once with the
+## child's own thinking time, the star, and the castle remembered for the
+## speelzaal at rest (R2: only after the right answer).  Leaving during the
+## build show loses nothing.
+func _beloon() -> void:
+	if int(S["ster"]) != 0:
+		return
+	S["ster"] = 1
+	ctx.state.tel(int(S["missers"]) == 0, Time.get_ticks_msec() - _t0)
+	ctx.taak_klaar(SPEL_ID, {"sterren": 1})
+	ctx.data()["kasteel"] = {"soort": str(B["soort"]), "hoogtes": (B["hoogtes"] as Array).duplicate(),
+		"a": int(B["a"]), "b": int(B["b"]), "h": int(B["h"])}
+
 ## The castle stands: the tick, the adaptive signal once, the star, the castle
 ## remembered for the speelzaal at rest, and a moment later the game closes.
 func _klaar() -> void:
 	S["stap"] = "af"
-	if int(S["ster"]) == 0:
-		S["ster"] = 1
-		ctx.state.tel(int(S["missers"]) == 0, Time.get_ticks_msec() - _t0)
-		ctx.taak_klaar(SPEL_ID, {"sterren": 1})
-	# only now, after the right answer, does the castle stay (R2)
-	ctx.data()["kasteel"] = {"soort": str(B["soort"]), "hoogtes": (B["hoogtes"] as Array).duplicate(),
-		"a": int(B["a"]), "b": int(B["b"]), "h": int(B["h"])}
+	_beloon()
 	ctx.snd.hoera()
 	_bewaar()
 	_kaart_neer()

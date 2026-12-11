@@ -282,7 +282,13 @@ func _kaart_neer() -> void:
 			o["regel"] = Beurt.T_WAAR
 			o["reken"] = true
 			o["keuzes"] = _keuzes(Ui.dutje_wissel(KAART_ID))
-			o["dutje_keuzes"] = func(wissel: int) -> Array: return _keuzes(wissel)
+			# after a nap the marks lie on NEW tiles: the picture follows the
+			# buttons (review golf3: it kept the old marks, a right trace was
+			# graded wrong)
+			o["dutje_keuzes"] = func(wissel: int) -> Array:
+				var nieuw := _keuzes(wissel)
+				_teken.call_deferred()
+				return nieuw
 			o["keuze_titel"] = "waar komt de kar uit"
 		"stappen":
 			o["icoon"] = Beurt.ICOON_STAP

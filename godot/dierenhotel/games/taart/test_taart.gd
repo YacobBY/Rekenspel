@@ -536,6 +536,13 @@ func test_een_beurt_per_soort() -> void:
 				var na := Beurt.toestand(b, nr + 1)
 				gelijk(int(_bord().p["plaat"]), int(na["plaat"]), "%s: de plaat na kaart 1" % wat)
 				gelijk(str(_bord().p["borden"]), str(na["borden"]), "%s: de bordjes na kaart 1" % wat)
+				# the plate the board draws carries the picture of ITS part (review
+				# golf3: groep 5 showed "½ = 15" for a quarter)
+				var delen: Array = _bord().p.get("delen", [])
+				for bd in na["borden"]:
+					waar(delen.has(str(bd["deel"])), "%s: het bordje %s staat getekend" % [wat, str(bd["deel"])])
+				if soort == "kwart5":
+					gelijk(str(delen), str([Beurt.KWART]), "%s: één bordje, een kwart" % wat)
 		gelijk(int(State.s["sterren"]), sterren + 1, "%s: één ster voor het meedoen" % wat)
 		gelijk(str(_stand().get("stap", "")), "af", "%s: de beurt is af" % wat)
 		await _wacht(Spel.SCHUIF_S + 0.3)

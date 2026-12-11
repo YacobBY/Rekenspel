@@ -64,7 +64,10 @@ func tekst_regels() -> Array:
 	var tot: Dictionary = B.get("totaal", {})
 	if not tot.is_empty():
 		var waarde := NotaBeurt.euro(int(tot["goed"])) if bool(staat.get("totaal", false)) else "__"
-		uit.append("%s %s = %s" % [NotaBeurt.ICOON, str(tot["som"]), waarde])
+		# the addends only once the bill is right (card 1 and 2 done): before
+		# that they would show the right amount of the wrong line (review golf3)
+		var som := str(tot["som"]) if bool(staat.get("hersteld", false)) else "…"
+		uit.append("%s %s = %s" % [NotaBeurt.ICOON, som, waarde])
 	return uit
 
 ## The row that carries a frame (the wrong line once it was found), or -1.

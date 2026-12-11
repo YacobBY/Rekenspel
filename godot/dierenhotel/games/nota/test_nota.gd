@@ -167,6 +167,23 @@ func test_elke_beurt_klopt() -> void:
 
 ## About one turn in four everything is right; every line is sometimes the
 ## wrong one, so there is no place to remember.
+## Groep 5: the total row may not give the answers away.  Before the bill is
+## right (card 1 found the line, card 2 fixed it) the row shows no addends, so
+## the right amount of the wrong line is nowhere on the bill (review golf3).
+func test_de_totaalregel_verraadt_niets() -> void:
+	var blad := NotaBlad.new()
+	for b in _alle(5):
+		if (b.get("totaal", {}) as Dictionary).is_empty():
+			continue
+		var wat := "N %d dag %d" % [int(b["n"]), int(b["dag"])]
+		for st in [{}, {"gevonden": true}]:
+			blad.zet(b, st)
+			var rij := str(blad.tekst_regels()[3])
+			gelijk(rij, "%s … = __" % Beurt.ICOON, wat + ": een lege totaalregel")
+		blad.zet(b, {"gevonden": true, "hersteld": true})
+		waar(str(blad.tekst_regels()[3]).contains(str(b["totaal"]["som"])), wat + ": na het herstel de optelling")
+	blad.free()
+
 func test_alles_klopt_ongeveer_een_op_vier() -> void:
 	for band in [4, 5]:
 		var tel := {-1: 0, 0: 0, 1: 0, 2: 0}

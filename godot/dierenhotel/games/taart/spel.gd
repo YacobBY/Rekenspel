@@ -363,7 +363,9 @@ func bord_params() -> Dictionary:
 		var deel := str(k.get("deel", ""))
 		delen.append(deel if deel != "over" else Beurt.KWART)
 	if str(B.get("soort", "")) == "kwart5":
-		delen = [Beurt.HALF, Beurt.KWART]
+		# groep 5 cuts ONE quarter: one plate (a ½ plate would carry the
+		# quarter's number under the half's picture)
+		delen = [Beurt.KWART]
 	p["delen"] = delen
 	return p
 

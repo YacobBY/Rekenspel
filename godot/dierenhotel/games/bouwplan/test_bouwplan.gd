@@ -523,8 +523,11 @@ func test_een_beurt_in_groep_4() -> void:
 	gelijk(_kaart_tekst("Kolom/Regel"), "%s %s" % [Beurt.ICOON, Beurt.T_VRAAG], "de vraag")
 	var keuzes := _strook()
 	gelijk(keuzes.size(), 4, "vier getallen")
-	for l in [t, 35, 42, 46]:
+	# a `spreid` strip: the answer and the slip "rest forgotten" (35); the other
+	# slips stand where the day's place for the answer leaves room
+	for l in [t, 35]:
 		waar(keuzes.has("Kn%d" % l), "%d staat op de strook (%s)" % [l, str(keuzes)])
+	waar(keuzes.has("Kn42") or keuzes.has("Kn46"), "een vergissing boven het antwoord (%s)" % str(keuzes))
 	# a miss
 	var voor := beeld(SPEL)
 	var gehoord := _hoor(func() -> void: _druk("Kn35"))
@@ -549,7 +552,10 @@ func test_een_beurt_in_groep_4() -> void:
 	var goed_gehoord := _hoor(func() -> void: _kies(t))
 	waar(goed_gehoord.has("ja"), "dat klopt! (%s)" % str(goed_gehoord))
 	gelijk(str(_stand().get("stap", "")), "bouw", "het kasteel gaat groeien")
-	gelijk(int(State.s["sterren"]), sterren, "de ster komt aan het eind")
+	# the star, the signal and the castle at the right TAP: leaving during the
+	# build show loses nothing (review golf3)
+	gelijk(int(State.s["sterren"]), sterren + 1, "de ster bij het goede antwoord")
+	gelijk((State.s["signaal"] as Array).size(), mini(signaal + 1, State.SIGNAAL_MAX), "het signaal meteen, met de denktijd")
 	await _wacht(Spel.SOM_S + 0.1)
 	gelijk(_kaart_tekst("Kolom/Regel"), "%s %s" % [Beurt.ICOON_TEL, Beurt.T_TEL], "tel mee")
 	waar(bool(_plek().get("params", {}).get("open", false)), "de kist is open")
@@ -589,7 +595,7 @@ func test_een_beurt_in_groep_5() -> void:
 	var bord := _bord()
 	waar(bord != null and str(bord.p.get("soort", "")) == "blok", "het blok staat groot in beeld")
 	var keuzes := _strook()
-	for l in [60, 36, 48, 17]:
+	for l in [60, 36, 48]:
 		waar(keuzes.has("Kn%d" % l), "%d staat op de strook (%s)" % [l, str(keuzes)])
 	_druk("Kn36")
 	gelijk(int(_stand().get("missers", 0)), 1, "alleen wat je ziet: een misser")
@@ -672,8 +678,16 @@ func test_herladen_geeft_dezelfde_vraag() -> void:
 	waar(Games.start(SPEL), "het spel start opnieuw")
 	gelijk(str(_stand().get("stap", "")), "bouw", "het bouwen gaat verder")
 	waar(int(_stand().get("gebouwd", 0)) >= half, "vanaf de blokjes die staan")
+	# a new day in the middle of the build: the castle still goes on, the star
+	# (given at the right tap) is not given again (review golf3)
+	var sterren := int(State.s["sterren"])
+	Games.stop()
+	Hotel.morgen()
+	waar(Games.start(SPEL), "het spel start op de nieuwe dag")
+	gelijk(str(_stand().get("stap", "")), "bouw", "ook na een nieuwe dag: verder bouwen")
 	await _wacht_op_stap("af")
 	gelijk(int(_stand().get("gebouwd", 0)), int(b["totaal"]), "en wordt af")
+	gelijk(int(State.s["sterren"]), sterren, "geen tweede ster")
 	Games.stop()
 	var dir := DirAccess.open("user://")
 	if dir != null:
@@ -886,3 +900,24 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+## The PLACE of the right answer on the strip, built as the game screen builds
+## it (`spreid`, the card's own seed): every place 0..3 holds it in 10 … 45 % of
+## the turns, per band (verify golf3: band 4 was always the 2nd number).
+func test_plek_van_het_antwoord_verspreid() -> void:
+	for band in [4, 5]:
+		var plek := [0, 0, 0, 0]
+		var alle := 0
+		for n in range(1, 9):
+			for dag in range(1, 61):
+				var b := Beurt.maak(n, band, dag)
+				var t := int(b["totaal"])
+				var zaad := (hash(KAART) % 100003) + dag * 17
+				var strook := Afleiders.vier(t, zaad, {"liever": b["liever"], "min": 1,
+					"max": Beurt.GRENS, "spreid": true})
+				gelijk(strook.count(t), 1, "groep %d N %d dag %d: één goed antwoord" % [band, n, dag])
+				plek[strook.find(t)] += 1
+				alle += 1
+		for i in 4:
+			var deel := float(plek[i]) / float(alle)
+			waar(deel >= 0.10 and deel <= 0.45, "groep %d: plek %d heeft %.0f %% (%s)" % [band, i, deel * 100.0, str(plek)])

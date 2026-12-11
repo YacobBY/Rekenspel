@@ -399,6 +399,50 @@ func test_de_mat_bakt() -> void:
 	var leeg: Array = Modellen.mat(Spel.RUST_PARAMS)
 	waar(leeg.size() < vox.size(), "in rust: geen vlaggen")
 
+## A real nap (the dutje on, its own clock): three different wrong marks, the
+## animal sleeps, wakes, and the strip has new wrong tiles.  The large view must
+## show the marks where the BUTTONS now put them, and the button whose mark
+## lies on the end tile in the picture is the right one (review golf3).
+var _t := 1000.0
+func test_na_een_echt_dutje_volgt_het_plaatje() -> void:
+	alleen_spellen([SPEL])
+	_op()
+	_wereld(5, 4, 3)
+	_t = 1000.0
+	Ui.dutje.aan = true
+	Ui.dutje.klok = func() -> float: return _t
+	waar(Games.start(SPEL), "het spel start")
+	var sp := _spel()
+	var b: Dictionary = sp.beurt()
+	var fout: Array[String] = []
+	for i in (sp.doelen() as Array).size():
+		if sp.doelen()[i] != b["eind"]:
+			fout.append("K" + str(Beurt.MERKEN[i]["id"]))
+	for naam in fout:
+		if Ui.dutje.slaapt():
+			break
+		_t += 3.0
+		_druk(naam)
+		Ui._mis_vrij(sp._kaart)
+	waar(Ui.dutje.slaapt(), "drie fout: het dier slaapt")
+	_t += UiDutje.SLAAP_S[0] + 0.1
+	Ui._dutje_einde()
+	await _wacht(0.1)
+	gelijk(Ui.dutje_wissel(Spel.KAART_ID), 1, "nieuwe foute tegels")
+	var verwacht: Array = []
+	for t in sp.doelen():
+		verwacht.append(Spel._paar(t))
+	var plan := _plan()
+	waar(plan != null, "de mat staat groot in beeld")
+	if plan != null:
+		gelijk(str(plan.p["merken"]), str(verwacht), "het plaatje toont de merken van de knoppen")
+	var goed := _merk(true)
+	waar(_strook().has(goed), "het goede merk staat op de strook")
+	_druk(goed)
+	waar(str(_stand().get("stap", "")) != "waar", "het merk op de eindtegel is goed")
+	Ui.dutje.aan = false
+	_af()
+
 func test_een_beurt_in_groep_4() -> void:
 	alleen_spellen([SPEL])
 	_op()

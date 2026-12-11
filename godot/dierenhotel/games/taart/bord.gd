@@ -135,12 +135,19 @@ func _draw() -> void:
 		var m := Vector2(bx + (i * (BORD + BORD_GAT) + BORD * 0.5) * cel, by + BORD * 0.5 * cel)
 		draw_circle(m, BORD * 0.5 * cel, KL_BORD_D)
 		draw_circle(m, BORD * 0.44 * cel, KL_BORD)
-		var vol := i < borden.size()
+		# the plate shows the pile of ITS OWN part (matched on `deel`, not on
+		# the index), so a picture and its number can never disagree
+		var vol_bord: Dictionary = {}
+		for bd in borden:
+			if str((bd as Dictionary).get("deel", "")) == deel:
+				vol_bord = bd
+				break
+		var vol := not vol_bord.is_empty()
 		_punt(m, BORD * 0.36 * cel, deel, KL_KOEK if vol else KL_PUNT.lightened(0.45),
 			KL_KOEK_D if vol else KL_PUNT)
 		var label := deel
 		if vol:
-			label = "%s = %d" % [deel, int((borden[i] as Dictionary).get("n", 0))]
+			label = "%s = %d" % [deel, int(vol_bord.get("n", 0))]
 		_tekst(font, Vector2(m.x, by + (BORD + LABEL * 0.9) * cel), label, fs)
 
 ## A wedge: half a disc for ½, a quarter for ¼, with the rest of the disc as a
