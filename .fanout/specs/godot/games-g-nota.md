@@ -60,7 +60,7 @@ Drie regels, altijd in deze volgorde, de keer-regel volgt de schaalregel (N gast
 
 | groep | 🛏 keer | 🍪 plus | 🎁 min | totaal |
 |---|---|---|---|---|
-| 3 (vloer) | `€5 + €5 + €5` (a = N in 2 … 4, p 2 … 5, ≤ 20) | `€3 + €2` (≤ 20) | `€20 − €7` (van 10/20) | — |
+| 3 (vloer) | `€5 + €5 + €5` (a = N in 2 … 3 — vier termen breken de 8-woordenregel, p 2 … 5, ≤ 20) | `€3 + €2` (≤ 20) | `€20 − €7` (van 10/20) | — |
 | 4 | `4 × €7 = €28` (a = N in 2 … 8, p 3 … 9) | `€54 + €36 = €90` (over het tiental, ≤ 99) | `€70 − €23 = €47` (van 30 … 90, lenen) | — |
 | 5 | `7 × €8 = €56` (a = N+1 in 3 … 9, p 6 … 9) | `€46 + €24 = €70` (50 … 99, over het tiental) | `€100 − €57 = €43` (terug van €100) | `€56 + €70 + €43 = 169` (≤ 200) |
 
@@ -72,14 +72,22 @@ Drie regels, altijd in deze volgorde, de keer-regel volgt de schaalregel (N gast
   - min: **kleinste van grootste** `€50 − €18 = €48`, **tien te veel** `€42`.
 - De drie bedragen op de nota zijn altijd verschillend (geen dubbele knop op kaart 1); een fout
   bedrag is aannemelijk (`v · 5 ≥ goed`, ≥ €1, ≤ €100; groep 3 ≤ €20).
-- **De herstelstrook:** goed + de volgende vergissingen van de lijst (zonder het bedrag van de
-  nota), dan goed ± 3 … 29; klein → groot.  Totaal: **één regel vergeten** (T − regel 3,
-  T − regel 1), T ± 10, T ± 1.
+- **De herstelstrook:** goed + drie vergissingen (zonder het bedrag van de nota); klein → groot.
+  Totaal: **één regel vergeten** (T − regel 3, T − regel 1), T ± 10, T ± 1.
+  **De plek van het goede bedrag** (verificatie 2026-12-11: het totaal stond altijd derde, het
+  herstel nooit eerst of laatst) komt uit het zaad van de beurt: `plek` 0 … 3 = hoeveel foute
+  bedragen eronder liggen (elk even vaak), `zaad` schudt de vergissingen.  Per kant eerst de
+  vergissingen, dan buren met hetzelfde laatste cijfer (± 10, ± 20, ± 30), dan de rest; is een
+  kant te krap (`v · 5 ≥ goed`), dan vult de andere kant aan.  Zelfde beurt → zelfde strook (R2).
+  `test_de_plek_van_het_goede_bedrag_wisselt`: N 1 … 8 × 60 dagen per band, elke plek 15–35 %.
+- **Waarom een eigen spel** naast `foto` (`3 × €7`), `luxe` (terug van €100) en de winkels: daar
+  betaalt het kind; hier **controleert en herstelt** het de som van een ander.  Geen ander spel
+  vraagt een fout te vinden.
 - **Na een dutje** (`herstel_keuzes(regel, mijd)`): het goede bedrag en drie NIEUWE foute.
   Kaart 1 heeft geen andere keuzes (de drie regels + 👍): die blijft gelijk.
 
 Voorbeelden (vast zaad 41161): `maak(4, 4, 3)` → `🛏 4 × €7 = €28 · 🍪 €54 + €36 = €90 ·
-🎁 €70 − €23 = €57` (fout: regel 3, goed €47; strook 37 / 47 / 48 / 53).  `maak(6, 5, 3)` →
+🎁 €70 − €23 = €57` (fout: regel 3, goed €47; de plek van 47 op de strook komt uit het zaad).  `maak(6, 5, 3)` →
 `🛏 7 × €8 = €64` fout (goed €56), totaal `€56 + €70 + €43 = __` → 169.
 
 ## 4. Teksten (allemaal in `beurt.gd`)

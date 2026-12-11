@@ -60,7 +60,8 @@ static func _rng(n: int, band: int, dag: int, nr: int) -> RandomNumberGenerator:
 ## The number of beds on the keer-line: N guests, folded into the band's range.
 static func aantal(n: int, band: int) -> int:
 	if band <= 3:
-		return clampi(n, 2, 4)
+		# at most three terms: `€5 + €5 + €5 + €5 = €20` breaks the 8-word rule
+		return clampi(n, 2, 3)
 	if band == 4:
 		return clampi(n, 2, 8)
 	return clampi(n + 1, 3, 9)
@@ -166,22 +167,47 @@ static func aannemelijk(v: int, goed: int) -> bool:
 
 ## Four amounts for the repair strip: the right one and three slips, never the
 ## wrong amount on the bill (`staat`), never one in `mijd` (the wrong choices
-## seen before a nap), small to large.
+## seen before a nap), small to large.  The PLACE of the right one comes from
+## the turn's seed (`plek` = how many wrong amounts lie below it, 0..3, each as
+## likely; `zaad` shuffles the named slips), so it cannot be picked by where
+## it stands on the strip (verifier 2026-12-11).  The named slips come first
+## per side, then neighbours with the same last digit (± 10, ± 20, ± 30), then
+## the rest.  Same regel + mijd → the same four (R2).
 static func herstel_keuzes(regel: Dictionary, mijd: Array = []) -> Array:
 	var g := int(regel["goed"])
 	var staat := int(regel.get("staat", g))
-	var kandidaten: Array = vergissingen(regel)
-	for k in range(3, 30):
+	var plek := clampi(int(regel.get("plek", g % 4)), 0, 3)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(regel.get("zaad", g * 7919 + 17))
+	var slips: Array = vergissingen(regel)
+	for i in range(slips.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t = slips[i]
+		slips[i] = slips[j]
+		slips[j] = t
+	var kandidaten: Array = slips
+	for k in [10, 20, 30]:
 		kandidaten.append(g + k)
 		kandidaten.append(g - k)
-	var uit: Array = [g]
+	for k in range(1, 30):
+		kandidaten.append(g + k)
+		kandidaten.append(g - k)
+	var onder: Array = []
+	var boven: Array = []
 	for c in kandidaten:
 		var v := int(c)
-		if uit.size() >= 4:
-			break
-		if not aannemelijk(v, g) or v == g or v == staat or uit.has(v) or mijd.has(v):
+		if not aannemelijk(v, g) or v == g or v == staat or mijd.has(v) or onder.has(v) or boven.has(v):
 			continue
-		uit.append(v)
+		if v < g:
+			onder.append(v)
+		else:
+			boven.append(v)
+	var n_onder := mini(plek, onder.size())
+	var n_boven := mini(3 - n_onder, boven.size())
+	n_onder = mini(3 - n_boven, onder.size())
+	var uit: Array = [g]
+	uit.append_array(onder.slice(0, n_onder))
+	uit.append_array(boven.slice(0, n_boven))
 	uit.sort()
 	return uit
 
@@ -229,8 +255,13 @@ static func maak(n: int, band: int, dag: int, nr := 0) -> Dictionary:
 		break
 	var uit := {"band": b, "n": nn, "dag": dag, "nr": nr, "regels": regels, "fout": fout,
 		"goed_id": KLOPT if fout < 0 else "r%d" % fout, "herstel": {}, "totaal": {}}
+	# the place of the right amount on each strip, drawn from the turn's seed
+	var plekken := [rng.randi_range(0, 3), rng.randi_range(0, 3)]
+	var zaden := [rng.randi(), rng.randi()]
 	if fout >= 0:
 		var h: Dictionary = (regels[fout] as Dictionary).duplicate()
+		h["plek"] = plekken[0]
+		h["zaad"] = zaden[0]
 		h["keuzes"] = herstel_keuzes(h)
 		h["vraag"] = "%s = __" % str(h["som"])
 		uit["herstel"] = h
@@ -243,6 +274,8 @@ static func maak(n: int, band: int, dag: int, nr := 0) -> Dictionary:
 		var t := {"soort": "totaal", "delen": delen, "goed": _som(regels),
 			"som": " + ".join(teksten)}
 		t["staat"] = int(t["goed"])
+		t["plek"] = plekken[1]
+		t["zaad"] = zaden[1]
 		t["keuzes"] = herstel_keuzes(t)
 		t["vraag"] = "%s = __" % str(t["som"])
 		uit["totaal"] = t

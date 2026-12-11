@@ -190,9 +190,49 @@ func test_groep_3_als_vangnet() -> void:
 	gelijk(Beurt.maak(3, 1, 2)["band"], 3, "band 1 wordt groep 3")
 	gelijk(Beurt.maak(3, 9, 2)["band"], 5, "band 9 wordt groep 5")
 	gelijk(Beurt.maak(0, 4, 2)["n"], 1, "N 0 wordt 1")
+	# verifier 2026-12-11 (minor): `€5 + €5 + €5 + €5 = €20` broke the 8-word
+	# rule at N ≥ 4; groep 3 stops at three terms
+	for n in range(1, 9):
+		for dag in 60:
+			for r in (Beurt.maak(n, 3, dag)["regels"] as Array):
+				var zin := Beurt.regel_tekst(r)
+				waar(Ui.keur_regel("nota_test", zin), "groep 3, N %d dag %d: %s" % [n, dag, zin])
 	gelijk(Beurt.maak(12, 4, 2)["n"], 8, "N 12 wordt 8")
 
 ## After a nap the repair strip shows the right amount and three NEW wrong ones.
+## Verifier 2026-12-11 (major 1 + 2): the right amount stood third on every
+## groep-5 total strip and never first or last on the repair strip.  Over
+## N = 1..8 × 60 days per band, each of the four places holds the right amount
+## in 15–35 % of the turns — the strip as the screen shows it (`keuzes`).
+func test_de_plek_van_het_goede_bedrag_wisselt() -> void:
+	for band in [4, 5]:
+		for soort in ["herstel", "totaal"]:
+			if soort == "totaal" and band < 5:
+				continue  # the total line is groep 5 only
+			var plek := [0, 0, 0, 0]
+			var midden := 0
+			var totaal := 0
+			for n in range(1, 9):
+				for dag in 60:
+					var h: Dictionary = Beurt.maak(n, band, dag)[soort]
+					if h.is_empty():
+						continue
+					var ks: Array = h["keuzes"]
+					var i := ks.find(int(h["goed"]))
+					waar(i >= 0, "het goede bedrag staat op de strook")
+					plek[i] += 1
+					totaal += 1
+					var g := int(h["goed"])
+					if ks.has(g - 10) and ks.has(g + 10):
+						midden += 1
+			waar(totaal > 100, "band %d %s: genoeg beurten (%d)" % [band, soort, totaal])
+			for i in 4:
+				var deel := float(plek[i]) / float(totaal)
+				waar(deel >= 0.15 and deel <= 0.35,
+					"band %d %s: plek %d in %d van %d (%s)" % [band, soort, i + 1, plek[i], totaal, plek])
+			waar(float(midden) / float(totaal) < 0.5,
+				"band %d %s: niet steeds het midden van ± 10 (%d van %d)" % [band, soort, midden, totaal])
+
 func test_na_een_dutje_andere_foute_bedragen() -> void:
 	for band in [4, 5]:
 		for b in _alle(band):
