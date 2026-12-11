@@ -306,11 +306,16 @@ func test_de_sommen_per_band() -> void:
 						gelijk(k, 0, "%s: groep 3 telt geen rondjes" % wat)
 						waar(r >= 2 and r < n, "%s: 2 ≤ r < N (%d)" % [wat, r])
 					4:
-						waar(k >= 2 and k <= 3, "%s: eind groep 4 gaat 2 of 3 rondjes (%d)" % [wat, k])
+						var p := int(o["tikken"])
+						waar(p >= 21 and p <= 40, "%s: eind groep 4 telt 21 … 40 tikken (%d)" % [wat, p])
+						waar(k >= 2, "%s: minstens twee rondjes (%d)" % [wat, k])
 						waar(r >= 1 and r < n, "%s: 1 ≤ r < N (%d)" % [wat, r])
 					_:
-						waar(k >= 4 and k <= 6, "%s: groep 5 gaat 4 tot 6 rondjes (%d)" % [wat, k])
+						var p := int(o["tikken"])
+						waar(p >= 31 and p <= 70, "%s: groep 5 telt 31 … 70 tikken (%d)" % [wat, p])
+						waar(k >= 3 and k <= 10, "%s: groep 5 gaat 3 tot 10 rondjes (%d)" % [wat, k])
 						waar(r >= 1 and r < n, "%s: 1 ≤ r < N (%d)" % [wat, r])
+						waar(int((o["rondjes"] as Dictionary)["max"]) > k, "%s: k + 1 past op de strook" % wat)
 						gelijk(int((o["rondjes"] as Dictionary)["goed"]), k, "%s: de tweede kaart vraagt k" % wat)
 				gelijk(int(o["doel"]), (int(o["houder"]) + int(o["tikken"])) % n,
 					"%s: het pakje landt P plekken verder" % wat)
@@ -342,6 +347,122 @@ func test_hetzelfde_zaad_dezelfde_beurt() -> void:
 		if str(Beurt.opzet(6, 4, 3, nr)) != str(Beurt.opzet(6, 4, 3)):
 			anders += 1
 	waar(anders >= 4, "de volgende beurten van de dag zijn andere (%d van 5)" % anders)
+
+## Rule 2 (2026-12-11) over 30 days for N = 2, 5, 8 (N = 2 sits in a circle
+## of four): the level per band, the variety, exactly one right animal on the
+## strip, the wrong ones real slips, and groep 5 never easier than groep 4.
+## Rule 1 stays for an older save (band 4 k 2 … 3, band 5 k 4 … 6).
+func test_regel_2_dertig_dagen() -> void:
+	# concrete turns: the numbers a child sees
+	var o4 := Beurt.opzet(4, 4, 1)
+	var o5 := Beurt.opzet(8, 5, 1)
+	for o in [o4, o5]:
+		gelijk(int(o["regel"]), Beurt.REGEL, "een nieuwe beurt volgt regel 2")
+		gelijk(int(o["tikken"]), int(o["k"]) * int(o["n"]) + int(o["r"]), "P = k·N + r")
+	for n in [2, 5, 8]:
+		var kring := Beurt.kring_voor(n)
+		var tik := {4: {}, 5: {}}
+		var som := {4: 0, 5: 0}
+		var laag := {4: 999, 5: 999}
+		for band in [4, 5]:
+			for dag in range(1, 31):
+				var o := Beurt.opzet(n, band, dag)
+				var wat := "groep %d, N %d, dag %d" % [band, n, dag]
+				var p := int(o["tikken"])
+				var k := int(o["k"])
+				var r := int(o["r"])
+				gelijk(p, k * kring + r, "%s: P = k·N + r" % wat)
+				waar(r >= 1 and r < kring, "%s: een echte plek als rest (%d)" % [wat, r])
+				if band == 4:
+					waar(p >= 21 and p <= 40, "%s: 21 … 40 tikken (%d)" % [wat, p])
+				else:
+					waar(p >= 31 and p <= 70 and k <= 10, "%s: 31 … 70 tikken, k ≤ 10 (%d)" % [wat, p])
+				(tik[band] as Dictionary)[p] = true
+				som[band] += p
+				laag[band] = mini(int(laag[band]), p)
+				# exactly one animal on the strip gets the parcel after P ticks
+				var goed := 0
+				for s in o["strook"]:
+					if Beurt.plek_na(int(o["houder"]), p, kring) == int(s):
+						goed += 1
+				gelijk(goed, 1, "%s: precies één goed dier" % wat)
+				# every wrong animal is a slip of the list (r − 1, r back, k, r + 1,
+				# the holder, r ± 2, r ± 3)
+				var slips := []
+				for st in [r - 1, -r, k, r + 1, 0, r - 2, r + 2, r + 3, r - 3]:
+					slips.append(Beurt.plek_na(int(o["houder"]), int(st), kring))
+				for a in o["afleiders"]:
+					waar(slips.has(int(a)), "%s: %d is een echte vergissing" % [wat, int(a)])
+				if band == 5:
+					# the rounds card: k < 20, so the last-digit rule of the
+					# audit does not apply; its own `liever` and four numbers
+					var ro: Dictionary = o["rondjes"]
+					var vier := Afleiders.vier(k, 7 + dag, {"min": int(ro["min"]),
+						"max": int(ro["max"]), "liever": ro["liever"]})
+					gelijk(vier.size(), 4, "%s: vier getallen" % wat)
+					gelijk(vier.count(k), 1, "%s: k precies één keer" % wat)
+					waar(vier.has(k + 1), "%s: k + 1 (één rondje te veel) staat erbij" % wat)
+		waar((tik[4] as Dictionary).size() >= 8, "N %d: band 4 wisselt (%d)" % [n, (tik[4] as Dictionary).size()])
+		waar((tik[5] as Dictionary).size() >= 6, "N %d: band 5 wisselt (%d)" % [n, (tik[5] as Dictionary).size()])
+		waar(int(laag[5]) >= int(laag[4]) and int(som[5]) > int(som[4]),
+			"N %d: groep 5 nooit makkelijker (laagst %d ≥ %d, gem. %d > %d)" % [n, laag[5], laag[4],
+				int(som[5]) / 30, int(som[4]) / 30])
+	# rule 1, for a turn an older save holds: unchanged
+	for dag in range(1, 31):
+		for n in [4, 6, 8]:
+			var o1 := Beurt.opzet(n, 4, dag, 0, 1)
+			waar(int(o1["k"]) >= 2 and int(o1["k"]) <= 3, "regel 1, groep 4: 2 of 3 rondjes")
+			var o5b := Beurt.opzet(n, 5, dag, 0, 1)
+			waar(int(o5b["k"]) >= 4 and int(o5b["k"]) <= 6, "regel 1, groep 5: 4 tot 6 rondjes")
+			gelijk(int((o5b["rondjes"] as Dictionary)["max"]), 9, "regel 1: max 9")
+	# the slow rest stays, the rounds never take longer than six used to
+	var lang := Beurt.opzet(4, 5, 1)
+	for dag in range(1, 31):
+		var o := Beurt.opzet(4, 5, dag)
+		if int(o["k"]) > int(lang["k"]):
+			lang = o
+	waar(Beurt.rond_s(lang) * float(int(lang["k"])) <= Beurt.RONDEN_MAX_S + 0.001,
+		"%d rondjes duren samen hooguit %.1f s" % [int(lang["k"]), Beurt.RONDEN_MAX_S])
+	gelijk(Beurt.rond_s(Beurt.opzet(6, 4, 2, 0, 1)), Beurt.ROND_S, "regel 1 speelt even snel als vroeger")
+
+## R2 across the change of rule: an open question an OLDER save holds (no
+## `regel`, made by rule 1) comes back with its own numbers; only the turn
+## after it follows rule 2.
+func test_een_oude_open_vraag_houdt_haar_getallen() -> void:
+	alleen_spellen([SPEL])
+	var dag := 2
+	for d in range(1, 120):
+		var o1 := Beurt.opzet(5, 4, d, 0, 1)
+		if int(o1["tikken"]) < 21 and Beurt.duur(o1) < 9.0:
+			dag = d
+			break
+	_op()
+	var gasten := _wereld(5, 4, dag)
+	var kring: Array = []
+	for g in gasten:
+		if not str(g.get("bed", "")).is_empty():
+			kring.append(str(g["id"]))
+	gelijk(kring.size(), 5, "vijf dieren in de kring")
+	var oud := Beurt.opzet(5, 4, dag, 0, 1)
+	waar(int(oud["tikken"]) < 21, "regel 1 gaf minder tikken (%d)" % int(oud["tikken"]))
+	# the drawer as a save of before 2026-12-11 wrote it, through JSON
+	State.spel_data(SPEL)["stand"] = {"kring": kring, "dag": float(dag), "band": 4.0, "nr": 0.0,
+		"stap": "wie", "pog": 1.0, "missers": 1.0, "ster": 0.0}
+	waar(Games.start(SPEL), "het spel start")
+	gelijk(int(_stand().get("regel", -1)), 1, "de oude beurt houdt regel 1")
+	gelijk(str(_spel().opzet()), str(oud), "dezelfde beurt als vóór de nieuwe regel")
+	waar(await _wacht_op_strook(_tot_de_kaart()), "de kaart vraagt")
+	waar(_tikken_tekst().contains(" %d " % int(oud["tikken"])), "hetzelfde aantal tikken")
+	_druk(_knop_van(int(oud["doel"])))
+	gelijk(str(_stand().get("stap", "")), "speel", "nu goed")
+	await _wacht(_speelduur(oud))
+	gelijk(str(_stand().get("stap", "")), "af", "uitgepakt")
+	Games.stop()
+	waar(Games.start(SPEL), "de volgende beurt")
+	gelijk(int(_stand().get("regel", -1)), Beurt.REGEL, "volgt regel 2")
+	var p := int(_spel().opzet()["tikken"])
+	waar(p >= 21 and p <= 40, "met 21 … 40 tikken (%d)" % p)
+	_af()
 
 ## The slips a child really makes: the holder counted as tick 1 (r − 1), the
 ## other way round (N − r), the rounds taken as the place (k); then one too far

@@ -48,25 +48,35 @@ rest-als-plek; getallenlijnen blijven recht (Siegler & Ramani, zie het onderzoek
    de vrije ruimte boven of onder de kring, met **één maat per heel rondje (N noten, rood) en één
    maat voor de rest (r noten, blauw)**.  Per tik: een noot licht op, `plop(plek in het rondje)`, het
    pakje springt één dier verder (een boogje over de ruggen); na elk heel rondje `ding`.  Hele
-   rondjes gaan vlot (`ROND_S` 1,2 s per rondje), de rest langzaam (0,45 s per tik): daar zit de
+   rondjes gaan vlot (`ROND_S` 1,2 s per rondje, alle rondjes samen hooguit `RONDEN_MAX_S`
+   7,2 s — tien rondjes van vier gaan dus sneller), de rest langzaam (0,45 s per tik): daar zit de
    spanning.
 7. Het pakje landt; 0,5 s later **pakt het dier het uit**: het open pakje met confetti, deeltjes
    in vijf kleuren, `hoera`, de hele kring juicht (`bouncy`), de balk gloeit, wolk `🥳 Hoera!` en
-   de slotkaart `🎉 Vlam pakt het pakje uit!` met regel 2 `15 tikken: 3 rondjes en 3` (groep 3:
+   de slotkaart `🎉 Vlam pakt het pakje uit!` met regel 2 `38 tikken: 9 rondjes en 2` (groep 3:
    `3 tikken, 3 plekken verder`).  3,6 s later dicht.
    **Het cadeau is het feestje** — geen kledingstuk: de winkels verkopen kleren voor rekengeld, een
    gratis stuk zou dat ondergraven.
 
 ## 3. Het rekenen
 
-`Beurt.opzet(n, band, dag, nr)`, zaad `51151 + dag·7919 + N·131 + band·17 + nr·104729` (alleen
+`Beurt.opzet(n, band, dag, nr, regel)`, zaad `51151 + dag·7919 + N·131 + band·17 + nr·104729` (alleen
 `Sommen.Prng` gelezen; `core/sommen.gd` onaangeroerd).  N = de kring (4..8).
 
-| groep | k (rondjes) | r | voorbeeld | kaarten |
-|---|---|---|---|---|
-| 3 (alleen terugval, `groep3()`) | 0 | 2 .. N−1 | N 4, 3 tikken → plek 3 | wie |
-| 4 (eind groep 4, de vloer) | 2 of 3 | 1 .. N−1 | N 4, houder Boef, `🎵 15` = 3 × 4 + 3 → Vlam | wie |
-| 5 | 4, 5 of 6 | 1 .. N−1 | N 7, houder Muis, `🎵 43` = 6 × 7 + 1 → Wolkje; rondjes 6 | wie + rondjes |
+**Regel 2 (2026-12-11, `Beurt.REGEL`; audit golf 3: natellen moet langer duren dan rekenen).**
+Eerst r (1 .. N−1, een echte plek), dan k zo dat P = k·N + r in het venster van de band valt —
+elke N van 4..8 laat dat toe:
+
+| groep | P (tikken) | k (rondjes) | r | voorbeeld | kaarten |
+|---|---|---|---|---|---|
+| 3 (alleen terugval, `groep3()`) | 2 .. N−1 | 0 | 2 .. N−1 | N 4, 3 tikken → plek 3 | wie |
+| 4 (eind groep 4, de vloer) | 21 .. 40 | ≥ 2 (N 4: 5..9, N 8: 2..4) | 1 .. N−1 | dag 1: N 4 `🎵 38` = 9 × 4 + 2, N 5 `🎵 39` = 7 × 5 + 4, N 8 `🎵 36` = 4 × 8 + 4 | wie |
+| 5 | 31 .. 70 | 3 .. 10 (≤ 10: de rondjes blijven in de tafels) | 1 .. N−1 | dag 1: N 5 `🎵 54` = 10 × 5 + 4 (rondjes 10), dag 2: N 5 `🎵 43` = 8 × 5 + 3, N 8 `🎵 49` = 6 × 8 + 1 | wie + rondjes |
+
+Groep 5 is nooit makkelijker: zijn venster begint hoger (31 ≥ 21) en reikt verder (tot 70), en
+het vraagt ook de rondjes.  **Regel 1** (2026-11-19: groep 4 k 2 of 3, groep 5 k 4, 5 of 6,
+rondjes `max` 9) blijft voor een beurt die een oudere save al heeft: zo'n `stand` heeft geen
+`regel`, `_normaliseer` maakt er 1 van, en `opzet(..., 1)` geeft dezelfde getallen (R2).
 
 Doel = (houder + P) mod N = (houder + r) mod N.  **Afleiders** (plekken, in deze volgorde, dubbele en
 het goede dier vallen weg, tot er drie zijn; `Beurt.afleiders`): de houder als tik 1 geteld
@@ -74,7 +84,9 @@ het goede dier vallen weg, tot er drie zijn; `Beurt.afleiders`): de houder als t
 verwisseld; zo is "de rondjes vergeten" uitgewerkt), één te ver (r + 1), de houder zelf (de rest
 vergeten), dan r ± 2, r ± 3.  De volgorde op de strook schudt met het zaad van de beurt.
 Tweede kaart groep 5: `goed` k, `liever` [k − 1, k + 1, r] (r = de rest in plaats van het
-quotiënt), `min` 1, `max` 9, zaad van de beurt zelf (`hash + dag·17 + nr·7`).
+quotiënt), `min` 1, `max` 12 (regel 1: 9), zaad van de beurt zelf (`hash + dag·17 + nr·7`).
+Het antwoord k is < 20, dus de eenhedenregel van de audit (§0.1) geldt hier niet; `liever` zet
+k + 1 (één rondje te veel), k − 1 en r (rest i.p.v. quotiënt) voorop.
 
 ## 4. Rekenen gaat voor
 
@@ -82,8 +94,9 @@ quotiënt), `min` 1, `max` 9, zaad van de beurt zelf (`hash + dag·17 + nr·7`).
   de sprong, de band en het uitpakken gaan vanzelf.  `test_rekenaandeel` toetst het met
   `Reken.beurt()` voor groep 3 (N 4), 4 (N 4 en 6) en 5 (N 7 en 8).
 - **R2:** niets vóór het goede antwoord (geen ster, geen pakje dat vliegt, geen band).  De beurt
-  staat in `ctx.data()["stand"] = {kring: [ids], dag, band, nr, stap: wie|rondjes|speel|af, pog,
-  missers, ster}`; de getallen komen bij elke start opnieuw uit `opzet`.  Een vraag met een misser
+  staat in `ctx.data()["stand"] = {kring: [ids], dag, band, nr, regel, stap: wie|rondjes|speel|af,
+  pog, missers, ster}`; de getallen komen bij elke start opnieuw uit `opzet` (met de `regel` van de
+  beurt zelf; zonder `regel` = 1).  Een vraag met een misser
   komt **onveranderd** terug na ⬅ Terug, herladen (JSON-floats), `Hotel.morgen()`, een andere
   groep en een gast meer — met dezelfde kring (de nieuwe gast zit pas in de volgende beurt).
   Alleen als een dier uit de kring het hotel verlaat (geen bed meer) kan de vraag niet blijven:

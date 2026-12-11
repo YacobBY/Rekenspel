@@ -15,8 +15,12 @@ extends RefCounted
 ## goes one animal further, clockwise on the screen.  Who has it at the end?
 ## The animal r places after the holder — the k rounds change nothing.
 ##   band 3 (groep 3, only as a fallback): k = 0, 2 ≤ r < N   "3 tikken, plek 3"
-##   band 4 (eind groep 4): k = 2 … 3                          "15 = 2 × 6 + 3"
-##   band 5 (groep 5): k = 4 … 6, and a second card: how many rounds?  (k)
+##   band 4 (eind groep 4): P = 21 … 40, so k = 2 … 9           "37 = 9 × 4 + 1"
+##   band 5 (groep 5): P = 31 … 70 with k ≤ 10, and a second card: how many
+##                     rounds?  (k)                              "59 = 8 × 7 + 3"
+## (`REGEL` 2, 2026-12-11, audit golf 3: counting along must take longer than
+## working it out.  Rule 1 — band 4 k = 2 … 3, band 5 k = 4 … 6 — stays for a
+## turn a save already holds: `opzet(..., regel = 1)`, R2.)
 ## The four animals on the strip are the right one and the slips a child
 ## really makes (`afleiders`): the holder counted as tick 1 (r − 1), the other
 ## way round (N − r), the number of rounds taken as the place (k), one too far
@@ -27,6 +31,18 @@ extends RefCounted
 ## one, while a reload in the middle of a turn asks the very same question.
 
 const ZAAD := 51151
+
+## The number rule of a NEW turn.  A turn in a save without `regel` was made
+## by rule 1 and keeps it (R2: an open question comes back unchanged).
+##   1 (2026-11-19): band 4 k = 2 … 3, band 5 k = 4 … 6
+##   2 (2026-12-11): band 4 P = 21 … 40, band 5 P = 31 … 70 and k ≤ 10
+const REGEL := 2
+const B4_MIN := 21
+const B4_MAX := 40
+const B5_MIN := 31
+const B5_MAX := 70
+## "How many rounds" stays inside the tafels: k ≤ 10.
+const B5_K_MAX := 10
 
 ## Child text, verbatim.  The pictogram is the card's `icoon`; every sentence
 ## is ≤ 8 words and ≤ 40 characters WITH its pictogram (HOTEL.md §9).
@@ -44,7 +60,7 @@ const T_RONDJES := "Hoeveel rondjes gaat het pakje?"    ## 🎁 + 5 woorden, 33 
 const T_REGEL := "Elke tik gaat het één dier verder"
 const T_TIKKEN := "tikken"                              ## op de standaard: 🎵 15 tikken
 const T_AF := "%s pakt het pakje uit!"                  ## eindkaart, ≤ 32 tekens met 🎉
-const T_AF2 := "%d tikken: %d rondjes en %d"            ## regel 2 (band 4/5), ≤ 25 tekens
+const T_AF2 := "%d tikken: %d rondjes en %d"            ## regel 2 (band 4/5), ≤ 26 tekens
 const T_AF2_KORT := "%d tikken, %d plekken verder"      ## regel 2 (groep 3), ≤ 26 tekens
 const T_BLIJ := "Hoera!"                                ## wolk boven het dier dat uitpakt
 const T_LEEG := "nog te weinig gasten"                  ## wolk: minder dan vier met een bed
@@ -86,20 +102,35 @@ static func kring_voor(n: int) -> int:
 ##   {band, n, dag, nr, k, r, tikken, houder, doel, afleiders: [seat × 3],
 ##    strook: [seat × 4], som, rondjes: {goed, min, max, liever} (band 5)}
 ## Seats are 0 … n − 1, clockwise from the top of the screen.
-static func opzet(n: int, band: int, dag: int, nr: int = 0) -> Dictionary:
+## `regel`: the number rule the turn was made by (`REGEL` for a new one, 1 for
+## a turn an older save holds).
+static func opzet(n: int, band: int, dag: int, nr: int = 0, regel: int = REGEL) -> Dictionary:
 	var b := clampi(band, 3, 5)
 	var kring := kring_voor(n)
 	var rnd := Sommen.Prng.new(ZAAD + dag * 7919 + kring * 131 + b * 17 + maxi(nr, 0) * 104729)
 	var k := 0
-	match b:
-		3:
-			k = 0
-		4:
-			k = _tussen(rnd, 2, 3)
-		_:
-			k = _tussen(rnd, 4, 6)
-	# groep 3 starts at two: one place further the jump to the neighbour shows
-	var r := _tussen(rnd, 2 if b == 3 else 1, kring - 1)
+	var r := 0
+	if regel <= 1 or b == 3:
+		match b:
+			3:
+				k = 0
+			4:
+				k = _tussen(rnd, 2, 3)
+			_:
+				k = _tussen(rnd, 4, 6)
+		# groep 3 starts at two: one place further the jump to the neighbour shows
+		r = _tussen(rnd, 2 if b == 3 else 1, kring - 1)
+	else:
+		# rule 2: first the rest (a real place, 1 ≤ r < N), then as many whole
+		# rounds as put P inside the band's window — every N of 4 … 8 allows it
+		r = _tussen(rnd, 1, kring - 1)
+		var laag := B4_MIN if b == 4 else B5_MIN
+		var hoog := B4_MAX if b == 4 else B5_MAX
+		var k_laag := maxi(2, ceili(float(laag - r) / float(kring)))
+		var k_hoog: int = (hoog - r) / kring
+		if b == 5:
+			k_hoog = mini(k_hoog, B5_K_MAX)
+		k = _tussen(rnd, k_laag, maxi(k_laag, k_hoog))
 	var houder := _tussen(rnd, 0, kring - 1)
 	var doel := plek_na(houder, r, kring)
 	var afl := afleiders(houder, k, r, kring)
@@ -112,12 +143,15 @@ static func opzet(n: int, band: int, dag: int, nr: int = 0) -> Dictionary:
 		var t = strook[i]
 		strook[i] = strook[j]
 		strook[j] = t
-	var o := {"band": b, "n": kring, "dag": dag, "nr": maxi(nr, 0), "k": k, "r": r,
+	var o := {"band": b, "n": kring, "dag": dag, "nr": maxi(nr, 0),
+		"regel": clampi(regel, 1, REGEL), "k": k, "r": r,
 		"tikken": k * kring + r, "houder": houder, "doel": doel, "afleiders": afl,
 		"strook": strook}
 	o["som"] = "%s %d" % [ICOON_TIKKEN, int(o["tikken"])]
 	if b == 5:
-		o["rondjes"] = {"goed": k, "min": 1, "max": 9, "liever": [k - 1, k + 1, r]}
+		# rule 1 never went past 6 rounds; rule 2 goes to 10, so k + 1 must fit
+		o["rondjes"] = {"goed": k, "min": 1, "max": 9 if regel <= 1 else 12,
+			"liever": [k - 1, k + 1, r]}
 	return o
 
 ## The seat `stappen` places after `van`, clockwise, in a circle of `n`.
@@ -197,8 +231,16 @@ static func plekken(n: int) -> Array[Vector2]:
 static func tik_s(o: Dictionary, i: int) -> float:
 	var n := maxi(1, int(o.get("n", 1)))
 	if i <= int(o.get("k", 0)) * n:
-		return ROND_S / float(n)
+		return rond_s(o) / float(n)
 	return REST_TIK_S
+
+## Seconds of one whole round: `ROND_S`, but all rounds together never take
+## longer than `RONDEN_MAX_S` (six rounds, the most rule 1 played): ten rounds
+## of four go quicker, the slow rest stays as it was.
+const RONDEN_MAX_S := 7.2
+
+static func rond_s(o: Dictionary) -> float:
+	return minf(ROND_S, RONDEN_MAX_S / float(maxi(1, int(o.get("k", 0)))))
 
 ## How long the band plays, from the `hup` to the end of its last tick.
 static func duur(o: Dictionary) -> float:
@@ -243,8 +285,8 @@ static func icoon_van(kind: String) -> String:
 ## names are the longest of the pool.
 static func zinnen() -> Array[String]:
 	return ["%s %s" % [ICOON, T_TITEL], "%s %s" % [ICOON, T_KNOP], "%s %s" % [ICOON, T_WIE],
-		"%s %s" % [ICOON, T_RONDJES], "%s 55 %s" % [ICOON_TIKKEN, T_TIKKEN],
-		"%s %s" % [ICOON_AF, T_AF % "Stampertje"], T_AF2 % [55, 6, 7], T_AF2_KORT % [7, 7],
+		"%s %s" % [ICOON, T_RONDJES], "%s 70 %s" % [ICOON_TIKKEN, T_TIKKEN],
+		"%s %s" % [ICOON_AF, T_AF % "Stampertje"], T_AF2 % [70, 10, 7], T_AF2_KORT % [7, 7],
 		"%s %s" % [ICOON_BLIJ, T_BLIJ], "%s %s" % [ICOON_LEEG, T_LEEG]]
 
 # ------------------------------------------------------------------ hulp

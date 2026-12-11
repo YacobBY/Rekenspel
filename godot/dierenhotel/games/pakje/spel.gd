@@ -154,7 +154,7 @@ func start(_c: SpelCtx) -> void:
 			nr = int(S["nr"]) + 1
 		S = _nieuwe_stand(kies.slice(0, Beurt.KRING_MAX), band, dag, nr)
 	d["stand"] = S
-	O = Beurt.opzet(_kring().size(), int(S["band"]), int(S["dag"]), int(S["nr"]))
+	O = Beurt.opzet(_kring().size(), int(S["band"]), int(S["dag"]), int(S["nr"]), int(S["regel"]))
 	_t0 = Time.get_ticks_msec()
 	_kaart = null
 	_kaart_stap = ""
@@ -213,12 +213,15 @@ func _meld_leeg() -> void:
 ## (answered right: the band plays) and "af".
 static func _nieuwe_stand(kring: Array, band: int, dag: int, nr: int) -> Dictionary:
 	return {"kring": kring.duplicate(), "dag": dag, "band": band, "nr": nr,
-		"stap": "wie", "pog": 0, "missers": 0, "ster": 0}
+		"regel": Beurt.REGEL, "stap": "wie", "pog": 0, "missers": 0, "ster": 0}
 
 ## A turn that came through the save is JSON: every number a float.
 static func _normaliseer(st: Dictionary) -> Dictionary:
 	for k in ["dag", "band", "nr", "pog", "missers", "ster"]:
 		st[k] = int(st.get(k, 0))
+	# a turn of an older save has no `regel`: rule 1 made it, and its numbers
+	# stay (R2)
+	st["regel"] = int(st.get("regel", 1))
 	var kring: Array = []
 	for id in st.get("kring", []):
 		kring.append(str(id))
