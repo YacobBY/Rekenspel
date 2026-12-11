@@ -1742,7 +1742,9 @@ func _bouw_kamers() -> void:
 		"kijk": Vector2(48, 44),
 		"mijd": [{"x0": 6, "x1": 90, "z0": 0, "z1": 14},
 			{"x0": 0, "x1": 16, "z0": 19, "z1": 49},
-			{"x0": 30, "x1": 52, "z0": 37, "z1": 51}],
+			{"x0": 30, "x1": 52, "z0": 37, "z1": 51},
+			# golf 3 (2026-12-11): the route mat of `games/route`, front left
+			{"x0": 22, "x1": 52, "z0": 65, "z1": 87}],
 		"deuren": [{"naar": "kas", "wand": "x", "at": 60, "breed": 12}],
 		# the clock hangs on the wall over the shelf's right end; a post sack
 		# and the plant stand on the right, out of the cart's column
