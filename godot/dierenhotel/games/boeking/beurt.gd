@@ -209,15 +209,36 @@ static func weekdag_na(w: int, nachten: int) -> int:
 static func afleiders(b: Dictionary, kaart := 1, overslaan: Array = []) -> Array:
 	var goed := int(b.get("goed" if kaart == 1 else "goed2", -1))
 	var kand := kandidaten(b, kaart)
+	# Never the day before AND the day after the answer together: the answer
+	# would be "the middle of three in a row", found without the sum
+	# (verification 2026-12-11). The first of the two in line stays.
+	var buren := _buren(b, kaart, goed)
 	var uit: Array = []
 	for v in kand:
 		var x := int(v)
 		if x == goed or uit.has(x) or overslaan.has(x):
 			continue
+		if buren.has(x) and uit.has(int(buren[0]) if x == int(buren[1]) else int(buren[1])):
+			continue
 		uit.append(x)
 		if uit.size() == 3:
 			break
 	return uit
+
+## [the value one before, the value one after] the answer `goed`: a number,
+## a weekday (0..6, round the week) or a date code (round the month end).
+static func _buren(b: Dictionary, kaart: int, goed: int) -> Array:
+	if kaart == 2:
+		return [goed - 1, goed + 1]
+	if str(b.get("vraag", "datum")) == "dag":
+		return [posmod(goed - 1, 7), posmod(goed + 1, 7)]
+	var m := maand_van(goed)
+	var d := dag_van(goed)
+	var voor := code(m, d - 1)
+	if d <= 1:
+		var mv := m - 1 if m > 1 else 12
+		voor = code(mv, lengte_van(mv))
+	return [voor, na_nachten(goed, 1)]
 
 ## Every slip in order, the first three are shown; the rest stand by for the
 ## fresh wrong choices after a nap (`na_dutje`).

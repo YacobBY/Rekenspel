@@ -748,3 +748,45 @@ func _keur(kader: Vector2, wat: String) -> void:
 			var snij := (eigen[i] as Rect2).intersection(eigen[j] as Rect2)
 			waar(snij.size.x <= 0.5 or snij.size.y <= 0.5,
 				"%s: geen overlap (%s, %s)" % [wat, str(eigen[i]), str(eigen[j])])
+
+# ------------------------------------------------------------ verificatie 2026-12-11
+
+## Finding 1: the answer was always the middle of "a day early" and "a day
+## late" on the strip. Never both neighbours of the answer among the choices,
+## for every card the game screen shows (keuzes / keuzes2).
+func test_nooit_beide_buren_van_het_antwoord() -> void:
+	var slecht := 0
+	var voorbeeld := ""
+	for band in [4, 5]:
+		for n in range(1, 9):
+			for dag in range(1, DAGEN + 1):
+				var b := Beurt.maak(n, band, dag, 0)
+				for kaart in ([1, 2] if b.has("keuzes2") else [1]):
+					var s := "" if kaart == 1 else "2"
+					var g := int(b["goed" + s])
+					var buren := Beurt._buren(b, kaart, g)
+					var k: Array = b["keuzes" + s]
+					if k.has(int(buren[0])) and k.has(int(buren[1])):
+						slecht += 1
+						if voorbeeld == "":
+							voorbeeld = "band %d n %d dag %d kaart %d: %s goed %d" % [band, n, dag, kaart, k, g]
+	gelijk(slecht, 0, "het antwoord staat nooit tussen zijn twee buren " + voorbeeld)
+
+## Finding 1, the place: over N = 1..8 × 60 days per band each of the four
+## places holds the right answer in 15–35 % of the turns, per card.
+func test_plek_van_het_antwoord_verspreid() -> void:
+	for band in [4, 5]:
+		for kaart in ([1, 2] if band == 5 else [1]):
+			var plek := [0, 0, 0, 0]
+			var totaal := 0
+			for n in range(1, 9):
+				for dag in range(1, DAGEN + 1):
+					var b := Beurt.maak(n, band, dag, 0)
+					var s := "" if kaart == 1 else "2"
+					var k: Array = b["keuzes" + s]
+					plek[k.find(int(b["goed" + s]))] += 1
+					totaal += 1
+			for i in 4:
+				var deel := float(plek[i]) / totaal
+				waar(deel >= 0.15 and deel <= 0.35,
+					"band %d kaart %d plek %d: %d/%d" % [band, kaart, i + 1, plek[i], totaal])

@@ -57,6 +57,17 @@ Een datum is `maand * 100 + dag` (4 juni = 604).  Vertrek = aankomst + nachten. 
 | 5 kaart 1 | `weken` (1 van 3) | 14 ("twee weken") | 27 september → 11 oktober | een dag te vroeg, "41 september", één week (4 oktober), +1 |
 | 5 kaart 2 | `nachten` | N + 2..5 | 29 mei → 4 juni: 6 nachten | de dagen geteld (7), het aftreksommetje 29 − 4 (25), 30/31 verwisseld, ±1, ±2 |
 
+**Nooit beide buren (verificatie 2026-12-11).**  De lijsten hierboven zijn de volgorde waarin de
+vergissingen worden gekozen; de strook toont de eerste drie, maar NOOIT de dag (of het getal)
+vóór én de dag ná het goede antwoord samen — dan is het antwoord "het middelste van drie op een
+rij", te vinden zonder te rekenen.  Van de twee buren blijft de eerste in de rij (bijna altijd
+"een dag te vroeg", de dagen geteld; op kaart 2 "de dagen geteld" = +1); de ander valt weg en
+de volgende vergissing schuift door (`Beurt.afleiders`, `Beurt._buren`; weekdagen rond de week,
+datums over het maandeinde).  Welke drie er per maandlengte staan volgt daaruit (groep 5: bij
+31 dagen valt "als 30 dagen" = +1 weg).  De plek van het goede antwoord op de
+strook komt uit het zaad van de beurt (Fisher–Yates, `Beurt.schud`): over N = 1..8 × 60 dagen
+staat het op elk van de vier plekken in 15–35 % van de beurten (`test_boeking.gd`).
+
 Groep 4 blijft binnen één maand en laat twee dagen achter het vertrek vrij (zodat "een dag te laat"
 op het bord bestaat); groep 5 gaat altijd over het eind van de maand (december → januari).
 Februari heeft altijd 28 dagen (geen schrikkeljaar).  **Keuze:** de weekdag van de 1e komt uit het
