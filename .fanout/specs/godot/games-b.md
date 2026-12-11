@@ -1373,6 +1373,34 @@ maten die de afstand delen; is dat nóg leeg, dan `[1]`. Zijn het er meer dan
 drie, dan blijven alleen de **eerste, de middelste (`floor(len/2)`) en de
 laatste** over. Voorbeeld: 2/4/5/10 → **2 / 5 / 10**.
 
+**Notitie (2026-12-11, audit rekenniveau: blind tikken op kaart 1 was 50–67 % goed) — regel 2 van de sprongstrook, vervangt voor band 4 en 5 de strook van de notitie 2026-10-09.**
+Een NIEUWE beurt krijgt `strook: 2` in haar stand; de strook heeft dan precies
+**drie** knoppen en er past er precies **één** (`spel.gd::sprong_strook`,
+`sprong_een`, `_sprong_slips`; `core/sommen.gd` onveranderd).
+*De goede maat:* een tafel 3, 4, 6, 7, 8 of 9 die de afstand in 2…10 sprongen
+deelt; past daarvan niets, dan 2 of 10 (2 is altijd de laagste knop en 10 de
+hoogste, hun plek zou ze verraden); nooit 5 (de stenen liggen per 5, dus 5 past
+bijna altijd en zou het antwoord verraden) en nooit één enkele sprong, zolang er
+iets anders past. Groep 5 neemt een maat
+6–9 zodra die past; anders kiest `zaad = s + dag + band` er één.
+*De twee foute maten* delen de afstand niet (een maat die deelt maar meer dan
+10 sprongen kost komt er nooit op), in deze voorkeur: eerst een maat waarvan
+het DOEL in de tafel staat ("45 zit in de tafel van 9" — tellen vanaf 0 i.p.v.
+vanaf de startsteen), dan een buur van de goede maat (één meer/minder), dan de
+dichtstbijzijnde andere; uit die rij het eerste paar dat de goede maat op de
+plek zet die `zaad mod 3` vraagt (laagste/middelste/hoogste).
+Voorbeelden (gemeten): band 4 N 5 dag 1 `65 → 80` (afstand 15): strook
+2 / **3** / 8 (80 zit in de tafel van 8); band 4 N 2 dag 2 `65 → 45` (20):
+3 / **4** / 9; band 5 N 5 dag 1 `5 → 45` (40): 6 / 7 / **8**; band 5 N 5 dag 2
+`70 → 25` (45): 7 / 8 / **9**. Gemeten over N 1…8 × dag 1…30 (240 beurten per
+band): beste blinde plek band 4 115/240 (laagste), band 5 112/240 (middelste) —
+regel 1 was 50–67 %.
+Een stand zonder `strook` (ouder bewaard spel) en band 3 houden de oude strook
+(`sprong_keuzes`): R2, een open vraag komt onveranderd terug.
+**Beslissing eigenaar (FROZEN):** de sprongmaten van band 5 in
+`Sommen.Hinkel.BAND[5]` (2…10, de afstanden 10–50 overheersen) — de audit stelt
+6–9/15/20/25 voor; de strook kiest nu al 6–9 waar de afstand dat toelaat.
+
 **Aantalkeuzes** (`keuzeGetallen(n, zaad)`), met `zaad = s + dag + pogingen`:
 
 ```

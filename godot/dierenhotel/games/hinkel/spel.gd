@@ -9,9 +9,10 @@ extends MiniGame
 ##
 ## Both questions are maths (owner, 2026-10-08: "het moet niet mogelijk zijn om
 ## rekenen over te slaan en rekenen moet minstens 50% van de interactie zijn"):
-## the hop-size strip holds the sizes that land exactly on the staircase AND at
-## least one that does not divide the distance at all (`sprong_keuzes`), so
-## picking a size is a real question; and a wrong NUMBER of hops is no longer
+## the hop-size strip holds ONE size that lands exactly on the staircase between
+## two classic slips that do not divide the distance (`sprong_strook`, since
+## 2026-12-11; an older stand keeps `sprong_keuzes`), so picking a size is a
+## real question; and a wrong NUMBER of hops is no longer
 ## hopped — he does not move, he is disappointed — `sip` with `🔄 Nog een
 ## keer` — and the SAME card stays.  No help follows a miss (owner, 2026-09-24:
 ## "Nee geef geen hulp na fouten.  Kinderen moeten zelf leren rekenen"): no
@@ -65,6 +66,15 @@ const DIER_ICO_ANDERS := "🐾"
 ## which jump): 5 words / 24 characters, shorter than the first line, so the
 ## card is no wider than it was and keeps the stones in view.
 const T_WELKE := "Welke sprong komt op %d?"
+
+## The rule of the hop-size strip a NEW turn gets (`_nieuwe_stand`): 2 =
+## exactly one size that fits between two that do not divide the distance
+## (2026-12-11, `sprong_strook`).  A stand without the field is rule 1.
+const STROOK_REGEL := 2
+## The hop sizes of rule 2: every table of 2 to 10 — end of groep 4 knows them
+## all (AGENTS.md §1, band 4 since 2026-11-15).
+const MAAT_MIN := 2
+const MAAT_MAX := 10
 
 # colours from the same warm palette as the rooms
 const STEEN := Color("#C7C2B4")
@@ -277,7 +287,11 @@ func _nieuwe_stand(n: int, band: int, dag: int, gast_id: String) -> Dictionary:
 		"stap": int(b["stap"]), "gast": gast_id, "s": int(b["s"]),
 		"doel": int(b["doel"]), "sprong": 0, "n": int(b["n"]), "hops": 0,
 		"tel": 0, "fase": "sprong", "melding": "",
-		"missers": 0, "pogingen": 0, "ster": 0, "wens": 0, "mis": 0}
+		"missers": 0, "pogingen": 0, "ster": 0, "wens": 0, "mis": 0,
+		# 2026-12-11: the hop-size strip of THIS turn follows rule 2 (one size
+		# that fits); a stand from an older save has no such field and keeps the
+		# strip it had (R2: an open question comes back unchanged)
+		"strook": STROOK_REGEL}
 
 # =================================================================== de gasten
 
@@ -710,12 +724,24 @@ func _afstand() -> int:
 func _richting() -> int:
 	return 1 if int(_s["doel"]) >= int(_s["s"]) else -1
 
+## Does this turn's strip follow rule 2 (2026-12-11, ONE size that fits)?  A
+## stand without `strook` comes from an older save and keeps its old strip;
+## band 3 (below the hotel's floor) keeps the old strip too.
+func _regel_twee() -> bool:
+	return int(_s.get("strook", 1)) >= 2 and int(_s["band"]) >= 4
+
 ## The sizes that land EXACTLY on the staircase and stand on the strip.
 func _maten() -> Array[int]:
+	if _regel_twee():
+		var een: Array[int] = [sprong_een(int(_s["s"]), int(_s["doel"]), int(_s["band"]),
+			_sprong_zaad())]
+		return een
 	return sprong_passend(_afstand(), int(_s["band"]))
 
 ## The whole hop-size strip: the fitting sizes and the ones that do not fit.
 func _strook_maten() -> Array[int]:
+	if _regel_twee():
+		return sprong_strook(int(_s["s"]), int(_s["doel"]), int(_s["band"]), _sprong_zaad())
 	return sprong_keuzes(_afstand(), int(_s["band"]), _sprong_zaad())
 
 func _sprong_zaad() -> int:
@@ -781,6 +807,96 @@ static func sprong_keuzes(afst: int, band: int, zaad: int) -> Array[int]:
 		var k := mis[posmod(zaad, mis.size())]
 		if not uit.has(k):
 			uit.append(k)
+	uit.sort()
+	return uit
+
+## RULE 2 (2026-12-11; blind tapping on rule 1 was 50–67 % right, the audit of
+## that day): the ONE size on the strip that lands exactly on the staircase.
+## A table 3, 4, 6, 7, 8 or 9 that fits in two to ten hops; only when none fits
+## 2 or 10, and never 5 — the stones lie five apart, so 5 fits nearly every
+## distance and would give the answer away — nor a single hop, while anything
+## else fits.  Groep 5
+## (band 5) takes a size of the tables 6–9 whenever one fits; otherwise `zaad`
+## (start stone, day, band) picks one, so the same question always has the
+## same answer.
+static func sprong_een(s: int, doel: int, band: int, zaad: int) -> int:
+	var afst := absi(doel - s)
+	var kan: Array[int] = []
+	# 2 and 10 only when no table in between fits: 2 is always the lowest
+	# button and 10 always the highest, so their place would give them away
+	for k in range(3, MAAT_MAX):
+		if k != 5 and k != afst and sprong_past(afst, k):
+			kan.append(k)
+	if kan.is_empty():
+		for k in [MAAT_MIN, MAAT_MAX]:
+			if k != afst and sprong_past(afst, k):
+				kan.append(k)
+	if kan.is_empty():
+		for k in range(MAAT_MIN, MAAT_MAX + 1):
+			if sprong_past(afst, k):
+				kan.append(k)
+	if kan.is_empty():
+		return sprong_passend(afst, band)[0]          # never an empty strip
+	if Sommen.Hinkel.band_of(band) >= 5:
+		var groot: Array[int] = []
+		for k in kan:
+			if k >= 6 and k <= 9:
+				groot.append(k)
+		if not groot.is_empty():
+			return groot[posmod(zaad, groot.size())]
+	return kan[posmod(zaad, kan.size())]
+
+## The two sizes beside it, both classic slips that do NOT divide the distance
+## (never one that divides it in more than ten hops: that one is not wrong):
+## first a size whose table holds the TARGET ("45 is in de tafel van 9") —
+## counting from 0 instead of from the start stone — then a neighbour of the
+## right size (one more, one less), then the nearest others.  Of those, the
+## first pair that puts the right size where `zaad` wants it (lowest, middle,
+## highest) is taken, so its place on the strip says nothing.
+static func _sprong_slips(s: int, doel: int, goed: int, zaad: int) -> Array[int]:
+	var afst := absi(doel - s)
+	var mag := func(k: int) -> bool:
+		return k >= MAAT_MIN and k <= MAAT_MAX and k != goed and afst % k != 0
+	var tafel: Array[int] = []
+	for k in range(MAAT_MIN, MAAT_MAX + 1):
+		@warning_ignore("integer_division")
+		if mag.call(k) and doel % k == 0 and doel / k <= MAAT_MAX:
+			tafel.append(k)
+	var orde: Array[int] = []
+	if not tafel.is_empty():
+		orde.append(tafel[posmod(zaad, tafel.size())])
+	var buren: Array[int] = [goed - 1, goed + 1]
+	if posmod(zaad, 2) == 1:
+		buren.reverse()
+	buren.append_array(tafel)
+	for k in buren:
+		if mag.call(k) and not orde.has(k):
+			orde.append(k)
+	var rest: Array[int] = []
+	for k in range(MAAT_MIN, MAAT_MAX + 1):
+		if mag.call(k) and not orde.has(k):
+			rest.append(k)
+	rest.sort_custom(func(a: int, b: int) -> bool:
+		return absi(a - goed) < absi(b - goed) or (absi(a - goed) == absi(b - goed) and a < b))
+	orde.append_array(rest)
+	if orde.size() <= 2:
+		return orde
+	var plek := posmod(zaad, 3)                  # how many wrong sizes lie below
+	for i in orde.size():
+		for j in range(i + 1, orde.size()):
+			var onder := (1 if orde[i] < goed else 0) + (1 if orde[j] < goed else 0)
+			if onder == plek:
+				var paar: Array[int] = [orde[i], orde[j]]
+				return paar
+	var eerste: Array[int] = [orde[0], orde[1]]
+	return eerste
+
+## Rule 2's whole strip: the one fitting size and its two slips, in counting
+## order — three buttons, as many as rule 1 had at most.
+static func sprong_strook(s: int, doel: int, band: int, zaad: int) -> Array[int]:
+	var goed := sprong_een(s, doel, band, zaad)
+	var uit: Array[int] = [goed]
+	uit.append_array(_sprong_slips(s, doel, goed, zaad))
 	uit.sort()
 	return uit
 

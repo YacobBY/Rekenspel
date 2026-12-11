@@ -1315,6 +1315,7 @@ func test_rekenaandeel_band_5() -> void:
 ## ten hops (that one is not wrong, so it is not offered), at most four buttons.
 func test_de_sprongmaat_is_een_echte_vraag() -> void:
 	var S: Script = load("res://games/hinkel/spel.gd")
+	# rule 1 (2026-10-08) stays for band 3 and for a stand from an older save
 	for band in [3, 4, 5]:
 		for n in range(1, 9):
 			for dag in range(1, 8):
@@ -1335,6 +1336,172 @@ func test_de_sprongmaat_is_een_echte_vraag() -> void:
 				waar(strook.size() <= 3 and strook.size() == Sommen.Hinkel.maten(afst, band).size(),
 					"%s: evenveel knoppen als altijd (%d)" % [wat, Sommen.Hinkel.maten(afst, band).size()])
 				waar(S.sprong_past(afst, int(b["sprong"])) or past >= 1, "%s: de beurt is te spelen" % wat)
+
+## Rule 2 (2026-12-11, audit: blind tapping on rule 1 was 50–67 % right): for
+## band 4 and 5, N = 1..8 and thirty days the strip holds THREE sizes of the
+## tables 2..10 and exactly ONE of them lands on the staircase; the two others
+## do not divide the distance (never one that divides it in more than ten hops),
+## never 5 (it fits every distance up to 50) and never a single hop.  No blind
+## place (always the lowest / middle / highest) is right more than half the
+## time, no "tap 3/4/6/7/8/9 when it is there" more than 60 %, the right size
+## varies, groep 5
+## hops 6–9 more often than groep 4, and the slip "the target is in the table
+## of k" stands on the strip whenever the target allows it.
+func test_regel_2_precies_een_maat_past() -> void:
+	var S: Script = load("res://games/hinkel/spel.gd")
+	var zes_negen := {4: 0, 5: 0}
+	for band in [4, 5]:
+		var plek := [0, 0, 0]
+		var getoond := {}
+		var goed_tel := {}
+		var totaal := 0
+		var tafel_kan := 0
+		var tafel_er := 0
+		for n in range(1, 9):
+			for dag in range(1, 31):
+				var b := Sommen.Hinkel.beurt(n, band, dag)
+				var s := int(b["s"])
+				var doel := int(b["doel"])
+				var afst := absi(doel - s)
+				var zaad: int = s + int(dag) + int(b["band"])
+				var strook: Array = S.sprong_strook(s, doel, band, zaad)
+				var goed: int = S.sprong_een(s, doel, band, zaad)
+				var wat := "band %d N %d dag %d (%d → %d, %s)" % [band, n, dag, s, doel, str(strook)]
+				gelijk(strook.size(), 3, "%s: drie knoppen" % wat)
+				waar(strook.has(goed), "%s: het goede antwoord %d staat erop" % [wat, goed])
+				waar(S.sprong_past(afst, goed), "%s: %d past" % [wat, goed])
+				waar(goed != 5 and goed != afst, "%s: nooit 5 en nooit één sprong" % wat)
+				var gesorteerd := strook.duplicate()
+				gesorteerd.sort()
+				gelijk(strook, gesorteerd, "%s: in telvolgorde" % wat)
+				var past := 0
+				for k in strook:
+					waar(int(k) >= 2 and int(k) <= 10, "%s: %d is een tafel 2..10" % [wat, int(k)])
+					getoond[int(k)] = int(getoond.get(int(k), 0)) + 1
+					if S.sprong_past(afst, int(k)):
+						past += 1
+					else:
+						waar(afst % int(k) != 0, "%s: %d deelt de afstand niet" % [wat, int(k)])
+				gelijk(past, 1, "%s: precies één maat past" % wat)
+				# the slip "the target is in the table of k" (45 = 5 × 9 from 15)
+				var kan := false
+				for k in range(2, 11):
+					@warning_ignore("integer_division")
+					if k != goed and afst % k != 0 and doel % k == 0 and doel / k <= 10:
+						kan = true
+				if kan:
+					tafel_kan += 1
+					for k in strook:
+						if int(k) != goed and doel % int(k) == 0:
+							tafel_er += 1
+							break
+				plek[strook.find(goed)] += 1
+				goed_tel[goed] = int(goed_tel.get(goed, 0)) + 1
+				if goed >= 6 and goed <= 9:
+					zes_negen[band] += 1
+				totaal += 1
+				# the same question always gets the same strip
+				gelijk(S.sprong_strook(s, doel, band, zaad), strook, "%s: vast" % wat)
+		print("[hinkel regel 2] band %d: plek laag/mid/hoog %s, goed %s, getoond %s, tafelslip %d/%d"
+			% [band, str(plek), str(goed_tel), str(getoond), tafel_er, tafel_kan])
+		# rule 1 was 50–67 % blind; one place stays above a third (measured
+		# 2026-12-11: band 4 lowest 115/240, band 5 middle 112/240) because a
+		# distance of 10 only fits 2, and 3 or 4 seldom have two slips below them
+		for p in 3:
+			waar(plek[p] * 100 <= totaal * 50, "band %d: blind plek %d is %d/%d goed" % [band, p, plek[p], totaal])
+		for k in getoond.keys():
+			if int(k) == 2 or int(k) == 10:
+				continue                   # only where nothing in between fits (above)
+			var ok := int(goed_tel.get(k, 0))
+			waar(ok * 100 <= int(getoond[k]) * 60 or int(getoond[k]) < 10,
+				"band %d: 'tik %d als hij er staat' is %d/%d goed" % [band, int(k), ok, int(getoond[k])])
+		waar(goed_tel.size() >= 4, "band %d: minstens vier verschillende goede maten (%s)" % [band, str(goed_tel)])
+		waar(tafel_er * 100 >= tafel_kan * 90, "band %d: de tafel-slip staat erop waar hij kan (%d/%d)"
+			% [band, tafel_er, tafel_kan])
+	waar(zes_negen[5] > zes_negen[4], "groep 5 springt vaker 6–9 (%d) dan groep 4 (%d)"
+		% [zes_negen[5], zes_negen[4]])
+
+## Concrete strips of rule 2, one forward and one backward per band (the
+## numbers of `Sommen.Hinkel.beurt`, frozen).
+func test_regel_2_voorbeelden() -> void:
+	var S: Script = load("res://games/hinkel/spel.gd")
+	for n in [2, 5, 8]:
+		for band in [4, 5]:
+			for dag in [1, 2, 3]:
+				var b := Sommen.Hinkel.beurt(n, band, dag)
+				var zaad: int = int(b["s"]) + int(dag) + int(b["band"])
+				print("[hinkel voorbeeld] band %d N %d dag %d: %d → %d strook %s goed %d" % [band, n, dag,
+					int(b["s"]), int(b["doel"]),
+					str(S.sprong_strook(int(b["s"]), int(b["doel"]), band, zaad)),
+					S.sprong_een(int(b["s"]), int(b["doel"]), band, zaad)])
+
+## R2 for a stand from an OLDER save (rule 1, no `strook` field) with an open
+## missed question: it comes back with the old strip, unchanged — only a new
+## turn gets rule 2.
+func test_een_oude_stand_houdt_zijn_strook() -> void:
+	_op()
+	var node := await _speel(5, 1, 3)
+	if node == null:
+		await _af()
+		return
+	var st: Dictionary = node.proef_stand()
+	gelijk(int(st.get("strook", 0)), 2, "een nieuwe beurt volgt regel 2")
+	gelijk(node.proef_maten().size(), 1, "regel 2: één maat past")
+	gelijk(node.proef_strook_maten().size(), 3, "regel 2: drie knoppen")
+	Games.stop()
+	var oud: Dictionary = State.spel_data("hinkel")["stand"]
+	oud.erase("strook")
+	oud["mis"] = 1
+	oud["missers"] = 1
+	var door_json = JSON.parse_string(JSON.stringify(State.s))
+	State.s = door_json
+	World.sync(State.s["gasten"])
+	World.zet(str(st["gast"]), "tuin", node.proef_dier_x(float(st["s"])),
+		float(node.proef_pad_maat()["zDier"]))
+	State.s["dag"] = int(State.s["dag"]) + 1      # a new day: the missed question stays
+	waar(Games.start("hinkel"), "het spel start opnieuw")
+	node = Games._knoop
+	Hits.plaats()
+	var na: Dictionary = node.proef_stand()
+	gelijk(int(na["s"]), int(st["s"]), "hetzelfde startgetal")
+	gelijk(int(na["doel"]), int(st["doel"]), "hetzelfde doel")
+	waar(not na.has("strook"), "de oude stand krijgt geen nieuwe regel")
+	var S: Script = load("res://games/hinkel/spel.gd")
+	var afst := absi(int(st["doel"]) - int(st["s"]))
+	var zaad := int(st["s"]) + int(st["dag"]) + int(st["band"])
+	gelijk(node.proef_strook_maten(), S.sprong_keuzes(afst, int(st["band"]), zaad),
+		"de oude strook van regel 1")
+	gelijk(node.proef_maten(), S.sprong_passend(afst, int(st["band"])), "en de oude passende maten")
+	await _af()
+
+## R2 under rule 2: a wrong size, then a reload through JSON — the same strip,
+## the same order.
+func test_regel_2_dezelfde_strook_na_herladen() -> void:
+	_op()
+	var node := await _speel(8, 2, 4)              # band 5, backward
+	if node == null:
+		await _af()
+		return
+	var st: Dictionary = node.proef_stand()
+	var woorden := str(_keuze_woorden())
+	var fout := _fout_maat(node)
+	waar(fout > 0, "er staat een sprong op de strook die niet past (%s)" % woorden)
+	waar(_tik_keuze("k%d" % fout), "die wordt getikt")
+	Hits.plaats()
+	Games.stop()
+	var door_json = JSON.parse_string(JSON.stringify(State.s))
+	State.s = door_json
+	World.sync(State.s["gasten"])
+	World.zet(str(st["gast"]), "tuin", node.proef_dier_x(float(st["s"])),
+		float(node.proef_pad_maat()["zDier"]))
+	waar(Games.start("hinkel"), "het spel start opnieuw")
+	node = Games._knoop
+	Hits.plaats()
+	await _frames_hk(3)
+	Hits.plaats()
+	gelijk(int(node.proef_stand()["mis"]), 1, "de gemiste vraag")
+	gelijk(str(_keuze_woorden()), woorden, "dezelfde drie maten in dezelfde volgorde")
+	await _af()
 
 ## R2 (hop size): a size that does not land on the staircase is a miss — he is
 ## disappointed, the SAME strip stays and nothing moves; until 2026-10-08 every
