@@ -59,10 +59,10 @@ Eén schaalregel: **T = k·N** bekers (één rij van k per gast), kannen **J = �
 | groep | k (bekers per gast) | kan | voorbeeld |
 |---|---|---|---|
 | 3 (vloer) | 2 | 5 bekers | N 4: `4 + 4 = 8` → 2 kannen |
-| 4 | N 1 → 9, N 2 → 6…9, N 3…4 → 3/4…6, vanaf N 6 → 2…6 | 4, 5 (×2), 6, 8 bekers | N 6: `6 × 4 = 24` → kan 5 → **5** kannen (laatste 4 bekers) |
+| 4 | N 1 → 9, N 2 → 6…9, N 3 → 4…9, N 4…5 → 3…9, vanaf N 6 → 2…9 (alle tafels tot 9, 2026-12-11) | 4, 5 (×2), 6, 8 bekers | N 6: `6 × 4 = 24` → kan 5 → **5** kannen (laatste 4 bekers) |
 | 5 | 1…2 (minstens 4 bekers samen) | 1 liter; beker 250 (×2), 200 of 500 ml | N 8: `16 × 200 ml = 3200 ml` → **4** kannen |
 
-- Groep 4: T ≤ 48, J 2…12 (delen binnen de tafels 4, 5, 6, 8).  Groep 5: 4…16 bekers, ml ≤ 8000,
+- Groep 4: T ≤ 72, J 2…18 (delen binnen de tafels 4, 5, 6, 8).  Elke `goed: n`-kaart vraagt `spreid: true`: de plek van het goede antwoord op de strook komt uit het zaad (2026-12-11).  Groep 5: 4…16 bekers, ml ≤ 8000,
   J 1…8, altijd hele ml.
 - Ongeveer de helft van de beurten past precies (`30 bekers, kan 5 → 6`), de andere helft niet: het
   zaad (`ZAAD + dag·7919 + N·131 + band·17`) kiest eerst "past/past niet", dan de k die dat geeft.

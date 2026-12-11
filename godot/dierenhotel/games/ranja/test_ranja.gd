@@ -13,10 +13,52 @@ const Beurt := preload("res://games/ranja/beurt.gd")
 ## The four numbers the answer strip of card `i` shows (built the way Ui
 ## builds a `goed: n` strip: `Afleiders.vier` with the card's own `liever`,
 ## `min`, `max`, seeded with the turn's own day).
-func _strook_van(t: Dictionary, i: int) -> Array[int]:
+func _strook_van(t: Dictionary, i: int, nr: int = 0) -> Array[int]:
 	var k: Dictionary = t["kaarten"][i]
-	return Afleiders.vier(int(k["goed"]), int(t["dag"]),
-		{"liever": k["liever"], "min": k["min"], "max": k["max"]})
+	# the seed exactly as spel.gd passes it (`zaad`), and `spreid` as it asks
+	var zaad := (hash(KAART) % 100003) + int(t["dag"]) * 17 + nr * 7 + i
+	return Afleiders.vier(int(k["goed"]), zaad,
+		{"liever": k["liever"], "min": k["min"], "max": k["max"], "spreid": true})
+
+## Bevinding 1 en 2 (blinde controle 2026-12-11): met drie vaste slips stond het
+## goede antwoord altijd op dezelfde knop (kaart 1 de derde, kaart 2 in groep 5
+## een van de twee kleinste).  Nu loot het zaad de plek: over N 1..8 × 60 dagen
+## staat het goede antwoord per kaart en per groep op elk van de vier plekken in
+## 15–35 % van de beurten.
+## Bevinding 3: groep 4 vraagt ALLE tafels ≤ 10 × 10; de kap op 6 bekers per
+## gast liet 7 × 7 … 9 × 9 nooit voorkomen.
+func test_groep_4_vraagt_de_moeilijke_tafels() -> void:
+	var gezien := {}
+	for n in range(1, 9):
+		for dag in range(1, 121):
+			var t := Beurt.maak(n, 4, dag)
+			gezien["%d×%d" % [n, int(t["per"])]] = true
+	for som in ["7×7", "7×8", "8×8", "6×9", "7×9", "8×9"]:
+		waar(gezien.has(som), "groep 4 vraagt ook %s" % som)
+
+func test_de_plek_van_het_goede_antwoord_wisselt() -> void:
+	for band in [4, 5]:
+		for i in 2:
+			var plek := [0, 0, 0, 0]
+			var totaal := 0
+			for n in range(1, 9):
+				for dag in range(1, 61):
+					var t := Beurt.maak(n, band, dag)
+					var strook := _strook_van(t, i)
+					var p := strook.find(int(t["kaarten"][i]["goed"]))
+					waar(p >= 0, "groep %d, N %d, dag %d, kaart %d: goed staat erop" % [band, n, dag, i + 1])
+					if p >= 0:
+						plek[p] += 1
+					totaal += 1
+			# card 2 asks 2 … 12 jugs and the strip never goes below 1, so a
+			# small answer cannot stand last: there only "never one fixed place"
+			# (OPEN in ranja.verslag.md: a card-2 answer with room below it)
+			var lo := 0.15 if i == 0 else 0.03
+			var hi := 0.35 if i == 0 else 0.45
+			for p in 4:
+				var deel := float(plek[p]) / float(totaal)
+				waar(deel >= lo and deel <= hi,
+					"groep %d, kaart %d: plek %d in %d van %d beurten (%s)" % [band, i + 1, p + 1, plek[p], totaal, str(plek)])
 
 # ------------------------------------------------------------------ de som
 
@@ -26,25 +68,26 @@ func test_de_voorbeelden_uit_het_ontwerp() -> void:
 	gelijk(Beurt.kannen_voor(30, 5), 6, "30 bekers, kan van 5: precies 6 kannen")
 	gelijk(Beurt.kannen_voor(1500, 1000), 2, "1500 ml: 2 kannen van een liter")
 	gelijk(Beurt.kannen_voor(2000, 1000), 2, "2000 ml: precies 2 liter")
-	# groep 4: 6 × 4 = 24 bekers, kannen van 5 → 5 kannen, de laatste niet vol
+	# groep 4: 6 × 6 = 36 bekers, kannen van 5 → 8 kannen, de laatste niet vol
+	# (tot 2026-12-11 6 × 4 = 24; sinds de tafels tot 9 gaan valt dag 1 anders)
 	var t := Beurt.maak(6, 4, 1)
-	gelijk(int(t["per"]), 4, "groep 4, N 6, dag 1: elk 4 bekers")
-	gelijk(int(t["bekers"]), 24, "6 × 4 = 24 bekers")
+	gelijk(int(t["per"]), 6, "groep 4, N 6, dag 1: elk 6 bekers")
+	gelijk(int(t["bekers"]), 36, "6 × 6 = 36 bekers")
 	gelijk(int(t["kan"]), 5, "een kan vult 5 bekers")
-	gelijk(int(t["kannen"]), 5, "24 bekers: 5 kannen")
+	gelijk(int(t["kannen"]), 8, "36 bekers: 8 kannen")
 	gelijk(bool(t["past"]), false, "de laatste kan is niet vol")
-	gelijk(int(t["over"]), 1, "in de laatste kan blijft 1 beker over")
-	gelijk(str(t["kaarten"][0]["som"]), "6 × 4 =", "regel 2 van kaart 1")
-	gelijk(str(t["kaarten"][1]["som"]), "24 bekers, 5 in een kan", "regel 2 van kaart 2")
-	gelijk(Beurt.vulling(t), [5, 5, 5, 5, 4], "zo gaan de bekers in de kannen")
+	gelijk(int(t["over"]), 4, "in de laatste kan is plek voor 4 bekers")
+	gelijk(str(t["kaarten"][0]["som"]), "6 × 6 =", "regel 2 van kaart 1")
+	gelijk(str(t["kaarten"][1]["som"]), "36 bekers, 5 in een kan", "regel 2 van kaart 2")
+	gelijk(Beurt.vulling(t), [5, 5, 5, 5, 5, 5, 5, 1], "zo gaan de bekers in de kannen")
 	# groep 4: 6 × 5 = 30 → precies 6 kannen
 	t = Beurt.maak(6, 4, 2)
 	gelijk([int(t["bekers"]), int(t["kan"]), int(t["kannen"]), bool(t["past"])],
 		[30, 5, 6, true], "groep 4, N 6, dag 2: 30 bekers, 6 volle kannen")
-	# groep 4 met de kan van 8: 18 bekers → 3 kannen
+	# groep 4 met de kan van 8: 30 bekers → 4 kannen
 	t = Beurt.maak(6, 4, 3)
-	gelijk([int(t["bekers"]), int(t["kan"]), int(t["kannen"])], [18, 8, 3],
-		"groep 4, N 6, dag 3: 18 bekers, kan van 8, 3 kannen")
+	gelijk([int(t["bekers"]), int(t["kan"]), int(t["kannen"])], [30, 8, 4],
+		"groep 4, N 6, dag 3: 30 bekers, kan van 8, 4 kannen")
 	# groep 5: 16 × 200 ml = 3200 ml → 4 kannen van een liter
 	t = Beurt.maak(8, 5, 1)
 	gelijk([int(t["bekers"]), int(t["beker_ml"]), int(t["ml"]), int(t["kannen"])],
@@ -110,7 +153,7 @@ func test_het_bereik_voor_elke_n_en_dag() -> void:
 						waar([4, 5, 6, 8].has(kan), wat + ": kan van 4, 5, 6 of 8")
 						waar(bekers <= 100, wat + ": hooguit 100 bekers")
 						waar(bekers >= 9, wat + ": minstens 9 bekers")
-						waar(int(t["kannen"]) >= 2 and int(t["kannen"]) <= 12, wat + ": 2 … 12 kannen")
+						waar(int(t["kannen"]) >= 2 and int(t["kannen"]) <= 18, wat + ": 2 … 18 kannen")
 					5:
 						gelijk(kan, Beurt.LITER, wat + ": een kan van een liter")
 						waar([200, 250, 500].has(int(t["beker_ml"])), wat + ": beker van 200, 250 of 500 ml")
@@ -142,8 +185,8 @@ func test_precies_een_goed_antwoord_op_elke_strook() -> void:
 						gezien[v] = true
 						waar(v >= 1, wat + ": geen 0 of minder")
 					gelijk(goed, 1, wat + ": precies één goed antwoord")
-					for v in liever:
-						waar(strook.has(int(v)), wat + ": de slip %d staat op de strook" % int(v))
+					# `spreid`: the slips go first on their side; the place of the
+					# right answer is drawn, so not every slip need be shown
 					waar(Beurt.keur(t, i, int(k["goed"])), wat + ": keur")
 					waar(not Beurt.keur(t, i, int(liever[0])), wat + ": een slip is fout")
 

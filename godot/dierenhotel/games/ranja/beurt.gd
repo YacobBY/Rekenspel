@@ -53,13 +53,15 @@ const BEKER_ML := [250, 200, 250, 500]
 const LITER := 1000
 
 ## k (bekers per gast) voor groep 4: zo dat het totaal niet te klein is bij
-## weinig gasten (N 1 → 9, N 2 → 6 … 9, vanaf N 6: 2 … 6).
+## weinig gasten (N 1 → 9, N 2 → 6 … 9, vanaf N 6: 2 … 9).
 static func k_bereik(band: int, n: int) -> Vector2i:
 	if band <= 3:
 		return Vector2i(2, 2)
 	if band == 4:
+		# every tafel up to 9 for every N (blind check 2026-12-11: the cap of 6
+		# left out 7 × 7 … 9 × 9); T ≤ 8 × 9 = 72 cups, sharing ≤ 100
 		var lo := clampi(ceili(12.0 / float(n)), 2, 9)
-		return Vector2i(lo, maxi(lo, mini(9, 6 if n >= 3 else 9)))
+		return Vector2i(lo, 9)
 	# groep 5: één of twee bekers per gast, minstens vier bekers samen
 	var lo5 := clampi(ceili(4.0 / float(n)), 1, 4)
 	return Vector2i(lo5, maxi(lo5, 2))

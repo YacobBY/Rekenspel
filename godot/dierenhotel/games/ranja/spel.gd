@@ -237,6 +237,8 @@ func _toon() -> void:
 		"id": KAART, "kamer": KAMER, "hoog": KAART_HOOG, "icoon": Beurt.ICOON,
 		"regel": str(k["regel"]), "dier": _gast_id(), "titel": "de ranjakraan",
 		"goed": int(k["goed"]), "liever": k["liever"], "min": int(k["min"]),
+		# the place of the right answer comes from the seed, not from the slips
+		"spreid": true,
 		"max": str(hoogste).length(), "max_getal": int(k["max"]),
 		"keuze_titel": Beurt.T_STROOK,
 		# the strip's seed is the turn's own day and step, not today's (R2)
