@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://games/recept/spel.gd" id="1_recept"]
+
+[node name="Recept" type="Node"]
+script = ExtResource("1_recept")
