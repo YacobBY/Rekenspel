@@ -39,7 +39,7 @@ const ICOON_AF := "✨"
 
 ## Kaartzinnen (de kaart zet het pictogram ervoor; ≤ 8 woorden en ≤ 40 tekens
 ## met het pictogram, ook met het grootste getal).
-const T_ERBIJ := "Hoeveel stoelen erbij per tafel?"   ## 5 woorden, 32 tekens
+const T_ERBIJ := "Hoeveel stoelen komen erbij per tafel?"   ## 6 woorden, 38 tekens
 const T_STOEL := "Hoeveel stoelen bij %d tafels?"     ## 5 woorden, ≤ 30 tekens
 const T_TAFELS := "Hoeveel tafels voor %d dieren?"    ## 5 woorden, ≤ 30 tekens
 const T_TEL := "Tel de stoelen mee"                   ## 4 woorden, 18 tekens

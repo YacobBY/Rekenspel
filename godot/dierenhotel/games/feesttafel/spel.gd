@@ -295,7 +295,14 @@ func _kaart_neer() -> void:
 			o["goed"] = int(v["goed"])
 			o["liever"] = v["liever"]
 			o["min"] = int(v["min"])
-			o["max"] = int(v["max"])
+			# `max` on a card is the number of DIGITS of the box; the strip's
+			# ceiling is `max_getal` (it was `max = 109`: a ceiling of 10^109)
+			o["max_getal"] = int(v["max"])
+			o["max"] = str(int(v["max"])).length()
+			# the place of the right answer comes from the seed, not from the
+			# shape of the named slips (blind check 2026-12-11: it was always the
+			# second button on band-4 card 2 and band-5 card 1)
+			o["spreid"] = true
 			# the strip's seed is the turn's own day: an open question keeps its
 			# four numbers across a new day
 			o["zaad"] = (hash(KAART_ID + stap) % 100003) + int(S["dag"]) * 17

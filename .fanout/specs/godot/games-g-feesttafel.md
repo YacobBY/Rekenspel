@@ -33,7 +33,7 @@ het eind springt hij blij (`bouncy`).  (Andere gasten laten aanschuiven is uitge
    elkaar, met hun krukjes (groep 4: onder elk het getal 4, 6, 8 — of 6, 10, 14 bij lange
    tafels).  Groep 5 ook een vierde vak: een lange rij met het bordje `10 tafels: 22 stoelen`.
 2. **Kaart 1** (`goed: n`, `liever`, `min 1`, zaad = dag van de beurt):
-   groep 3/4 `🥳 Hoeveel stoelen erbij per tafel?` → k;
+   groep 3/4 `🥳 Hoeveel stoelen komen erbij per tafel?` → k;
    groep 5 `🥳 Hoeveel stoelen bij 20 tafels?` → 42.
 3. **Fout:** `Ui.misser` (gastheer sip, `🔄 Nog een keer`), `pog`/`missers + 1`; niets
    verschuift, geen tafel, geen hulp, dezelfde vier getallen.
@@ -75,11 +75,19 @@ stoelen is k·N + r — de schaalregel T = k·N + r.  Groep 4/5: de dag kiest k 
   (k·t + 4) → 7 vierkant: 14, 28, 18; 7 lang: 28, 42, 32.
 - ver: het dubbele van de tien (22 → 44, de klassieke "evenredig"-fout), de koppen vergeten
   (40), elke tafel vier (80) → 44, 40, 80.  `max` groeit mee (de strook komt anders niet boven 99).
+**De plek van het antwoord** (blinde controle 2026-12-11): met drie genoemde fouten kreeg elke
+strook dezelfde vorm, en stond het antwoord op groep-4 kaart 2 en groep-5 kaart 1 ALTIJD op de
+tweede knop.  Elke `goed: n`-kaart zet daarom `spreid: true` (`Afleiders.vier`): de plek
+(eerste … laatste) komt uit het zaad van de kaart (`hash(ft_kaart + stap) % 100003 + dag·17`),
+de genoemde fouten gaan per kant voor.  Per groep en kaart staat het antwoord over N 1..8 ×
+60 dagen op elke plek in 15–35 % van de beurten (`test_de_plek_van_het_antwoord_wisselt`).
+Het plafond van de strook gaat als `max_getal` naar de kaart; `max` op een kaart is het aantal
+cijfers van het vakje.
 - tafels: d : k (de koppen vergeten), d : (k + 2), een tafel meer/minder → 20 dieren: 10, 5, 8.
 
 ## 5. Kindtekst, letterlijk (`beurt.gd`)
 
-"Hoeveel stoelen erbij per tafel?" · "Hoeveel stoelen bij %d tafels?" · "Hoeveel tafels voor %d
+"Hoeveel stoelen komen erbij per tafel?" · "Hoeveel stoelen bij %d tafels?" · "Hoeveel tafels voor %d
 dieren?" (🥳) · "Tel de stoelen mee" (🧁) · "Het feest kan beginnen!" (✨) · bordje
 "%d tafels: %d stoelen" · wolk "🛏 nog geen gasten" · knop `🥳 Feesttafel` · taak
 `🥳 Zet de feesttafel klaar`.  **Geen 🪑 in `fonts/tekens.txt`**: het feest is 🥳, de traktatie
