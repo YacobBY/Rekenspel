@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://games/taart/spel.gd" id="1_taart"]
+
+[node name="Taart" type="Node"]
+script = ExtResource("1_taart")

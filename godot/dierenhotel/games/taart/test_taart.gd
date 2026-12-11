@@ -1,0 +1,792 @@
+extends Proef
+## Pannenkoeken delen — de keuken (golf3, 2026-12-11), headless.
+##
+## Fase 1: de pure beurt van `TaartBeurt` per groep, per aantal gasten en per
+## dag; de afleiders (de klassieke vergissingen), wat er op de plaat en de
+## bordjes ligt per stap, en de tekstregels (HOTEL.md §9).
+
+const SPEL := "taart"
+const Beurt := preload("res://games/taart/beurt.gd")
+
+const DAGEN := 60
+
+## Elke beurt van groep `band` voor N = 1 … 8 en dag 1 … 60, als [N, beurt].
+func _alle(band: int) -> Array:
+	var uit: Array = []
+	for n in range(1, 9):
+		for dag in range(1, DAGEN + 1):
+			uit.append([n, Beurt.maak(n, band, dag)])
+	return uit
+
+## The scale rule and the size of the tray hold for every turn of every band.
+func _schaal(n: int, b: Dictionary, laag: int, hoog: int) -> void:
+	var t := int(b["totaal"])
+	gelijk(t, int(b["k"]) * n + int(b["r"]), "T = k·N + r (%d)" % t)
+	waar(int(b["r"]) >= 0 and int(b["r"]) <= 3, "r 0 … 3")
+	waar(t >= laag and t <= hoog, "T %d tussen %d en %d" % [t, laag, hoog])
+	waar(t % 2 == 0, "T is even: de helft is heel (%d)" % t)
+
+# ------------------------------------------------------------ de getallen
+
+## Eind groep 4 (de normale stand): de helft van een plaat tot 100, en op de
+## andere dagen daarna de helft van de rest (= een kwart, op het bordje ¼).
+func test_groep4_helft_en_helft_van_de_rest() -> void:
+	var soorten := {}
+	var vlag := {}
+	for p in _alle(4):
+		var n: int = p[0]
+		var b: Dictionary = p[1]
+		soorten[b["soort"]] = true
+		waar(["helft", "kwart"].has(b["soort"]), "groep 4 soort " + str(b["soort"]))
+		var t := int(b["totaal"])
+		var h := t / 2
+		var k1 := Beurt.kaart(b, 0)
+		gelijk(str(k1["som"]), "%d : 2 =" % t, "de eerste som is de helft")
+		gelijk(int(k1["goed"]), h, "de helft van %d" % t)
+		gelijk(str(k1["regel"]), Beurt.T_HELFT, "de eerste kaart vraagt de helft")
+		gelijk(str(k1["deel"]), Beurt.HALF, "na het goede antwoord: een bordje ½")
+		if b["soort"] == "helft":
+			_schaal(n, b, 22, 98)
+			gelijk(t % 4, 2, "helft: T ≡ 2 (mod 4), de helft is oneven (%d)" % t)
+			gelijk(Beurt.aantal(b), 1, "helft: één kaart")
+			if (t / 10) % 2 == 1:
+				vlag["tien"] = true
+		else:
+			_schaal(n, b, 20, 100)
+			gelijk(t % 4, 0, "kwart: T is een viervoud (%d)" % t)
+			gelijk(Beurt.aantal(b), 2, "kwart: twee kaarten")
+			var k2 := Beurt.kaart(b, 1)
+			gelijk(str(k2["som"]), "%d : 2 =" % h, "de tweede som is de helft van de rest")
+			gelijk(int(k2["goed"]), t / 4, "de helft van de helft is een kwart")
+			gelijk(str(k2["regel"]), Beurt.T_REST_HELFT, "de tweede kaart vraagt de helft van de rest")
+			gelijk(str(k2["deel"]), Beurt.KWART, "na het goede antwoord: een bordje ¼")
+			waar(str(k2["som"]).ends_with(" : 2 ="), "groep 4 deelt door 2, nooit door 4: " + str(k2["som"]))
+	waar(soorten.has("helft") and soorten.has("kwart"), "beide soorten komen voor")
+	waar(vlag.has("tien"), "een oneven tiental halveren (70 : 2, 38 : 2) komt voor")
+
+## The examples of the ticket, through the same building blocks.
+func test_voorbeelden_van_het_ontwerp() -> void:
+	gelijk(Beurt.cijferhelft(70), 30, "70: elk cijfer apart gehalveerd is 30")
+	gelijk(Beurt.cijferhelft(90), 40, "90 → 40")
+	gelijk(Beurt.cijferhelft(36), 13, "36 → 13")
+	gelijk(Beurt.cijferhelft(38), 14, "38 → 14")
+	gelijk(Beurt.cijferhelft(46), 23, "46 → 23: dan is het geen vergissing")
+	# a pinned turn per band, so a change of the generator is noticed
+	for band in [4, 5]:
+		var b := Beurt.maak(4, band, 3)
+		var t := int(b["totaal"])
+		waar(t >= 20 and t <= 100, "groep %d, N 4, dag 3: T %d" % [band, t])
+		print("    [taart] groep %d N 4 dag 3: %s %s" % [band, b["soort"],
+			str(b["kaarten"].map(func(k): return "%s %d" % [k["som"], k["goed"]]))])
+
+## Groep 5: een kwart van een plaat tot 100, dan "hoeveel blijven er over?" na
+## ½ en ¼ (½ + ¼ + ¼: de rest is weer een kwart).
+func test_groep5_kwart_en_wat_er_over_is() -> void:
+	for p in _alle(5):
+		var n: int = p[0]
+		var b: Dictionary = p[1]
+		gelijk(str(b["soort"]), "kwart5", "groep 5 soort")
+		_schaal(n, b, 40, 100)
+		var t := int(b["totaal"])
+		gelijk(t % 4, 0, "T is een viervoud (%d)" % t)
+		gelijk(Beurt.aantal(b), 2, "twee kaarten")
+		var h := t / 2
+		var q := t / 4
+		var k1 := Beurt.kaart(b, 0)
+		gelijk(str(k1["som"]), "%d : 4 =" % t, "de eerste som is een kwart")
+		gelijk(int(k1["goed"]), q, "een kwart van %d" % t)
+		gelijk(str(k1["regel"]), Beurt.T_KWART, "de kaart vraagt een kwart")
+		waar(q >= 10 and q <= 25, "een kwart 10 … 25 (%d)" % q)
+		var k2 := Beurt.kaart(b, 1)
+		gelijk(str(k2["som"]), "%d − %d − %d =" % [t, h, q], "wat er over is na ½ en ¼")
+		gelijk(int(k2["goed"]), t - h - q, "de rest")
+		gelijk(int(k2["goed"]), q, "½ + ¼ + ¼ = de hele plaat")
+		gelijk(str(k2["regel"]), Beurt.T_OVER, "de kaart vraagt wat er over is")
+		gelijk(str(k2["deel"]), "over", "het deksel gaat eraf")
+
+## Groep 3 is alleen een vloer voor een test (`groep3()`): de helft van een
+## even aantal tot 20, in woorden.
+func test_groep3_alleen_de_helft_tot_twintig() -> void:
+	groep3()
+	for p in _alle(3):
+		var n: int = p[0]
+		var b: Dictionary = p[1]
+		gelijk(str(b["soort"]), "helft3", "groep 3 soort")
+		_schaal(n, b, 4, 20)
+		gelijk(Beurt.aantal(b), 1, "één kaart")
+		var t := int(b["totaal"])
+		var k := Beurt.kaart(b, 0)
+		gelijk(str(k["som"]), "helft van %d =" % t, "groep 3 zegt helft in woorden")
+		gelijk(int(k["goed"]), t / 2, "de helft")
+
+func test_zelfde_dag_zelfde_vraag() -> void:
+	for band in [3, 4, 5]:
+		for n in [1, 4, 8]:
+			var a := Beurt.maak(n, band, 7)
+			gelijk(str(a), str(Beurt.maak(n, band, 7)),
+				"herladen geeft dezelfde beurt in groep %d, N %d" % [band, n])
+			var anders := false
+			for dag in range(8, 20):
+				anders = anders or str(Beurt.maak(n, band, dag)) != str(a)
+			waar(anders, "groep %d, N %d: een andere dag geeft een andere vraag" % [band, n])
+	# N and band are part of the turn: another N gives (on some day) another tray
+	var verschil := false
+	for dag in range(1, 20):
+		verschil = verschil or int(Beurt.maak(3, 4, dag)["totaal"]) != int(Beurt.maak(6, 4, dag)["totaal"])
+	waar(verschil, "een ander aantal gasten geeft een andere plaat")
+
+## Exactly one right answer among the four numbers of the strip: three
+## distinct distractors, none equal to the answer, all above zero and close
+## enough to be a real slip (never more than T away), and up to 100.
+func test_een_goed_antwoord_tussen_vier() -> void:
+	for band in [3, 4, 5]:
+		if band == 3:
+			groep3()
+		for p in _alle(band):
+			var n: int = p[0]
+			var b: Dictionary = p[1]
+			var t := int(b["totaal"])
+			for k in b["kaarten"]:
+				var goed := int(k["goed"])
+				var liever: Array = k["liever"]
+				gelijk(liever.size(), 3, "drie afleiders: " + str(k["som"]))
+				var alle := {goed: true}
+				for x in liever:
+					waar(int(x) > 0, "afleider boven nul: " + str(liever))
+					waar(int(x) != goed, "afleider is niet het antwoord: %s %s" % [k["som"], str(liever)])
+					waar(int(x) <= 100, "afleider hooguit 100: " + str(liever))
+					waar(absi(int(x) - goed) <= t, "afleider dichtbij: %s %s" % [k["som"], str(liever)])
+					alle[int(x)] = true
+				gelijk(alle.size(), 4, "vier verschillende getallen: %s %s" % [k["som"], str(liever)])
+				waar(Beurt.keur(b, (b["kaarten"] as Array).find(k), goed), "keur kent het antwoord")
+
+## The distractors are the classic slips of halving and quartering.
+func test_afleiders_zijn_de_vergissingen() -> void:
+	var vlag := {}
+	for p in _alle(4):
+		var _n: int = p[0]
+		var b: Dictionary = p[1]
+		var t := int(b["totaal"])
+		var k1 := Beurt.kaart(b, 0)
+		var l1: Array = k1["liever"]
+		var slip := Beurt.cijferhelft(t)
+		if slip != t / 2 and slip > 0:
+			waar(l1.has(slip), "elk cijfer apart halveren is een keuze: %d → %s" % [t, str(l1)])
+			vlag["cijfer"] = true
+		waar(l1.has(t / 2 + 10) or l1.has(t / 2 - 10), "een tiental ernaast: %d → %s" % [t, str(l1)])
+		if b["soort"] == "kwart":
+			var l2: Array = Beurt.kaart(b, 1)["liever"]
+			waar(l2.has(t / 2), "vergeten te halveren (de rest zelf) is een keuze: " + str(l2))
+	waar(vlag.has("cijfer"), "de cijfer-vergissing komt voor")
+	for p in _alle(5):
+		var _n: int = p[0]
+		var b: Dictionary = p[1]
+		var t := int(b["totaal"])
+		var l1: Array = Beurt.kaart(b, 0)["liever"]
+		waar(l1.has(t / 2), "de helft waar een kwart gevraagd is: %d → %s" % [t, str(l1)])
+		var l2: Array = Beurt.kaart(b, 1)["liever"]
+		waar(l2.has(t / 2), "alleen de helft eraf: " + str(l2))
+		waar(l2.has(t / 2 + t / 4), "wat er weg is in plaats van wat er over is: " + str(l2))
+
+# ------------------------------------------------------- plaat en bordjes
+
+## What lies on the tray and the plates after each right answer: always the
+## whole T, and the answer of a card only AFTER that card was right.
+func test_de_plaat_en_de_bordjes_per_stap() -> void:
+	for band in [3, 4, 5]:
+		if band == 3:
+			groep3()
+		for p in _alle(band):
+			var _n: int = p[0]
+			var b: Dictionary = p[1]
+			var t := int(b["totaal"])
+			for stap in range(0, Beurt.aantal(b) + 1):
+				var tl := Beurt.toestand(b, stap)
+				gelijk(Beurt.op_tafel(tl), t, "alle %d pannenkoeken liggen er (stap %d)" % [t, stap])
+			var begin := Beurt.toestand(b, 0)
+			gelijk((begin["borden"] as Array).size(), 0, "voor het eerste goede antwoord: lege bordjes")
+			gelijk(int(begin["plaat"]), t, "de hele plaat")
+			var na1 := Beurt.toestand(b, 1)
+			gelijk(str(na1["borden"][0]["deel"]), Beurt.HALF, "het eerste bordje is ½")
+			gelijk(int(na1["borden"][0]["n"]), t / 2, "met de helft erop")
+			match str(b["soort"]):
+				"kwart":
+					gelijk((na1["borden"] as Array).size(), 1, "kwart: na kaart 1 alleen ½")
+					var na2 := Beurt.toestand(b, 2)
+					gelijk(str(na2["borden"][1]["deel"]), Beurt.KWART, "dan ¼")
+					gelijk(int(na2["borden"][1]["n"]), t / 4, "met een kwart erop")
+				"kwart5":
+					gelijk((na1["borden"] as Array).size(), 2, "kwart5: ½ en ¼ na kaart 1")
+					waar(bool(na1["deksel"]), "de rest onder het deksel tot kaart 2 goed is")
+					waar(not bool(Beurt.toestand(b, 2)["deksel"]), "na kaart 2 gaat het deksel eraf")
+					waar(not bool(begin["deksel"]), "voor kaart 1: geen deksel, de hele plaat")
+
+func test_stapels_van_tien() -> void:
+	gelijk(Beurt.stapels(36), {"tien": 3, "los": 6}, "36 = 3 stapels en 6 los")
+	gelijk(Beurt.stapels(100), {"tien": 10, "los": 0}, "100 = 10 stapels")
+	gelijk(Beurt.stapels(9), {"tien": 0, "los": 9}, "9 los")
+
+# ------------------------------------------------------------ de zinnen
+
+## Every sentence the child reads fits the card rules (HOTEL.md §9) — with its
+## pictogram in front, as the card shows it — and every character is in the
+## font subset (`Ui.mist_tekens`).
+func test_zinnen_volgen_de_tekstregels() -> void:
+	if Ui.thema == null or Ui.thema.default_font == null:
+		Ui._bouw_thema(17)
+	for zin in Beurt.vragen():
+		waar(Ui.keur_regel(SPEL, Beurt.zin(zin)), "past op de kaart: %s" % Beurt.zin(zin))
+	var alles: Array = [Beurt.ICOON, Beurt.ICOON_AF, Beurt.ICOON_LEKKER]
+	alles.append_array(Beurt.zinnen())
+	for zin in alles:
+		var s := str(zin)
+		waar(s.split(" ", false).size() <= 8, "≤ 8 woorden: " + s)
+		waar(s.length() <= 40, "≤ 40 tekens: " + s)
+		gelijk(Ui.mist_tekens(s).size(), 0, "elk teken staat in de lettertypen: " + s)
+	gelijk(Ui.mist_tekens("%s %s" % [Beurt.ICOON, Beurt.KNOP]).size(), 0, "de ingang")
+	# the sum lines are no sentences, but they must fit and render as well
+	for band in [3, 4, 5]:
+		for n in range(1, 9):
+			for dag in range(1, 15):
+				for k in Beurt.maak(n, band, dag)["kaarten"]:
+					var som := str(k["som"])
+					waar(som.length() <= 24, "de som past op de kaart: " + som)
+					gelijk(Ui.mist_tekens(som).size(), 0, "elk teken van de som staat erin: " + som)
+	waar(Ui.keur_taak(SPEL, Beurt.TAAK), "taakkaartje ≤ 6 woorden")
+
+# ================================================================ fase 2
+# The game in the world, driven the way a child drives it: an answer is a
+# `pressed` on a button of the real strip under the card.
+
+const KAMER := "keuken"
+const KAART := "ta_kaart"
+const STROOK := "ta_kaart_keuzes"
+const PLAAT := "ta_plaat"
+const BORD := "ta_bord"
+const LEKKER := "ta_lekker"
+const Spel := preload("res://games/taart/spel.gd")
+
+const SCHERMEN := [Vector2i(1024, 768), Vector2i(768, 1024), Vector2i(360, 740),
+	Vector2i(740, 360)]
+
+var _laag: Control = null
+var _bewaard: Dictionary = {}
+var _rust_voor := false
+
+func _op(kader := Vector2(1000, 648)) -> void:
+	_bewaard = State.s.duplicate(true)
+	_rust_voor = Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	var boom := Engine.get_main_loop() as SceneTree
+	_laag = Control.new()
+	_laag.size = kader
+	boom.root.add_child(_laag)
+	Ui.registreer_lagen(_laag, _laag, _laag, _laag, _laag)
+	World.meet(Rect2(Vector2.ZERO, kader))
+
+func _af() -> void:
+	Games.stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	Ui.zet_rust_modus(_rust_voor)
+	if "_scherm" in Ui:
+		Ui.vergeet_scherm()
+	if _laag != null:
+		_laag.queue_free()
+		_laag = null
+	Ui.registreer_lagen(null, null, null)
+	if not _bewaard.is_empty():
+		State.s = _bewaard
+		_bewaard = {}
+	Games.hersteek()
+
+func _wereld(n: int, band: int, dag := 2) -> Array:
+	State.nieuw_spel()
+	State.s["taken"] = []
+	State.s["kunnen"] = 5
+	State.s["dag"] = dag
+	var pool := State.gasten_pool()
+	var bedden := State.alle_bedden()
+	var uit: Array = []
+	for i in n:
+		var g: Dictionary = pool[i]
+		if i < bedden.size():
+			g["kamer"] = str(bedden[i]["kamer"])
+			g["bed"] = str(bedden[i]["slot"])
+		else:
+			g["kamer"] = ""
+			g["bed"] = ""
+		g["waar"] = str(g["kamer"]) if not str(g["kamer"]).is_empty() else "receptie"
+		g["nachten"] = 100
+		g["behoefte"] = "eten"
+		g["blij"] = false
+		uit.append(g)
+	State.s["gasten"] = uit
+	World.sync(uit)
+	World.zet_dag(dag)
+	if band > 0:
+		# the band the test asks for, whatever N: the floor at it and the
+		# adaptive cap one under it (`State.band`); `herstel_spellen` puts the
+		# floor back after the test
+		State.vloer = band
+		State.s["kunnen"] = band - 1
+		gelijk(State.band(), band, "de band is %d bij %d gasten" % [band, n])
+	return uit
+
+func _dag_voor(n: int, band: int, soort: String) -> int:
+	for dag in range(1, 200):
+		if str(Beurt.maak(n, band, dag)["soort"]) == soort:
+			return dag
+	fout("geen dag met %s voor %d gasten in groep %d" % [soort, n, band])
+	return 1
+
+func _knoop(id: String) -> Control:
+	var s := Hits.spot(id)
+	return null if s == null or not is_instance_valid(s.knoop) else s.knoop
+
+func _druk(naam: String) -> bool:
+	var strook := _knoop(STROOK)
+	if strook == null:
+		fout("er is geen antwoordstrook")
+		return false
+	var k := strook.get_node_or_null("Rij/" + naam)
+	if k == null:
+		fout("%s staat niet op de strook (%s)" % [naam, str(_strook())])
+		return false
+	(k as BaseButton).pressed.emit()
+	return true
+
+func _kies(getal: int) -> bool:
+	return _druk("Kn%d" % getal)
+
+func _strook() -> Array[String]:
+	var uit: Array[String] = []
+	var strook := _knoop(STROOK)
+	var rij := strook.get_node_or_null("Rij") if strook != null else null
+	if rij == null:
+		return uit
+	for k in rij.get_children():
+		uit.append(str(k.name))
+	return uit
+
+func _foute_knop(goed: int) -> String:
+	for k in _strook():
+		if k != "Kn%d" % goed:
+			return k
+	return ""
+
+func _kaart_tekst(deel: String) -> String:
+	var k := _knoop(KAART)
+	if k == null:
+		return ""
+	var l := k.get_node_or_null(deel) as Label
+	return "" if l == null else l.text
+
+func _stand() -> Dictionary:
+	var d = State.spel_data(SPEL).get("stand", {})
+	return d if typeof(d) == TYPE_DICTIONARY else {}
+
+func _plaat() -> Dictionary:
+	return World.decor_plek(PLAAT, KAMER)
+
+func _bord() -> TaartBord:
+	return _knoop(BORD) as TaartBord
+
+func _wacht(s: float) -> void:
+	var boom := Engine.get_main_loop() as SceneTree
+	await boom.create_timer(s).timeout
+
+## Waits until the card for card number `nr` is on screen (the slide between
+## two cards takes 2 × SCHUIF_S).
+func _naar_kaart(nr: int) -> void:
+	await _wacht(2.0 * Spel.SCHUIF_S + 0.3)
+	gelijk(int(_stand().get("kaart", -1)), nr, "kaart %d staat open" % nr)
+
+# ------------------------------------------------------------- aanmelding
+
+func test_aanmelding() -> void:
+	var def := Games.definitie(SPEL)
+	waar(not def.is_empty(), "het spel is aangemeld")
+	gelijk(str(def.get("kamer", "")), KAMER, "in de keuken")
+	var hs: Dictionary = def.get("hotspot", {})
+	gelijk(str(hs.get("icoon", "")), Beurt.ICOON, "de ingang heeft een pictogram")
+	gelijk(str(hs.get("label", "")), Beurt.KNOP, "en een woord")
+	gelijk(str((def.get("taak", {}) as Dictionary).get("tekst", "")), Beurt.TAAK, "het takenbriefje")
+	waar(Art.heeft_model(Spel.MODEL), "het model is geregistreerd")
+	for p in [{"plaat": 0}, {"plaat": 36}, {"plaat": 100}, {"plaat": 15, "deksel": true,
+			"borden": [{"deel": "½", "n": 30}, {"deel": "¼", "n": 15}]}]:
+		waar(TaartModellen.plaat(p).size() > 0, "het model bouwt: " + str(p))
+
+# ----------------------------------------------------------- een hele beurt
+
+## A whole turn per kind, with a miss on the first card: the cook sulks,
+## nothing moves on the tray, the same four numbers; then right, the
+## pancakes go to their plate, the next card (if any), right, one star at the
+## end, the game closes itself.
+func test_een_beurt_per_soort() -> void:
+	alleen_spellen([SPEL])
+	for geval in [[4, 4, "helft"], [4, 4, "kwart"], [6, 5, "kwart5"], [3, 3, "helft3"]]:
+		var n: int = geval[0]
+		var band: int = geval[1]
+		var soort: String = geval[2]
+		var dag := _dag_voor(n, band, soort)
+		_op()
+		_wereld(n, band, dag)
+		var wat := "groep %d (%s)" % [band, soort]
+		var b := Beurt.maak(n, band, dag)
+		var sterren := int(State.s["sterren"])
+		waar(Games.start(SPEL), "%s: het spel start" % wat)
+		gelijk(World.kamer_nu(), KAMER, "%s: de camera is in de keuken" % wat)
+		gelijk(str(_stand().get("stap", "")), "som", "%s: eerst de som" % wat)
+		var gast := str(_stand().get("gast", ""))
+		var d = World.dier(gast)
+		waar(d != null and d.kamer == KAMER, "%s: de kok is in de keuken" % wat)
+		if d != null:
+			waar(absf(d.x - Spel.GAST_X) + absf(d.z - Spel.GAST_Z) <= 1.0, "%s: bij het fornuis" % wat)
+		var bord := _bord()
+		waar(bord != null, "%s: de plaat staat groot in beeld" % wat)
+		if bord != null:
+			gelijk(int(bord.p["plaat"]), int(b["totaal"]), "%s: alle pannenkoeken op de plaat" % wat)
+			gelijk((bord.p["borden"] as Array).size(), 0, "%s: de bordjes zijn leeg" % wat)
+		gelijk(int(_plaat().get("params", {}).get("plaat", -1)), int(b["totaal"]), "%s: ook op het fornuis" % wat)
+		for nr in Beurt.aantal(b):
+			var k := Beurt.kaart(b, nr)
+			gelijk(_kaart_tekst("Kolom/Regel"), Beurt.zin(str(k["regel"])), "%s: de vraag %d" % [wat, nr])
+			gelijk(_kaart_tekst("Kolom/Rij/Som"), str(k["som"]), "%s: de som %d" % [wat, nr])
+			var keuzes := _strook()
+			gelijk(keuzes.size(), 4, "%s: vier getallen" % wat)
+			waar(keuzes.has("Kn%d" % int(k["goed"])), "%s: het goede getal staat erbij" % wat)
+			# a miss: the cook sulks, nothing moves, nothing helps
+			var voor := beeld(SPEL)
+			var plaat_voor := str(_bord().p) if _bord() != null else ""
+			_druk(_foute_knop(int(k["goed"])))
+			waar(is_sip(gast), "%s: de kok is teleurgesteld" % wat)
+			waar(mis_wolk(KAART, gast), "%s: 🔄 Nog een keer" % wat)
+			gelijk(str(_stand().get("stap", "")), "som", "%s: dezelfde vraag" % wat)
+			gelijk(int(_stand().get("kaart", -1)), nr, "%s: dezelfde kaart" % wat)
+			gelijk(int(State.s["sterren"]), sterren, "%s: een misser kost niets en geeft niets" % wat)
+			gelijk(_kaart_tekst("Kolom/Hulp"), "", "%s: geen hulpregel" % wat)
+			await _wacht(Ui.MIS_PAUZE + 0.25)
+			niets_erbij(voor, beeld(SPEL), wat)
+			gelijk(str(_bord().p) if _bord() != null else "", plaat_voor, "%s: geen pannenkoek is verschoven" % wat)
+			gelijk(str(_strook()), str(keuzes), "%s: dezelfde vier getallen" % wat)
+			_kies(int(k["goed"]))
+			var laatste := nr + 1 >= Beurt.aantal(b)
+			if not laatste:
+				gelijk(int(State.s["sterren"]), sterren, "%s: nog geen ster na kaart 1" % wat)
+				await _naar_kaart(nr + 1)
+				var na := Beurt.toestand(b, nr + 1)
+				gelijk(int(_bord().p["plaat"]), int(na["plaat"]), "%s: de plaat na kaart 1" % wat)
+				gelijk(str(_bord().p["borden"]), str(na["borden"]), "%s: de bordjes na kaart 1" % wat)
+		gelijk(int(State.s["sterren"]), sterren + 1, "%s: één ster voor het meedoen" % wat)
+		gelijk(str(_stand().get("stap", "")), "af", "%s: de beurt is af" % wat)
+		await _wacht(Spel.SCHUIF_S + 0.3)
+		var eind := Beurt.toestand(b, Beurt.aantal(b))
+		waar(_bord() != null and str(_bord().p["borden"]) == str(eind["borden"]),
+			"%s: alle bordjes liggen er" % wat)
+		waar(_knoop(LEKKER) != null, "%s: de kok vindt het lekker" % wat)
+		waar(_knoop(STROOK) == null, "%s: geen strook meer" % wat)
+		await _wacht(Spel.AF_S + 0.3)
+		gelijk(Games.actief(), "", "%s: het spel is vanzelf dicht" % wat)
+		gelijk(int(State.s["sterren"]), sterren + 1, "%s: nog steeds één ster" % wat)
+		waar(World.decor_plek(PLAAT, KAMER).is_empty(), "%s: de plaat is weg van het fornuis" % wat)
+		gelijk(World.decor_lijst(KAMER).size(), 0, "%s: geen los decor in de keuken (test_voerkar)" % wat)
+		_af()
+
+func test_zonder_gasten() -> void:
+	alleen_spellen([SPEL])
+	_op()
+	_wereld(0, 0)
+	waar(Games.start(SPEL), "het spel start")
+	await _wacht(Spel.LEEG_S + 0.3)
+	gelijk(Games.actief(), "", "zonder gasten gaat het spel vanzelf dicht")
+	_af()
+
+# ------------------------------------------- R2: dezelfde vraag blijft
+
+func test_herladen_geeft_dezelfde_vraag() -> void:
+	alleen_spellen([SPEL])
+	_op()
+	_wereld(4, 4)
+	waar(Games.start(SPEL), "het spel start")
+	var gast := str(_stand().get("gast", ""))
+	var b := Beurt.maak(4, 4, 2)
+	var k := Beurt.kaart(b, 0)
+	var keuzes := _strook()
+	var som := _kaart_tekst("Kolom/Rij/Som")
+	_druk(_foute_knop(int(k["goed"])))
+	gelijk(int(_stand().get("missers", 0)), 1, "een misser")
+	State.start_gekozen()
+	waar(State.bewaar(), "de opslag is geschreven")
+	Games.stop()
+	State.s = State.standaard()
+	waar(State.lees(), "en teruggelezen")
+	World.sync(State.s["gasten"])
+	waar(Games.start(SPEL), "het spel start opnieuw")
+	gelijk(typeof(_stand()["missers"]), TYPE_INT, "JSON gaf komma-getallen; ze zijn weer geheel")
+	gelijk(int(_stand().get("missers", 0)), 1, "de misser is er nog")
+	gelijk(str(_stand().get("gast", "")), gast, "dezelfde kok")
+	gelijk(_kaart_tekst("Kolom/Rij/Som"), som, "dezelfde som")
+	gelijk(str(_strook()), str(keuzes), "met dezelfde vier getallen in dezelfde volgorde")
+	Games.stop()
+	var dir := DirAccess.open("user://")
+	if dir != null:
+		dir.remove("dierenhotel.json")
+		dir.remove("dierenhotel.json.tmp")
+	State.nieuw_spel()
+	_af()
+
+## R2: a card answered wrong comes back UNCHANGED after any exit — ⬅ Terug
+## (stop), a new day (`Hotel.morgen`-like), another band, a guest less, the
+## animal on the game bar — also the SECOND card of a two-card turn.
+func test_een_gemiste_vraag_komt_onveranderd_terug() -> void:
+	alleen_spellen([SPEL])
+	var dag := _dag_voor(5, 4, "kwart")
+	_op()
+	var gasten := _wereld(5, 4, dag)
+	waar(Games.start(SPEL), "het spel start")
+	var b := Beurt.maak(5, 4, dag)
+	_kies(int(Beurt.kaart(b, 0)["goed"]))
+	await _naar_kaart(1)
+	var k := Beurt.kaart(b, 1)
+	var som := _kaart_tekst("Kolom/Rij/Som")
+	gelijk(som, str(k["som"]), "kaart 2 staat er")
+	var keuzes := _strook()
+	var kok := str(_stand().get("gast", ""))
+	var ander := ""
+	for i in 4:
+		if str(gasten[i]["id"]) != kok:
+			ander = str(gasten[i]["id"])
+			break
+	_druk(_foute_knop(int(k["goed"])))
+	gelijk(int(_stand().get("mis_kaart", 0)), 1, "een misser op kaart 2")
+	await _wacht(Ui.MIS_PAUZE + 0.25)
+	for stap in ["terug", "een nieuwe dag", "een andere band", "een gast minder", "het dier op de balk"]:
+		Games.stop()
+		match stap:
+			"terug":
+				pass
+			"een nieuwe dag":
+				State.s["dag"] = dag + 1
+				World.zet_dag(dag + 1)
+				Hotel.morgen()
+			"een andere band":
+				State.s["kunnen"] = 5
+				State.vloer = 5
+				gelijk(State.band(), 5, "nu groep 5")
+			"een gast minder":
+				(State.s["gasten"] as Array).pop_back()
+				World.sync(State.s["gasten"])
+			_:
+				State.s["speler"] = ander
+		waar(Games.start(SPEL), "%s: het spel start" % stap)
+		gelijk(str(_stand().get("stap", "")), "som", "%s: de vraag staat nog open" % stap)
+		gelijk(int(_stand().get("kaart", -1)), 1, "%s: nog steeds kaart 2" % stap)
+		gelijk(_kaart_tekst("Kolom/Rij/Som"), som, "%s: dezelfde som" % stap)
+		gelijk(str(_strook()), str(keuzes), "%s: dezelfde vier getallen" % stap)
+		gelijk(int(_bord().p["plaat"]) if _bord() != null else -1,
+			int(Beurt.toestand(b, 1)["plaat"]), "%s: dezelfde plaat" % stap)
+	gelijk(str(_stand().get("gast", "")), ander, "het gekozen dier bakt, aan dezelfde vraag")
+	_kies(int(k["goed"]))
+	waar(str(_stand().get("stap", "")) == "af", "nu goed")
+	Games.stop()
+	State.s.erase("speler")
+	State.vloer = State.BAND_MIN
+	_af()
+
+# ------------------------------------------- R1: rekenen eerst
+
+var _teller := {"reken": 0, "spel": 0}
+
+func _tel(soort: String) -> void:
+	_teller[soort] = int(_teller.get(soort, 0)) + 1
+
+const VA_BUDGET := 6
+
+func _va_begin() -> int:
+	Reken.voor_test()
+	for _i in Reken.BUDGET_MAX - VA_BUDGET:
+		Reken.tik("spel", "test:va")
+	return Reken.budget()
+
+## R1 with the REAL classifier: per band, a small and a large hotel, with and
+## without a miss: every tap of the turn is an answer on a maths strip.
+func test_rekenaandeel() -> void:
+	alleen_spellen([SPEL])
+	for geval in [[1, 3, true], [3, 3, false], [1, 4, false], [4, 4, true], [8, 4, false],
+			[2, 5, true], [8, 5, false]]:
+		var n: int = geval[0]
+		var band: int = geval[1]
+		var mis: bool = geval[2]
+		var wat := "groep %d, %d gasten" % [band, n]
+		_teller = {"reken": 0, "spel": 0}
+		_op()
+		_wereld(n, band, 2)
+		var va_b := _va_begin()
+		waar(Games.start(SPEL), "%s: het spel start" % wat)
+		var b := Beurt.maak(n, band, 2)
+		for nr in Beurt.aantal(b):
+			var k := Beurt.kaart(b, nr)
+			if mis:
+				_tel("reken")
+				_druk(_foute_knop(int(k["goed"])))
+				await _wacht(Ui.MIS_PAUZE + 0.25)
+			_tel("reken")
+			_kies(int(k["goed"]))
+			if nr + 1 < Beurt.aantal(b):
+				await _naar_kaart(nr + 1)
+		gelijk(str(_stand().get("stap", "")), "af", "%s: de beurt is af" % wat)
+		var rb := Reken.beurt()
+		var r := int(rb["reken"])
+		var s := int(rb["spel"])
+		print("[VA] taart %s: reken=%d spel=%d goed=%d budget=%d->%d" % [wat, r, s,
+			int(rb["goed"]), va_b, Reken.budget()])
+		waar(r >= s + 1, "%s: Reken.beurt() reken %d >= spel %d + 1" % [wat, r, s])
+		gelijk(r, int(_teller["reken"]), "%s: Reken.beurt().reken = de teller" % wat)
+		gelijk(s, int(_teller["spel"]), "%s: Reken.beurt().spel = de teller" % wat)
+		waar(int(rb["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
+		waar(Reken.budget() > va_b, "%s: het budget steeg" % wat)
+		_af()
+
+# ------------------------------------------- vier schermen
+
+## The game in the real shell at the four screens: every spot inside the
+## frame and a real tap target; the card and its strip not over the cook or
+## the tray; the big board large enough and over neither the cook nor the card.
+func test_op_vier_schermen() -> void:
+	alleen_spellen([SPEL])
+	var bewaard: Dictionary = State.s.duplicate(true)
+	var scherm_terug = Ui.get("_scherm")
+	var rust_voor := Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	var boom := Engine.get_main_loop() as SceneTree
+	for maat in SCHERMEN:
+		var vp := SubViewport.new()
+		vp.size = maat
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		boom.root.add_child(vp)
+		var shell = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+		shell.set_meta("geen_start", true)
+		vp.add_child(shell)
+		for _f in 4:
+			await boom.process_frame
+		_wereld(4, 4)
+		Hotel.start()
+		for _f in 4:
+			await boom.process_frame
+		waar(Games.start(SPEL), "%s: het spel start" % str(maat))
+		for _f in 4:
+			await boom.process_frame
+		var kader: Control = shell.get_node("Scherm/Kolom/Middenrij/Kaderdoos/Kader")
+		_keur(kader.size, "%s som" % str(maat))
+		gelijk(_strook().size(), 4, "%s: vier getallen op de strook" % str(maat))
+		var dbg := Hits.debug()
+		var gast := str(_stand().get("gast", ""))
+		var dier := World.vlak_van_dier(gast)
+		var dok: bool = maat.y >= 400
+		if dok:
+			gelijk(Ui.balk_kaart(), KAART, "%s: de som staat in de rekenbalk" % str(maat))
+		for id in [KAART, STROOK]:
+			if not dbg.has(id) or not dok:
+				continue
+			var r: Rect2 = dbg[id]["rect"]
+			if dier.size.x > 0.0:
+				waar(not r.has_point(dier.get_center()),
+					"%s: %s staat niet over de kok (%s, %s)" % [str(maat), id, str(r), str(dier)])
+		waar(dbg.has(BORD), "%s: het grote bord staat er" % str(maat))
+		if dbg.has(BORD) and _bord() != null:
+			var br: Rect2 = dbg[BORD]["rect"]
+			var c := TaartBord.cellen(_bord().p)
+			waar(br.size.x / c.x >= Spel.CEL_MIN - 0.5, "%s: een pannenkoek op het bord is groot genoeg (%s)"
+				% [str(maat), str(br)])
+			if dier.size.x > 0.0:
+				waar(not br.has_point(dier.get_center()),
+					"%s: het bord staat niet over de kok (%s, %s)" % [str(maat), str(br), str(dier)])
+			for id in [KAART, STROOK]:
+				if dbg.has(id):
+					var andere: Rect2 = dbg[id]["rect"]
+					var snij := br.intersection(andere)
+					waar(snij.size.x <= 0.5 or snij.size.y <= 0.5,
+						"%s: het bord ligt niet over %s (%s, %s)" % [str(maat), id, str(br), str(andere)])
+		Games.stop()
+		Ui.naamplaten_leeg()
+		Hits.wis_alles()
+		vp.queue_free()
+		await boom.process_frame
+		Ui.registreer_lagen(null, null, null)
+	State.s = bewaard
+	Ui.set("_scherm", scherm_terug)
+	Ui.zet_rust_modus(rust_voor)
+	Games.hersteek()
+
+func _keur(kader: Vector2, wat: String) -> void:
+	var dbg := Hits.debug()
+	var eigen := 0
+	for id in dbg.keys():
+		var spot := Hits.spot(id)
+		if spot == null or spot.door != SPEL:
+			continue
+		eigen += 1
+		var d: Dictionary = dbg[id]
+		var r: Rect2 = d["rect"]
+		var s5_laag := str(id).begins_with(Ui.MIS_WOLK) and kader.y < 300.0
+		waar(not bool(d["krap"]) or s5_laag, "%s: %s vond een echte plek" % [wat, id])
+		waar(r.position.x >= -0.01 and r.position.y >= -0.01
+			and r.end.x <= kader.x + 0.01 and r.end.y <= kader.y + 0.01,
+			"%s: %s staat binnen het kader (%s)" % [wat, id, str(r)])
+		if spot.kind == "tag" or int(d["laag"]) == Hits.Laag.VAST:
+			continue
+		waar(r.size.x >= 44.0 and r.size.y >= 44.0, "%s: %s is een tikdoel" % [wat, id])
+	waar(eigen >= 1, "%s: het spel staat op het scherm (%d)" % [wat, eigen])
+
+## The entry button on the stove in the full kitchen (voerkar and the other
+## kitchen buttons beside it): inside the frame, no overlap, at four screens.
+func test_de_ingang_past_in_de_keuken() -> void:
+	var bewaard: Dictionary = State.s.duplicate(true)
+	var scherm_terug = Ui.get("_scherm")
+	var boom := Engine.get_main_loop() as SceneTree
+	for maat in SCHERMEN:
+		var vp := SubViewport.new()
+		vp.size = maat
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		boom.root.add_child(vp)
+		var shell = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+		shell.set_meta("geen_start", true)
+		vp.add_child(shell)
+		for _f in 4:
+			await boom.process_frame
+		_wereld(4, 4)
+		Hotel.start()
+		World.naar(KAMER)
+		Hits.herbouw() if Hits.has_method("herbouw") else null
+		for _f in 6:
+			await boom.process_frame
+		var dbg := Hits.debug()
+		var ingang := ""
+		for id in dbg.keys():
+			var sp := Hits.spot(id)
+			if sp != null and str(id).contains(SPEL) and sp.kind != "tag":
+				ingang = str(id)
+		waar(not ingang.is_empty(), "%s: de ingang staat in de keuken (%s)" % [str(maat), str(dbg.keys())])
+		var kader: Control = shell.get_node("Scherm/Kolom/Middenrij/Kaderdoos/Kader")
+		if not ingang.is_empty():
+			var r: Rect2 = dbg[ingang]["rect"]
+			waar(r.position.x >= -0.01 and r.position.y >= -0.01 and r.end.x <= kader.size.x + 0.01
+				and r.end.y <= kader.size.y + 0.01, "%s: de ingang binnen het kader (%s)" % [str(maat), str(r)])
+			for id in dbg.keys():
+				if id == ingang or int(dbg[id]["laag"]) == Hits.Laag.VAST:
+					continue
+				var sp2 := Hits.spot(id)
+				if sp2 == null or sp2.kind == "tag" or not sp2.knoop.visible:
+					continue
+				var snij := r.intersection(dbg[id]["rect"])
+				waar(snij.size.x <= 0.5 or snij.size.y <= 0.5,
+					"%s: de ingang overlapt %s niet (%s, %s)" % [str(maat), id, str(r), str(dbg[id]["rect"])])
+		Hits.wis_alles()
+		Ui.naamplaten_leeg()
+		vp.queue_free()
+		await boom.process_frame
+		Ui.registreer_lagen(null, null, null)
+	State.s = bewaard
+	Ui.set("_scherm", scherm_terug)
+	Games.hersteek()
