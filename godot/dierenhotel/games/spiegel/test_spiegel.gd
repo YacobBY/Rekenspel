@@ -259,13 +259,24 @@ func test_de_getallen_per_band() -> void:
 							for kol in k / 2:
 								waar(stip.has([rij, kol]), "%s: rij %d is vol" % [wat, rij])
 					5:
-						waar(str(o["som"]).ends_with("× 4 ="), "%s: de tafel van 4" % wat)
+						var q := int(o["goed"]) / 4
+						gelijk(str(o["som"]), "4 × %d =" % q, "%s: vier kwarten van Q" % wat)
 						gelijk(int(o["goed"]), stip.size() + doel.size(), "%s: het hele masker" % wat)
 						gelijk(int(o["goed"]) % 4, 0, "%s: vier gelijke kwarten" % wat)
-				waar(int(o["goed"]) <= [20, 36, 40][band - 3], "%s: binnen het getallengebied (%d)" % [wat, int(o["goed"])])
+						waar(q >= Beurt.q5_laag(n) and q <= 12, "%s: Q = %d in %d … 12" % [wat, q, Beurt.q5_laag(n)])
+						# the top left quarter: Q dots, full rows of five from the top
+						var kwart := 0
+						for c in stip:
+							if int(c[0]) < r / 2 and int(c[1]) < k / 2:
+								kwart += 1
+						gelijk(kwart, q, "%s: linksboven staan alle Q stippen" % wat)
+						for rij in q / (k / 2):
+							for kol in k / 2:
+								waar(stip.has([rij, kol]), "%s: rij %d van vijf is vol" % [wat, rij])
+				waar(int(o["goed"]) <= [20, 36, 48][band - 3], "%s: binnen het getallengebied (%d)" % [wat, int(o["goed"])])
 				if band >= 4:
 					gelijk(doel.size(), Beurt.PLAK, "%s: de laatste vier plakt het kind" % wat)
-					gelijk([r, k], [6, 8], "%s: een bord van 6 × 8" % wat)
+					gelijk([r, k], [6, 8] if band == 4 else [6, 10], "%s: een bord van 6 × %d" % [wat, k])
 				waar(not (o["liever"] as Array).has(int(o["goed"])) or band == 3,
 					"%s: de afleiders zijn fout" % wat)
 				var vol := {}
@@ -308,6 +319,90 @@ func test_hetzelfde_zaad_hetzelfde_masker() -> void:
 		for dag in range(5, 12):
 			anders = anders or str(Beurt.opzet(3, band, dag)) != str(Beurt.opzet(3, band, 4))
 		waar(anders, "band %d: een andere dag geeft een ander masker" % band)
+
+## Band 5, rule 2 (2026-12-11, audit niveau §2): four quarters of 6 … 12 dots,
+## `4 × Q`, from the day — not the table of 4 every day.  N = 2, 5, 8 over 30
+## days: the level (Q from lo … 12, the answer 24 … 48, never under band 4's
+## smallest double 22), the variety, exactly one right answer on the real strip
+## and the slips: two of the three wrong numbers end in the answer's digit.
+func test_band5_vier_kwarten_per_dag() -> void:
+	for n in [2, 5, 8]:
+		var qs := {}
+		var boven_tien := 0
+		for dag in range(1, 31):
+			var o := Beurt.opzet(n, 5, dag)
+			var wat := "band 5, N %d, dag %d" % [n, dag]
+			var goed := int(o["goed"])
+			var q := int(o["Q"])
+			qs[q] = true
+			if q > 10:
+				boven_tien += 1
+			gelijk(goed, 4 * q, "%s: 4 × %d" % [wat, q])
+			gelijk(str(o["som"]), "4 × %d =" % q, "%s: de som" % wat)
+			waar(q >= Beurt.q5_laag(n) and q <= Beurt.Q5_HOOG, "%s: Q %d" % [wat, q])
+			waar(goed >= 24 and goed <= 48, "%s: 24 … 48 (%d), nooit onder band 4" % [wat, goed])
+			gelijk([int(o["R"]), int(o["K"])], [6, 10], "%s: een bord van 6 × 10" % wat)
+			# the strip exactly as `Ui` draws it: the card's own liever and ceiling
+			var zaad := (hash("sp_som") % 100003) + dag * 17
+			var strook := Afleiders.vier(goed, zaad, {"min": 0, "max": int(o["max_getal"]),
+				"liever": o["liever"]})
+			gelijk(strook.size(), 4, "%s: vier getallen (%s)" % [wat, str(strook)])
+			gelijk(strook.count(goed), 1, "%s: precies één goed antwoord (%s)" % [wat, str(strook)])
+			var zelfde := 0
+			for v in strook:
+				waar(v > 0 and v <= 99, "%s: %d binnen 1 … 99" % [wat, v])
+				if v != goed and v % 10 == goed % 10:
+					zelfde += 1
+			waar(zelfde >= 2, "%s: twee foute eindigen op hetzelfde cijfer (%s)" % [wat, str(strook)])
+			waar(strook.has(goed - 10) and strook.has(goed + 10), "%s: de vergeten tien en een tien te veel" % wat)
+			waar(strook.has(3 * q) or (q == 10 and strook.has(2 * q)), "%s: een kwart vergeten" % wat)
+		print("[spiegel] band 5, N %d: Q over 30 dagen %s, boven 10 × 10: %d/30" % [n, str(qs.keys()), boven_tien])
+		waar(qs.size() >= 4, "N %d: minstens vier verschillende Q in 30 dagen (%s)" % [n, str(qs.keys())])
+		waar(boven_tien >= 3, "N %d: 4 × 11 of 4 × 12 komt voor (%d/30)" % [n, boven_tien])
+
+## Bands 3 and 4 are the same under both rules: only band 5 changed.
+func test_band3_en_4_onveranderd() -> void:
+	for band in [3, 4]:
+		for n in [2, 5, 8]:
+			for dag in range(1, 31):
+				gelijk(str(Beurt.opzet(n, band, dag, 1)), str(Beurt.opzet(n, band, dag)),
+					"band %d, N %d, dag %d: dezelfde regel" % [band, n, dag])
+
+## R2: a band-5 sum that was missed in an older save (stored before rule 2, so
+## without `regel`) comes back UNCHANGED — the old `Q × 4`, the old 6 × 8
+## board, the same four numbers — even after a reload; a new turn uses rule 2.
+func test_oude_gemiste_band5_som_blijft() -> void:
+	_op()
+	var gasten := _wereld(8, 5)
+	var oud := Beurt.opzet(8, 5, 2, 1)
+	State.spel_data(SPEL)["stand"] = {"gast": str(gasten[0]["id"]), "dag": 2.0, "N": 8.0,
+		"band": 5.0, "stap": "som", "i": 0.0, "pog": 1.0, "missers": 1.0, "ster": 0.0}
+	waar(Games.start(SPEL), "het spel start")
+	gelijk(int(_stand().get("regel", 0)), 1, "de oude beurt houdt regel 1")
+	gelijk(_kaart_tekst("Kolom/Rij/Som"), str(oud["som"]), "dezelfde oude som")
+	waar(str(oud["som"]).ends_with("× 4 ="), "de oude som is Q × 4 (%s)" % str(oud["som"]))
+	gelijk(int(_spel().opzet()["K"]), 8, "het oude bord van 6 × 8")
+	await _wacht(1.2)
+	var keuzes := _strook()
+	waar(keuzes.has("Kn%d" % int(oud["goed"])), "het oude antwoord staat erbij (%s)" % str(keuzes))
+	Games.stop()
+	waar(Games.start(SPEL), "na een herlaadbeurt")
+	gelijk(_kaart_tekst("Kolom/Rij/Som"), str(oud["som"]), "nog steeds de oude som")
+	await _wacht(1.2)
+	gelijk(str(_strook()), str(keuzes), "dezelfde vier getallen")
+	_kies(int(oud["goed"]))
+	await _wacht_kaart()
+	gelijk(_stand().get("stap", ""), "plak", "het goede antwoord gaat verder")
+	Games.stop()
+	# a new turn (another day, nothing open): rule 2
+	State.spel_data(SPEL)["stand"] = {}
+	State.s["dag"] = 3
+	World.zet_dag(3)
+	waar(Games.start(SPEL), "een nieuwe beurt")
+	gelijk(int(_stand().get("regel", 0)), Beurt.REGEL, "een nieuwe beurt krijgt regel 2")
+	gelijk(_kaart_tekst("Kolom/Rij/Som"), str(Beurt.opzet(8, 5, 3)["som"]), "de nieuwe som")
+	waar(_kaart_tekst("Kolom/Rij/Som").begins_with("4 × "), "4 × Q")
+	_af()
 
 ## Every sentence the child reads fits the card rules (HOTEL.md §9) and every
 ## character is in the font subset.
@@ -478,6 +573,14 @@ func test_de_rustende_ezel() -> void:
 ## the game is inside the frame, finds a real place, and the card and its
 ## strip stand on the screen.
 func test_op_vier_schermen() -> void:
+	await _vier_schermen(4, 4)
+
+## Band 5, rule 2: the board of 6 × 10 (four quarters of 3 × 5) still stands
+## large and clear of the card on the four screens.
+func test_op_vier_schermen_band5() -> void:
+	await _vier_schermen(8, 5)
+
+func _vier_schermen(n: int, band: int) -> void:
 	var bewaard: Dictionary = State.s.duplicate(true)
 	var scherm_terug = Ui.get("_scherm")
 	var rust_voor := Ui.rust_modus()
@@ -493,7 +596,7 @@ func test_op_vier_schermen() -> void:
 		vp.add_child(shell)
 		for _f in 4:
 			await boom.process_frame
-		_wereld(4, 4)
+		_wereld(n, band)
 		Hotel.start()
 		for _f in 4:
 			await boom.process_frame
@@ -501,7 +604,7 @@ func test_op_vier_schermen() -> void:
 		for _f in 4:
 			await boom.process_frame
 		var kader: Control = shell.get_node("Scherm/Kolom/Middenrij/Kaderdoos/Kader")
-		var o := Beurt.opzet(4, 4, 2)
+		var o := Beurt.opzet(n, band, 2)
 		_keur(kader.size, "%s som" % str(maat))
 		# both cards dock in the maths bar (not on the landscape phone, where a
 		# third of the frame is lower than any card with a sum line)
@@ -522,6 +625,9 @@ func test_op_vier_schermen() -> void:
 		if dbg.has("sp_bord"):
 			var b: Rect2 = dbg["sp_bord"]["rect"]
 			waar(b.size.x >= 150.0, "%s: het masker is groot genoeg (%s)" % [str(maat), str(b)])
+			var cel := b.size.x / (float(int(o["K"])) + 2.0 * SpiegelBord.RAND + SpiegelBord.SPLEET)
+			print("[spiegel] band %d %s: bord %s, vakje %.1f px" % [band, str(maat), str(b), cel])
+			waar(cel >= 13.0, "%s: een vakje is groot genoeg (%.1f px)" % [str(maat), cel])
 			# the guest of the turn stays in sight beside it: his sulk is the
 			# only answer to a miss
 			var gast := str(_stand().get("gast", ""))

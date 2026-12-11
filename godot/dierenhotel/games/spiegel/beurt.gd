@@ -18,10 +18,21 @@ extends RefCounted
 ##                     mirror of all but the last four
 ##                     "how many dots will the mask have?"    L + L =    (doubling a
 ##                     two-digit number, 14 + 14, 17 + 17 across the ten)
-##   band 5 (groep 5): the same 6 × 8 board, two fold lines: the top left
-##                     quarter Q = 6 … 10 dots (rows of four), the top right its
-##                     mirror, the bottom half the mirror of all but four
-##                     "how many dots will the mask have?"    Q × 4 =    (the table of 4)
+##   band 5 (groep 5, rule 2 since 2026-12-11): a board of 6 × 10, two fold
+##                     lines, so four quarters of 3 × 5; the top left quarter
+##                     Q dots in ROWS of five (a full ten-frame from Q = 10 on),
+##                     Q from the day in lo … 12, lo = 6 (N ≤ 2) … 9 (N ≥ 7);
+##                     the top right its mirror, the bottom half the mirror of
+##                     all but four
+##                     "how many dots will the mask have?"    4 × Q =    (4 × 12:
+##                     beyond the tables, the distributive strategy 4 × 10 + 4 × 2)
+##                     Wrong answers: the forgotten ten and a ten too many
+##                     (4Q ∓ 10, the same last digit), one quarter forgotten (3Q;
+##                     2Q when 3Q is already there).
+##                     Rule 1 (before 2026-12-11, a turn stored without `regel`):
+##                     the 6 × 8 board, Q = 6 … 10 in rows of four, `Q × 4 =` —
+##                     kept so an open question in an older save comes back
+##                     unchanged (R2).
 ## The board cannot hold 50 + 50 dots (a dot is a cell, the cells must stay
 ## large enough to tap on a phone), so band 4 doubles what 24 cells a side can
 ## show — a two-digit count laid out in rows of four so it can be counted — and
@@ -33,6 +44,22 @@ extends RefCounted
 ## row off.  More guests, more dots (T grows with N, the one scale rule).
 
 const ZAAD := 51329
+
+## The number rule of a NEW turn; stored in the turn (`regel`), so an older
+## open question keeps its own rule (R2).  1: band 5 `Q × 4`, Q 6 … 10 on 6 × 8;
+## 2 (2026-12-11): band 5 `4 × Q`, Q lo … 12 on 6 × 10.  Bands 3 and 4 are the
+## same under both.
+const REGEL := 2
+## Band 5, rule 2: the most dots in a quarter (3 × 5 cells: three stay free,
+## so the last dot to place still has two wrong marks).
+const Q5_HOOG := 12
+## The strip's ceiling for band 5, rule 2 (4 × 12 + 10 = 58 must fit).
+const MAX5 := 99
+
+## Band 5, rule 2: the fewest dots in a quarter — more guests, more dots (the
+## one scale rule): 6 for 1–2 guests, 7 for 3–4, 8 for 5–6, 9 from 7.
+static func q5_laag(n: int) -> int:
+	return clampi(6 + (maxi(1, n) - 1) / 2, 6, 9)
 
 ## Child text, verbatim.  The pictogram is the card's `icoon`.
 const ICOON := "🎭"
@@ -72,12 +99,16 @@ const MERKEN := [
 ##   three marked cells in the order blauw, groen, geel —, `goed`: the answer
 ##   of the sum, `som`: the sum line, `basis`: the dots on the board before
 ##   the first one is placed, `liever`: the wrong answers the strip prefers.
-static func opzet(n: int, band: int, dag: int) -> Dictionary:
+##   `regel`: the rule the turn was made under (`REGEL` for a new turn; a turn
+##   stored before rule 2 has none and is read as 1, so it comes back as it was).
+static func opzet(n: int, band: int, dag: int, regel: int = REGEL) -> Dictionary:
 	var b := clampi(band, 3, 5)
 	var gasten := maxi(1, n)
 	var rnd := Sommen.Prng.new(ZAAD + dag * 7919 + gasten * 131 + b * 17)
 	var r := 4 if b == 3 else 6
 	var k := 4 if b == 3 else 8
+	if b == 5 and regel >= 2:
+		k = 10
 	var h := k / 2
 	var as_ := "vh" if b == 5 else "v"
 	var o := {"band": b, "R": r, "K": k, "as": as_}
@@ -120,7 +151,12 @@ static func opzet(n: int, band: int, dag: int) -> Dictionary:
 			o["liever"] = [2 * l - 10, l, 2 * l + 2]
 			o["basis"] = 2 * l - PLAK
 		_:
-			var q := clampi(5 + gasten / 2 + int(rnd.volgende() * 2.0), 6, 10)
+			var q := 0
+			if regel >= 2:
+				var lo := q5_laag(gasten)
+				q = clampi(lo + int(rnd.volgende() * float(Q5_HOOG + 1 - lo)), lo, Q5_HOOG)
+			else:
+				q = clampi(5 + gasten / 2 + int(rnd.volgende() * 2.0), 6, 10)
 			var kwart := _rijen(rnd, r / 2, h, q)
 			var boven: Array = []
 			for c in kwart:
@@ -142,9 +178,18 @@ static func opzet(n: int, band: int, dag: int) -> Dictionary:
 			for j in vraag:
 				doel.append({"cel": spiegel_h(boven[j], r), "bron": boven[j]})
 			o["goed"] = 4 * q
-			o["som"] = "%d × 4 =" % q
-			o["liever"] = [3 * q, q + 4, 2 * q]
 			o["basis"] = 4 * q - PLAK
+			if regel >= 2:
+				o["Q"] = q
+				o["som"] = "4 × %d =" % q
+				# the forgotten ten, a ten too many (both with the answer's last
+				# digit), then one quarter forgotten — or, when that is the
+				# forgotten ten already (Q = 10), only the top half
+				o["liever"] = [4 * q - 10, 4 * q + 10, 3 * q, 2 * q]
+				o["max_getal"] = MAX5
+			else:
+				o["som"] = "%d × 4 =" % q
+				o["liever"] = [3 * q, q + 4, 2 * q]
 	# every mark in its own place: the right one, the slips, then any free cell
 	var bezet := {}
 	for c in stip:

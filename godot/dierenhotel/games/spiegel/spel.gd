@@ -63,8 +63,9 @@ const BLIJF_S := 1.5         ## how often the guest of the turn is kept at his s
 ## The turn.  Lives in `ctx.data()["stand"]`; every number is read back through
 ## `int()`, because JSON hands them back as floats.
 var S: Dictionary = {}
-## The mask of today — purely a function of N, band and day (`Beurt.opzet`),
-## so it is recomputed at every start and never saved.
+## The mask of today — purely a function of N, band, day and the turn's number
+## rule (`Beurt.opzet`, `S["regel"]`), so it is recomputed at every start and
+## never saved.
 var O: Dictionary = {}
 var _kaart = null            ## Ui.Kaart
 var _kaart_stap := ""        ## the step the card on screen was built for
@@ -134,7 +135,7 @@ func start(_c: SpelCtx) -> void:
 		S = _nieuwe_stand(g, n, band, dag)
 	d["stand"] = S
 	ctx.speelt(_gast_id())
-	O = Beurt.opzet(int(S["N"]), int(S["band"]), int(S["dag"]))
+	O = Beurt.opzet(int(S["N"]), int(S["band"]), int(S["dag"]), int(S["regel"]))
 	S["i"] = clampi(int(S["i"]), 0, (O["doel"] as Array).size())
 	_t0 = Time.get_ticks_msec()
 	_kaart = null
@@ -188,12 +189,15 @@ func _meld_leeg() -> void:
 
 func _nieuwe_stand(g: Dictionary, n: int, band: int, dag: int) -> Dictionary:
 	return {"gast": str(g.get("id", "")), "dag": dag, "N": n, "band": band,
-		"stap": "som", "i": 0, "pog": 0, "missers": 0, "ster": 0}
+		"stap": "som", "i": 0, "pog": 0, "missers": 0, "ster": 0, "regel": Beurt.REGEL}
 
 ## A turn that came through the save is JSON: every number a float.
 static func _normaliseer(st: Dictionary) -> Dictionary:
 	for k in ["dag", "N", "band", "i", "pog", "missers", "ster"]:
 		st[k] = int(st.get(k, 0))
+	# the number rule the turn was made under; a turn stored before rule 2
+	# has none: rule 1, so its open question comes back unchanged (R2)
+	st["regel"] = int(st.get("regel", 1))
 	st["gast"] = str(st.get("gast", ""))
 	var stap := str(st.get("stap", "som"))
 	st["stap"] = stap if stap in ["som", "plak", "af"] else "som"
@@ -275,7 +279,7 @@ func _kaart_neer() -> void:
 			o["regel"] = Beurt.vraag(O)
 			o["goed"] = int(O["goed"])
 			o["liever"] = O["liever"]
-			o["max_getal"] = 40
+			o["max_getal"] = int(O.get("max_getal", 40))
 			o["on_ok"] = _antwoord
 			som = str(O["som"])
 		"plak":
