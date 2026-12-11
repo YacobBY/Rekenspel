@@ -171,7 +171,8 @@ func start(_c: SpelCtx) -> void:
 		S = _nieuwe_stand(g, n, band, dag)
 	d["stand"] = S
 	ctx.speelt(_gast_id())
-	B = Beurt.maak(int(S["N"]), int(S["band"]), int(S["dag"]))
+	# the rule the turn was made with: a turn from an older save keeps its sum (R2)
+	B = Beurt.maak(int(S["N"]), int(S["band"]), int(S["dag"]), int(S["versie"]))
 	_t0 = Time.get_ticks_msec()
 	_kaart = null
 	_kaart_stap = ""
@@ -224,12 +225,14 @@ func _meld_leeg() -> void:
 
 func _nieuwe_stand(g: Dictionary, n: int, band: int, dag: int) -> Dictionary:
 	return {"gast": str(g.get("id", "")), "dag": dag, "N": n, "band": band,
-		"stap": "som", "pog": 0, "missers": 0, "ster": 0}
+		"versie": Beurt.VERSIE, "stap": "som", "pog": 0, "missers": 0, "ster": 0}
 
-## A turn that came through the save is JSON: every number a float.
+## A turn that came through the save is JSON: every number a float.  A turn
+## saved before 2026-12-11 has no `versie`: it was made with rule 1 and keeps it.
 static func _normaliseer(st: Dictionary) -> Dictionary:
 	for k in ["dag", "N", "band", "pog", "missers", "ster"]:
 		st[k] = int(st.get(k, 0))
+	st["versie"] = int(st.get("versie", 1))
 	st["gast"] = str(st.get("gast", ""))
 	var stap := str(st.get("stap", "som"))
 	st["stap"] = stap if stap in ["som", "bak", "af"] else "som"

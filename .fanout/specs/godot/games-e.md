@@ -68,7 +68,7 @@ een bed is (`kan`).  Geen `wens`: de wens 🍪 blijft die van de voerkar.
 De bakker blijft de hele beurt bij de tafel (een dwaalwandeling wordt teruggedraaid, zijn
 wachttijd elke 12 s vernieuwd).
 
-**Het rekenen** (`KoekjesBeurt.maak(n, band, dag)`, zaad `Sommen.Prng.new(90317 + dag·31 +
+**Het rekenen** (`KoekjesBeurt.maak(n, band, dag, versie)`, zaad `Sommen.Prng.new(90317 + dag·31 +
 n·7 + band)`, N = `State.n_gasten()` begrensd 1..8).  De rijen op de plaat zijn de gasten, de
 kolommen wat elk dier krijgt: de tafelsom is iets om te tellen.
 
@@ -78,12 +78,17 @@ kolommen wat elk dier krijgt: de tafelsom is iets om te tellen.
 | 3 | `eieren` (altijd bij N = 1 of N > 5) | N eieren in de kom, r = 1..3 ernaast | `3 + 2 =` | "🍪 Hoeveel eieren in de kom?" |
 | 4 | `plaat` | R rijen × k, R = clamp(N + 0..2, 2, 8), k = alle tafels 2..10 (3, 4, 5 dubbel zo vaak) — eind groep 4, 2026-11-15 | `6 × 7 =` (≤ 80) | "🍪 Hoeveel koekjes op de plaat?" |
 | 4 | `recept` (sinds 2026-11-15, vervangt `dubbel`) | één recept: e deegbolletjes in rijen van tien, e = 10·clamp(1 + N/3 + 0..1, 1, 3) + 5..9; na de oven 2e gebakken | `37 + 37 =` (over het tiental, ≤ 78); afleiders 2e − 10, e, 2e + 10 | "🍪 Dubbel: hoeveel koekjes?" |
-| 5 | `tafel` | R rijen × k (R als groep 4), k ∈ {3, 4, 6, 7, 8, 9} | `6 × 7 =` (alle tafels, ≤ 72) | "🍪 Hoeveel koekjes op de plaat?" |
-| 5 | `verdeel` (N ≥ 2) | T = k·N + r koekjes in rijen van tien, k 2..9, r 0..N−1 | `14 : 3 =`, antwoord k | "🍪 Hoeveel koekjes per dier?" + regel 2 "▸ De rest is voor de kok" |
+| 5 | `tafel` (regel 2, 2026-12-11) | R rijen × k, k ∈ {6, 7, 8, 9}, R = clamp(max(N + 0..2, ⌈30 / k⌉ + 0..1), 2, 8): geen product onder de 30; op de helft van de beurten een tweede stap: r = 1..k−1 losse koekjes in een halve rij erbij (R ≤ 7) | `6 × 7 =`, `5 × 8 + 6 =` (30 … 72); afleiders: een rij meer/minder (R·k ± k) of de losse koekjes vergeten (R·k), en goed − 10, goed + 10 (boven 89: − 20) | "🍪 Hoeveel koekjes op de plaat?" |
+| 5 | `verdeel` (N ≥ 2) | T = k·N + r koekjes in rijen van tien, k 4..9, r 0..N−1; zonder rest alleen als T ≥ 30 (anders r = N − 1) | `42 : 5 =`, `9 : 2 =`, antwoord k | "🍪 Hoeveel koekjes per dier?" + regel 2 "▸ De rest is voor de kok" |
 
-Afleiders (`_liever`): ±1, ±k, N + k, de rest r — altijd > 0 en nooit het antwoord.  Groep 5
-heeft één plaat met alle tafels tot 10 (IDEAS.md); een "2 × N × k" met twee platen paste op
-geen tafel en verviel.
+Afleiders (`_liever`): ±1, ±k, N + k, de rest r — altijd > 0 en nooit het antwoord; bij de
+groep-5-tafel (`_liever_tiental`, antwoord ≥ 30) eindigen minstens twee van de drie op hetzelfde
+cijfer als het goede antwoord (wie alleen de eenheden uitrekent, kan niet raden).  Een plaat
+houdt hooguit 10 kolommen en 8 rijen (`BANK_W` 46, `BANK_D` 38), dus rijen van 11 of 12
+passen niet.  Een "2 × N × k" met twee platen paste op geen tafel en verviel.
+**Regel 1** (groep 5 tot 2026-12-11: k ∈ {3, 4, 6, 7, 8, 9} met R als groep 4, dus ook
+`3 × 3` en `4 × 3`; delen met k 2..9) blijft in `_groep5_v1` voor een beurt die al in een
+oude stand staat: een stand zonder `versie` is regel 1 en houdt zijn vraag (R2).
 
 **Kindtekst, letterlijk** (`beurt.gd`; pictogram `ICOON` 🍪 vóór elke kaartzin):
 "Hoeveel koekjes op de plaat?" · "Hoeveel eieren in de kom?" · "Dubbel recept: hoeveel eieren?" ·
@@ -91,12 +96,15 @@ geen tafel en verviel.
 (plaat), "Alle eieren in de kom!" (eieren), "Het deeg is klaar" (dubbel), "Eerlijk verdeeld!"
 (delen) · wolk "😋 lekker!" · wolk "🛏 nog geen gasten" · knop `🍪 Bakken` · taak `🍪 Bak koekjes`.
 
-**Bewaren.**  `spel.koekjes.stand = {gast, dag, N, band, stap: som|bak|af, pog, missers, ster}`.
+**Bewaren.**  `spel.koekjes.stand = {gast, dag, N, band, versie, stap: som|bak|af, pog, missers, ster}`.
 Alleen in stap `som` en voor dezelfde dag, N, band en bakker gaat een beurt verder (de vraag
-wordt opnieuw berekend, dus dezelfde); JSON-floats worden ints.
+wordt opnieuw berekend uit dag, N, band en `versie`, dus dezelfde); JSON-floats worden ints;
+een stand zonder `versie` (van vóór 2026-12-11) krijgt versie 1.
 
 **Tests** (`games/koekjes/test_koekjes.gd`, 16): `test_groep3_telt_tot_twintig`,
-`test_groep4_tafels_2_5_10_en_verdubbelen`, `test_groep5_alle_tafels_en_delen_met_rest`,
+`test_groep4_tafels_2_5_10_en_verdubbelen`, `test_groep5_tafels_zes_tot_negen_en_delen_met_rest`,
+`test_groep5_dertig_dagen_niveau_variatie_en_slips`, `test_groep5_regel_1_blijft_voor_oude_standen`,
+`test_oude_stand_houdt_zijn_vraag`,
 `test_zelfde_dag_zelfde_vraag`, `test_zinnen_volgen_de_tekstregels`,
 `test_de_bakkerij_is_een_kamer_op_de_eerste_verdieping`, `test_decormodellen_bakken`,
 `test_het_grote_bord_meet_zich`, `test_aanmelding`, `test_de_rustende_oven_en_tafel`,

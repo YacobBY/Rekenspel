@@ -24,10 +24,22 @@ class_name KoekjesBeurt
 ##            (`dubbel`, twee kommen met e ≤ 10 eieren, blijft voor oude
 ##            standen leesbaar maar wordt niet meer gemaakt: een kom houdt er
 ##            twaalf, verdubbelen tot 50 + 50 past alleen op de plaat)
-##   groep 5  `tafel`:   R rijen × k (3, 4, 6, 7, 8, 9) → "6 × 7 =" (alle tafels),
-##                       R = N + 0..2 zoals in groep 4
-##            `verdeel`: T = k·N + r koekjes eerlijk over N dieren → "14 : 3 =",
-##                       de rest is voor de kok (delen met rest, IDEAS.md)
+##   groep 5  (regel 2, 2026-12-11: groep 5 is nergens makkelijker dan groep 4,
+##            geen product onder de 30 tenzij het een deling met rest is)
+##            `tafel`:   R rijen × k, k = de tafels 6 … 9, R = N + 0..2 maar
+##                       minstens zoveel dat R × k ≥ 30 (en dan 0..1 rij
+##                       van de dag erbij), 2 … 8 → "6 × 7 =";
+##                       op de helft van de dagen een tweede stap: r losse
+##                       koekjes in een halve rij erbij (r 1 … k − 1, R ≤ 7)
+##                       → "5 × 8 + 6 =", tot 72
+##            `verdeel`: T = k·N + r koekjes eerlijk over N dieren, k 4 … 9
+##                       → "42 : 5 =", de rest is voor de kok (delen met rest,
+##                       IDEAS.md); zonder rest alleen als T ≥ 30
+##            Rijen van 11 of 12 passen niet op de tafel (≤ 10 kolommen,
+##            ≤ 8 rijen: `ArtDecorBakkerij.BANK_W/BANK_D`).
+##            Regel 1 (tot 2026-12-11: k ∈ {3, 4, 6, 7, 8, 9}, ook `3 × 3`;
+##            delen met k 2 … 9) blijft in `_groep5_v1` voor een beurt die al
+##            in een oude stand staat (R2: die vraag komt ONVERANDERD terug).
 ##
 ## Wat er op de tafel ligt (`bank`) is de som zelf: de plaat met N × k bolletjes
 ## deeg, de kom met N eieren en r ernaast, de twee kommen, de T koekjes in
@@ -70,10 +82,15 @@ static func zinnen() -> Array[String]:
 static func vragen() -> Array[String]:
 	return [T_PLAAT, T_KOM, T_DUBBEL, T_RECEPT, T_VERDEEL, T_GAAR, T_IN_DE_KOM, T_DEEG, T_EERLIJK]
 
-## De beurt van vandaag voor `n_gasten` gasten in groep `band` (3, 4, 5).
+## De regel waarmee een NIEUWE beurt gemaakt wordt; de stand van het spel
+## bewaart hem (`"versie"`), een oude stand zonder versie is regel 1.
+const VERSIE := 2
+
+## De beurt van vandaag voor `n_gasten` gasten in groep `band` (3, 4, 5),
+## volgens regel `versie` (alleen groep 5 verschilt tussen regel 1 en 2).
 ## Sleutels: soort, regel, [regel2], som, goed, liever, rijen, kolommen,
 ## eieren, erbij, totaal, rest.
-static func maak(n_gasten: int, band: int, dag: int) -> Dictionary:
+static func maak(n_gasten: int, band: int, dag: int, versie := VERSIE) -> Dictionary:
 	var n := clampi(n_gasten, 1, 8)
 	var rnd := Sommen.Prng.new(ZAAD + dag * 31 + n_gasten * 7 + band)
 	match clampi(band, 3, 5):
@@ -82,6 +99,8 @@ static func maak(n_gasten: int, band: int, dag: int) -> Dictionary:
 		4:
 			return _groep4(n, rnd)
 		_:
+			if versie < 2:
+				return _groep5_v1(n, rnd)
 			return _groep5(n, rnd)
 
 static func _groep3(n: int, rnd: Sommen.Prng) -> Dictionary:
@@ -128,7 +147,63 @@ static func _groep4(n: int, rnd: Sommen.Prng) -> Dictionary:
 	return _beurt("recept", T_RECEPT, "%d + %d =" % [e, e], goed,
 		_liever(goed, [goed - 10, e, goed + 10]), {"totaal": e})
 
+## Groep 5, regel 2: de tafels die nog niet vanzelf gaan.
+const TAFELS_5 := [6, 7, 8, 9]
+## Geen product onder de 30 (een deling met rest mag eronder).
+const PRODUCT_MIN := 30
+
 static func _groep5(n: int, rnd: Sommen.Prng) -> Dictionary:
+	if n >= 2 and rnd.volgende() < 0.5:
+		var k := 4 + _tot(rnd, 6)          # 4..9 per dier
+		var r := _tot(rnd, n)              # 0..n-1 voor de kok
+		# zonder rest is het een tafel achterstevoren: dan alleen vanaf 30
+		if r == 0 and k * n < PRODUCT_MIN:
+			r = n - 1
+		var t := k * n + r
+		# de buurtafel, en de rest in plaats van het antwoord
+		var b := _beurt("verdeel", T_VERDEEL, "%d : %d =" % [t, n], k,
+			_liever(k, [k + 1, k - 1, (r if r > 0 else k + 2)]),
+			{"rijen": n, "kolommen": k, "totaal": t, "rest": r})
+		b["regel2"] = T_REST
+		return b
+	var k: int = _kies(rnd, TAFELS_5)
+	# een rij per gast en 0 … 2 erbij, maar minstens 30 koekjes; tilt die
+	# ondergrens een klein hotel op, dan 0 … 1 rij van de dag erbij (variatie)
+	var rijen := _rijen(n, rnd)
+	@warning_ignore("integer_division")
+	var vloer := (PRODUCT_MIN + k - 1) / k + _tot(rnd, 2)
+	rijen = clampi(maxi(rijen, vloer), 2, 8)
+	# de tweede stap: een halve rij losse koekjes erbij (de plaat houdt acht rijen)
+	var los := 0
+	if rnd.volgende() < 0.5:
+		rijen = mini(rijen, 7)
+		los = 1 + _tot(rnd, k - 1)
+	var vol := rijen * k
+	var goed := vol + los
+	if los > 0:
+		# de losse koekjes vergeten, of het tiental ernaast
+		return _beurt("tafel", T_PLAAT, "%d × %d + %d =" % [rijen, k, los], goed,
+			_liever_tiental(goed, vol), {"rijen": rijen, "kolommen": k, "erbij": los})
+	# een rij te veel of te weinig (de buurtafel), of het tiental ernaast
+	var buur := goed + k if rijen % 2 == 1 else goed - k
+	return _beurt("tafel", T_PLAAT, "%d × %d =" % [rijen, k], goed,
+		_liever_tiental(goed, buur), {"rijen": rijen, "kolommen": k})
+
+## Afleiders bij een antwoord van 20 of meer (audit 2026-12-11, bevinding 1):
+## de slip `slip` en het tiental ernaast (− 10, + 10; boven de 89 − 20), zodat
+## minstens twee van de drie foute getallen op hetzelfde cijfer eindigen als
+## het goede — wie alleen de eenheden uitrekent, kan niet raden.  Alles 1 … 99.
+static func _liever_tiental(goed: int, slip: int) -> Array:
+	var uit: Array = []
+	for k in [slip, goed - 10, goed + 10, goed - 20, goed + 20]:
+		var x := int(k)
+		if uit.size() < 3 and x >= 1 and x <= 99 and x != goed and not uit.has(x):
+			uit.append(x)
+	return _liever(goed, uit)
+
+## Groep 5, regel 1 (tot 2026-12-11; ook `3 × 3` en `4 × 3`): alleen nog voor
+## een beurt die al in een oude stand staat (R2).
+static func _groep5_v1(n: int, rnd: Sommen.Prng) -> Dictionary:
 	if n >= 2 and rnd.volgende() < 0.5:
 		var k := 2 + _tot(rnd, 8)          # 2..9 per dier
 		var r := _tot(rnd, n)              # 0..n-1 voor de kok
@@ -213,8 +288,11 @@ static func bank(b: Dictionary, stap: String) -> Dictionary:
 		_:
 			if stap == "bak":
 				return {}
-			return {"rijen": int(b.get("rijen", 0)), "kolommen": int(b.get("kolommen", 0)),
-				"aantal": int(b.get("rijen", 0)) * int(b.get("kolommen", 0)), "gaar": af}
+			# groep 5 "R × k + r": de r losse koekjes liggen in een halve rij erbij
+			var los := int(b.get("erbij", 0))
+			return {"rijen": int(b.get("rijen", 0)) + (1 if los > 0 else 0),
+				"kolommen": int(b.get("kolommen", 0)),
+				"aantal": int(b.get("rijen", 0)) * int(b.get("kolommen", 0)) + los, "gaar": af}
 
 ## De oven in stap `stap`: hij gloeit met de plaat erin, en na het delen staat
 ## de rest op een bordje op de oven.

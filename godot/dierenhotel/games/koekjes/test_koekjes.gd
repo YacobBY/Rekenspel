@@ -191,14 +191,13 @@ func _reken(som: String) -> int:
 		var d := kaal.split(" : ")
 		@warning_ignore("integer_division")
 		return int(d[0]) / int(d[1])
-	if kaal.contains(" × "):
-		var p := 1
-		for s in kaal.split(" × "):
-			p *= int(s)
-		return p
+	# a sum of products: "6 × 7", "2 + 2 + 2", groep 5 "5 × 8 + 6"
 	var t := 0
 	for s in kaal.split(" + "):
-		t += int(s)
+		var p := 1
+		for f in s.split(" × "):
+			p *= int(f)
+		t += p
 	return t
 
 # ------------------------------------------------------------- het rekenen
@@ -236,7 +235,10 @@ func _keur_tafel(b: Dictionary, wat: String) -> void:
 	match soort:
 		"koekjes", "plaat", "tafel":
 			gelijk(Beurt.op_tafel(voor), int(b["goed"]), "%s: zoveel bolletjes deeg op de plaat" % wat)
-			gelijk(int(voor["rijen"]), int(b["rijen"]), "%s: een rij per gast" % wat)
+			# groep 5 "R × k + r": the r loose cookies lie in a half row more
+			var los := int(b.get("erbij", 0)) if soort == "tafel" else 0
+			gelijk(int(voor["rijen"]), int(b["rijen"]) + (1 if los > 0 else 0), "%s: een rij per gast" % wat)
+			gelijk(Beurt.op_tafel(na), int(b["goed"]), "%s: zoveel koekjes gebakken" % wat)
 			waar(not bool(voor["gaar"]) and bool(na["gaar"]), "%s: deeg, dan gebakken" % wat)
 			waar(Beurt.bank(b, "bak").is_empty(), "%s: de plaat is in de oven" % wat)
 			waar(bool(Beurt.oven(b, "bak").get("bakt", false)), "%s: de oven gloeit" % wat)
@@ -310,22 +312,135 @@ func test_groep4_alle_tafels_en_verdubbelen_over_het_tiental() -> void:
 	for k in [2, 3, 4, 5, 6, 7, 8, 9, 10]:
 		waar(tafels.has(k), "de tafel van %d komt voor" % k)
 
-func test_groep5_alle_tafels_en_delen_met_rest() -> void:
+## Groep 5, rule 2 (2026-12-11): no product below 30 unless it is a division
+## with a rest; the tables 6 … 9, half the time with a second step (loose
+## cookies in a half row: "5 × 8 + 6"); sharing k 4 … 9.
+func test_groep5_tafels_zes_tot_negen_en_delen_met_rest() -> void:
 	var soorten := {}
+	var stap2 := {}
 	_elke(5, func(n: int, b: Dictionary) -> void:
 		soorten[b["soort"]] = true
 		waar(["tafel", "verdeel"].has(b["soort"]), "groep 5 soort " + str(b["soort"]))
 		if b["soort"] == "tafel":
-			waar(int(b["rijen"]) >= clampi(n, 2, 8) and int(b["rijen"]) <= clampi(n + 2, 2, 8),
-				"een rij per gast en hooguit twee erbij, net als groep 4")
-			waar(int(b["kolommen"]) in [3, 4, 6, 7, 8, 9], "de tafels van groep 5")
+			var r := int(b["rijen"])
+			var k := int(b["kolommen"])
+			var los := int(b["erbij"])
+			waar(k in Beurt.TAFELS_5, "de tafels van 6 … 9 (%s)" % str(b["som"]))
+			waar(r * k >= 30, "geen product onder de 30 (%s)" % str(b["som"]))
+			waar(r >= clampi(n, 2, 7) and r <= 8, "een rij per gast, of meer (%s)" % str(b["som"]))
+			waar(los >= 0 and los < k, "minder losse koekjes dan een rij (%s)" % str(b["som"]))
+			if los > 0:
+				stap2[n] = true
+				waar(r + 1 <= 8, "de halve rij past op de plaat (%s)" % str(b["som"]))
+				gelijk(str(b["som"]), "%d × %d + %d =" % [r, k, los], "de tweede stap staat in de som")
+				waar((b["liever"] as Array).has(r * k), "de losse koekjes vergeten is een keuze")
+			else:
+				gelijk(str(b["som"]), "%d × %d =" % [r, k], "de tafelsom")
 		else:
 			waar(n >= 2, "delen alleen met twee of meer dieren")
 			gelijk(int(b["totaal"]), int(b["goed"]) * n + int(b["rest"]), "T = k·N + r")
 			waar(int(b["rest"]) < n, "rest kleiner dan het aantal dieren")
-			waar(int(b["goed"]) >= 2 and int(b["goed"]) <= 9, "2 tot 9 per dier")
+			waar(int(b["goed"]) >= 4 and int(b["goed"]) <= 9, "4 tot 9 per dier")
+			waar(int(b["rest"]) > 0 or int(b["totaal"]) >= 30,
+				"zonder rest alleen vanaf 30 (%s)" % str(b["som"]))
 			gelijk(str(b["regel2"]), Beurt.T_REST, "de rest is voor de kok"))
 	waar(soorten.has("tafel") and soorten.has("verdeel"), "beide soorten komen voor")
+	waar(not stap2.is_empty(), "de tweede stap komt voor")
+
+## The audit sweep (2026-12-11): N = 2, 5 and 8 over 30 days in groep 5 —
+## the level (no product below 30, nothing easier than groep 4's floor),
+## variety (many different questions per hotel), exactly one right answer on
+## the strip, and the slips: from an answer of 20 on, at least two of the three
+## wrong numbers end on the same digit as the right one.
+func test_groep5_dertig_dagen_niveau_variatie_en_slips() -> void:
+	for n in [2, 5, 8]:
+		var sommen := {}
+		var soorten := {}
+		for dag in range(1, 31):
+			var b := Beurt.maak(n, 5, dag)
+			var som := str(b["som"])
+			var goed := int(b["goed"])
+			var wat := "groep 5, %d gasten, dag %d: %s %d" % [n, dag, som, goed]
+			sommen[som] = true
+			soorten[b["soort"]] = true
+			gelijk(_reken(som), goed, wat)
+			waar(goed <= 99, "%s: past in twee cijfers" % wat)
+			if b["soort"] == "tafel":
+				waar(goed >= 30, "%s: geen product onder de 30" % wat)
+				waar(not som.begins_with("3 × 3") and not som.begins_with("4 × 3"), "%s: geen 3 × 3 of 4 × 3" % wat)
+			else:
+				waar(int(b["rest"]) > 0 or int(b["totaal"]) >= 30, "%s: een deling met rest" % wat)
+				waar(int(b["totaal"]) >= 9, "%s: minstens 9 koekjes te verdelen" % wat)
+			var liever: Array = b["liever"]
+			gelijk(liever.size(), 3, "%s: drie slips" % wat)
+			var zelfde := 0
+			for l in liever:
+				waar(int(l) != goed and int(l) >= 1 and int(l) <= 99, "%s: slip %s" % [wat, str(l)])
+				if int(l) % 10 == goed % 10:
+					zelfde += 1
+			if goed >= 20:
+				waar(zelfde >= 2, "%s: twee slips op hetzelfde cijfer (%s)" % [wat, str(liever)])
+			var vier := Afleiders.vier(goed, 7 + dag, {"min": 1, "max": 99, "liever": liever})
+			gelijk(vier.size(), 4, "%s: vier getallen" % wat)
+			gelijk(vier.count(goed), 1, "%s: precies één goed antwoord" % wat)
+			for l in liever:
+				waar(vier.has(int(l)), "%s: de strook toont slip %s" % [wat, str(l)])
+		waar(sommen.size() >= 15, "%d gasten: minstens 15 verschillende vragen in 30 dagen (%d)"
+			% [n, sommen.size()])
+		if n >= 2:
+			waar(soorten.has("tafel") and soorten.has("verdeel"), "%d gasten: beide soorten" % n)
+
+## Concrete numbers per rule: rule 2 makes these, rule 1 (an older save) the
+## old ones — the same N, band and day, two rules.
+func test_groep5_regel_1_blijft_voor_oude_standen() -> void:
+	var oud_klein := 0
+	for n in range(1, 9):
+		for dag in range(1, 31):
+			var nieuw := Beurt.maak(n, 5, dag)
+			gelijk(str(nieuw), str(Beurt.maak(n, 5, dag, Beurt.VERSIE)), "de standaard is de nieuwe regel")
+			var oud := Beurt.maak(n, 5, dag, 1)
+			gelijk(str(oud), str(Beurt.maak(n, 5, dag, 1)), "regel 1 is ook vast per dag")
+			if oud["soort"] == "tafel" and int(oud["goed"]) < 30:
+				oud_klein += 1
+			for band in [3, 4]:
+				gelijk(str(Beurt.maak(n, band, dag, 1)), str(Beurt.maak(n, band, dag)),
+					"groep %d is in beide regels gelijk" % band)
+	waar(oud_klein > 0, "regel 1 had kleine tafels (3 × 3, 4 × 3): de oude standen bestaan echt")
+
+## R2: a groep-5 question saved before rule 2 (no `versie` in the stand) with a
+## miss comes back UNCHANGED — its old sum, its four numbers; the next turn is
+## made with rule 2.
+func test_oude_stand_houdt_zijn_vraag() -> void:
+	alleen_spellen([SPEL])
+	_op()
+	var dag := 1
+	while dag < 200 and str(Beurt.maak(8, 5, dag, 1)) == str(Beurt.maak(8, 5, dag)):
+		dag += 1
+	var oud := Beurt.maak(8, 5, dag, 1)
+	waar(str(oud) != str(Beurt.maak(8, 5, dag)), "dag %d: regel 1 en 2 verschillen" % dag)
+	var gasten := _wereld(8, 5, dag)
+	State.spel_data(SPEL)["stand"] = {"gast": str(gasten[0]["id"]), "dag": float(dag),
+		"N": 8.0, "band": 5.0, "stap": "som", "pog": 1.0, "missers": 1.0, "ster": 0.0}
+	waar(Games.start(SPEL), "het spel start met de oude stand")
+	gelijk(int(_stand().get("versie", 0)), 1, "een stand zonder versie is regel 1")
+	gelijk(int(_stand().get("missers", 0)), 1, "de misser is er nog")
+	gelijk(_kaart_tekst("Kolom/Rij/Som"), str(oud["som"]), "de oude som staat er")
+	var keuzes := _strook()
+	waar(keuzes.has("Kn%d" % int(oud["goed"])), "het oude antwoord staat op de strook")
+	gelijk(str(_bank().get("params", {})), str(Beurt.bank(oud, "som")), "en de oude som op tafel")
+	Games.stop()
+	State.s["dag"] = dag + 1                 # a new day: the open question stays
+	waar(Games.start(SPEL), "de volgende dag")
+	gelijk(_kaart_tekst("Kolom/Rij/Som"), str(oud["som"]), "dezelfde oude som")
+	gelijk(str(_strook()), str(keuzes), "met dezelfde vier getallen")
+	_kies(int(oud["goed"]))
+	Games.stop()
+	waar(Games.start(SPEL), "na het goede antwoord")
+	gelijk(int(_stand().get("versie", 0)), Beurt.VERSIE, "de nieuwe beurt is regel 2")
+	gelijk(_kaart_tekst("Kolom/Rij/Som"), str(Beurt.maak(8, 5, dag + 1)["som"]),
+		"de vraag van vandaag, nieuwe regel")
+	Games.stop()
+	_af()
 
 func test_zelfde_dag_zelfde_vraag() -> void:
 	for band in [3, 4, 5]:
