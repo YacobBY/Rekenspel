@@ -39,8 +39,8 @@ const T_LEEG := "nog geen gasten"               ## the bubble when nobody has a 
 ## The card's sentences WITHOUT the pictogram (the card puts 🧦 in front: with
 ## it 8 words and ≤ 34 characters, HOTEL.md §9).  The number is in the sentence
 ## (line 2 of "Wat moet ik doen?") AND on the stack at the machine's mouth.
-const T_UIT := "Er gaan %d in. Wat komt eruit?"
-const T_IN := "Er komen %d uit. Wat ging erin?"
+const T_UIT := "Wat komt eruit als er %d ingaan?"
+const T_IN := "Wat gaat erin als er %d uitkomen?"
 const T_STROOK := "kies een getal"
 
 const SOORTEN_4 := ["keer", "plus", "keer", "min"]   ## × twice as often: all tafels
@@ -73,15 +73,21 @@ static func maak(n: int, band: int, dag: int, nr := 0) -> Dictionary:
 	match soort:
 		"keer", "terug":
 			k = (2 + _kies(rng, 9)) if soort == "keer" else (3 + _kies(rng, 7))
-			c = nn + 2
+			c = _invoer(rng, nn)
 			var paar := _twee_uit(rng, range(2, 11), c)
 			x1 = paar[0]
 			x2 = paar[1]
 		"twee":
 			k = 2 + _kies(rng, 8)
 			r = 1 + _kies(rng, 9)
-			c = nn + 2
-			var paar := _twee_uit(rng, range(1, 10), c)
+			c = _invoer(rng, nn)
+			# two examples one or two apart: the step k reads off directly
+			var paren: Array = []
+			for a in range(1, 9):
+				for g in [1, 2]:
+					if a + g <= 9 and a != c and a + g != c:
+						paren.append([a, a + g])
+			var paar: Array = paren[_kies(rng, paren.size())]
 			x1 = paar[0]
 			x2 = paar[1]
 		"min":
@@ -201,16 +207,44 @@ static func afleiders(b: Dictionary, overslaan: Array = []) -> Array:
 	var plafond := int(PLAFOND.get(int(b.get("band", 4)), 100))
 	var uit: Array = []
 	var kandidaten: Array = vergissingen(b)
-	for i in range(3, 25):
+	for i in [10, 20, 30]:                      # the same last digit first
 		kandidaten.append(goed + i)
 		kandidaten.append(goed - i)
+	for i in range(1, 25):
+		kandidaten.append(goed + i)
+		kandidaten.append(goed - i)
+	# the slips split per side of the answer, most telling first
+	var onder: Array = []
+	var boven: Array = []
 	for v in kandidaten:
+		var g := int(v)
+		if g < 1 or g > plafond or g == goed or overslaan.has(g):
+			continue
+		if g < goed and not onder.has(g):
+			onder.append(g)
+		elif g > goed and not boven.has(g):
+			boven.append(g)
+	# how many wrong numbers lie BELOW the answer comes from the turn's seed
+	# (0 … 3, each as likely): the answer is not given away by its rank among
+	# the four, and never by sitting exactly halfway between two of them.
+	var nb := mini(plek_onder(b), onder.size())
+	var na := mini(3 - nb, boven.size())
+	nb = mini(3 - na, onder.size())
+	for v in onder:
+		if uit.size() >= nb:
+			break
+		if not uit.has(2 * goed - int(v)):
+			uit.append(int(v))
+	for v in boven:
+		if uit.size() >= nb + na:
+			break
+		if not uit.has(2 * goed - int(v)):
+			uit.append(int(v))
+	for v in onder + boven:                     # a side ran short: any slip
 		if uit.size() >= 3:
 			break
-		var g := int(v)
-		if g < 1 or g > plafond or g == goed or uit.has(g) or overslaan.has(g):
-			continue
-		uit.append(g)
+		if not uit.has(int(v)):
+			uit.append(int(v))
 	for v in overslaan:
 		if uit.size() >= 3:
 			break
@@ -242,6 +276,19 @@ static func schud(lijst: Array, rng) -> Array:
 		uit[i] = uit[j]
 		uit[j] = t
 	return uit
+
+## How many of the three wrong numbers lie below the answer (0 … 3), fixed by
+## the turn's own day, N, band and number: the same turn, the same strip.
+static func plek_onder(b: Dictionary) -> int:
+	var rng := Sommen.Prng.new(ZAAD + int(b.get("dag", 0)) * 131 + int(b.get("n", 0)) * 17
+		+ int(b.get("band", 4)) * 7 + int(b.get("nr", 0)) * 3 + int(b.get("goed", 0)) * 11)
+	return _kies(rng, 4)
+
+## The number that goes in for × k (and comes out of "terug"): it grows with
+## the guests but the day picks it, 2 … 6 for one guest up to 6 … 10 for eight.
+static func _invoer(rng, nn: int) -> int:
+	@warning_ignore("integer_division")
+	return mini(10, 2 + nn / 2 + _kies(rng, 5))
 
 static func _kies(rng, n: int) -> int:
 	if n <= 1:

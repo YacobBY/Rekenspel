@@ -34,8 +34,8 @@ haar zelf.  Het grapje: een wasmachine "eet sokken" — bij `− k` komen er min
 3. De derde stapel ligt in de trechter met zijn getal (vraag "uit"), of de bak staat vol met een
    getal en de trechter is leeg met `?` (vraag "in", groep 5).
 4. Eén kaart, `reken: true`, met vier EIGEN keuzes (`beurt.keuzes`, `dutje_keuzes`):
-   - vraag uit: **`🧦 Er gaan 8 in. Wat komt eruit?`** (8 woorden, 32 tekens);
-   - vraag in: **`🧦 Er komen 56 uit. Wat ging erin?`** (8 woorden, 34 tekens).
+   - vraag uit: **`🧦 Wat komt eruit als er 8 ingaan?`** (8 woorden, de vraag eerst; fix 2026-12-11);
+   - vraag in: **`🧦 Wat gaat erin als er 56 uitkomen?`** (8 woorden, de vraag eerst).
 5. **Fout:** de machine trilt één tel symmetrisch (geen kant, geen getal), stopt, niets komt eruit.
    `Ui.misser` (dier sip, `🔄 Nog een keer`, strook even dicht, het dutje telt mee), `missers + 1`;
    dezelfde vraag met dezelfde vier getallen in dezelfde volgorde.
@@ -60,14 +60,15 @@ het bord, geen uitkomst.
 | groep | soort | regel | in | voorbeeld |
 |---|---|---|---|---|
 | 3 (vloer) | plus | + k, k 2 … 5 | N + 5 … N + 7 | 2 → 6, 6 → 10; **8 → 12** |
-| 4 | keer (½) | × k, k 2 … 10 (alle tafels) | N + 2 | 3 → 21, 5 → 35; **8 → 56** |
+| 4 | keer (½) | × k, k 2 … 10 (alle tafels) | 2 + N div 2 … +4 (≤ 10), de dag kiest | 3 → 21, 5 → 35; **8 → 56** |
 | 4 | plus (¼) | + k, k 6 … 19 (geen 10), over het tiental | 7N + 10 … 7N + 19 | 4 → 21, 15 → 32; **47 → 64** |
 | 4 | min (¼) | − k, k 6 … 19 (geen 10), met lenen | 7N + 20 … 7N + 29 | 25 → 12, 38 → 25; **52 → 39** |
-| 5 | twee (½) | × k + r, k 2 … 9, r 1 … 9 | N + 2 | 2 → 17, 4 → 31; **6 → 45** |
-| 5 | terug (½) | × k, k 3 … 9, omgekeerd | N + 2 | 3 → 21, 5 → 35; **56 → 8** |
+| 5 | twee (½) | × k + r, k 2 … 9, r 1 … 9 | idem | 2 → 17, 4 → 31 (voorbeelden 1 of 2 uit elkaar); **6 → 45** |
+| 5 | terug (½) | × k, k 3 … 9, omgekeerd | idem (dus het antwoord wisselt per dag) | 3 → 21, 5 → 35; **56 → 8** |
 
-- **Schaalregel:** bij keer/twee/terug is de uitkomst k·N + 2k (+ r); bij plus/min groeit de ingang
-  met 7·N.  Alle antwoorden en keuzes 1 … 100 (groep 3: … 30).
+- **Schaalregel:** bij keer/twee/terug is de ingang `min(10, 2 + N div 2 + 0 … 4)` (fix 2026-12-11:
+  was N + 2, zodat "terug" bij vijf gasten altijd 7 gaf); bij plus/min groeit de ingang met 7·N.
+  Geen som vaker dan 6 keer in 60 dagen bij een vaste N (`test_de_dag_kiest_de_invoer`).  Alle antwoorden en keuzes 1 … 100 (groep 3: … 30).
 - **Eén regel:** twee voorbeelden leggen de regel vast — onder `× m`, `+ d`, `− d` (groep 5 ook
   `× m + s`) past precies één (`test_de_twee_voorbeelden_leggen_de_regel_vast`).  × k past nooit
   ook als + d (alleen bij × 1); twee punten bepalen × k + r helemaal.
@@ -80,7 +81,13 @@ het bord, geen uitkomst.
   - twee: + r vergeten (42), een rij te veel (52) of te weinig (38), "+ d" gelezen, ±10, ±1;
   - terug: de buren in de tafel (9, 7), het regelgetal k zelf, het eerste voorbeeld als "+ d"
     teruggerekend (56 − 18 = 38), ±2, ±3.
-  Bijvullen met buren (± 3 … 24) als er te weinig over zijn.
+  Bijvullen met buren met hetzelfde laatste cijfer (± 10, 20, 30), dan ± 1 … 24.
+  **Plek (fix 2026-12-11):** hoeveel van de drie foute getallen ONDER het antwoord liggen (0 … 3,
+  elk even vaak) komt uit het zaad van de beurt (`plek_onder`); per kant de vergissingen eerst, en
+  nooit een getal waarvan het spiegelbeeld rond het antwoord al gekozen is — het antwoord ligt dus
+  nooit precies midden tussen twee keuzes en zijn rang onder de vier verraadt niets
+  (`test_de_plek_verraadt_het_antwoord_niet`: elke plek en elke rang 15–35 %).  Het voorbeeld
+  hierboven (× 7, 8 in) geeft dus niet meer altijd [15, 63, 49]: 63 en 49 samen kan niet.
 - **Strook:** de vier getallen in een vaste volgorde uit het zaad (`schud`); het goede getal staat in
   groep 4 op elke plek.  Na een dutje (`keuzes_na_dutje(b, wissel)`): het antwoord met de volgende
   drie vergissingen (oneven aantal dutjes) of de oude drie (even), in een eigen vaste volgorde.
@@ -91,8 +98,8 @@ het bord, geen uitkomst.
 |---|---|
 | ingang | `🧦 Wasmachine` |
 | briefje | `🧦 Ontdek de regel van de wasmachine` |
-| kaart (uit) | `🧦 Er gaan %d in. Wat komt eruit?` |
-| kaart (in) | `🧦 Er komen %d uit. Wat ging erin?` |
+| kaart (uit) | `🧦 Wat komt eruit als er %d ingaan?` |
+| kaart (in) | `🧦 Wat gaat erin als er %d uitkomen?` |
 | strook | `🧦 56`, … (titel "kies een getal") |
 | bord na goed | `× 7`, `+ 17`, `− 13`, `× 7 + 3` |
 | zonder gasten | `🛏 nog geen gasten` |

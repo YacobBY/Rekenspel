@@ -6,9 +6,9 @@ extends MiniGame
 ## pile of socks: its rule.  A turn: the animal of the turn walks up to the
 ## machine; the machine comes forward LARGE (`MachineBord`) with two example
 ## slips that stay on it (`3 → 21`, `5 → 35`) and a third pile in the funnel
-## (`8 → ?`).  The card asks `🧦 Er gaan 8 in. Wat komt eruit?` with four
+## (`8 → ?`).  The card asks `🧦 Wat komt eruit als er 8 ingaan?` with four
 ## numbers of its own (`beurt.gd`): the answer and three classic slips.
-## Groep 5 also turns the machine round: `🧦 Er komen 56 uit. Wat ging erin?`.
+## Groep 5 also turns the machine round: `🧦 Wat gaat erin als er 56 uitkomen?`.
 ## Right: the drum turns, the sign shows the rule, the basket gets its number,
 ## the animal is happy; one star for taking part, then it closes.  Wrong: the
 ## machine wobbles (the same to both sides), nothing comes out, the animal is

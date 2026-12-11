@@ -86,6 +86,24 @@ func _passende_regels(vb: Array, band: int) -> Array:
 					uit.append("× %d + %d" % [m, s])
 	return uit
 
+## The named slips of a spec example: every one is a candidate on its own side,
+## and the three chosen ones take the first slip of each side they use.
+func _keur_slips(b: Dictionary, slips: Array, wat: String) -> void:
+	var goed := int(b["goed"])
+	var kand: Array = Beurt.vergissingen(b)
+	for v in slips:
+		waar(kand.has(int(v)), wat + ": %d is een vergissing" % int(v))
+	var af := Beurt.afleiders(b)
+	gelijk(af.size(), 3, wat + ": drie")
+	for v in af:
+		waar(not af.has(2 * goed - int(v)), wat + ": het antwoord ligt niet midden tussen twee")
+	# the first chosen slip on a side is the first named slip on that side
+	for kant in [true, false]:
+		var gekozen := af.filter(func(x): return (int(x) < goed) == kant)
+		var genoemd := slips.filter(func(x): return (int(x) < goed) == kant)
+		if gekozen.size() > 0 and genoemd.size() > 0:
+			waar(kand.has(int(gekozen[0])), wat + ": aan elke kant eerst een vergissing")
+
 # ------------------------------------------------------------------ de getallen van de spec
 
 func test_de_voorbeelden_uit_de_spec() -> void:
@@ -95,29 +113,29 @@ func test_de_voorbeelden_uit_de_spec() -> void:
 	gelijk(Beurt.toepas(keer, 8), 56, "8 × 7")
 	gelijk(Beurt.regel_bord(keer), "× 7", "het bord")
 	# opgeteld i.p.v. keer (15), een rij te veel (63) of te weinig (49)
-	gelijk(Beurt.afleiders(keer), [15, 63, 49], "de vergissingen bij × 7")
+	_keur_slips(keer, [15, 63, 49], "de vergissingen bij × 7")
 	# groep 4, plus over het tiental: 47 + 17 = 64; het tiental vergeten = 54
 	var plus := {"band": 4, "soort": "plus", "k": 17, "in": 47, "uit": 64, "goed": 64,
 		"voorbeelden": [[4, 21], [15, 32]]}
 	gelijk(Beurt.toepas(plus, 47), 64, "47 + 17")
-	gelijk(Beurt.afleiders(plus), [54, 30, 65], "tiental vergeten, verkeerd om, één te veel")
+	_keur_slips(plus, [54, 30, 65], "tiental vergeten, verkeerd om, één te veel")
 	# groep 4, min met lenen: 52 − 13 = 39; niet geleend = 49; kleinste van grootste = 41
 	var min_ := {"band": 4, "soort": "min", "k": 13, "in": 52, "uit": 39, "goed": 39,
 		"voorbeelden": [[25, 12], [38, 25]]}
 	gelijk(Beurt.toepas(min_, 52), 39, "52 − 13")
 	gelijk(Beurt.cijfer_fout(43, 17), 34, "43 − 17 per cijfer de kleinste van de grootste")
-	gelijk(Beurt.afleiders(min_), [49, 41, 65], "niet geleend, per cijfer, verkeerd om")
+	_keur_slips(min_, [49, 41, 65], "niet geleend, per cijfer, verkeerd om")
 	gelijk(Beurt.regel_bord(min_), "− 13", "het bord bij min")
 	# groep 5, twee stappen: × 7 + 3; 6 gaat erin → 45; +3 vergeten = 42
 	var twee := {"band": 5, "soort": "twee", "k": 7, "r": 3, "in": 6, "uit": 45, "goed": 45,
 		"voorbeelden": [[2, 17], [4, 31]]}
 	gelijk(Beurt.toepas(twee, 6), 45, "6 × 7 + 3")
 	gelijk(Beurt.regel_bord(twee), "× 7 + 3", "het bord bij twee stappen")
-	gelijk(Beurt.afleiders(twee), [42, 52, 38], "+3 vergeten, een rij te veel, te weinig")
+	_keur_slips(twee, [42, 52, 38], "+3 vergeten, een rij te veel, te weinig")
 	# groep 5, terug: 56 kwam eruit bij × 7 → 8 ging erin
 	var terug := {"band": 5, "soort": "terug", "k": 7, "in": 8, "uit": 56, "goed": 8,
 		"voorbeelden": [[3, 21], [5, 35]]}
-	gelijk(Beurt.afleiders(terug), [9, 7, 38], "buren in de tafel, opgeteld gelezen")
+	_keur_slips(terug, [9, 7, 38], "buren in de tafel, opgeteld gelezen")
 	gelijk(Beurt.regel_bord(terug), "× 7", "het bord bij terug")
 
 # ------------------------------------------------------------------ per groep
@@ -135,7 +153,7 @@ func test_groep4_elke_gast_en_dag() -> void:
 		match str(b["soort"]):
 			"keer":
 				waar(k >= 2 and k <= 10, wat + ": alle tafels 2 … 10")
-				gelijk(c, int(b["n"]) + 2, wat + ": er gaat N + 2 in")
+				waar(c >= 2 and c <= 10, wat + ": er gaat 2 … 10 in")
 				waar(int(b["goed"]) <= 100, wat + ": tafel ≤ 10 × 10")
 			"plus":
 				waar(k >= 6 and k <= 19 and k != 10, wat + ": + 6 … 19")
@@ -158,7 +176,7 @@ func test_groep5_elke_gast_en_dag() -> void:
 		soorten[str(b["soort"])] = true
 		var k := int(b["k"])
 		var c := int(b["in"])
-		gelijk(c, int(b["n"]) + 2, wat + ": er gaat N + 2 in")
+		waar(c >= 2 and c <= 10, wat + ": er gaat 2 … 10 in")
 		match str(b["soort"]):
 			"twee":
 				waar(k >= 2 and k <= 9 and int(b["r"]) >= 1 and int(b["r"]) <= 9, wat + ": × k + r")
@@ -748,3 +766,63 @@ func test_op_vier_schermen() -> void:
 	Ui.set("_scherm", scherm_terug)
 	Ui.zet_rust_modus(rust_voor)
 	Games.hersteek()
+
+# ------------------------------------------------------------------ fix 2026-12-11 (verificatie)
+
+## Finding 1: the right answer could be picked by its place.  Over N = 1..8 ×
+## 60 days per band, each of the four places on the strip (as the screen shows
+## it: `keuzes_na_dutje(b, 0)`) and each rank among the four sorted numbers
+## holds the answer in 15–35 % of the turns; the answer is never exactly
+## halfway between two wrong numbers.
+func test_de_plek_verraadt_het_antwoord_niet() -> void:
+	for band in [4, 5]:
+		var plek := [0, 0, 0, 0]
+		var rang := [0, 0, 0, 0]
+		var totaal := 0
+		var midden := 0
+		for n in range(1, 9):
+			for dag in range(1, DAGEN + 1):
+				var b := Beurt.maak(n, band, dag)
+				var goed := int(b["goed"])
+				var strook := Beurt.keuzes_na_dutje(b, 0)
+				plek[strook.find(goed)] += 1
+				var sorted := strook.duplicate()
+				sorted.sort()
+				rang[sorted.find(goed)] += 1
+				totaal += 1
+				for v in strook:
+					if int(v) != goed and strook.has(2 * goed - int(v)):
+						midden += 1
+						break
+		for i in 4:
+			var p := float(plek[i]) / totaal
+			var r := float(rang[i]) / totaal
+			waar(p >= 0.15 and p <= 0.35, "groep %d: plek %d heeft het antwoord in %.2f" % [band, i, p])
+			waar(r >= 0.15 and r <= 0.35, "groep %d: rang %d heeft het antwoord in %.2f" % [band, i, r])
+		gelijk(midden, 0, "groep %d: het antwoord ligt nooit midden tussen twee" % band)
+
+## Finding 2: the input (and the "terug" answer) was always N + 2.  Now the
+## day picks it: at a fixed N at least four different inputs, and no sum more
+## than 6 times in 60 days.
+func test_de_dag_kiest_de_invoer() -> void:
+	for band in [4, 5]:
+		for n in range(1, 9):
+			var invoer := {}
+			var sommen := {}
+			for dag in range(1, DAGEN + 1):
+				var b := Beurt.maak(n, band, dag)
+				var sleutel := "%s k%d r%d in%d" % [str(b["soort"]), int(b["k"]), int(b["r"]), int(b["in"])]
+				sommen[sleutel] = int(sommen.get(sleutel, 0)) + 1
+				if str(b["soort"]) in ["keer", "terug", "twee"]:
+					invoer[int(b["in"])] = true
+			waar(invoer.size() >= 4, "groep %d N%d: %d verschillende invoer" % [band, n, invoer.size()])
+			for s in sommen:
+				waar(int(sommen[s]) <= 6, "groep %d N%d: %s %d keer" % [band, n, s, int(sommen[s])])
+
+## Minor: in "twee" the two examples lie one or two apart (the step reads off).
+func test_twee_stappen_voorbeelden_dichtbij() -> void:
+	for b in _alle(5):
+		if str(b["soort"]) == "twee":
+			var vb: Array = b["voorbeelden"]
+			var gat := int(vb[1][0]) - int(vb[0][0])
+			waar(gat >= 1 and gat <= 2, "N%d dag%d: voorbeelden %d uit elkaar" % [int(b["n"]), int(b["dag"]), gat])
