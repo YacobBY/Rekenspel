@@ -1,0 +1,116 @@
+# Godot-spec — games G: Laarsjes voor alle poten (`pootjes`, tuin)
+
+Geschreven 2026-12-11 (golf 3).  Bron: `MINIGAMES-RESEARCH.md` §1 #8 "Pootjessalon / Laarsjes",
+opgetild naar eind groep 4 (band 4, de vloer) en groep 5.  De regels zijn die van HOTEL.md §9 en
+AGENTS.md §1/§5: elk getal staat in de wereld, één tik op een strook van vier, een misser is alleen
+het teleurgestelde dier met `🔄 Nog een keer` (`Ui.misser`) en dezelfde vraag, geen hulp, één ster
+voor meedoen.  `core/sommen.gd` blijft bevroren: de som staat in `games/pootjes/beurt.gd`
+(`PootjesBeurt`, puur en statisch, een `RandomNumberGenerator` met een vast zaad).
+
+**Domein.**  Een som van twee producten (×4 en ×2) uit een echte groep, en in groep 5 delen met
+naar boven afronden of een prijs buiten de tafels.  Alleen een DIERENhotel kan dit: de getallen
+staan op de lijven van de dieren (een gans en een eend hebben 2 poten, hond, poes, konijn, vos en
+varken 4).  Geen ander spel telt poten; `tobbe`/`voerkar` delen of vermenigvuldigen per gast.
+
+## 1. De plek
+
+- **Kamer:** de tuin (etage 0), het **laarzenrek** onder een blauw afdakje op het vrije gras rechts
+  van het hinkelpad: decor (108, 58), model `pootjes_rek` (x −8 … 8, z −4 … 4).  In de beurt staan
+  de dieren in een rij op z 80 (x 44 + 9·i) en de eendjes op z 92 (x 54 + 8·j); groep 5's doosjes
+  op (94, 60).  Geclaimd in `tmp/golf3/plekken.md` (`poortjes` staat op z 100 … 118, vrij).
+  Rustspul `rust_pj_rek` (het rek vol laarsjes); de ingang `👢 Laarsjes` hangt eraan.  `unlock: N ≥ 1`.
+  Geen gedeeld bestand aangeraakt (`rooms.gd`, `decor_*.gd` onveranderd).
+- **Takenbriefje:** `👢 Laarsjes voor alle poten` (tuin).
+
+## 2. De beurt
+
+1. Het regent in de tuin (een wolkje druppels boven het rek).  De gasten van de beurt (elke gast
+   met een bed die niet op weg is) lopen naar het rek en staan in een rij: eerst de viervoeters,
+   dan de ganzen, dan de **bezoekende eendjes** (kleine gele eendjes die door het hek komen
+   waggelen).  Elk dier staat in de staande pose: alle poten zichtbaar en echt (een gans en een
+   eend tonen twee voeten).  Groep 4 en 5: geen pootlabels (het kind telt de dieren).
+2. Eén kaart bij het rek: **`👢 Hoeveel laarsjes voor alle poten?`** (6 woorden, 35 tekens), regel
+   2 de som in de volgorde van de rij: **`6 × 4 + 3 × 2 =`** (groep 3: `4 + 4 + 2 + 2 =`), `goed: T`
+   met `liever` (de klassieke vergissingen hieronder), strook van vier onder de kaart.
+3. **Fout:** de laarsjes blijven in het rek, niemand beweegt, geen getal: `Ui.misser` (het dier
+   van de beurt is sip, `🔄 Nog een keer`, de strook even dicht, het dutje telt mee), dezelfde
+   vraag met dezelfde vier getallen in dezelfde volgorde.  Er wordt NIETS uitgedeeld bij een
+   misser (dat zou tonen hoeveel er over of te kort zijn).
+4. **Goed:** ✓, `ja`; dan pas vliegen de laarsjes per dier uit het rek op de poten (een `plop` per
+   dier), het getal T als tag op het rek, en de dieren springen door de plassen.  Groep 4:
+   `ctx.state.tel(missers == 0, ms)`, `ctx.taak_klaar`, sluiten.
+5. **Groep 5, kaart 2** (na een goed antwoord op kaart 1, de laarsjes staan dan al aan):
+   - even dag — **`📦 Hoeveel doosjes van 8 zijn nodig?`**, regel 2 `30 laarsjes, 8 per doosje`,
+     goed = 30 : 8 naar boven = **4** (een doosje met een paar erin is ook een doosje);
+   - oneven dag — **`💶 Wat kosten alle laarsjes samen?`**, regel 2 **`28 × €3 =`** → €84 (de prijs
+     €3, of €2 als €3 boven €100 komt; komt ook €2 erboven, dan doosjes).
+   Goed → de doosjes worden gestapeld / de munten rinkelen (`munt`), dan tel, ster, sluiten.
+
+**R1:** groep 3/4: reken 1 (+ missers), spel 0 · groep 5: reken 2 (+ missers), spel 0 — de opening
+niet meegeteld; lopen, laarsjes aantrekken, springen en sluiten gaan vanzelf.  Bewezen met de echte
+`Reken.beurt()` per groep, N klein en groot (`test_rekenaandeel`).
+
+**R2:** `ctx.data()` bewaart `stand` = {gast, groep, dag, N, band, ganzen, nr, stap
+("som" | "kaart2" | "af"), missers, ster}; de beurt komt uit `PootjesBeurt.maak(N, band, dag,
+ganzen)` met de BEWAARDE waarden en de strook zaait op de eigen dag en `nr` van de beurt, dus ⬅ Terug,
+herladen, `Hotel.morgen()`, een andere N of groep veranderen een open vraag niet.  Vóór het goede
+antwoord: geen ster, geen vinkje, geen laarsjes, geen T-tag.  Na een goede kaart 1 in groep 5 blijft
+`stap: "kaart2"` bewaard: na herladen staat kaart 2 er (de laarsjes weer aan).
+
+## 3. De som (`beurt.gd`)
+
+Eén schaalregel: **T = 4·N + 2·(e − g)** — k = 4 (elke gast vier laarsjes), r = 2·(e − g) met g
+ganzen onder de gasten en e bezoekende eendjes.  Viervoeters v = N − g, tweevoeters w = g + e.
+
+| groep | wie bij het rek | e | som | voorbeeld |
+|---|---|---|---|---|
+| 3 (vloer) | ≤ 3 viervoeters + ganzen | 1–2 | `4 + 4 + 2 =` | N 2: `4 + 4 + 2 =` → 10 (T ≤ 18) |
+| 4 | alle gasten | 1–5 | `v × 4 + w × 2 =` | N 6 (Gerrit de gans): `5 × 4 + 3 × 2 =` → 26; `6 × 4 + 3 × 2 =` → 30 |
+| 5 | alle gasten | 2–6 | idem, dan kaart 2 | `6 × 4 + 4 × 2 = 32` → 32 in doosjes van 6 → **6**; of `28 × €3 =` → **84** |
+
+- T ≤ 46, hoogstens 14 dieren bij het rek (8 gasten + 6 eendjes).
+- `ganzen` komt in het spel uit het echte hotel (het aantal gasten van soort `gans`); zonder dat
+  getal geldt de pool (`ganzen_in_pool`: Gerrit is de vijfde gast).
+- **Doosjes** (groep 5): 6 of 8 uit het zaad; past T precies, dan de andere maat als die niet past
+  (zo moet er bijna altijd naar boven worden afgerond).  **Prijs**: €3 als T·3 ≤ 100, anders €2.
+
+**Afleiders (`liever`, in deze volgorde; `ui/afleiders.gd` neemt de eerste drie die passen):**
+kaart 1 — de tafels verwisseld (`2·v + 4·w`), de tweevoeters vergeten (`4·v`), één dier te veel of
+te weinig (T + 4, T − 2, T + 2, T − 4), iedereen vier of twee poten (`4·(v+w)`, `2·(v+w)`), een
+tiental ernaast.  Doosjes — de rest vergeten (T : per naar beneden), één te veel, de andere
+doosmaat, ± 2.  Prijs — ± €10, T + p (opgeteld in plaats van keer), ± p, T × (p + 1).  Na een
+dutje: hetzelfde goede antwoord en drie nieuwe foute uit dezelfde lijst (`mijd`).
+
+**Besluiten (AGENTS.md §0).**  (1) Regel 2 toont de som (`6 × 4 + 3 × 2 =`), zoals HOTEL.md §9
+("Wat moet ik doen?") vraagt; alternatief was alleen de rij dieren (modelleren zonder som) — dat
+maakt de kaart onduidelijk, dus niet.  (2) `goed: n` + `liever` in plaats van eigen `keuzes`: de
+strook en het dutje lopen dan centraal (`Ui`), geen eigen `dutje_keuzes` nodig.  (3) Groep 5's
+tweede kaart wisselt per dag (doosjes / prijs) in plaats van beide: één beurt blijft 1–3 minuten.
+(4) Laarsjes, geen strikjes: 👢 staat in de fonts, 🥾 niet; regen + plassen maakt de laarsjes echt.
+
+## 4. Teksten (allemaal in `beurt.gd`)
+
+| wat | tekst |
+|---|---|
+| ingang | `👢 Laarsjes` |
+| briefje | `👢 Laarsjes voor alle poten` |
+| kaart 1 | `👢 Hoeveel laarsjes voor alle poten?` |
+| kaart 2 | `📦 Hoeveel doosjes van 8 zijn nodig?` · `💶 Wat kosten alle laarsjes samen?` |
+| regel 2 | `6 × 4 + 3 × 2 =` · `30 laarsjes, 8 per doosje` · `28 × €3 =` |
+| zonder gasten | `🛏 nog geen gasten` (wolkje, dan dicht) |
+
+👢 1F462, 📦 1F4E6, 💶 1F4B6 staan al in `fonts/tekens.txt`; de subset is niet veranderd.
+
+## 5. Bestanden
+
+`games/pootjes/beurt.gd` (`PootjesBeurt`, de som), `spel.tscn` + `spel.gd` (het spel), `modellen.gd`
+(`PootjesModellen`: `pootjes_rek`, `pootjes_eend`, `pootjes_laars` — laarsjes rond de poten van een
+staand dier, 4 of 2 —, `pootjes_doos`), `test_pootjes.gd` (14 tests).
+
+## 6. Open
+
+- De laarsjes zijn los decor op de plek van elk dier (geen nieuw accessoire in `ArtGasten.KLEDING`):
+  ze blijven staan waar het dier stond, ook als het na de beurt wegloopt.
+- Een open vraag (misser) blijft dezelfde als er een gast vertrekt; de rij toont dan de gasten die er
+  nog zijn, dus de poten op het scherm kunnen een dier afwijken van de som tot de vraag goed is.
+- Geen groot beeld (`kind: "eigen"`): de rij dieren in de tuin IS de som (zoals `voerkar`).
