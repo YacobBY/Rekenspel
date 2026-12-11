@@ -26,9 +26,10 @@ niet de rest-als-plek van `pakje`, niet de koekjesrijen (×) van `koekjes`.
    **p koekjes** (zijn portie van één dag).  De trommel staat open met **alle T koekjes** in
    rijen erin en een etiket met het getal T.
 2. Het **grote beeld** (`kind: "eigen"`, geen knop): links de trommel met T koekjes (rijen
-   van tien, getal T op het etiket), rechts de N bordjes met elk p koekjes, eronder een rij
-   lege dagvakjes (📅).  Alles wat het kind nodig heeft is te zien; niets daarvan verandert na
-   een misser.
+   van tien, getal T op het etiket), rechts de N bordjes met elk p koekjes.  **Geen**
+   dagvakjes vóór het antwoord (een rij van D vakjes zou het antwoord van kaart 1 tonen); ze
+   komen pas in de tijdsprong, één per dag.  Alles wat het kind nodig heeft is te zien; niets
+   daarvan verandert na een misser.
 3. Kaart 1 (groep 4): **`📅 Hoeveel dagen gaat de trommel mee?`** (7 woorden, 36 tekens), de
    som `72 : 8 = __`, `reken: true`, een strook van vier EIGEN keuzes (`📅 9` …).
    Groep 5: **`📅 Hoeveel hele dagen kunnen ze eten?`** met `100 : 18 = __ rest …`.
@@ -77,12 +78,19 @@ krijgt geen deelteken (`:` pas vanaf groep 4, HOTEL.md §9).
 **De vergissingen** (`Beurt.slips`, de meest gemaakte eerst; dubbele, te kleine en te grote
 vallen af):
 - dagen: D + 1 (de lege dag / de rest als dag geteld), D − 1, R (groep 5: de rest als dagen),
-  d (het getal per dag), N·D (de trommel voor één dier: T : p), D ± 2, 2·D, D ± 3 …
+  N·D (de trommel voor één dier: T : p), D ± 2, 2·D, d (het getal per dag — het staat in de
+  som, dus laat), D ± 3 …
 - rest: R + d (een dag te vroeg gestopt), d − R (wat er voor nog een dag mist), R ± 10 (een
-  tiental mis), R ± 1, D (dagen als rest), 0 (niets over) …
+  tiental mis), R ± 1, D (dagen als rest) …  Geen 0: in groep 5 is de rest altijd ≥ 1, een 0
+  viel weg te strepen zonder te rekenen (`grenzen`: rest vanaf 1).
 
-Op de strook: het goede getal, één van de twee meest gemaakte vergissingen (welke komt uit het
-zaad) en twee uit de volgende vier, **klein naar groot**: het goede getal staat op elke plek eens.
+Op de strook (bevinding 2026-12-11: het goede getal stond in 300 van 480 band-4-beurten
+tweede): de **plek** van het goede getal (1e … 4e) komt uit het zaad, elk even vaak; de strook
+blijft **klein naar groot**, dus links ervan staan zoveel vergissingen kleiner dan het goede
+getal, rechts de rest.  Per kant eerst de vergissingen uit de lijst (meest gemaakte eerst), dan
+buren D ∓ 1, 2, … binnen de grenzen; een te korte kant (D = 1 heeft niets onder zich)
+verschuift de plek.  `test_plek_van_het_goede_getal_gespreid`: over N 1..8 × 60 dagen per band
+(en in groep 5 ook de restkaart) staat het goede getal op elke plek in 15–35 % van de beurten.
 **Na een dutje** (`Beurt.keuzes(o, welke, wissel)`, wissel ≥ 1): hetzelfde goede getal en drie
 NIEUWE vergissingen waar de lijst er genoeg heeft, aangevuld met de oude (`dutje_keuzes`).
 

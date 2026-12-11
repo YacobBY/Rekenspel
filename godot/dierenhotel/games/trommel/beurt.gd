@@ -153,10 +153,11 @@ static func slips(o: Dictionary, welke: String) -> Array:
 	var uit: Array = [dd + 1, dd - 1]
 	if b >= 5 and r > 0:
 		uit.append(r)                  # the rest read as days
-	uit.append(d)                      # the number per day itself
 	if p > 1 and n > 1:
 		uit.append(n * dd)             # the tin for one animal: T : p
-	uit.append_array([dd + 2, dd - 2, 2 * dd, dd + 3, dd - 3, dd + 4, dd + 5, dd + 6, dd + 7])
+	uit.append_array([dd + 2, dd - 2, 2 * dd])
+	uit.append(d)                      # the number per day (in the sum line: last)
+	uit.append_array([dd + 3, dd - 3, dd + 4, dd + 5, dd + 6, dd + 7])
 	return uit
 
 ## The right number of a card.
@@ -166,7 +167,9 @@ static func goed(o: Dictionary, welke: String) -> int:
 ## The lowest and highest number a strip of that card may show.
 static func grenzen(o: Dictionary, welke: String) -> Vector2i:
 	if welke == "rest":
-		return Vector2i(0, int(o["totaal"]) - 1)
+		# the rest card only exists in band 5, where the rest is ≥ 1: a 0 on
+		# the strip could be ruled out without calculating
+		return Vector2i(1, int(o["totaal"]) - 1)
 	return Vector2i(1, maxi(int(o["totaal"]), 12))
 
 ## The strip of a card: the right number and three slips, small to large.
@@ -187,24 +190,35 @@ static func keuzes(o: Dictionary, welke: String, wissel: int) -> Array:
 		if v == g or v < grens.x or v > grens.y or geldig.has(v) or mijd.has(v):
 			continue
 		geldig.append(v)
+	# The place of the right number (0 = left .. 3 = right) comes from the
+	# seed, each as likely: the strip stays sorted small to large, so the
+	# place is the count of wrong numbers below it.  Per side the slips come
+	# first (most common first), then neighbours g ∓ 1, 2, … inside the bounds.
 	var rnd := Sommen.Prng.new(int(o["zaad"]) * 31 + wissel * 7919 + (7 if welke == "rest" else 3))
-	var fout: Array = []
-	var pool: Array = geldig.slice(0, 5)
-	if not pool.is_empty():
-		# one of the two most common slips is always there (which one varies,
-		# so the right number can stand on every place of the strip)
-		var i0 := _tussen(rnd, 0, mini(1, pool.size() - 1))
-		fout.append(pool[i0])
-		pool.remove_at(i0)
-	for i in range(pool.size() - 1, 0, -1):
-		var j := _tussen(rnd, 0, i)
-		var t = pool[i]
-		pool[i] = pool[j]
-		pool[j] = t
-	for c in pool + geldig + mijd:
+	var plek := _tussen(rnd, 0, 3)
+	var onder: Array = []
+	var boven: Array = []
+	for v in geldig:
+		if v < g:
+			onder.append(v)
+		else:
+			boven.append(v)
+	for k in range(1, 40):
+		for v in [g - k, g + k]:
+			if v < grens.x or v > grens.y or v == g or mijd.has(v) \
+					or onder.has(v) or boven.has(v):
+				continue
+			if v < g:
+				onder.append(v)
+			else:
+				boven.append(v)
+	# a side that is too short (g = 1 has nothing below) moves the place
+	plek = clampi(plek, maxi(0, 3 - boven.size()), mini(3, onder.size()))
+	var fout: Array = onder.slice(0, plek) + boven.slice(0, 3 - plek)
+	for c in mijd:
 		if fout.size() >= 3:
 			break
-		if not fout.has(c):
+		if not fout.has(c) and int(c) != g:
 			fout.append(c)
 	var strook: Array = [g]
 	strook.append_array(fout)

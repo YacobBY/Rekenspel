@@ -89,6 +89,39 @@ func test_dezelfde_argumenten_dezelfde_beurt() -> void:
 ## Every strip: four different numbers, small to large, exactly one right,
 ## the wrong ones classic slips inside the plausible range; the right one
 ## somewhere on every place of the strip.
+## Bevinding 1 (2026-12-11): the right number stood second in 300 of 480
+## band-4 strips.  Over N = 1..8 × 60 days per band (the strip as the game
+## screen shows it, `Beurt.keuzes` = `spel.gd::_keuzes`) every place holds the
+## right number in 15–35 % of the turns; band 5 also on the rest card.
+func test_plek_van_het_goede_getal_gespreid() -> void:
+	for band in [4, 5]:
+		for welke in (["dagen", "rest"] if band >= 5 else ["dagen"]):
+			var tel := [0, 0, 0, 0]
+			var totaal := 0
+			for n in range(1, 9):
+				for dag in range(1, 61):
+					var o := Beurt.maak(n, band, dag)
+					var k: Array = Beurt.keuzes(o, welke, 0)
+					gelijk(k, o["keuzes_" + welke], "band %d %s: de strook van het scherm" % [band, welke])
+					tel[k.find(Beurt.goed(o, welke))] += 1
+					totaal += 1
+			for p in 4:
+				var pct: float = 100.0 * int(tel[p]) / totaal
+				waar(pct >= 15.0 and pct <= 35.0,
+					"band %d %s: plek %d heeft %.1f %% (%s)" % [band, welke, p + 1, pct, str(tel)])
+
+
+## Bevinding (minor, 2026-12-11): a 0 on the rest strip could be struck out
+## without calculating (the rest is ≥ 1 in band 5), also after a nap.
+func test_geen_nul_op_de_reststrook() -> void:
+	for n in range(1, 9):
+		for dag in range(1, 61):
+			var o := Beurt.maak(n, 5, dag)
+			waar(int(o["rest"]) >= 1, "N %d dag %d: rest ≥ 1" % [n, dag])
+			for w in 3:
+				waar(not Beurt.keuzes(o, "rest", w).has(0), "N %d dag %d wissel %d: geen 0" % [n, dag, w])
+
+
 func test_elke_strook_heeft_een_goed_antwoord() -> void:
 	groep3()
 	var plekken := {"dagen": {}, "rest": {}}
@@ -112,7 +145,8 @@ func test_elke_strook_heeft_een_goed_antwoord() -> void:
 						var gr := Beurt.grenzen(o, welke)
 						waar(int(c) >= gr.x and int(c) <= gr.y, wat + ": %d past (%s)" % [int(c), str(k)])
 						if int(c) != g:
-							waar(Beurt.slips(o, welke).has(int(c)), wat + ": %d is een vergissing" % int(c))
+							waar(Beurt.slips(o, welke).has(int(c)) or absi(int(c) - g) <= 10,
+								wat + ": %d is een vergissing of een buur" % int(c))
 					gelijk(goed_n, 1, wat + ": precies één goed (%s)" % str(k))
 					var gesorteerd := k.duplicate()
 					gesorteerd.sort()
