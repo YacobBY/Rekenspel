@@ -109,7 +109,8 @@ static func maak(n: int, band: int, dag: int) -> Dictionary:
 	uit["band"] = b
 	uit["n"] = nn
 	uit["dag"] = dag
-	uit["aantal"] = d
+	# the ducks that were really made (groep 3 always makes three)
+	uit["aantal"] = (uit["eendjes"] as Array).size()
 	uit["kaarten"] = kaarten(uit)
 	uit["prijs"] = prijs(b, int(uit["totaal"]))
 	return uit
@@ -128,6 +129,9 @@ static func _probeer(rng: Sommen.Prng, b: int, n: int, d: int) -> Dictionary:
 			@warning_ignore("integer_division")
 			var p := _tal(rng, 3, mini(5, (t - 10) / 10))
 			var paar := _paar(rng, 10 * p)
+			# the loose duck is never a whole ten (`11 + 19 + 20` is too easy)
+			if posmod(t - 10 * p, 10) == 0:
+				return {}
 			getallen = [[paar[0], 0, false], [paar[1], 0, false], [t - 10 * p, -1, false]]
 		else:
 			@warning_ignore("integer_division")
@@ -259,17 +263,22 @@ static func kaarten(beurt: Dictionary) -> Array:
 		var g := int((eendjes[goud] as Dictionary)["getal"])
 		var dub := 2 * g
 		var tien := dub - 10 if posmod(g, 10) >= 5 else dub + 10
+		var andere_tien := dub + 10 if tien < dub else dub - 10
+		# slips on BOTH sides: the strip is `spreid`, so the answer's place comes
+		# from the seed and each side takes its named slips first
 		uit.append({"id": "dubbel", "regel": "%s %s" % [ICOON_GOUD, T_DUBBEL],
 			"icoon": ICOON_GOUD, "tekst": T_DUBBEL,
-			"som": "2 × %d =" % g, "goed": dub, "liever": _schoon([g, tien], dub, plafond),
+			"som": "2 × %d =" % g, "goed": dub,
+			"liever": _schoon([g, tien, andere_tien], dub, plafond),
 			"min": 1, "max": plafond})
 	var slip := t - 10 if posmod(dag + t, 2) == 0 else t + 10
+	var andere := t + 10 if slip < t else t - 10
 	var vergeten := t - int((eendjes[eendjes.size() - 1] as Dictionary)["getal"])
 	if goud == eendjes.size() - 1:
 		vergeten = t - int(beurt.get("dubbel", 0))
-	var liever: Array = [slip, vergeten]
+	var liever: Array = [slip, vergeten, andere]
 	if goud >= 0:
-		liever = [t - int((eendjes[goud] as Dictionary)["getal"]), slip]
+		liever = [t - int((eendjes[goud] as Dictionary)["getal"]), slip, andere]
 	if b <= 3:
 		liever = [vergeten, t + 1]
 	uit.append({"id": "samen", "regel": "%s %s" % [ICOON, T_SAMEN],

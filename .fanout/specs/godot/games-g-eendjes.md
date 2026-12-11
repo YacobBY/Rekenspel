@@ -35,7 +35,7 @@ tientallen; sterren telt patronen.  Optellen van drie of vier getallen zat nog n
 3. **Groep 5 eerst:** kaart `✨ Gouden eend telt dubbel: hoeveel?` met somregel `2 × 23 =`,
    strook van vier (`goed: 46`).  Goed: het label van het gouden eendje wordt `46`.
 4. **Kaart:** `🦆 Hoeveel punten zijn het samen?` (6 woorden, 32 tekens), somregel met de getallen
-   in de volgorde van het vissen (`18 + 22 + 20 =`; groep 5 met het dubbele erin:
+   in de volgorde van het vissen (`13 + 17 + 34 =`; groep 5 met het dubbele erin:
    `14 + 46 + 76 + 12 =`), strook van vier (`goed: T`, `ui/afleiders.gd` met `liever`).  Het zaad
    van de strook is `hash("ee_" + kaart-id) % 100003 + dag·17` met de EIGEN dag van de beurt.
 5. **Fout:** de centrale misser van de `goed`-strook (het dier sip, `🔄 Nog een keer`, de strook
@@ -70,7 +70,7 @@ Eén schaalregel: N geeft het aantal eendjes en de grootte van het totaal.
 | groep | eendjes | totaal | opbouw | voorbeeld |
 |---|---|---|---|---|
 | 3 (vloer) | 3 | 10 + c, 12..19 | paar tot 10 + los getal 2..9 | `7 + 5 + 3 = 15` |
-| 4, N ≤ 3 | 3 | 7·N + 36 + r (r 0..8) | paar tot 30/40/50 + los getal | N 3, dag 5: `18 + 22 + 20 = 60` |
+| 4, N ≤ 3 | 3 | 7·N + 36 + r (r 0..8) | paar tot 30/40/50 + los getal (nooit een heel tiental) | N 3, dag 5: `13 + 17 + 34 = 64` |
 | 4, N ≥ 4 | 4 | idem, in tientallen, ≤ 100 | twee paren | N 6, dag 5: `17 + 22 + 23 + 18 = 80` |
 | 5 | 3–4 | 14·N + 86 + r, ≤ 200 | paar + (los) + goud ×2 | N 6, dag 5: `2 × 23`, `14 + 46 + 76 + 12 = 148` |
 
@@ -78,10 +78,16 @@ Eén schaalregel: N geeft het aantal eendjes en de grootte van het totaal.
   17 + 23).  Alle eendjes van één beurt hebben een eigen getal, 11..89 (groep 3: 1..9).
 - De volgorde van het vissen is geschud: een paar ligt niet altijd naast elkaar — het kind zoekt het.
 - Het gouden eendje is nooit een tiental (verdubbelen gaat dan vaak over de tien: 2 × 37 = 74).
-- **Afleiders (`liever`, de klassieke fouten):** samen: T − 10 of T + 10 (de tien van een paar
-  vergeten of dubbel), T − het laatste eendje (een eendje vergeten); groep 5: T − g (goud maar één
-  keer geteld).  Dubbel: g (niet verdubbeld), 2g ∓ 10 (de tien vergeten/te veel).  De rest vult
-  `ui/afleiders.gd` met buren.  Strook binnen 1..100 (groep 4), 1..299 (groep 5).
+- **Afleiders (`liever`, de klassieke fouten):** samen: T − 10 én T + 10 (de tien van een paar
+  vergeten of dubbel; welke eerst komt hangt van de dag af), T − het laatste eendje (een eendje
+  vergeten); groep 5: T − g (goud maar één keer geteld).  Dubbel: g (niet verdubbeld), 2g − 10 én
+  2g + 10 (de tien vergeten/te veel).  Er liggen dus missers aan BEIDE kanten van het antwoord.
+  Elke kaart vraagt `spreid: true` (blinde controle 2026-12-11: zonder stond het antwoord nooit
+  links en in 52–56 % op het derde vakje): de plek van het goede getal op de strook komt uit het
+  zaad (eerste/tweede/derde/laatste, elk even vaak, 15–35 % in de test over N 1..8 × 60 dagen),
+  per kant eerst de genoemde missers, dan buren.  Zelfde zaad, zelfde strook (R2).  Strook binnen
+  1..100 (groep 4), 1..299 (groep 5).  `aantal` in de beurt = het aantal eendjes dat echt gemaakt
+  is (groep 3 maakt er altijd drie).
 - **Prijs** (altijd één, hoger = mooier): groep 4 < 60 🎈, < 80 🧸, anders 👑; groep 5 < 120, < 160;
   groep 3 < 14, < 17.  Meer gasten → groter totaal → een mooiere prijs.
 
@@ -100,7 +106,7 @@ aan het startblok van `zwembad`, zodat het zwembadspel onaangeroerd blijft.
 | ingang | `🦆 Eendjes vissen` |
 | briefje | `🦆 Vis de eendjes` |
 | kaart groep 5 | `✨ Gouden eend telt dubbel: hoeveel?` + `2 × 23 =` |
-| kaart | `🦆 Hoeveel punten zijn het samen?` + `18 + 22 + 20 =` |
+| kaart | `🦆 Hoeveel punten zijn het samen?` + `13 + 17 + 34 =` |
 | strook | `🦆 60`, … (titel "de eendjes") |
 | prijs | `🎈 Een ballon!` · `🧸 Een knuffelbeer!` · `👑 De gouden kroon!` (`🎁 Een prijs van de plank!`) |
 | zonder gasten | `🛏 nog geen gasten` (wolkje, dan dicht) |

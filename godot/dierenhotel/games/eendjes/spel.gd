@@ -7,7 +7,7 @@ extends MiniGame
 ## ducks float in the water.  One by one he fishes them out — by himself, no
 ## tap — and each lands on the deck with its number above it.  Then the card:
 ## `🦆 Hoeveel punten zijn het samen?` with the sum line in fishing order
-## (`18 + 22 + 20 =`) and a strip of four (`goed: T`).  Groep 5: one duck is
+## (`13 + 17 + 34 =`) and a strip of four (`goed: T`).  Groep 5: one duck is
 ## GOLDEN and counts double — first `✨ Gouden eend telt dubbel: hoeveel?`
 ## (`2 × 23 =`), then the total with the double in it.  Right: the prize shelf
 ## gives a prize (higher total, nicer prize), one star for taking part, and a
@@ -260,6 +260,9 @@ func _toon_kaart() -> void:
 		"id": id, "kamer": KAMER, "hoog": KAART_HOOG, "icoon": str(k["icoon"]),
 		"regel": str(k["tekst"]), "goed": int(k["goed"]), "liever": k["liever"],
 		"min": int(k["min"]), "max": 3 if plafond >= 100 else 2, "max_getal": plafond,
+		# the place of the right answer comes from the seed, not from the
+		# shape of the slips (blind check 2026-12-11)
+		"spreid": true,
 		"dier": _gast_id(), "titel": Beurt.T_TITEL,
 		# the strip's seed is the turn's own day: an open question keeps its
 		# four numbers across a new day

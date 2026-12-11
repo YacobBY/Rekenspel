@@ -20,7 +20,7 @@ func _alle(band: int, f: Callable) -> void:
 
 func _strook_van(kaart: Dictionary, dag: int) -> Array[int]:
 	return Afleiders.vier(int(kaart["goed"]), hash("ee_" + str(kaart["id"])) % 100003 + dag * 17,
-		{"min": kaart["min"], "max": kaart["max"], "liever": kaart["liever"]})
+		{"min": kaart["min"], "max": kaart["max"], "liever": kaart["liever"], "spreid": true})
 
 func _som_waarde(som: String) -> int:
 	var s := 0
@@ -42,8 +42,8 @@ func test_groep4_concrete_beurten() -> void:
 	gelijk((c["paren"] as Array).size(), 2, "twee handige paren")
 	gelijk(posmod(int(c["totaal"]), 10), 0, "vier eendjes: het totaal is een tiental")
 	gelijk(c["goud"], -1, "groep 4 heeft geen gouden eend")
-	gelijk(str(b["som"]), "18 + 22 + 20 =", "groep 4, N 3, dag 5")
-	gelijk(int(b["totaal"]), 60, "18 + 22 + 20")
+	gelijk(str(b["som"]), "13 + 17 + 34 =", "groep 4, N 3, dag 5")
+	gelijk(int(b["totaal"]), 64, "13 + 17 + 34")
 	gelijk(str(c["som"]), "17 + 22 + 23 + 18 =", "groep 4, N 6, dag 5: 17 + 23 en 22 + 18")
 	gelijk(int(c["totaal"]), 80, "17 + 22 + 23 + 18")
 
@@ -151,7 +151,55 @@ func test_strook_precies_een_goed() -> void:
 					waar(int(l) != int(k["goed"]), "een misser is nooit het goede getal")
 					waar(absi(int(l) - int(k["goed"])) <= maxi(10, int(k["goed"])),
 						"een misser ligt in de buurt: %d bij %d" % [int(l), int(k["goed"])])
-				waar(strook.has(int((k["liever"] as Array)[0])), "de eerste misser staat op de strook"))
+				var genoemd := 0
+				for l in k["liever"]:
+					if strook.has(int(l)):
+						genoemd += 1
+				waar(genoemd >= 1, "minstens één genoemde misser staat op de strook"))
+
+## Blind check 2026-12-11: the right answer was never the leftmost box and the
+## third box was right 52-56 %.  Built the way the screen builds it (`spreid`),
+## each of the four places holds the answer in 15-35 % of the turns, per band
+## and per card, over N = 1..8 x 60 days.
+func test_plek_van_het_goede_antwoord_gespreid() -> void:
+	for band in [3, 4, 5]:
+		var tel := {}
+		_alle(band, func(_n: int, dag: int, b: Dictionary) -> void:
+			for k in b["kaarten"]:
+				var strook := _strook_van(k, dag)
+				var id := str(k["id"])
+				if not tel.has(id):
+					tel[id] = [0, 0, 0, 0]
+				var rij0: Array = tel[id]
+				rij0[strook.find(int(k["goed"]))] += 1)
+		for id in tel:
+			var rij: Array = tel[id]
+			var som := 0
+			for x in rij:
+				som += int(x)
+			for plek in 4:
+				var deel := float(rij[plek]) / float(som)
+				waar(deel >= 0.15 and deel <= 0.35, "band %d %s: plek %d %d van %d (%s)" % [
+					band, id, plek, int(rij[plek]), som, str(rij)])
+
+## Blind check 2026-12-11: 21 of 480 groep-4 turns had a loose duck that was a
+## whole ten (`11 + 19 + 20`): too easy for end of groep 4.
+func test_groep4_geen_rond_los_eendje() -> void:
+	_alle(4, func(n: int, dag: int, b: Dictionary) -> void:
+		if (b["eendjes"] as Array).size() != 3:
+			return
+		for e in b["eendjes"]:
+			waar(posmod(int((e as Dictionary)["getal"]), 10) != 0,
+				"N %d dag %d: geen eendje van een heel tiental (%s)" % [n, dag, str(b["som"])]))
+
+## Blind check 2026-12-11: groep 3 said four ducks while it made three.
+func test_aantal_is_wat_er_gemaakt_is() -> void:
+	for band in [3, 4, 5]:
+		for n in range(1, 9):
+			for dag in range(1, 31):
+				var b := Beurt.maak(n, band, dag)
+				gelijk(int(b["aantal"]), (b["eendjes"] as Array).size(),
+					"band %d N %d dag %d: aantal = eendjes" % [band, n, dag])
 
 func test_missers_zijn_de_klassieke_fouten() -> void:
 	var b := Beurt.maak(3, 4, 5)
