@@ -21,7 +21,7 @@ const Dak := preload("res://art/decor_dak.gd")
 
 const SCHERMEN := [Vector2i(1024, 768), Vector2i(768, 1024), Vector2i(360, 740),
 	Vector2i(740, 360)]
-const SOORTEN := ["patroon", "samen", "tot_tien", "rijen", "dubbel", "tientallen",
+const SOORTEN := ["patroon", "samen", "tot_tien", "rijen", "dubbel", "bundels",
 	"honderden", "rijen_van"]
 
 var _laag: Control = null
@@ -208,7 +208,7 @@ func test_elke_groep_elke_beurt_is_een_kloppende_som() -> void:
 					else:
 						gelijk(int(b["goed"]), som, wat + ": het antwoord is wat er hangt")
 					waar(int(b["goed"]) >= 1, wat + ": minstens één")
-					var grens := 20 if band == 3 else (100 if band == 4 else 399)
+					var grens := 20 if band == 3 else (100 if band == 4 else 999)
 					waar(int(b["goed"]) <= grens, wat + ": binnen de groep (%d ≤ %d)" % [int(b["goed"]), grens])
 					var zin := Beurt.zin(b)
 					waar(_zin_ok(zin), wat + ": de zin is kort (%s)" % zin)
@@ -221,6 +221,9 @@ func test_elke_groep_elke_beurt_is_een_kloppende_som() -> void:
 					for l in b["liever"]:
 						waar(int(l) > 0 and int(l) != int(b["goed"]), wat + ": afleider %d deugt" % int(l))
 					waar(b["liever"].size() >= 1 and b["liever"].size() <= 3, wat + ": één tot drie afleiders")
+					if band >= 4:
+						waar(_zelfde_eind(b) >= 2, wat + ": twee afleiders met het eindcijfer van %d (%s)"
+							% [int(b["goed"]), str(b["liever"])])
 					waar(Beurt.keur(b, int(b["goed"])), wat + ": het goede antwoord keurt")
 					waar(not Beurt.keur(b, int(b["goed"]) + 1), wat + ": één te veel keurt niet")
 					# the strip of four the card will hold (`Ui._getal_keuzes`)
@@ -233,8 +236,17 @@ func test_elke_groep_elke_beurt_is_een_kloppende_som() -> void:
 	for s in SOORTEN:
 		waar(gezien.has(s), "soort %s komt voor" % s)
 
-## Eind groep 4 (owner, 2026-11-15): rows of every table up to 10, and the
-## double constellation is a two-digit number whose ones cross the ten.
+## How many of the turn's own slips end on the answer's last digit.
+func _zelfde_eind(b: Dictionary) -> int:
+	var n := 0
+	for l in b["liever"]:
+		if posmod(int(l), 10) == posmod(int(b["goed"]), 10):
+			n += 1
+	return n
+
+## Eind groep 4 (owner, 2026-11-15; regel 2, 2026-12-11): 3 … 9 rows of the
+## tables 3 … 9, never under 18 and not tied to N; the double constellation is
+## a two-digit number whose ones cross the ten.
 func test_eind_groep_4_alle_tafels_en_dubbel_over_de_tien() -> void:
 	var tafels := {}
 	var dubbel := 0
@@ -246,8 +258,13 @@ func test_eind_groep_4_alle_tafels_en_dubbel_over_de_tien() -> void:
 				var p: Dictionary = b["patronen"][0]
 				match str(b["soort"]):
 					"rijen":
-						tafels[int(p["breed"])] = true
-						waar(int(b["goed"]) <= 100, wat + ": hooguit 10 × 10")
+						var per := int(p["breed"])
+						tafels[per] = true
+						@warning_ignore("integer_division")
+						var r := int(b["goed"]) / per
+						waar(per >= 3 and per <= 9 and r >= 3 and r <= 9,
+							wat + ": 3 … 9 rijen van 3 … 9 (%d × %d)" % [r, per])
+						waar(int(b["goed"]) >= 18 and int(b["goed"]) <= 81, wat + ": 18 … 81 (%d)" % int(b["goed"]))
 					"dubbel":
 						dubbel += 1
 						@warning_ignore("integer_division")
@@ -258,7 +275,7 @@ func test_eind_groep_4_alle_tafels_en_dubbel_over_de_tien() -> void:
 						@warning_ignore("integer_division")
 						var helft := Beurt.aantal((b["patronen"] as Array).slice(0, (b["patronen"] as Array).size() / 2))
 						gelijk(helft, k, wat + ": twee keer hetzelfde sterrenbeeld")
-	for k in [2, 3, 4, 5, 6, 7, 8, 9, 10]:
+	for k in [3, 4, 5, 6, 7, 8, 9]:
 		waar(tafels.has(k), "rijen van %d komen voor" % k)
 	waar(dubbel > 0, "het dubbele sterrenbeeld komt voor")
 
@@ -269,6 +286,137 @@ func test_dezelfde_dag_dezelfde_vraag() -> void:
 	gelijk(Beurt.soort(3, 1, 1), "patroon", "met één gast geen 'samen'")
 	gelijk(Beurt.soort(3, 2, 1), "samen", "met twee gasten wel")
 	gelijk(Beurt.soort(5, 4, 2), "rijen_van", "groep 5, derde beurt: rijen van")
+	gelijk(Beurt.soort(5, 4, 0), "bundels", "groep 5, eerste beurt: honderdtallen, gebundeld")
+	gelijk(Beurt.soort(5, 4, 0, 1), "tientallen", "regel 1 kende nog de tientallen")
+	gelijk(Beurt.maak(5, 4, 0, Beurt.ZAAD + 9, 1), Beurt.maak(5, 4, 0, Beurt.ZAAD + 9, 1),
+		"ook regel 1: dezelfde argumenten, dezelfde beurt")
+
+## Regel 2 (2026-12-11) as a hotel meets it: N = 2, 5 and 8 over 30 days, three
+## turns a day (every kind).  The level per kind, the variety over the days,
+## exactly one right answer on the real strip of four, the slips (two with the
+## answer's last digit), rows not tied to N, groep 5 nowhere under groep 4.
+func test_regel_2_niveau_over_dertig_dagen() -> void:
+	var drie34: Array = [Beurt.patroon("honderd", 100), Beurt.patroon("honderd", 100)]
+	for _i in 13:
+		drie34.append(Beurt.patroon("tien", 10))
+	drie34.append(Beurt.patroon("dobbel", 4))
+	gelijk(Beurt.aantal(drie34), 334, "2 H + 13 T + 4 E = 334")
+	var minst := {4: 1000, 5: 1000}
+	var rijen_r := {}
+	for band in [4, 5]:
+		for n in [2, 5, 8]:
+			var antwoorden := {}
+			for dag in range(1, 31):
+				for nr in 3:
+					var b := Beurt.maak(band, n, nr, Beurt.ZAAD + dag)
+					var wat := "groep %d, N %d, dag %d, beurt %d (%s)" % [band, n, dag, nr, b["soort"]]
+					var goed := int(b["goed"])
+					var soort := str(b["soort"])
+					var lv: Array = b["liever"]
+					gelijk(int(b["versie"]), Beurt.REGEL, wat + ": regel 2")
+					antwoorden["%s:%d" % [soort, goed]] = true
+					if soort in ["rijen", "rijen_van", "bundels"]:
+						minst[band] = mini(int(minst[band]), goed)
+					match soort:
+						"rijen", "rijen_van":
+							var per := int((b["patronen"][0] as Dictionary)["breed"])
+							@warning_ignore("integer_division")
+							var r := goed / per
+							rijen_r["%d:%d:%d" % [band, n, r]] = true
+							if band == 4:
+								waar(r >= 3 and r <= 9 and per >= 3 and per <= 9 and goed >= 18,
+									wat + ": %d × %d" % [r, per])
+							else:
+								waar(r >= 4 and r <= 10 and per >= 6 and per <= 9 and goed >= 24,
+									wat + ": %d × %d" % [r, per])
+							gelijk(str(b["som"]), "%d × %d =" % [r, per], wat + ": de keersom")
+							waar(lv.has(goed - per) or lv.has(goed + per),
+								wat + ": een rij te weinig of te veel (%s)" % str(lv))
+						"bundels":
+							var pat: Array = b["patronen"]
+							var h := 0
+							for p in pat:
+								if str((p as Dictionary)["vorm"]) == "honderd":
+									h += 1
+							var e := int((pat.back() as Dictionary)["waarde"])
+							var t := pat.size() - h - 1
+							for i in range(h, pat.size() - 1):
+								gelijk(int((pat[i] as Dictionary)["waarde"]), 10, wat + ": een vol tienveld")
+							waar(h >= 1 and h <= 6, wat + ": 1 … 6 honderden (%d)" % h)
+							waar(t >= 10 and t <= 19, wat + ": 10 … 19 tienvelden, gebundeld (%d)" % t)
+							waar(e >= 1 and e <= 9, wat + ": 1 … 9 losse (%d)" % e)
+							gelijk(goed, 100 * h + 10 * t + e, wat + ": %d H + %d T + %d E" % [h, t, e])
+							waar(goed >= 201 and goed <= 999, wat + ": tot 999 (%d)" % goed)
+							waar(lv.has(goed - 100), wat + ": de bundel niet doorgeschoven")
+							gelijk(str(b["som"]), "", wat + ": de kijker toont het, geen som")
+					if goed >= 20:
+						waar(_zelfde_eind(b) >= 2, wat + ": twee afleiders eindigen op %d (%s)"
+							% [posmod(goed, 10), str(lv)])
+					# the real strip of four, seeded as the card seeds it
+					var plafond := int(pow(10, Beurt.cijfers(goed))) - 1
+					var zaad := (hash(Spel.KAART_ID) % 100003) + dag * 17
+					var vier := Afleiders.vier(goed, zaad, {"min": 1, "max": plafond, "liever": lv})
+					gelijk(vier.size(), 4, wat + ": vier getallen")
+					var goede := 0
+					for v in vier:
+						if Beurt.keur(b, v):
+							goede += 1
+					gelijk(goede, 1, wat + ": precies één goed antwoord (%s)" % str(vier))
+					for l in lv:
+						waar(vier.has(int(l)), wat + ": de afleider %d staat op de strook" % int(l))
+					var eind := 0
+					for v in vier:
+						if v != goed and posmod(v, 10) == posmod(goed, 10):
+							eind += 1
+					if goed >= 20:
+						waar(eind >= 2, wat + ": op de strook twee met het eindcijfer (%s)" % str(vier))
+			# variety: a hotel of the same size meets many different sums
+			waar(antwoorden.size() >= 25, "groep %d, N %d: %d verschillende sommen over 30 dagen"
+				% [band, n, antwoorden.size()])
+	# rows are not tied to N: a small hotel gets as many rows as a big one
+	for r in range(3, 10):
+		waar(rijen_r.has("4:2:%d" % r), "groep 4 met twee gasten: ook %d rijen" % r)
+	waar(int(minst[5]) >= int(minst[4]), "groep 5 nergens onder groep 4 (%d, %d)" % [minst[5], minst[4]])
+
+## R2 across the rule change: a question stored before 2026-12-11 (no `versie`
+## in the stand), already missed once, comes back UNCHANGED — the old sky, the
+## old sentence, the same four numbers — after a reload through JSON; once it is
+## answered right the next turn follows regel 2.
+func test_een_oude_open_vraag_houdt_haar_regel() -> void:
+	alleen_spellen([SPEL])
+	for geval in [[5, 4, "rijen"], [8, 5, "tientallen"]]:
+		var n: int = geval[0]
+		var band: int = geval[1]
+		var wat := "groep %d, %d gasten" % [band, n]
+		_op()
+		var gasten := _wereld(n, band, 2)
+		var oud := {"gast": str(gasten[0]["id"]), "dag": 2, "N": n, "band": band, "nr": 0,
+			"zaad": Beurt.ZAAD + 2, "stap": "som", "missers": 1, "ster": 0}
+		var verwacht := Beurt.maak(band, n, 0, Beurt.ZAAD + 2, 1)
+		gelijk(str(verwacht["soort"]), str(geval[2]), wat + ": de oude soort")
+		var la := State.spel_data(SPEL)
+		la["stand"] = JSON.parse_string(JSON.stringify(oud))
+		la["beurt_nr"] = 0.0
+		waar(Games.start(SPEL), wat + ": het spel start")
+		gelijk(int(_stand().get("versie", -1)), 1, wat + ": de bewaarde vraag houdt regel 1")
+		gelijk(_beurt(), verwacht, wat + ": dezelfde hemel als vóór de nieuwe regel")
+		gelijk(_kaart_tekst("Kolom/Regel"), Beurt.zin(verwacht), wat + ": dezelfde vraag")
+		var goed := int(verwacht["goed"])
+		var plafond := int(pow(10, Beurt.cijfers(goed))) - 1
+		var vier := Afleiders.vier(goed, (hash(KAART) % 100003) + 2 * 17,
+			{"min": 1, "max": plafond, "liever": verwacht["liever"]})
+		var namen: Array[String] = []
+		for v in vier:
+			namen.append("Kn%d" % v)
+		gelijk(str(_strook()), str(namen), wat + ": dezelfde vier getallen")
+		gelijk(int(_stand().get("missers", 0)), 1, wat + ": met zijn misser")
+		_druk("Kn%d" % goed)
+		gelijk(str(_stand().get("stap", "")), "af", wat + ": nu goed")
+		Games.stop()
+		waar(Games.start(SPEL), wat + ": de volgende beurt")
+		gelijk(int(_stand().get("versie", -1)), Beurt.REGEL, wat + ": een nieuwe vraag volgt regel 2")
+		gelijk(_beurt(), Beurt.maak(band, n, 1, Beurt.ZAAD + 2), wat + ": de nieuwe hemel")
+		_af()
 
 # -------------------------------------------------------------- aanmelding
 

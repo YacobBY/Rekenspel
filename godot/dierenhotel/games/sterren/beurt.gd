@@ -13,17 +13,28 @@ extends RefCounted
 ##            `samen`    twee sterrenbeelden (a, b ≤ 10, a+b ≤ 20) → samen?
 ##            `tot_tien` een tienveld met k sterren en 10 − k lege vakjes → erbij tot tien?
 ##   groep 4  (eind groep 4, owner 2026-11-15)
-##            `rijen`    r rijen van s, s = alle tafels 2 … 10 (3, 4, 5 vaker)
-##                       → r·s, tot 10 × 10
+##            `rijen`    r rijen van s, r en s 3 … 9, r·s ≥ 18, los van N
+##                       (regel 2, 2026-12-11) → 18 … 81
 ##            `dubbel`   hetzelfde sterrenbeeld twee keer: k = t tienvelden +
 ##                       e losse (k = 15 … 49, e = 5 … 9) → 2k, over het
 ##                       tiental heen tot 98 (37 + 37 = 74)
-##   groep 5  `tientallen`  t tienvelden + e losse → 10t + e
+##   groep 5  `bundels`     h blokken van honderd + t tienvelden (t 10 … 19,
+##                          gebundeld) + e losse → 100h + 10t + e
+##                          (2 H + 13 T + 4 E = 334; regel 2, 2026-12-11)
 ##            `honderden`   h blokken van honderd + t tienvelden → 100h + 10t
-##            `rijen_van`   r rijen van s (3..10, r ≤ 10) → r·s
+##            `rijen_van`   r rijen van s, r 4 … 10, s 6 … 9, los van N → r·s
+## Regel 1 (tot 2026-12-11) blijft voor een beurt die al in de opslag staat
+## (R2): groep 4 `rijen` r 2 … N+2 × de tafels, groep 5 `tientallen`
+## (t tienvelden + e losse → 10t + e) en `rijen_van` r 2 … N+3 × 3 … 10.
 ## Een fout antwoord: geen hulp, dezelfde vraag blijft (`Ui.misser`).
 
 const ZAAD := 90317
+## The number rule of a NEW turn.  A turn in the save keeps the rule it was
+## made with (`stand.versie`, absent = 1): an open question comes back unchanged.
+##   1  until 2026-12-11: rows tied to N, groep 5 `tientallen`;
+##   2  rows 3 … 9 × 3 … 9 (≥ 18) in groep 4, 4 … 10 × 6 … 9 in groep 5, and
+##      groep 5 `bundels`: hundreds, BUNDLED tens and ones up to 999.
+const REGEL := 2
 
 ## The pictogram of the game: on the card, the entry button and the task card.
 ## (🔭 is in the emoji subset of `fonts/tekens.txt` since F1; ⭐ stays the
@@ -115,23 +126,73 @@ static func _rng(band: int, n: int, beurt_nr: int, zaad: int) -> RandomNumberGen
 
 ## Which kind of question this turn asks: a round robin per band, so a child
 ## meets every kind; with one guest groep 3 has no second constellation.
-static func soort(band: int, n: int, beurt_nr: int) -> String:
+static func soort(band: int, n: int, beurt_nr: int, regel := REGEL) -> String:
 	if band <= 3:
 		var s: String = ["patroon", "samen", "tot_tien"][posmod(beurt_nr, 3)]
 		return "patroon" if s == "samen" and n < 2 else s
 	if band == 4:
 		return ["rijen", "dubbel"][posmod(beurt_nr, 2)]
-	return ["tientallen", "honderden", "rijen_van"][posmod(beurt_nr, 3)]
+	if regel < 2:
+		return ["tientallen", "honderden", "rijen_van"][posmod(beurt_nr, 3)]
+	return ["bundels", "honderden", "rijen_van"][posmod(beurt_nr, 3)]
 
-## One turn: `{band, soort, patronen, goed, regel, liever, n, beurt_nr}`.  The
+## r rows of `per` (regel 2): r in rlo … rhi, per in plo … phi, and r·per at
+## least `minimum` (no `3 × 4` at the end of groep 4).  Drawn again until it
+## fits — the same rng, so the same turn every time.
+static func _rij_maat(rng: RandomNumberGenerator, rlo: int, rhi: int, plo: int, phi: int,
+		minimum: int) -> Vector2i:
+	var r := rhi
+	var per := phi
+	for _i in 40:
+		r = rng.randi_range(rlo, rhi)
+		per = rng.randi_range(plo, phi)
+		if r * per >= minimum:
+			return Vector2i(r, per)
+	return Vector2i(rhi, phi)
+
+## Two ten-slips that share the answer's last digit (audit 2026-12-11 §0.1: the
+## ones digit alone may not give the answer away): ±10, or both on one side
+## (+10 +20 / −20 −10), so the answer is not always the middle one.
+static func _tien_paar(rng: RandomNumberGenerator, goed: int, plafond: int) -> Array:
+	var paren := [[-10, 10], [10, 20], [-20, -10]]
+	var begin := rng.randi_range(0, 2)
+	for i in 3:
+		var p: Array = paren[(begin + i) % 3]
+		var a := goed + int(p[0])
+		var b := goed + int(p[1])
+		if a >= 1 and b >= 1 and a <= plafond and b <= plafond:
+			return [a, b]
+	return [goed - 10, goed + 10]
+
+## The first three usable numbers of `kandidaten` (1 … plafond, not the answer,
+## no doubles), in that order.
+static func _drie(goed: int, plafond: int, kandidaten: Array) -> Array:
+	var uit: Array = []
+	for v in kandidaten:
+		var w := int(v)
+		if uit.size() < 3 and w >= 1 and w <= plafond and w != goed and not uit.has(w):
+			uit.append(w)
+	return uit
+
+## The slips of r rows of `per` (regel 2): two ten-slips (the same last digit)
+## and one row too few or too many; a row of ten is a ten-slip itself, then a
+## star too few or too many in every row.
+static func _rij_liever(rng: RandomNumberGenerator, goed: int, r: int, per: int) -> Array:
+	var plafond := int(pow(10, cijfers(goed))) - 1
+	var paar := _tien_paar(rng, goed, plafond)
+	var rij := goed + per if rng.randi_range(0, 1) == 1 else goed - per
+	return _drie(goed, plafond, paar + [rij, 2 * goed - rij, goed - r, goed + r])
+
+## One turn: `{band, soort, patronen, goed, regel, liever, n, beurt_nr, versie}`
+## (`versie` = the number rule `REGEL` it was made with).  The
 ## same arguments give the same turn (a reload asks the same question).
 ## `regel` is the card's sentence WITHOUT the pictogram (`zin()` has it).
-static func maak(band: int, n: int, beurt_nr: int, zaad := ZAAD) -> Dictionary:
+static func maak(band: int, n: int, beurt_nr: int, zaad := ZAAD, regel := REGEL) -> Dictionary:
 	var rng := _rng(band, n, beurt_nr, zaad)
-	var s := soort(band, n, beurt_nr)
+	var s := soort(band, n, beurt_nr, regel)
 	var patronen: Array = []
 	var goed := 0
-	var regel := ""
+	var zin_regel := ""
 	## The sum line, where the sentence already holds the sum in words: "3 rijen
 	## van 8" is `3 × 8 =` (owner, 2026-12-06: "de notatie van de sommen is
 	## een beetje raar soms. Met missende keer"); a pattern to count has none.
@@ -142,7 +203,7 @@ static func maak(band: int, n: int, beurt_nr: int, zaad := ZAAD) -> Dictionary:
 			var k := rng.randi_range(1, 10)
 			patronen.append(patroon(vorm_voor(k), k))
 			goed = k
-			regel = T_PATROON
+			zin_regel = T_PATROON
 			liever = [k - 1, k + 1]
 		"samen":
 			var a := rng.randi_range(1, 10)
@@ -150,22 +211,30 @@ static func maak(band: int, n: int, beurt_nr: int, zaad := ZAAD) -> Dictionary:
 			patronen.append(patroon(vorm_voor(a), a))
 			patronen.append(patroon(vorm_voor(b), b))
 			goed = a + b
-			regel = T_SAMEN
+			zin_regel = T_SAMEN
 			liever = [goed - 1, goed + 1]
 		"tot_tien":
 			var k := rng.randi_range(1, 9)
 			patronen.append(patroon("tien", k))
 			goed = 10 - k
-			regel = T_TOT_TIEN
+			zin_regel = T_TOT_TIEN
 			liever = [goed - 1, goed + 1, k]
 		"rijen":
-			var per: int = TAFELS_4[rng.randi_range(0, TAFELS_4.size() - 1)]
-			var r := rng.randi_range(2, maxi(2, mini(10, n + 2)))
+			var r := 0
+			var per := 0
+			if regel < 2:
+				per = TAFELS_4[rng.randi_range(0, TAFELS_4.size() - 1)]
+				r = rng.randi_range(2, maxi(2, mini(10, n + 2)))
+			else:
+				# eind groep 4, not tied to N: 3 … 9 rows of 3 … 9, at least 18
+				var m := _rij_maat(rng, 3, 9, 3, 9, 18)
+				r = m.x
+				per = m.y
 			patronen.append(patroon("rij", r * per, per))
 			goed = r * per
-			regel = T_RIJEN % [r, per]
+			zin_regel = T_RIJEN % [r, per]
 			som = "%d × %d =" % [r, per]
-			liever = [goed - per, goed + per]
+			liever = [goed - per, goed + per] if regel < 2 else _rij_liever(rng, goed, r, per)
 		"dubbel":
 			# one constellation of t ten-frames and e loose stars, twice; the
 			# ones 5 … 9, so doubling crosses the ten (the forgotten ten is a
@@ -179,8 +248,12 @@ static func maak(band: int, n: int, beurt_nr: int, zaad := ZAAD) -> Dictionary:
 					patronen.append(patroon("tien", 10))
 				patronen.append(patroon(vorm_voor(e), e))
 			goed = 2 * k
-			regel = T_DUBBEL
+			zin_regel = T_DUBBEL
 			liever = [goed - 10, goed + 10, k]
+			if regel >= 2 and goed + 10 > 99:
+				# 94 + 10 does not fit the two-digit box: the second ten-slip
+				# goes down, so two slips keep the answer's last digit
+				liever = [goed - 10, goed - 20, k]
 		"tientallen":
 			var t := rng.randi_range(1, mini(9, n + 2))
 			var e := rng.randi_range(0, 9)
@@ -189,8 +262,25 @@ static func maak(band: int, n: int, beurt_nr: int, zaad := ZAAD) -> Dictionary:
 			if e > 0:
 				patronen.append(patroon(vorm_voor(e), e))
 			goed = 10 * t + e
-			regel = T_BIJ_ELKAAR
+			zin_regel = T_BIJ_ELKAAR
 			liever = [goed - 10, goed + 10, goed - 1]
+		"bundels":
+			# hundreds, tens and ones up to 999 with the tens BUNDLED (10 … 19
+			# ten-frames: `2 H + 13 T + 4 E = 334`): ten frames make a hundred.
+			# The slips: the bundle not carried (−100), a ten-frame miscounted
+			# (±10) and a block too many (+100) — all with the answer's last digit
+			var h := rng.randi_range(1, 6)
+			var t := rng.randi_range(10, 19)
+			var e := rng.randi_range(1, 9)
+			for _i in h:
+				patronen.append(patroon("honderd", 100))
+			for _i in t:
+				patronen.append(patroon("tien", 10))
+			patronen.append(patroon(vorm_voor(e), e))
+			goed = 100 * h + 10 * t + e
+			zin_regel = T_BIJ_ELKAAR
+			var tien := 10 if rng.randi_range(0, 1) == 1 else -10
+			liever = _drie(goed, 999, [goed - 100, goed + tien, goed + 100, goed - tien])
 		"honderden":
 			var h := rng.randi_range(1, mini(3, maxi(1, n)))
 			var t := rng.randi_range(0, 9)
@@ -199,23 +289,33 @@ static func maak(band: int, n: int, beurt_nr: int, zaad := ZAAD) -> Dictionary:
 			for _i in t:
 				patronen.append(patroon("tien", 10))
 			goed = 100 * h + 10 * t
-			regel = T_BIJ_ELKAAR
+			zin_regel = T_BIJ_ELKAAR
 			liever = [goed - 100, goed + 100, goed - 10]
 		"rijen_van":
-			# never easier than eind groep 4's rows: up to 10 rows, tables 3 … 10
-			var r := rng.randi_range(2, mini(10, n + 3))
-			var per := rng.randi_range(3, 10)
+			var r := 0
+			var per := 0
+			if regel < 2:
+				r = rng.randi_range(2, mini(10, n + 3))
+				per = rng.randi_range(3, 10)
+			else:
+				# never easier than eind groep 4's rows, not tied to N: 4 … 10
+				# rows of the tables groep 5 leans on, 6 … 9 (IDEAS.md) → 24 … 90
+				var m := _rij_maat(rng, 4, 10, 6, 9, 24)
+				r = m.x
+				per = m.y
 			patronen.append(patroon("rij", r * per, per))
 			goed = r * per
-			regel = T_RIJEN % [r, per]
+			zin_regel = T_RIJEN % [r, per]
 			som = "%d × %d =" % [r, per]
-			liever = [goed - per, goed + per, goed - r]
+			liever = [goed - per, goed + per, goed - r] if regel < 2 \
+				else _rij_liever(rng, goed, r, per)
 	var schoon: Array = []
 	for l in liever:
 		if int(l) > 0 and int(l) != goed and not schoon.has(int(l)):
 			schoon.append(int(l))
 	return {"band": band, "soort": s, "patronen": patronen, "goed": goed,
-		"regel": regel, "som": som, "liever": schoon, "n": n, "beurt_nr": beurt_nr}
+		"regel": zin_regel, "som": som, "liever": schoon, "n": n, "beurt_nr": beurt_nr,
+		"versie": regel}
 
 ## The sentence as the card shows it: the pictogram first.
 static func zin(beurt: Dictionary) -> String:

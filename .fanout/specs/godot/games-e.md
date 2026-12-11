@@ -245,14 +245,22 @@ bloembakken, bankje, plant, kussenhoek).  In de hoek rechtsvoor (zone `sterren`,
 | 3 | `patroon` | één patroon 1..10 (dobbelsteen tot 6, daarboven een tienveld) | k | "🔭 Hoeveel sterren zie je?" |
 | 3 | `samen` (N ≥ 2) | twee sterrenbeelden, a ≤ 10, a + b ≤ 20 | a + b | "🔭 Hoeveel sterren zijn het samen?" |
 | 3 | `tot_tien` | een tienveld met k sterren en 10 − k lege vakjes | 10 − k | "🔭 Hoeveel sterren erbij tot 10?" |
-| 4 | `rijen` | r rijen van s, s = alle tafels 2..10 (3, 4, 5 dubbel zo vaak), r 2..min(10, N+2) — eind groep 4, 2026-11-15 | r·s ≤ 100, bijvoorbeeld 4 rijen van 7 → 28 | "🔭 Hoeveel sterren in %d rijen van %d?" |
-| 4 | `dubbel` | hetzelfde sterrenbeeld twee keer: t tienvelden + e losse, t = clamp(1 + N/3 + 0..1, 1, 4), e 5..9 | 2k over het tiental, bijvoorbeeld 37 + 37 → 74; afleiders 2k ± 10, k | "🔭 Dubbel: hoeveel sterren samen?" |
-| 5 | `tientallen` | t tienvelden (1..min(9, N+2)) + e losse | 10t + e, bijvoorbeeld 3 tienvelden en 4 → 34 | "🔭 Hoeveel sterren bij elkaar?" |
+| 4 | `rijen` | r rijen van s, r 3..9 en s 3..9 met r·s ≥ 18, **los van N** (regel 2, 2026-12-11) | 18..81, bijvoorbeeld 7 rijen van 8 → 56; afleiders twee tien-slips met hetzelfde eindcijfer (46 en 66, of 66 en 76, of 36 en 46) en een rij te veel of te weinig (48) | "🔭 Hoeveel sterren in %d rijen van %d?" |
+| 4 | `dubbel` | hetzelfde sterrenbeeld twee keer: t tienvelden + e losse, t = clamp(1 + N/3 + 0..1, 1, 4), e 5..9 | 2k over het tiental, bijvoorbeeld 37 + 37 → 74; afleiders 2k ± 10, k (regel 2: past 2k + 10 niet in twee cijfers, dan 2k − 20) | "🔭 Dubbel: hoeveel sterren samen?" |
+| 5 | `bundels` | h blokken van honderd (1..6) + t tienvelden, **t 10..19 (gebundeld)** + e losse (1..9), los van N (regel 2, 2026-12-11) | 100h + 10t + e, 201..799, bijvoorbeeld 2 H + 13 T + 4 E → 334; afleiders de bundel niet doorgeschoven (234), een tienveld mis (324 of 344) en een blok te veel (434) | "🔭 Hoeveel sterren bij elkaar?" |
 | 5 | `honderden` | h blokken van honderd (1..min(3, N)) + t tienvelden | 100h + 10t, bijvoorbeeld 2 blokken en 3 tienvelden → 230 | "🔭 Hoeveel sterren bij elkaar?" |
-| 5 | `rijen_van` | r rijen van s, r 2..min(10, N+3), s 3..10 (nooit makkelijker dan groep 4) | r·s | "🔭 Hoeveel sterren in %d rijen van %d?" |
+| 5 | `rijen_van` | r rijen van s, r 4..10, s 6..9 (de tafels waar groep 5 op leunt), **los van N**, nooit makkelijker dan groep 4 (regel 2) | r·s, 24..90; afleiders als bij `rijen` | "🔭 Hoeveel sterren in %d rijen van %d?" |
 
-Afleiders: structuurfouten — ±1, ±een rij, ±10, ±100, "alleen één groep"; het antwoordvak heeft
-drie cijfers vanaf 100 (`Beurt.cijfers`).
+**Regel 1 en regel 2** (2026-12-11).  Een nieuwe beurt krijgt `stand.versie = Beurt.REGEL` (2) en
+volgt de tabel hierboven.  Een beurt die al in de opslag staat zonder `versie` blijft regel 1 —
+een open vraag komt onveranderd terug (R2): groep 4 `rijen` r 2..min(10, N+2) × de tafels 2..10
+(3, 4, 5 dubbel), afleiders ± een rij; groep 5 `tientallen` (t tienvelden 1..min(9, N+2) + e
+losse → 10t + e, afleiders ±10, −1) en `rijen_van` r 2..min(10, N+3) × s 3..10.
+
+Afleiders: structuurfouten — ±een rij, ±10, ±100, de vergeten bundel, "alleen één groep"; vanaf
+antwoord 20 dragen in groep 4 en 5 minstens twee van de drie het eindcijfer van het antwoord
+(anders wint een kind op de eenheden alleen); het antwoordvak heeft drie cijfers vanaf 100
+(`Beurt.cijfers`).
 
 **Kindtekst, letterlijk** (`beurt.gd`; de kaart zet `ICOON` 🔭 (was ⭐) ervoor, met het pictogram
 erbij elke zin ≤ 8 woorden en ≤ 40 tekens): "Hoeveel sterren zie je?" · "Hoeveel sterren zijn het
@@ -260,12 +268,14 @@ samen?" · "Hoeveel sterren erbij tot 10?" · "Hoeveel sterren in %d rijen van %
 hoeveel sterren samen?" · "Hoeveel sterren bij elkaar?" · knop "Sterren tellen" · taak "Tel de
 sterren" · wolk "🛏 nog geen gasten" · kamer `🌙 Dakterras`.
 
-**Bewaren.**  `stand = {gast, dag, N, band, nr, zaad, stap, missers, ster}` en `beurt_nr` in de la
-van het spel.  Verder alleen voor dezelfde dag, N en band, een stap die niet `af` is, en hetzelfde
-dier (een ander gekozen dier begint een nieuwe beurt).
+**Bewaren.**  `stand = {gast, dag, N, band, nr, zaad, stap, missers, ster, versie}` en `beurt_nr`
+in de la van het spel (`versie` ontbreekt = regel 1).  Verder alleen voor dezelfde dag, N en band,
+een stap die niet `af` is, en hetzelfde dier (een ander gekozen dier begint een nieuwe beurt).
 
-**Tests** (`games/sterren/test_sterren.gd`, 15): `test_patronen_kloppen`,
-`test_elke_groep_elke_beurt_is_een_kloppende_som`, `test_dezelfde_dag_dezelfde_vraag`,
+**Tests** (`games/sterren/test_sterren.gd`, 20): `test_patronen_kloppen`,
+`test_elke_groep_elke_beurt_is_een_kloppende_som`, `test_eind_groep_4_alle_tafels_en_dubbel_over_de_tien`,
+`test_dezelfde_dag_dezelfde_vraag`, `test_regel_2_niveau_over_dertig_dagen` (N = 2, 5, 8 × 30
+dagen), `test_een_oude_open_vraag_houdt_haar_regel` (R2 over de regelwissel),
 `test_de_definitie_op_het_dakterras`, `test_het_dakterras_is_de_top_van_de_toren`,
 `test_de_modellen_van_het_dak_bakken`, `test_de_kijker_toont_de_patronen`,
 `test_de_kijker_is_geen_knop_en_glanst`, `test_elke_zin_past`, `test_een_beurt_per_band` (met een

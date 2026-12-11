@@ -10,8 +10,8 @@ extends MiniGame
 ## one.  The card asks one question (`beurt.gd`), the strip holds four numbers.
 ##   * groep 3: how many (subitizing to 10), two constellations together (to
 ##     20), how many more to make ten;
-##   * groep 4: rows of 2, 5 or 10 (the tables), doubles;
-##   * groep 5: tens and ones, hundreds and tens, r rows of s.
+##   * groep 4: 3 … 9 rows of 3 … 9 (the tables, not tied to N), doubles;
+##   * groep 5: hundreds, bundled tens and ones, hundreds and tens, r rows of s.
 ## Right: the stars in the telescope light up, sparkles rise over the deck,
 ## every animal on the roof looks up, one star for taking part, and a moment
 ## later the game closes.  Wrong: the animal is disappointed and the SAME
@@ -192,21 +192,24 @@ func _meld_leeg() -> void:
 
 func _nieuwe_stand(g: Dictionary, n: int, band: int, dag: int, nr: int) -> Dictionary:
 	return {"gast": str(g.get("id", "")), "dag": dag, "N": n, "band": band, "nr": nr,
-		"zaad": Beurt.ZAAD + dag, "stap": "som", "missers": 0, "ster": 0}
+		"zaad": Beurt.ZAAD + dag, "stap": "som", "missers": 0, "ster": 0,
+		"versie": Beurt.REGEL}
 
-## A turn that came through the save is JSON: every number a float.
+## A turn that came through the save is JSON: every number a float.  A turn
+## from before 2026-12-11 has no `versie`: it keeps number rule 1 (R2).
 static func _normaliseer(st: Dictionary) -> Dictionary:
 	for k in ["dag", "N", "band", "nr", "zaad", "missers", "ster"]:
 		st[k] = int(st.get(k, 0))
+	st["versie"] = int(st.get("versie", 1))
 	st["gast"] = str(st.get("gast", ""))
 	var stap := str(st.get("stap", "som"))
 	st["stap"] = stap if stap in ["som", "af"] else "som"
 	return st
 
-## The sky and the question of a turn, from its seed.
+## The sky and the question of a turn, from its seed and its number rule.
 static func _beurt_uit(st: Dictionary) -> Dictionary:
 	return Beurt.maak(int(st.get("band", 3)), int(st.get("N", 1)), int(st.get("nr", 0)),
-		int(st.get("zaad", Beurt.ZAAD)))
+		int(st.get("zaad", Beurt.ZAAD)), int(st.get("versie", 1)))
 
 ## A saved turn whose sum is still asked and was already answered wrong at
 ## least once: it may not be swapped for an easier or a fresh one (R2).
