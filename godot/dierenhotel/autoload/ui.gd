@@ -1027,7 +1027,8 @@ func _getal_keuzes(id: String, goed: int, kaart: Kaart, o: Dictionary) -> Array:
 	var dag: int = int(State.s.get("dag", 1)) if State.s is Dictionary else 1
 	var zaad: int = int(o.get("zaad", (hash(id) % 100003) + dag * 17))
 	var plafond: int = int(pow(10, kaart.max_cijfers)) - 1
-	var opties := {"min": o.get("min", 0), "max": o.get("max_getal", plafond), "liever": o.get("liever", [])}
+	var opties := {"min": o.get("min", 0), "max": o.get("max_getal", plafond), "liever": o.get("liever", []),
+		"spreid": o.get("spreid", false)}
 	# After a nap this question put the animal to sleep with (owner, 2026-11-19,
 	# "1 na dutje"): the same right answer, three NEW wrong ones — a new seed, not
 	# the slips the game names, not a number it showed before.  From the file,

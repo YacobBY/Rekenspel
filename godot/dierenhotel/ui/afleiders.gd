@@ -21,6 +21,8 @@ const AANTAL := 4
 const BUREN: Array[int] = [1, -1, 2, -2, 10, -10, 3, -3, 5, -5, 4, -4]
 
 static func vier(goed: int, zaad: int, o: Dictionary = {}) -> Array[int]:
+	if bool(o.get("spreid", false)):
+		return _gespreid(goed, zaad, o)
 	var laag: int = int(o.get("min", 0))
 	var hoog: int = int(o.get("max", 99))
 	var uit: Array[int] = [goed]
@@ -58,5 +60,69 @@ static func vier(goed: int, zaad: int, o: Dictionary = {}) -> Array[int]:
 		while uit.size() < AANTAL and v2 <= hoog:
 			neem.call(v2)
 			v2 += 1
+	uit.sort()
+	return uit
+
+## `spreid: true` (2026-12-11, after the blind check of the eighteen new games:
+## with three named slips a strip had the same shape every turn, so the right
+## answer always stood on the same button and a child could pass without doing
+## the sum).  The place of the right answer on the sorted strip is drawn from the
+## seed — first, second, third or last, each as likely where `min`/`max` leave
+## room — and the wrong ones are then taken per side: the slips the game names
+## first, then the neighbours (from 20 on the two with the same last digit
+## first: ± 10, the forgotten ten), then counting on.  Same seed, same strip;
+## `mijd` as in `vier`: left out while the strip can be filled without them.
+## A game opts in per card; a card that does not ask for it gets the strip it
+## always got.
+static func _gespreid(goed: int, zaad: int, o: Dictionary) -> Array[int]:
+	var laag: int = int(o.get("min", 0))
+	var hoog: int = int(o.get("max", 99))
+	var mijd: Array = o.get("mijd", [])
+	var rnd := Sommen.Lcg31.new(zaad * 31 + goed * 7 + 1)
+	rnd.volgende()
+	rnd.volgende()
+	var plek: int = mini(AANTAL - 1, int(rnd.volgende() * float(AANTAL)))
+	var buren: Array[int] = BUREN.duplicate()
+	for i in range(buren.size() - 1, 0, -1):
+		var j: int = mini(i, int(rnd.volgende() * float(i + 1)))
+		var t := buren[i]
+		buren[i] = buren[j]
+		buren[j] = t
+	if goed >= 20:
+		buren.erase(10)
+		buren.erase(-10)
+		buren.push_front(-10)
+		buren.push_front(10)
+	var wens: Array[int] = []
+	for v in o.get("liever", []):
+		wens.append(int(v))
+	for b in buren:
+		wens.append(goed + b)
+	for d in range(1, 13):
+		wens.append(goed + d)
+		wens.append(goed - d)
+	var onder: Array[int] = []
+	var boven: Array[int] = []
+	for ronde in 2:
+		# round 0 leaves `mijd` out; round 1 (no room without them) lets them in
+		for v in wens:
+			if v == goed or v < laag or v > hoog or onder.has(v) or boven.has(v):
+				continue
+			if ronde == 0 and mijd.has(v):
+				continue
+			if v < goed:
+				onder.append(v)
+			else:
+				boven.append(v)
+		if onder.size() + boven.size() >= AANTAL - 1:
+			break
+	var n_onder: int = mini(plek, onder.size())
+	var n_boven: int = mini(AANTAL - 1 - n_onder, boven.size())
+	n_onder = mini(AANTAL - 1 - n_boven, onder.size())
+	var uit: Array[int] = [goed]
+	for i in n_onder:
+		uit.append(onder[i])
+	for i in n_boven:
+		uit.append(boven[i])
 	uit.sort()
 	return uit
