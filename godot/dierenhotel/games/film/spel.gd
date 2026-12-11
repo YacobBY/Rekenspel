@@ -209,12 +209,15 @@ func _meld_leeg() -> void:
 
 func _nieuwe_stand(g: Dictionary, n: int, band: int, dag: int, nr: int) -> Dictionary:
 	return {"gast": str(g.get("id", "")), "dag": dag, "N": n, "band": band, "nr": nr,
-		"zaad": Beurt.ZAAD + dag, "stap": "uit", "missers": 0, "mis_open": 0, "ster": 0}
+		"zaad": Beurt.ZAAD + dag, "stap": "uit", "missers": 0, "mis_open": 0, "ster": 0,
+		"regel": Beurt.REGEL}
 
 ## A turn that came through the save is JSON: every number a float.
 static func _normaliseer(st: Dictionary) -> Dictionary:
 	for k in ["dag", "N", "band", "nr", "zaad", "missers", "mis_open", "ster"]:
 		st[k] = int(st.get(k, 0))
+	# a turn saved before the number rule was stored is a rule-1 turn (R2)
+	st["regel"] = int(st.get("regel", 1))
 	st["gast"] = str(st.get("gast", ""))
 	var stap := str(st.get("stap", "uit"))
 	st["stap"] = stap if stap in ["uit", "duur", "af"] else "uit"
@@ -223,7 +226,7 @@ static func _normaliseer(st: Dictionary) -> Dictionary:
 ## The times and the choices of a turn, from its seed.
 static func _beurt_uit(st: Dictionary) -> Dictionary:
 	return Beurt.maak(int(st.get("band", 4)), int(st.get("N", 1)), int(st.get("nr", 0)),
-		int(st.get("zaad", Beurt.ZAAD)))
+		int(st.get("zaad", Beurt.ZAAD)), int(st.get("regel", 1)))
 
 ## A saved turn whose question is still asked and was already answered wrong
 ## at least once: it may not be swapped for an easier or a fresh one (R2).

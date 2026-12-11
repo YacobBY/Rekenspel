@@ -7,8 +7,10 @@ extends RefCounted
 ## HET REKENEN IS VAN HET SPEL ZELF; `core/sommen.gd` blijft bevroren.  Een tijd
 ## is een geheel getal: minuten sinds middernacht.  De begintijd staat op de
 ## grote klok (analoog), de duur op de affiche, de vier antwoorden zijn tijden
-## met een klokje en cijfers.  N = het aantal gasten schaalt de duur
-## (T = k·N + r):
+## met een klokje en cijfers.  Sinds 2026-12-11 (`REGEL` 2) komt de duur van een
+## NIEUWE beurt uit de dag en is N alleen de bovengrens (`duren`); hieronder
+## regel 1, die een beurt uit een oudere save houdt.  N = het aantal gasten
+## schaalt de duur (T = k·N + r):
 ##
 ##   groep 3  (alleen als terugval)  begin op het hele uur, duur 60·⌈N/3⌉
 ##            (hele uren) → 7:00 + 2 uur = 9:00
@@ -60,12 +62,29 @@ const SOORTEN_4 := ["heel", "half", "kwart"]
 ## (groep 3 and 4 read 9:30, not 21:30).
 const LAATST_12 := 12 * 60
 
+## The number rule of a NEW turn (stored as `regel` in the turn, `spel.gd`):
+##   1  (2026-11-19) the duration hangs on N alone: groep 4 30·⌈N/2⌉ (+ 15),
+##      groep 5 15·N + 5 and card 2 10·N + 35 — a hotel that stays the same
+##      size saw the same film every day (audit 2026-12-11, §0 finding 4).
+##   2  (2026-12-11) the duration comes from the turn's seed (the day), N only
+##      caps it: groep 4 30 … 150 minutes in quarters, groep 5 25 … 145 in
+##      fives (never a whole hour: that would be easier than groep 4), both
+##      cards.  A turn saved under rule 1 keeps rule 1 (R2).
+const REGEL := 2
+## Groep 4 ends a film by eleven, so the 12-hour clock never wraps.
+const LAATST_4 := 11 * 60
+## Groep 5's second film is over before midnight.
+const LAATST_5 := 24 * 60 - 5
+
 # ------------------------------------------------------------------ de beurt
 
 ## The whole turn from its seed: {band, N, nr, soort, begin, duur, eind,
 ## blokjes, keuzes, liever, regel} and for groep 5 also {begin2, duur2, eind2,
 ## keuzes2, liever2, regel2}.  The same arguments always give the same turn.
-static func maak(band: int, n: int, nr: int, zaad: int) -> Dictionary:
+## `nummer` is the number rule (`REGEL`); a turn from an older save passes 1.
+static func maak(band: int, n: int, nr: int, zaad: int, nummer: int = REGEL) -> Dictionary:
+	if nummer >= 2 and band >= 4:
+		return _maak_dag(band, n, nr, zaad)
 	band = clampi(band, 3, 5)
 	n = clampi(n, 1, 8)
 	var rng := Sommen.Prng.new(zaad * 31 + nr * 977 + band * 53 + n * 7)
@@ -117,6 +136,97 @@ static func maak(band: int, n: int, nr: int, zaad: int) -> Dictionary:
 		b["liever2"] = afleiders_duur(begin2, duur2)
 		b["keuzes2"] = schud([duur2] + (b["liever2"] as Array), rng)
 	return b
+
+## Rule 2 (groep 4 and 5): the same turn shape as rule 1, but the duration is
+## drawn from the turn's own seed — the day — between the band's bounds, N
+## only lowering the top (`duren`).  Groep 4: a start on the whole, half or
+## quarter hour by `soort`, moved an hour earlier while the film would end after
+## eleven.  Groep 5: the start as in rule 1 (mostly over the hour), and the
+## second film too gets a duration of its own.
+static func _maak_dag(band: int, n: int, nr: int, zaad: int) -> Dictionary:
+	band = clampi(band, 4, 5)
+	n = clampi(n, 1, 8)
+	var rng := Sommen.Prng.new(zaad * 31 + nr * 977 + band * 53 + n * 7 + 5)
+	var soort := soort_van(band, nr, zaad)
+	var lijst := duren(band, n)
+	var duur := int(lijst[_kies(rng, lijst.size())])
+	var begin := 0
+	if band == 4:
+		var uur := 6 + _kies(rng, 3)
+		match soort:
+			"heel":
+				begin = uur * 60
+			"half":
+				begin = uur * 60 + 30
+			_:
+				begin = uur * 60 + (15 if _kies(rng, 2) == 0 else 45)
+		while begin + duur > LAATST_4:
+			begin -= 60
+	else:
+		var minuten: Array = []
+		for m in range(5, 60, 5):
+			if soort == "los" or m + duur % 60 >= 60:
+				minuten.append(m)
+		if minuten.is_empty():
+			minuten = [45]
+		begin = (18 + _kies(rng, 2)) * 60 + int(minuten[_kies(rng, minuten.size())])
+	var eind := begin + duur
+	var b := {"band": band, "N": n, "nr": nr, "soort": soort, "begin": begin,
+		"duur": duur, "eind": eind, "blokjes": blokjes(duur), "regel": T_UIT}
+	b["liever"] = eenheden(eind, afleiders_eind(band, begin, duur), band, begin, duur)
+	b["keuzes"] = schud([eind] + (b["liever"] as Array), rng)
+	if band >= 5:
+		var begin2 := eind
+		var lijst2: Array = []
+		for d in lijst:
+			if begin2 + int(d) <= LAATST_5:
+				lijst2.append(d)
+		var duur2 := int(lijst2[_kies(rng, lijst2.size())])
+		b["begin2"] = begin2
+		b["duur2"] = duur2
+		b["eind2"] = begin2 + duur2
+		b["regel2"] = T_DUUR
+		b["liever2"] = afleiders_duur(begin2, duur2)
+		b["keuzes2"] = schud([duur2] + (b["liever2"] as Array), rng)
+	return b
+
+## The durations rule 2 draws from: groep 4 30 … 150 minutes in quarters,
+## groep 5 25 … 145 in fives without a whole hour; N caps the top (a small
+## hotel watches a short film): groep 4 at 60 + 15·N, groep 5 at 55 + 15·N.
+static func duren(band: int, n: int) -> Array:
+	var uit: Array = []
+	if band >= 5:
+		for d in range(25, mini(145, 55 + 15 * n) + 1, 5):
+			if d % 60 != 0:
+				uit.append(d)
+	else:
+		for d in range(30, mini(150, 60 + 15 * n) + 1, 15):
+			uit.append(d)
+	return uit
+
+## Against reading only the last digit (audit 2026-12-11, §0 finding 1): at
+## least two of the three wrong times end in the same digit as the right one,
+## taking the next slips in line when the first three do not (an hour or half
+## an hour too many or too few always do).  Rule 2 only.
+static func eenheden(eind: int, liever: Array, band: int, begin: int, duur: int) -> Array:
+	var uit := liever.duplicate()
+	var reserve: Array = afleiders_eind(band, begin, duur, uit)
+	reserve.append_array(afleiders_eind(band, begin, duur, uit + reserve))
+	var zelfde := 0
+	for v in uit:
+		if posmod(int(v), 10) == posmod(eind, 10):
+			zelfde += 1
+	for v in reserve:
+		if zelfde >= 2:
+			break
+		if posmod(int(v), 10) != posmod(eind, 10):
+			continue
+		for i in range(uit.size() - 1, -1, -1):
+			if posmod(int(uit[i]), 10) != posmod(eind, 10):
+				uit[i] = int(v)
+				zelfde += 1
+				break
+	return uit
 
 ## Which kind of turn: groep 4 goes round heel → half → kwart (from the day's
 ## seed, so the first turn of a day differs); groep 5 crosses the hour two

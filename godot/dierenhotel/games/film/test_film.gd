@@ -217,20 +217,135 @@ func test_de_voorbeelden_van_het_ontwerp() -> void:
 	gelijk(Beurt.komma_fout(110), 90, "1 uur 50 min als anderhalf uur")
 	gelijk(Beurt.komma_fout(90), 110, "anderhalf uur als 1:50")
 
-## The scale rule T = k·N + r, per band.
+## Rule 1 (a turn from an older save): the scale rule T = k·N + r, per band —
+## it must keep giving exactly these numbers (R2).
 func test_de_duur_groeit_met_de_gasten() -> void:
 	for n in range(1, 9):
-		var b5 := Beurt.maak(5, n, 0, Beurt.ZAAD)
-		gelijk(int(b5["duur"]), 15 * n + 5, "groep 5, %d gasten: 15·N + 5" % n)
-		gelijk(int(b5["duur2"]), 10 * n + 35, "groep 5, %d gasten: de tweede film 10·N + 35" % n)
+		var b5 := Beurt.maak(5, n, 0, Beurt.ZAAD, 1)
+		gelijk(int(b5["duur"]), 15 * n + 5, "regel 1, groep 5, %d gasten: 15·N + 5" % n)
+		gelijk(int(b5["duur2"]), 10 * n + 35, "regel 1, groep 5, %d gasten: de tweede film 10·N + 35" % n)
 		for nr in 3:
-			var b4 := Beurt.maak(4, n, nr, Beurt.ZAAD)
+			var b4 := Beurt.maak(4, n, nr, Beurt.ZAAD, 1)
 			var basis := 30 * ceili(float(n) / 2.0)
 			var d4 := int(b4["duur"])
 			waar(d4 == basis or d4 == basis + 15,
-				"groep 4, %d gasten, %s: 30·⌈N/2⌉ of een kwartier erbij (%d)" % [n, b4["soort"], d4])
+				"regel 1, groep 4, %d gasten, %s: 30·⌈N/2⌉ of een kwartier erbij (%d)" % [n, b4["soort"], d4])
 		var b3 := Beurt.maak(3, n, 0, Beurt.ZAAD)
 		gelijk(int(b3["duur"]), 60 * ceili(float(n) / 3.0), "groep 3: hele uren")
+		gelijk(Beurt.maak(3, n, 0, Beurt.ZAAD), Beurt.maak(3, n, 0, Beurt.ZAAD, 1),
+			"groep 3 (de terugval) is in beide regels gelijk")
+	# rule 1, written out: groep 4 at 5 guests 1½ uur (a `heel` turn), groep 5 at 8 guests 125 min
+	gelijk(Beurt.maak(4, 5, 2, Beurt.ZAAD + 2, 1)["soort"], "heel", "regel 1, groep 4, beurt 2 van dag 2: heel")
+	gelijk(Beurt.maak(4, 5, 2, Beurt.ZAAD + 2, 1)["duur"], 90, "regel 1, groep 4, N 5: 30·3")
+	gelijk(Beurt.maak(5, 8, 0, Beurt.ZAAD + 2, 1)["duur"], 125, "regel 1, groep 5, N 8: 125")
+
+## Rule 2 (2026-12-11, audit §0 finding 4): the duration comes from the day,
+## N only caps it.  N = 2, 5, 8 over 30 days per band: the level (groep 4 30 …
+## 150 min in quarters, starts on quarter hours; groep 5 25 … 145 in fives,
+## never a whole hour, 24-hour times), the variety (no longer one film per
+## hotel size), exactly one right answer, and the slips (at least two of the
+## three wrong ones end in the same digit as the right one).
+func test_de_duur_komt_uit_de_dag() -> void:
+	gelijk(Beurt.REGEL, 2, "een nieuwe beurt rekent met regel 2")
+	gelijk(Beurt.duren(4, 8), [30, 45, 60, 75, 90, 105, 120, 135, 150], "groep 4: 30 … 150 per kwartier")
+	gelijk(Beurt.duren(4, 2), [30, 45, 60, 75, 90], "groep 4, twee gasten: tot anderhalf uur")
+	gelijk((Beurt.duren(5, 8) as Array).front(), 25, "groep 5 vanaf 25 min")
+	gelijk((Beurt.duren(5, 8) as Array).back(), 145, "groep 5 tot 145 min")
+	waar(not (Beurt.duren(5, 8) as Array).has(60) and not (Beurt.duren(5, 8) as Array).has(120),
+		"groep 5 nooit een heel uur")
+	for band in [4, 5]:
+		for n in [2, 5, 8]:
+			var duren := {}
+			var duren2 := {}
+			var opzet := {}
+			for dag in range(1, 31):
+				var b := Beurt.maak(band, n, 0, Beurt.ZAAD + dag)
+				var wat := "groep %d, N %d, dag %d" % [band, n, dag]
+				gelijk(b, Beurt.maak(band, n, 0, Beurt.ZAAD + dag), wat + ": dezelfde dag, dezelfde beurt")
+				var begin := int(b["begin"])
+				var duur := int(b["duur"])
+				var eind := int(b["eind"])
+				duren[duur] = true
+				opzet["%d+%d" % [begin, duur]] = true
+				waar((Beurt.duren(band, n) as Array).has(duur), wat + ": de duur %d hoort bij de band" % duur)
+				gelijk(eind, begin + duur, wat + ": uit = begin + duur")
+				_een_goede(b["keuzes"], eind, b["liever"], wat + " (uit)")
+				if band == 4:
+					waar(duur >= 30 and duur <= mini(150, 60 + 15 * n) and duur % 15 == 0,
+						wat + ": 30 … 150 per kwartier, N is de bovengrens (%d)" % duur)
+					gelijk(begin % 15, 0, wat + ": begin op een kwartier")
+					waar(begin >= 6 * 60 and eind <= 11 * 60, wat + ": van 6 tot 11 uur (%d → %d)" % [begin, eind])
+				else:
+					waar(duur >= 25 and duur <= mini(145, 55 + 15 * n) and duur % 5 == 0 and duur % 60 != 0,
+						wat + ": 25 … 145 per vijf, geen heel uur (%d)" % duur)
+					var duur2 := int(b["duur2"])
+					duren2[duur2] = true
+					waar((Beurt.duren(5, n) as Array).has(duur2), wat + ": de tweede duur %d hoort bij de band" % duur2)
+					waar(int(b["eind2"]) < 24 * 60, wat + ": de tweede film is voor middernacht uit")
+					_een_goede(b["keuzes2"], duur2, b["liever2"], wat + " (hoe lang)")
+			var wat_n := "groep %d, N %d" % [band, n]
+			# N = 2 in groep 4 has five durations (30 … 90); otherwise more
+			waar(duren.size() >= (4 if band == 4 and n == 2 else 6),
+				"%s: %d verschillende duren in 30 dagen (%s)" % [wat_n, duren.size(), str(duren.keys())])
+			waar(opzet.size() >= 12, "%s: %d verschillende films in 30 dagen" % [wat_n, opzet.size()])
+			if band == 5:
+				waar(duren2.size() >= 6, "%s: %d verschillende tweede duren" % [wat_n, duren2.size()])
+
+## Exactly one right answer among four different choices, and the three wrong
+## ones the turn's own slips, at least two of them in the answer's last digit.
+func _een_goede(keuzes: Array, goed: int, liever: Array, wat: String) -> void:
+	gelijk(keuzes.size(), 4, wat + ": vier keuzes")
+	var goede := 0
+	var uniek := {}
+	for v in keuzes:
+		uniek[int(v)] = true
+		if int(v) == goed:
+			goede += 1
+	gelijk(goede, 1, wat + ": precies één goed antwoord")
+	gelijk(uniek.size(), 4, wat + ": vier verschillende")
+	gelijk(liever.size(), 3, wat + ": drie vergissingen")
+	var zelfde := 0
+	for v in liever:
+		waar(keuzes.has(int(v)), wat + ": de vergissing %d staat op de strook" % int(v))
+		if posmod(int(v), 10) == posmod(goed, 10):
+			zelfde += 1
+	waar(zelfde >= 2, wat + ": %d van de drie foute eindigen als het goede (%d, %s)" % [zelfde, goed, str(liever)])
+
+## R2 across the rule change: a turn saved under rule 1 (no `regel` in the
+## stand) with a miss comes back with rule 1's numbers — the same film, the same
+## four times — and keeps them through a reload; a new turn takes rule 2.
+func test_een_oude_beurt_blijft_regel_1() -> void:
+	alleen_spellen([SPEL])
+	_op()
+	var gasten := _wereld(5, 4, 2)
+	var oud := {"gast": str(gasten[0]["id"]), "dag": 2, "N": 5, "band": 4, "nr": 2,
+		"zaad": Beurt.ZAAD + 2, "stap": "uit", "missers": 1, "mis_open": 1, "ster": 0}
+	State.spel_data(SPEL)["stand"] = oud
+	var verwacht := Beurt.maak(4, 5, 2, Beurt.ZAAD + 2, 1)
+	gelijk(int(verwacht["duur"]), 90, "regel 1 gaf anderhalf uur")
+	waar(str(verwacht) != str(Beurt.maak(4, 5, 2, Beurt.ZAAD + 2)), "regel 2 zou een andere beurt geven")
+	for stap in ["de start", "herladen", "een nieuwe dag"]:
+		match stap:
+			"herladen":
+				Games.stop()
+				var terug = JSON.parse_string(JSON.stringify(State.s))
+				State.s["spel"] = (terug as Dictionary).get("spel", State.s.get("spel", {}))
+			"een nieuwe dag":
+				Games.stop()
+				Hotel.morgen()
+		waar(Games.start(SPEL), "%s: het spel start" % stap)
+		gelijk(_beurt(), verwacht, "%s: de oude film, de oude tijden" % stap)
+		gelijk(int(_stand().get("regel", -1)), 1, "%s: de beurt blijft regel 1" % stap)
+		var namen: Array[String] = []
+		for t in verwacht["keuzes"]:
+			namen.append("Kt%d" % int(t))
+		gelijk(str(_strook()), str(namen), "%s: dezelfde vier tijden in dezelfde volgorde" % stap)
+	_druk(_goed_uit(verwacht))
+	gelijk(str(_stand().get("stap", "")), "af", "nu goed")
+	Games.stop()
+	waar(Games.start(SPEL), "een nieuwe beurt")
+	gelijk(int(_stand().get("regel", -1)), Beurt.REGEL, "een nieuwe beurt rekent met regel 2")
+	_af()
 
 ## Every band, 1..8 guests, twelve turns, three seeds: the answer is the start
 ## plus the duration, four different times, the distractors are the known

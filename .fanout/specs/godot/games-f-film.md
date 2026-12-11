@@ -53,8 +53,24 @@ Het lifthuis en de hoek van de telescoop (zone `sterren`) blijven vrij; het dek 
    `1u45`).  Fout: `Ui.misser`.  Goed: de tweede film (de vis), de wijzers naar het eind, klappen,
    `tel` (eerste keer goed = geen misser op beide kaarten), één ster, dicht.
 
-**Het rekenen** (`beurt.gd` `maak(band, n, nr, zaad)`, zaad `61871 + dag`).  Een tijd is minuten
-sinds middernacht.  T = k·N + r:
+**Het rekenen** (`beurt.gd` `maak(band, n, nr, zaad, regel)`, zaad `61871 + dag`).  Een tijd is
+minuten sinds middernacht.
+
+**Regel 2 (2026-12-11, nieuwe beurten; audit `tmp/golf3/audit-niveau.md` §0 bevinding 4).**  De
+duur komt uit het zaad van de beurt (de dag), N is alleen de bovengrens (`Beurt.duren`): groep 4
+30 … 150 min per kwartier, tot 60 + 15·N (N 2: 30 … 90, N ≥ 6: 30 … 150); groep 5 25 … 145 min per
+vijf minuten, nooit een heel uur (60, 120), tot 55 + 15·N — beide kaarten, de tweede film ook vóór
+middernacht uit.  Groep 4 begint op het hele uur (`heel`), het halve (`half`) of kwart over/voor
+(`kwart`), tussen 6 en 9 uur, een uur vroeger zolang de film na 11:00 uit zou zijn.  Groep 5 begint
+als in regel 1.  Afleiders als in de tabel; daarna zorgt `Beurt.eenheden` dat minstens twee van de
+drie foute tijden op hetzelfde cijfer eindigen als het goede (een uur of half uur te veel/te weinig
+schuift naar voren), zodat alleen de minuten uitrekenen niet wint.  Voorbeelden: `8:00 + 1 uur 15 min
+→ 9:15` (9:15 / 10:15 / 8:15 / 10:00), `6:15 + 30 min → 6:45`, groep 5 `18:05 + 1 uur 15 min →
+19:20`, kaart 2 `19:20 → 20:45 = 1 uur 25 min` (2u25 / 2u05 / 25 min).  Groep 3 (terugval) is in
+beide regels gelijk.  De stand bewaart `regel`; een beurt zonder `regel` (een oudere save) is regel
+1 en komt met regel 1 terug (R2).
+
+**Regel 1 (2026-11-19, beurten uit een oudere save).**  T = k·N + r:
 
 | groep | duur | begin | voorbeeld | afleiders |
 |---|---|---|---|---|
@@ -67,7 +83,8 @@ sinds middernacht.  T = k·N + r:
 
 Groep 3/4 lezen 12-uurs (9:30, nooit na 12:00), groep 5 24-uurs (de klok wijst 8:25, de knop zegt
 20:25).  Soort groep 4: `heel → half → kwart` over `nr + zaad`.  De hotel speelt groep 5 pas vanaf
-zeven gasten (`Sommen.band_van_n`), dus de films van groep 5 duren 1 uur 50 of 2 uur 5.
+zeven gasten (`Sommen.band_van_n`), dus de films van groep 5 duren 1 uur 50 of 2 uur 5.  (Regel 1;
+regel 2 hierboven.)
 
 **Kindtekst, letterlijk** (`beurt.gd`; de kaart zet 🎞 ervoor): "Hoe laat is de film uit?" ·
 "Hoe lang duurt de film?" · knop "Bioscoop" (🎬) · taak "Kijk een film op het dak" · wolk
@@ -75,7 +92,7 @@ zeven gasten (`Sommen.band_van_n`), dus de films van groep 5 duren 1 uur 50 of 2
 
 **R1.** Groep 3/4: reken 1, spel 0; groep 5: reken 2, spel 0 (de film speelt vanzelf, het spel
 sluit vanzelf).  **R2.** `stand = {gast, dag, N, band, nr, zaad, stap: uit|duur|af, missers,
-mis_open, ster}` en `beurt_nr`.  Een vraag met een misser (`mis_open > 0`) komt onveranderd terug na
+mis_open, ster, regel}` en `beurt_nr` (`regel` ontbreekt = 1).  Een vraag met een misser (`mis_open > 0`) komt onveranderd terug na
 ⬅ Terug, herladen, `Hotel.morgen()`, een andere band of N en het dier op de spelbalk; de tweede kaart
 wordt bewaard vóór de film, dus herladen tijdens de film gaat verder met kaart 2.  **R4.** Eigen
 `keuzes` met `reken: true`, `ctx.reken_goed()` precies één keer per goed antwoord.
@@ -84,7 +101,9 @@ wordt bewaard vóór de film, dus herladen tijdens de film gaat verder met kaart
 missers=… ster=… publiek=…`.  Speel: `node tools/speel.js --kamer dakterras --band 4 --doe
 "spel_film; wacht 7000; fi_uit_keuzes#3/4"` (groep 5 daarna `fi_duur_keuzes#k/4`).
 
-**Tests** (`games/film/test_film.gd`, 20): de voorbeelden van het ontwerp, de schaal, elke groep ×
+**Tests** (`games/film/test_film.gd`, 23; 2026-12-11 erbij: de duur uit de dag — groep 4/5 ×
+N 2, 5, 8 × 30 dagen: niveau, variatie, precies één goed antwoord, twee van de drie foute op
+hetzelfde laatste cijfer — en een oude beurt blijft regel 1; de schaaltest rekent regel 1): de voorbeelden van het ontwerp, de schaal, elke groep ×
 N 1..8 × 12 beurten × 3 zaden, groep 5 over het uur, de definitie, scherm en stoelen vrij van bank,
 lift en telescoop, de modellen bakken (zeven beelden), het bord (maat, draaien, regels), de zinnen
 en elk klokje in de letters, een hele beurt groep 4 en 3 met misser (niets erbij, geen film, de
