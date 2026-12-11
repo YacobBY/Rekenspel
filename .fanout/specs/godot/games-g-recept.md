@@ -49,22 +49,32 @@ Eén schaalregel: de factor m (en in groep 5 het aantal keer bakken q) groeit me
 | 5 | `tabel2` kaart 2 | kast: q keer het ene, q + d keer het andere (d 1–3), elk met een rest | `23 : 4 · 74 : 11` (🥚, 🍫) | 5 (2 … 9) |
 
 De vier dingen: 🥚 eieren, 🌾 scheppen meel, 🍫 stukjes chocola, 🍓 aardbeien (alle in de fonts).
-Kaart 2: q = clamp(2 + N/2 + 0..2, 3, 9) en zo begrensd dat E, S ≤ 100.  Het recept van één keer
-bakken is kolom 1 van de tabel.
+Kaart 2: q = clamp(2 + N/2 + 0..2, 3, 9), daarna zo begrensd dat E, S ≤ 100 (de code laat dan
+q = 2 toe; in N 1–8 × 60 dagen kwam 2 niet voor).  Het recept van één keer bakken is kolom 1 van
+de tabel.
 
-**Afleiders** (`liever`, in deze volgorde; `Afleiders.vier` vult aan met buren):
+**Afleiders** (`liever`, in deze volgorde; `Afleiders.vier` met `spreid: true`):
 - kaart 1: de optelslip `x + (G − b)`; groep 5 ook de ANDERE rij (`y · m`, de verkeerde regel van
-  het bord); een recept te veel of te weinig `goed ± x`; de factor opgeteld `x + m`.  b ≠ x, dus de
-  optelslip is nooit goed.
+  het bord); een recept te veel of te weinig `goed ± x`; de factor opgeteld `x + m` (alleen als er
+  aan die kant plek is).  b ≠ x, dus de optelslip is nooit goed.
 - kaart 2: het ding waar het MEESTE van is beslist (`q + d`); `q ± 1`; beide deelsommen opgeteld.
 Precies één knop is goed, vier verschillende getallen (`test_de_strook_heeft_precies_een_goed_antwoord`).
+
+**De plek van het goede antwoord** (blinde controle 2026-12-11): zonder `spreid` legden de slips
+`goed ± x` / `q ± 1` het antwoord altijd in het midden van de gesorteerde strook (groep 4: knop 3 in
+94 %, groep 5 kaart 2: altijd knop 2).  Elke kaart vraagt daarom `spreid: true`
+(`spel.gd::_kaart_neer`): het zaad van de kaart kiest de plek (1e … 4e, elk even vaak), per kant
+gaan de slips voor, daarna de buren.  Zelfde dag, zelfde strook (R2).  Over N 1–8 × 60 dagen staat
+het goede antwoord per kaart op elke plek in 15–35 % van de beurten
+(`test_de_plek_van_het_goede_antwoord_is_gespreid`; gemeten groep 4 [120, 104, 125, 131],
+groep 5 kaart 2 [129, 126, 139, 86]).
 
 ## 4. Teksten (allemaal in `beurt.gd`)
 
 | wat | tekst | woorden / tekens |
 |---|---|---|
 | kaart 1 | `🥚 Hoeveel eieren nodig?`, `🌾 Hoeveel scheppen meel?`, `🍫 Hoeveel stukjes chocola?`, `🍓 Hoeveel aardbeien nodig?` | ≤ 4 / ≤ 26 (één regel op 360 breed) |
-| kaart 2 | `🥣 Hoe vaak kunnen we bakken?` | 6 / 29 |
+| kaart 2 | `🥣 Hoe vaak kunnen we bakken?` | 6 / 28 |
 | som (regel 2) | `2 ▸ 3 · 8 ▸ __` (zoals het bord) / `20 : 4 · 18 : 3` (rijen van het bord) | ≤ 20 tekens |
 | goed | `✨ Het recept klopt!` (kaart 1 in groep 5), `✨ We bakken voor iedereen!` (laatste kaart) | |
 | ingang / briefje | `🥣 Recept` / `🥣 Volg het recept` | |

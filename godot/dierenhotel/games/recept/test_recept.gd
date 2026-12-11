@@ -32,7 +32,42 @@ func _elke(band: int, fn: Callable) -> void:
 ## De vier knoppen van de strook zoals het spel ze bouwt (`ui/afleiders.gd`).
 func _strook(v: Dictionary, zaad: int) -> Array[int]:
 	return Afleiders.vier(int(v["goed"]), zaad, {"liever": v["liever"],
-		"min": int(v["min"]), "max": int(v["max"])})
+		"min": int(v["min"]), "max": int(v["max"]), "spreid": true})
+
+## De strook van vraag `i` op dag `dag` precies zoals het scherm hem bouwt
+## (`spel.gd::_kaart_neer`: het zaad van het spel en `spreid: true`).
+func _strook_spel(v: Dictionary, dag: int, i: int) -> Array[int]:
+	return _strook(v, SpelScript.zaad(dag, i))
+
+const SpelScript := preload("res://games/recept/spel.gd")
+
+## Blinde controle 2026-12-11: met drie vaste slips stond het goede antwoord in
+## groep 4 in 94 % van de beurten op knop 3 en op kaart 2 van groep 5 altijd op
+## knop 2.  Nu: over N 1 … 8 × 60 dagen staat het goede antwoord per kaart op
+## elk van de vier plekken in 15 … 35 % van de beurten.
+func test_de_plek_van_het_goede_antwoord_is_gespreid() -> void:
+	groep3()
+	for band in [3, 4, 5]:
+		var tel := {}
+		_elke(band, func(n: int, dag: int, b: Dictionary) -> void:
+			var i := 0
+			for v in b["vragen"]:
+				var vier := _strook_spel(v, dag, i)
+				var sleutel := "%d" % i
+				if not tel.has(sleutel):
+					tel[sleutel] = [0, 0, 0, 0]
+				tel[sleutel][vier.find(int(v["goed"]))] += 1
+				i += 1)
+		for sleutel in tel:
+			var p: Array = tel[sleutel]
+			var som := 0
+			for x in p:
+				som += int(x)
+			print("  plek van goed, groep %d kaart %s: %s" % [band, sleutel, str(p)])
+			for k in 4:
+				var deel := float(p[k]) / float(som)
+				waar(deel >= 0.15 and deel <= 0.35,
+					"groep %d kaart %s: plek %d in %.0f %% (%s)" % [band, sleutel, k + 1, deel * 100.0, str(p)])
 
 ## Eén tabel: de kolom van de groep is b·m, elke rij is per · m, het lege vakje
 ## is het goede antwoord van de eerste kaart.
@@ -158,7 +193,7 @@ func test_de_strook_heeft_precies_een_goed_antwoord() -> void:
 		_elke(band, func(n: int, dag: int, b: Dictionary) -> void:
 			var i := 0
 			for v in b["vragen"]:
-				var vier := _strook(v, dag * 10 + i)
+				var vier := _strook_spel(v, dag, i)
 				gelijk(vier.size(), 4, "vier knoppen")
 				gelijk(vier.count(int(v["goed"])), 1, "precies één goed: %s %s" % [v["som"], vier])
 				var uniek := {}
@@ -166,7 +201,12 @@ func test_de_strook_heeft_precies_een_goed_antwoord() -> void:
 					uniek[x] = true
 					waar(x >= int(v["min"]) and x <= int(v["max"]), "binnen het bereik: %d" % x)
 				gelijk(uniek.size(), 4, "vier verschillende getallen")
-				waar(vier.has(int(v["liever"][0])), "de eerste slip staat op de strook: " + str(v["som"]))
+				# gespreid: per kant gaan de slips voor; minstens één staat erop
+				var slips := 0
+				for x in v["liever"]:
+					if vier.has(int(x)):
+						slips += 1
+				waar(slips >= 1, "een slip staat op de strook: %s %s" % [v["som"], vier])
 				waar((v["liever"] as Array).size() >= 3, "minstens drie slips")
 				i += 1)
 

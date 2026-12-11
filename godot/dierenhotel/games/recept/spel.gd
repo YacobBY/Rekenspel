@@ -264,6 +264,9 @@ func _kaart_neer() -> void:
 		o["min"] = int(v["min"])
 		o["max"] = int(v["max"])
 		o["zaad"] = zaad(int(S["dag"]), _vraag())
+		# de plek van het goede antwoord komt uit het zaad (eerste … laatste),
+		# niet uit de vorm van de slips: anders wint wie altijd knop 3 tikt
+		o["spreid"] = true
 		o["on_ok"] = _antwoord
 	else:
 		o["icoon"] = Beurt.ICOON_AF
