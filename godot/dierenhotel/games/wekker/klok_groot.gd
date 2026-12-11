@@ -183,23 +183,34 @@ func _teken_klok(c: Vector2, r: float) -> void:
 		else:
 			draw_line(c + dir * r * 0.72, c + dir * r * 0.76, Color(KL_STREEP, 0.55),
 				maxf(1.0, r * 0.012), true)
-	# de cijfers 1 tot 12
+	# de wijzers: kort en dik is het uur, lang en roze de minuten
+	_wijzer(c, hoek_uur(), r * 0.4, r * 0.1, maxf(3.0, r * 0.085), KL_UUR)
+	_wijzer(c, hoek_min(), r * 0.66, r * 0.12, maxf(2.0, r * 0.05), KL_MIN)
+	# de cijfers 1 tot 12 NA de wijzers, met een randje in de kleur van de
+	# wijzerplaat: de wijzer loopt onder het cijfer door en wijst er voorbij
+	# naar zijn streepje, maar hij dekt het nooit af (speelproef 2026-12-11,
+	# B5: op half 9 was de "6" half weg, op 9 uur stond er "1|2")
 	var f := _font()
 	if f != null:
 		var fs := maxi(10, int(round(r * 0.17)))
 		var hoog := f.get_ascent(fs) - f.get_descent(fs)
+		var rand := cijfer_rand(r)
 		for i in range(1, 13):
 			var a := float(i) / 12.0 * TAU
 			var p := c + Vector2(sin(a), -cos(a)) * r * 0.53
 			var t := str(i)
 			var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			draw_string(f, Vector2(p.x - w * 0.5, p.y + hoog * 0.5 - f.get_descent(fs) * 0.2),
-				t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, KL_UUR)
-	# de wijzers: kort en dik is het uur, lang en roze de minuten
-	_wijzer(c, hoek_uur(), r * 0.4, r * 0.1, maxf(3.0, r * 0.085), KL_UUR)
-	_wijzer(c, hoek_min(), r * 0.66, r * 0.12, maxf(2.0, r * 0.05), KL_MIN)
+			var pos := Vector2(p.x - w * 0.5, p.y + hoog * 0.5 - f.get_descent(fs) * 0.2)
+			draw_string_outline(f, pos, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, rand, KL_PLAAT)
+			draw_string(f, pos, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, KL_UUR)
 	draw_circle(c, r * 0.075, KL_HART)
 	draw_circle(c, r * 0.03, KL_UUR)
+
+## De dikte van het randje om elk cijfer (pixels): breder dan de halve
+## minutenwijzer, zodat er aan weerszijden van een cijfer een strookje
+## wijzerplaat tussen wijzer en cijfer blijft.
+static func cijfer_rand(r: float) -> int:
+	return maxi(3, int(ceil(r * 0.06)))
 
 func _wijzer(c: Vector2, a: float, lang: float, staart: float, dik: float, kl: Color) -> void:
 	var dir := Vector2(sin(a), -cos(a))

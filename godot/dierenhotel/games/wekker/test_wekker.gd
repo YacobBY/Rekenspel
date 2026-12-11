@@ -640,6 +640,76 @@ func test_tijdsduurvraag_band_4_op_het_halve_uur() -> void:
 	waar(_knop("uur") != null and _knop("kwartier") != null, "met de knoppen van band 4")
 	_af()
 
+## Speelproef 2026-12-11, B5: "half 7" droeg 🕖 (een klok op zeven uur).  Het
+## klokje op een antwoordknop toont nu DEZELFDE tijd als het woord.  De
+## verwachting wordt hier los van het spel uitgerekend, uit de Unicode-tabel:
+## U+1F550…U+1F55B = 1 uur … 12 uur, U+1F55C…U+1F567 = half twee … half een.
+func _klokje_van(u: int, m: int) -> String:
+	var h := posmod(u - 1, 12)          # 1 uur → 0 … 12 uur → 11
+	if m == 0:
+		return String.chr(0x1F550 + h)
+	if m == 30:
+		return String.chr(0x1F55C + h)
+	return ""
+
+func test_tijdknop_klokje_zegt_dezelfde_tijd() -> void:
+	_op()
+	_gasten(5, 1, 3)
+	waar(Games.start(ID), "het spel start")
+	var spel := _spel()
+	if spel == null:
+		_af()
+		return
+	var s: Dictionary = spel.stand()
+	gelijk(str(s["stap"]), "duur", "band 4, dag 1: een tijdsduurvraag op het halve uur")
+	var knoppen: Array = spel.tijd_knoppen()
+	waar(knoppen.size() >= 2, "er zijn antwoordknoppen")
+	for k in knoppen:
+		var u := int(str(k["id"]).substr(1))
+		var woord := str(k["tekst"])
+		gelijk(woord, Sommen.Wekker.tijd_woord(u, 30), "de knop zegt %d:30" % u)
+		gelijk(str(k["icoon"]), _klokje_van(u, 30),
+			"\"%s\" draagt het klokje van %d:30" % [woord, u])
+		waar(str(k["icoon"]) != _klokje_van(u + 1, 0),
+			"\"%s\" draagt niet het hele uur %d" % [woord, Sommen.Wekker.u12(u + 1)])
+		gelijk(str(Ui.mist_tekens(str(k["icoon"]))), "[]", "het klokje tekent")
+	_af()
+
+## Elk uur en elk half uur heeft zijn eigen klokje (zonder tofu); een kwartier
+## heeft geen klokje-emoji, daar staat op elke knop dezelfde ⏰ en zegt het
+## plaatje dus nooit een andere tijd dan het woord.
+func test_tijd_ico_hele_halve_en_kwartieren() -> void:
+	var scr: GDScript = load("res://games/wekker/spel.gd")
+	for u in range(0, 25):
+		for m in [0, 30]:
+			var ico: String = scr.tijd_ico(u, m)
+			gelijk(ico, _klokje_van(u, m), "%d:%02d" % [u, m])
+			gelijk(str(Ui.mist_tekens(ico)), "[]", "%d:%02d tekent" % [u, m])
+		for m in [15, 45]:
+			gelijk(scr.tijd_ico(u, m), "⏰", "%d:%02d: geen klokje dat een andere tijd zegt" % [u, m])
+	gelijk(scr.tijd_ico(6, 30), "🕡", "half 7 = 6:30")
+	gelijk(scr.tijd_ico(11, 30), "🕦", "half 12 = 11:30")
+	gelijk(scr.tijd_ico(12, 30), "🕧", "half 1 = 12:30")
+	gelijk(scr.tijd_ico(7, 0), "🕖", "7 uur")
+
+## De cijfers van de grote klok worden NA de wijzers getekend, met een randje
+## in de kleur van de wijzerplaat dat breder is dan de halve minutenwijzer:
+## een wijzer dekt nooit een cijfer af (B5: op half 9 was de "6" half weg).
+func test_wijzers_dekken_de_cijfers_niet() -> void:
+	for r in [48.0, 100.0, 200.0, 400.0]:
+		var half_min := maxf(2.0, r * 0.05) * 0.5
+		waar(float(WekkerKlok.cijfer_rand(r)) > half_min,
+			"r=%d: randje %d > halve minutenwijzer %.1f" % [int(r), WekkerKlok.cijfer_rand(r), half_min])
+	var bron := FileAccess.get_file_as_string("res://games/wekker/klok_groot.gd")
+	var teken := bron.find("func _teken_klok(")
+	waar(teken >= 0, "_teken_klok bestaat")
+	var eind := bron.find("\nfunc ", teken + 1)
+	var lijf := bron.substr(teken, eind - teken)
+	var wijzer := lijf.find("_wijzer(c, hoek_min()")
+	var cijfer := lijf.find("draw_string(f,")
+	waar(wijzer >= 0 and cijfer > wijzer, "de cijfers komen na de minutenwijzer")
+	waar(lijf.find("draw_string_outline(") > wijzer, "met een randje om elk cijfer")
+
 ## 2026-11-15: every other setting question of band 4 names the target the
 ## digital way ("3:45"), never the time the clock shows now.
 func test_band_4_noemt_de_wektijd_soms_digitaal() -> void:

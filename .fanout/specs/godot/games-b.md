@@ -848,6 +848,11 @@ de rekenbalk toelaat — in de hoogte helemaal, in de breedte hooguit 4/5, tusse
 met de rest; in de kamer van de gast (het wakker worden) laat `Hits` hem weg. **Nergens
 staat in woorden hoe laat de klok is**: geen tijdplaatje boven de klok, geen sombalk
 `nu: …`, geen titel op de grote klok.
+De cijfers worden **na** de wijzers getekend, met een randje in de kleur van de
+wijzerplaat (`WekkerKlok.cijfer_rand(r)`, breder dan de halve minutenwijzer): een
+wijzer loopt onder een cijfer door en wijst er voorbij naar zijn streepje, maar dekt
+het nooit af (speelproef 2026-12-11, B5: op half 9 was de "6" half weg, op 9 uur
+stond er "1|2").
 
 Kamer `gang`: 120 × 36 voxels, wand 56, vloer `loper`; vast decor `plant`
 (44, 8), `plant` (82, 8), `kist` (114, 14); deuren naar receptie, kamer 1,
@@ -990,6 +995,14 @@ Het klokpictogram bij een uur komt uit
 `UURICO = ['🕛','🕐','🕑','🕒','🕓','🕔','🕕','🕖','🕗','🕘','🕙','🕚']`, gekozen
 op het **dichtstbijzijnde hele uur** (`vanMin(inMin(u,m) + 30)`).
 
+**Sinds 2026-12-11 (speelproef B5)** gebruikt de antwoordstrook van de tijdsduurvraag
+dat afgeronde uur niet meer: "half 7" droeg 🕖, een klok op zeven uur. Het spel kiest
+zelf (`spel.gd::tijd_ico(u, m)`; de bevroren `uur_ico` blijft ongewijzigd): een heel
+uur zijn eigen klokje (`UURICO`), een half uur het halfuurklokje van het uur ervoor
+(`HALFICO = ['🕧','🕜','🕝','🕞','🕟','🕠','🕡','🕢','🕣','🕤','🕥','🕦']`,
+12:30 eerst; "half 7" = 6:30 = 🕡), een kwartier — daar bestaat geen klokje — op
+elke knop dezelfde ⏰, zodat het plaatje nooit een andere tijd zegt dan het woord.
+
 ### 2.5 Het klokmodel (eigen voxelmodel `klok`)
 
 Plek: `KX = 48`, `KZ = 1` (aan de wand `z = 0`, tussen twee deuren), hart van de
@@ -1107,7 +1120,10 @@ meer — een kwartier is drie keer vijf minuten, en per vijf minuten rond tellen
 groep 5 op de klok leert. (Niet gekozen: ✅ Klaar uit de strook halen.)
 
 Bij de tijdsduurvraag (`keuzeTitel 'hoe laat wordt hij wakker?'`) staan er in
-plaats daarvan vier uurknoppen `uurIco(u, 0)` + `'<u> uur'`.
+plaats daarvan vier uurknoppen `uurIco(u, 0)` + `'<u> uur'`.  Sinds 2026-11-15
+staan ze op de minuut van het doel (band 4 `'half <u+1>'`, band 5 `'kwart over/voor …'`)
+en sinds 2026-12-11 draagt elke knop het klokje van precies die tijd
+(`tijd_ico(u, m)`, §2.4): 🕡 bij "half 7", ⏰ bij een kwartier.
 
 **Korte woorden.** `kortWoord()` is waar als `kortDwang` gezet is, of als er
 **vier** knoppen zijn (dus band 5) én het kader smaller is dan **370 px**.

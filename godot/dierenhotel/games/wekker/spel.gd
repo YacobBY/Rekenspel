@@ -707,13 +707,33 @@ func tijd_knoppen() -> Array:
 	var m := int(_s.get("doelM", 0))
 	for q in (_s.get("keuzes", []) as Array):
 		var u := int(q)
-		var knop := {"id": "u%d" % u, "icoon": Sommen.Wekker.uur_ico(u, m),
+		var knop := {"id": "u%d" % u, "icoon": tijd_ico(u, m),
 			"tekst": "%d uur" % u if m == 0 else tijd_woord(u, m),
 			"kies": func(_k: String) -> void: kies_tijd(u)}
 		if m != 0:
 			knop["kort"] = "%d:%02d" % [Sommen.Wekker.u12(u), m]
 		l.append(knop)
 	return l
+
+## The half-hour clock faces, 12:30 first, then 1:30 … 11:30 (all in the font
+## subset, like the whole hours of `Sommen.Wekker.UURICO`).
+const HALFICO := ["🕧", "🕜", "🕝", "🕞", "🕟", "🕠", "🕡", "🕢", "🕣", "🕤", "🕥", "🕦"]
+
+## The pictogram of an answer button shows the SAME time as its word (play-test
+## 2026-12-11, B5: "half 7" carried 🕖, a clock at seven).  `Sommen.Wekker.uur_ico`
+## (frozen) rounds to the nearest whole hour, so the game picks its own face: a
+## whole hour its own face, a half hour the half-hour face of the hour before
+## ("half 7" = 6:30 = 🕡).  A quarter has no emoji at all; there the button
+## carries the game's alarm clock, the same on every button, so the picture
+## never says a different time than the word.
+static func tijd_ico(u: int, m: int) -> String:
+	var mm: int = posmod(m, 60)
+	var h: int = Sommen.Wekker.u12(u) % 12
+	if mm == 0:
+		return Sommen.Wekker.UURICO[h]
+	if mm == 30:
+		return HALFICO[h]
+	return T_ICOON
 
 func _teken_kaart(nieuw: bool) -> void:
 	var duur := str(_s.get("stap", "")) == "duur"
