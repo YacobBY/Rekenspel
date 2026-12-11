@@ -162,8 +162,13 @@ static func doos_kaart(t: int, per: int) -> Dictionary:
 
 static func prijs_kaart(t: int, prijs: int) -> Dictionary:
 	var goed := t * prijs
-	var ruw := [goed - 10, goed + 10, t + prijs, goed - prijs, goed + prijs,
-		t * (prijs + 1)]
+	# real slips first, on both sides: the carry forgotten (28 × 3 → 64), one
+	# boot fewer or more, added instead of multiplied, the price one too high;
+	# the ± 10 only as a last resort
+	@warning_ignore("integer_division")
+	var zonder_onthouden := (t / 10) * prijs * 10 + (t % 10) * prijs % 10
+	var ruw := [zonder_onthouden, goed - prijs, goed + prijs, t + prijs,
+		t * (prijs + 1), goed - 10, goed + 10]
 	var lv: Array = []
 	for v in ruw:
 		if int(v) > 0 and int(v) != goed and not lv.has(int(v)):

@@ -10,7 +10,8 @@ voor meedoen.  `core/sommen.gd` blijft bevroren: de som staat in `games/pootjes/
 **Domein.**  Een som van twee producten (×4 en ×2) uit een echte groep, en in groep 5 delen met
 naar boven afronden of een prijs buiten de tafels.  Alleen een DIERENhotel kan dit: de getallen
 staan op de lijven van de dieren (een gans en een eend hebben 2 poten, hond, poes, konijn, vos en
-varken 4).  Geen ander spel telt poten; `tobbe`/`voerkar` delen of vermenigvuldigen per gast.
+varken 4).  `schoenen` rekent al poten × prijs voor ÉÉN dier (en verkoopt 👢); nieuw hier is de
+som van twee producten over de hele groep.  `tobbe`/`voerkar` delen of vermenigvuldigen per gast.
 
 ## 1. De plek
 
@@ -28,7 +29,7 @@ varken 4).  Geen ander spel telt poten; `tobbe`/`voerkar` delen of vermenigvuldi
    met een bed die niet op weg is) lopen naar het rek en staan in een rij: eerst de viervoeters,
    dan de ganzen, dan de **bezoekende eendjes** (kleine gele eendjes die door het hek komen
    waggelen).  Elk dier staat in de staande pose: alle poten zichtbaar en echt (een gans en een
-   eend tonen twee voeten).  Groep 4 en 5: geen pootlabels (het kind telt de dieren).
+   eend tonen twee voeten).  Groep 4 en 5: geen pootlabels (regel 2 noemt v en w al).
 2. Eén kaart bij het rek: **`👢 Hoeveel laarsjes voor alle poten?`** (6 woorden, 35 tekens), regel
    2 de som in de volgorde van de rij: **`6 × 4 + 3 × 2 =`** (groep 3: `4 + 4 + 2 + 2 =`), `goed: T`
    met `liever` (de klassieke vergissingen hieronder), strook van vier onder de kaart.
@@ -68,25 +69,35 @@ ganzen onder de gasten en e bezoekende eendjes.  Viervoeters v = N − g, tweevo
 | 4 | alle gasten | 1–5 | `v × 4 + w × 2 =` | N 6 (Gerrit de gans): `5 × 4 + 3 × 2 =` → 26; `6 × 4 + 3 × 2 =` → 30 |
 | 5 | alle gasten | 2–6 | idem, dan kaart 2 | `6 × 4 + 4 × 2 = 32` → 32 in doosjes van 6 → **6**; of `28 × €3 =` → **84** |
 
-- T ≤ 46, hoogstens 14 dieren bij het rek (8 gasten + 6 eendjes).
+- T ≤ 44 (0 ganzen, N 8, e 6; met de pool 42), hoogstens 14 dieren bij het rek (8 gasten + 6
+  eendjes).
 - `ganzen` komt in het spel uit het echte hotel (het aantal gasten van soort `gans`); zonder dat
   getal geldt de pool (`ganzen_in_pool`: Gerrit is de vijfde gast).
 - **Doosjes** (groep 5): 6 of 8 uit het zaad; past T precies, dan de andere maat als die niet past
   (zo moet er bijna altijd naar boven worden afgerond).  **Prijs**: €3 als T·3 ≤ 100, anders €2.
 
-**Afleiders (`liever`, in deze volgorde; `ui/afleiders.gd` neemt de eerste drie die passen):**
+**Afleiders (`liever`, in deze volgorde) met `spreid: true`** (fix 2026-12-11 na de blinde
+controle: met drie vaste vergissingen stond het goede antwoord nooit vooraan of achteraan, en op de
+prijskaart altijd op de derde knop): `Afleiders.vier` trekt de PLEK van het goede antwoord uit het
+zaad (eerste … laatste, elk ≈ even vaak, `test_het_goede_antwoord_staat_overal`: elke plek 15–35 %
+over N 1..8 × 60 dagen per groep) en neemt per kant eerst de vergissingen hieronder, dan buren.
 kaart 1 — de tafels verwisseld (`2·v + 4·w`), de tweevoeters vergeten (`4·v`), één dier te veel of
 te weinig (T + 4, T − 2, T + 2, T − 4), iedereen vier of twee poten (`4·(v+w)`, `2·(v+w)`), een
 tiental ernaast.  Doosjes — de rest vergeten (T : per naar beneden), één te veel, de andere
-doosmaat, ± 2.  Prijs — ± €10, T + p (opgeteld in plaats van keer), ± p, T × (p + 1).  Na een
-dutje: hetzelfde goede antwoord en drie nieuwe foute uit dezelfde lijst (`mijd`).
+doosmaat, ± 2.  Prijs — het onthouden vergeten (`28 × 3` → 64), ± p (één laarsje te weinig/veel),
+T + p (opgeteld in plaats van keer), T × (p + 1), pas dan ± €10.  Na een dutje: hetzelfde goede
+antwoord en drie nieuwe foute; `Ui` laat dan `liever` weg (nieuw zaad, buren, `mijd`), dus de
+vergissingen van deze lijst komen na een dutje niet terug.
 
 **Besluiten (AGENTS.md §0).**  (1) Regel 2 toont de som (`6 × 4 + 3 × 2 =`), zoals HOTEL.md §9
 ("Wat moet ik doen?") vraagt; alternatief was alleen de rij dieren (modelleren zonder som) — dat
 maakt de kaart onduidelijk, dus niet.  (2) `goed: n` + `liever` in plaats van eigen `keuzes`: de
 strook en het dutje lopen dan centraal (`Ui`), geen eigen `dutje_keuzes` nodig.  (3) Groep 5's
 tweede kaart wisselt per dag (doosjes / prijs) in plaats van beide: één beurt blijft 1–3 minuten.
-(4) Laarsjes, geen strikjes: 👢 staat in de fonts, 🥾 niet; regen + plassen maakt de laarsjes echt.
+(5) De doosjeskaart toont regel 2 in woorden (`30 laarsjes, 8 per doosje`) en NIET als
+`30 : 8 =`: dat is 3 rest 6, terwijl het antwoord 4 doosjes is (naar boven afronden) — een
+`=` met 4 erachter zou een foute som tonen.  (Open na de blinde controle van 2026-12-11; besluit
+van de fixer: zo laten.)  (4) Laarsjes, geen strikjes: 👢 staat in de fonts, 🥾 niet; regen + plassen maakt de laarsjes echt.
 
 ## 4. Teksten (allemaal in `beurt.gd`)
 

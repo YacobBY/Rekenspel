@@ -27,10 +27,41 @@ var _rust_voor := false
 ## The four choices a `goed: n` strip shows for this card, as `Ui` builds them.
 func _strook(kaart: Dictionary, zaad: int, mijd: Array = []) -> Array[int]:
 	var o := {"liever": kaart["liever"], "min": int(kaart["min"]),
-		"max": int(kaart["max"])}
+		"max": int(kaart["max"]), "spreid": true}
 	if not mijd.is_empty():
+		# after a nap Ui drops the slips and draws three new wrong ones
 		o["mijd"] = mijd
+		o["liever"] = []
 	return Afleiders.vier(int(kaart["goed"]), zaad, o)
+
+## The seed the game screen gives card `kaart` (1 or 2) of turn `nr` on `dag`.
+func _zaad(dag: int, nr: int, kaart: int) -> int:
+	return (hash(Spel.KAART_ID) % 100003) + dag * 17 + nr * 7 + kaart * 3
+
+## Blind check 2026-12-11: with three named slips the right answer was never the
+## smallest or largest choice (card 1) and always the third button (the price).
+## Over N 1..8 × 60 days per band, every place holds it in 15–35 % of the turns.
+func test_het_goede_antwoord_staat_overal() -> void:
+	for band in [4, 5]:
+		for welke in [1, 2]:
+			if band == 4 and welke == 2:
+				continue
+			var plek := [0, 0, 0, 0]
+			var totaal := 0
+			for n in range(1, 9):
+				for dag in 60:
+					var b := Beurt.maak(n, band, dag)
+					var kaart: Dictionary = b if welke == 1 else b["kaart2"]
+					var vier := _strook(kaart, _zaad(dag, 0, welke))
+					plek[vier.find(int(kaart["goed"]))] += 1
+					totaal += 1
+			for i in 4:
+				var deel := float(plek[i]) / float(totaal)
+				waar(deel >= 0.15 and deel <= 0.35,
+					"groep %d kaart %d: plek %d heeft het antwoord in %d van %d" % [
+						band, welke, i + 1, plek[i], totaal])
+	# the price card names real slips: the forgotten carry
+	waar(Beurt.prijs_kaart(28, 3)["liever"].has(64), "28 × €3: 64 (onthouden vergeten)")
 
 # ------------------------------------------------------------------ fase 1
 
@@ -156,7 +187,7 @@ func test_precies_een_goed_antwoord_op_de_strook() -> void:
 					kaarten.append(b["kaart2"])
 				for kaart in kaarten:
 					var goed := int(kaart["goed"])
-					var vier := _strook(kaart, dag)
+					var vier := _strook(kaart, _zaad(dag, 0, 1 if kaart == b else 2))
 					gelijk(vier.size(), 4, "vier keuzes")
 					var keer := 0
 					var gezien := {}
@@ -172,7 +203,9 @@ func test_precies_een_goed_antwoord_op_de_strook() -> void:
 					for v in vier:
 						if v != goed and kaart["liever"].has(v):
 							uit_lijst += 1
-					gelijk(uit_lijst, 3, "alle drie foute keuzes zijn echte vergissingen")
+					# spread: the slips come first per side, a side without
+					# enough of them is filled with neighbours
+					waar(uit_lijst >= 1, "een echte vergissing op de strook (%s)" % str(vier))
 					# na een dutje: hetzelfde goede antwoord, drie nieuwe foute
 					var mijd: Array = []
 					for v in vier:

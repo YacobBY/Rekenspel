@@ -328,6 +328,9 @@ func _kaart_neer() -> void:
 	o["max_getal"] = int(k["max"])
 	o["max"] = 3 if int(k["max"]) > 99 else 2
 	o["liever"] = k["liever"]
+	# the place of the right answer comes from the seed (blind check 2026-12-11:
+	# with three named slips it always stood on the same button)
+	o["spreid"] = true
 	o["zaad"] = _zaad(1 if stap == "som" else 2)
 	_kaart = ctx.ui.somkaart(REK_ID, som, o)
 	_meld()
