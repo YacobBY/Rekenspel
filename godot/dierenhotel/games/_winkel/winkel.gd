@@ -179,7 +179,8 @@ func start(_c: SpelCtx) -> void:
 	# the shop of the turn: a new turn is today's shop; a resumed one keeps the
 	# day, the hotel size and the band it began with, so its prices and its
 	# answer strip are the very same
-	O = Beurt.opzet(str(_w("id", "hoeden")), int(S["N"]), int(S["band"]), int(S["dag"]))
+	O = Beurt.opzet(str(_w("id", "hoeden")), int(S["N"]), int(S["band"]), int(S["dag"]),
+		int(S.get("regel", 1)))
 	_t0 = Time.get_ticks_msec()
 	_kaart = null
 	_kaart_stap = ""
@@ -251,7 +252,7 @@ func _nieuwe_stand(g: Dictionary, n: int, band: int, dag: int) -> Dictionary:
 		and not bool(g.get("blij", false))
 	return {"gast": str(g.get("id", "")), "dag": dag, "N": n, "band": band,
 		"stap": "kies", "waar": "", "plek": 0, "pog": 0, "missers": 0, "weg": 0, "ster": 0,
-		"keer": 0, "wens": 1 if wil else 0}
+		"keer": 0, "wens": 1 if wil else 0, "regel": Beurt.REGEL}
 
 const GETALLEN := ["dag", "N", "band", "pog", "missers", "weg", "ster", "keer", "plek", "wens"]
 
@@ -264,6 +265,10 @@ static func _normaliseer(oud: Dictionary) -> Dictionary:
 	var st := {}
 	for k in GETALLEN:
 		st[k] = int(oud.get(k, 0))
+	# the price rule the turn began with (`Beurt.REGEL`); a turn from before
+	# 2026-12-11 has none and keeps the old prices (rule 1), so its question
+	# comes back unchanged (R2)
+	st["regel"] = int(oud.get("regel", 1))
 	st["gast"] = str(oud.get("gast", ""))
 	st["waar"] = str(oud.get("waar", ""))
 	var stap := str(oud.get("stap", "kies"))

@@ -18,8 +18,8 @@ extends RefCounted
 ##       de beurs · groep 4 (eind groep 4, eigenaar 2026-11-15): €23 … €47,
 ##       nooit een heel tiental, precies betalen met briefjes en munten tot
 ##       €50, en wat er over is van de €50 — altijd over het tiental heen
-##       (€50 − €37) · groep 5: halve prijs van €24 … €78 (de prijzen zijn
-##       even), dan betalen met €50, hoeveel terug?  Twee sommen per ding
+##       (€50 − €37) · groep 5: halve prijs van €26 … €78 (even, nooit een
+##       heel tiental, de helft oneven: €58 → €29, `REGEL` 2), dan betalen met €50, hoeveel terug?  Twee sommen per ding
 ##       (eigenaar, 2026-10-08: "rekenen moet minstens 50% van de interactie
 ##       zijn": kiezen is één tik, rekenen twee).
 ##   schoenen   per schoentje, één per poot (4, de gans 2), dan
@@ -30,11 +30,20 @@ extends RefCounted
 ##       groep 3: samen (tot 13), precies betalen ·
 ##       groep 4: €21 … €59 (geen heel tiental) + doosje €3 … €9, samen over
 ##       het tiental (€47 + €8), betalen met €50 of €100, terug ·
-##       groep 5: halve prijs, samen met het doosje, terug van €50 of €100
+##       groep 5: halve prijs (€42 … €98, even, geen heel tiental, de helft
+##       oneven), samen met het doosje (€4, €5, €6 of €8: samen nooit een heel
+##       tiental), terug van €50 of €100 — altijd over het tiental heen
 ## Een verkeerd antwoord kost geen hulp en geen ster, maar het dier moet de
 ## winkel uit (eigenaar, 2026-09-24; `WinkelSpel._weggestuurd`).
 
 const ZAAD := 72421
+## The price rule a NEW turn uses.  1 = until 2026-12-10: groep 5 sold every
+## even price of its range (€40 → half €20 → €50 − €20, no ten crossed);
+## 2 = from 2026-12-11: groep 5 only prices that are even, not a whole ten, with
+## an odd half (`_lijst`), and a gift box that never makes the sum a whole ten.
+## A turn stores its rule (`WinkelSpel` stand `regel`; an older save has none =
+## 1), so a question that is already on the counter comes back unchanged (R2).
+const REGEL := 2
 const WINKEL_NR := {"hoeden": 1, "sjaals": 2, "schoenen": 3, "luxe": 4, "kraam": 5}
 
 ## Wat elke winkel verkoopt, van goedkoop naar duur (k = 1, 2, 3, 4).
@@ -64,6 +73,10 @@ const GELD := {3: [10, 5, 2, 1], 4: [50, 20, 10, 5, 2, 1], 5: [50, 20, 10, 5, 2,
 ## splitting 10), €50 for €23 … €47 (end of groep 4: "how much is left from
 ## €50", across the ten).
 const BEURS := {3: 10, 4: 50}
+
+## The gift box in the luxe shop in groep 5 under `REGEL` 2: an odd half that
+## never ends in 5 plus one of these is never a whole ten.
+const DOOSJE_5 := [4, 5, 6, 8]
 
 ## The largest handful of money a strip may show: four pieces.
 const STUKS_MAX := 4
@@ -106,7 +119,8 @@ static func groep(band: int) -> int:
 ## The shop of today: its goods with their prices, the gift box (luxe), and the
 ## seed of its answer strips.  A pure function of shop, N, band and day.
 ##   {winkel, band, N, dag, waren: [{naam, prijs}], doosje, zaad}
-static func opzet(winkel: String, n: int, band: int, dag: int) -> Dictionary:
+## `regel` = the price rule (`REGEL`); a resumed turn passes the one it began with.
+static func opzet(winkel: String, n: int, band: int, dag: int, regel: int = REGEL) -> Dictionary:
 	var b := groep(band)
 	var gasten := maxi(1, n)
 	var nr: int = WINKEL_NR.get(winkel, 1)
@@ -117,12 +131,12 @@ static func opzet(winkel: String, n: int, band: int, dag: int) -> Dictionary:
 	for i in namen.size():
 		var k := i + 1
 		var r := int(rnd.volgende() * 4.0)
-		var p := prijs(winkel, b, k, gasten, r)
+		var p := prijs(winkel, b, k, gasten, r, regel)
 		# two things on one counter never cost the same, except shoes in groep 3
 		# (€1 or €2 a shoe is all there is); a price that steps by 5 or by 2
 		# keeps doing so, also round the top of the range
 		var bereik := _bereik(winkel, b)
-		var lijst := _lijst(winkel, b)
+		var lijst := _lijst(winkel, b, regel)
 		var stap := 1
 		if b == 5 and winkel != "schoenen":
 			stap = 2
@@ -143,7 +157,15 @@ static func opzet(winkel: String, n: int, band: int, dag: int) -> Dictionary:
 		match b:
 			3: doosje = 1 + int(rnd.volgende() * 3.0)          # €1..3
 			4: doosje = 3 + int(rnd.volgende() * 7.0)          # €3..9
-			_: doosje = 3 + int(rnd.volgende() * 7.0)          # €3..9
+			_:
+				var r5 := rnd.volgende()                           # one draw, as before
+				if regel >= 2:
+					# the half is odd and never ends in 5 (`_lijst`): with a box
+					# of €4, €5, €6 or €8 the sum is never a whole ten, so the
+					# change from €50/€100 always crosses the ten
+					doosje = int(DOOSJE_5[int(r5 * float(DOOSJE_5.size()))])
+				else:
+					doosje = 3 + int(r5 * 7.0)                     # €3..9
 	return {"winkel": winkel, "band": b, "N": gasten, "dag": dag, "waren": waren,
 		"doosje": doosje, "zaad": int(rnd.volgende() * 100000.0)}
 
@@ -161,11 +183,23 @@ static func _bereik(winkel: String, b: int) -> Array:
 ## not cross the ten, €40 + €7 does not either), and at a stall never a price
 ## that takes more than four coins and notes to pay (€38 = €20 + €10 + €5 + €2
 ## + €1) — the money strip holds four pieces a button.  [] = every euro.
-static func _lijst(winkel: String, b: int) -> Array:
-	if b != 4 or winkel == "schoenen":
+## Groep 5 under `REGEL` 2 (2026-12-11, a stall and the luxe shop): only an
+## even price that is not a whole ten and whose half is odd (€58 → €29,
+## €74 → €37), so the half never ends in 0 or 5 and €50 − €29 crosses the ten;
+## no €40 → €20 → €50 − €20.  Groep 5 pays no exact handful (it gets change),
+## so the four-pieces rule does not apply there.
+static func _lijst(winkel: String, b: int, regel: int = REGEL) -> Array:
+	if winkel == "schoenen":
 		return []
 	var bereik := _bereik(winkel, b)
 	var uit: Array = []
+	if b == 5 and regel >= 2:
+		for p in range(int(bereik[0]), int(bereik[1]) + 1):
+			if p % 4 == 2 and p % 10 != 0:
+				uit.append(p)
+		return uit
+	if b != 4:
+		return []
 	for p in range(int(bereik[0]), int(bereik[1]) + 1):
 		if p % 10 == 0:
 			continue
@@ -176,14 +210,15 @@ static func _lijst(winkel: String, b: int) -> Array:
 
 ## One price: k·N + r (k = how dear the thing is, r = the day's seed), folded
 ## into the band's range, so it grows with the hotel and never leaves the range.
-static func prijs(winkel: String, b: int, k: int, n: int, r: int) -> int:
+static func prijs(winkel: String, b: int, k: int, n: int, r: int, regel: int = REGEL) -> int:
 	var bereik := _bereik(winkel, b)
 	var lo: int = bereik[0]
 	var hi: int = bereik[1]
-	var lijst := _lijst(winkel, b)
+	var lijst := _lijst(winkel, b, regel)
 	if not lijst.is_empty():
-		# groep 4: k·N + r through the list (k·3 spreads a small hotel's
-		# prices over the whole range, not only its cheap end)
+		# groep 4 (and groep 5 under rule 2): k·N + r through the list (k·3
+		# spreads a small hotel's prices over the whole range, not only its
+		# cheap end)
 		return int(lijst[(k * n + k * 3 + r) % lijst.size()])
 	match winkel:
 		"luxe":

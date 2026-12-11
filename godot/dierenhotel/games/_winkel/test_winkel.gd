@@ -141,9 +141,10 @@ func _wacht_kaart() -> void:
 
 ## The shop of the turn in the save: its own day, hotel size and band (an open
 ## question with a miss keeps them, R2), not necessarily today's.
+## And its own price rule: a stand without `regel` is from before 2026-12-11 (rule 1).
 func _opzet_van(spel: String, st: Dictionary) -> Dictionary:
 	return Beurt.opzet(spel, int(st.get("N", State.n_gasten())), int(st.get("band", State.band())),
-		int(st.get("dag", State.s["dag"])))
+		int(st.get("dag", State.s["dag"])), int(st.get("regel", 1 if st.has("dag") else Beurt.REGEL)))
 
 ## Every right answer of this turn, one step at a time, through the strip.
 func _speel_goed(spel: String) -> void:
@@ -1333,4 +1334,144 @@ func test_groep4_eind_over_het_tiental() -> void:
 		var r5: Array = Beurt._bereik(winkel, 5)
 		waar(int(r5[1]) > int(r4[1]),
 			"%s: groep 5 gaat verder dan groep 4 (%s / %s)" % [winkel, str(r4), str(r5)])
+
+# ------------------------------------- groep 5 zonder ronde prijzen (2026-12-11)
+
+## The strip a number step really shows (`WinkelSpel._getal_keuzes`): the same
+## seed, the same min/max and the shop's own slips.
+func _strook(stap: String, s: Dictionary, o: Dictionary) -> Array[int]:
+	var zaad := int(o.get("zaad", 0)) + ["som", "half", "terug", "over"].find(stap) * 211
+	return Afleiders.vier(Beurt.goed(stap, s), zaad,
+		{"min": 1 if stap == "over" else 0, "max": 199, "liever": Beurt.liever(stap, s, o)})
+
+## Audit 2026-12-11 (§2 #8): in groep 5 a child could pick €40 → half €20 →
+## €50 − €20, no ten crossed.  Rule 2: every price of a stall and of the luxury
+## shop is even, not a whole ten, and its half is odd (€58 → €29), so the half
+## never ends in 0 or 5 and the change from €50 always crosses the ten; the gift
+## box (€4, €5, €6, €8) never makes the luxury sum a whole ten.  N = 2, 5, 8
+## over 30 days: the level, the variety, exactly one right answer on every strip
+## and, from an answer of 20, two of the three wrong ones with its last digit.
+func test_groep5_geen_ronde_prijzen() -> void:
+	var voorbeelden := {}
+	for winkel in ["hoeden", "sjaals", "kraam", "luxe"]:
+		voorbeelden[winkel] = []
+		for n in [2, 5, 8]:
+			var gezien := {}
+			for dag in range(1, 31):
+				var o := Beurt.opzet(winkel, n, 5, dag)
+				gelijk(str(Beurt.opzet(winkel, n, 5, dag, Beurt.REGEL)), str(o),
+					"%s: de nieuwe regel is de standaard" % winkel)
+				if winkel == "luxe":
+					waar(Beurt.DOOSJE_5.has(int(o["doosje"])), "luxe groep 5: doosje €4/5/6/8 (%d)"
+						% int(o["doosje"]))
+				for w in o["waren"]:
+					var p := int(w["prijs"])
+					var wat := "%s groep 5 N %d dag %d: €%d" % [winkel, n, dag, p]
+					gezien[p] = true
+					waar(p % 2 == 0 and p % 10 != 0, "%s: even en geen heel tiental" % wat)
+					waar(int(p / 2) % 2 == 1, "%s: de helft is oneven" % wat)
+					waar(p > (40 if winkel == "luxe" else 24), "%s: boven de ondergrens" % wat)
+					var s := Beurt.sommen(o, str(w["naam"]), "hond")
+					gelijk(int(s["half"]), int(p / 2), "%s: halve prijs" % wat)
+					waar(int(s["half"]) % 5 != 0, "%s: de helft eindigt niet op 0 of 5" % wat)
+					waar(int(s["totaal"]) % 10 != 0, "%s: wat betaald wordt is geen heel tiental" % wat)
+					waar(int(s["terug"]) % 10 != 0 and int(s["terug"]) >= 1,
+						"%s: €%d − €%d gaat over het tiental" % [wat, int(s["briefje"]), int(s["totaal"])])
+					for stap in Beurt.stappen(winkel, 5):
+						if not Beurt.REKENSTAPPEN.has(stap):
+							continue
+						var goed := Beurt.goed(stap, s)
+						var strook := _strook(stap, s, o)
+						gelijk(strook.size(), 4, "%s %s: vier keuzes" % [wat, stap])
+						gelijk(strook.count(goed), 1, "%s %s: precies één goed antwoord (%s)"
+							% [wat, stap, str(strook)])
+						var zelfde := 0
+						for v in strook:
+							waar(v >= 0 and v <= 199, "%s %s: geen negatief getal (%d)" % [wat, stap, v])
+							if v != goed and v % 10 == goed % 10:
+								zelfde += 1
+						if goed >= 20:
+							waar(zelfde >= 2, "%s %s: twee foute met hetzelfde eindcijfer als %d (%s)"
+								% [wat, stap, goed, str(strook)])
+					if dag <= 3 and n == 5:
+						voorbeelden[winkel].append("€%d : 2 = %d · %s − €%d = %d" % [p, int(s["half"]),
+							Beurt.euro(int(s["briefje"])), int(s["totaal"]), int(s["terug"])])
+			waar(gezien.size() >= 6, "%s groep 5 N %d: minstens zes prijzen in 30 dagen (%d)"
+				% [winkel, n, gezien.size()])
+	for winkel in voorbeelden:
+		var regels := PackedStringArray()
+		for v in (voorbeelden[winkel] as Array).slice(0, 3):
+			regels.append(str(v))
+		print("[groep5] %s: %s" % [winkel, " | ".join(regels)])
+
+## Groep 5 is never easier than groep 4 at a stall and in the luxury shop: at
+## least as many sums, and never a whole ten.
+func test_groep5_nooit_makkelijker_dan_groep4() -> void:
+	for winkel in ["hoeden", "sjaals", "kraam", "luxe"]:
+		var r4 := 0
+		var r5 := 0
+		for stap in Beurt.stappen(winkel, 4):
+			r4 += 1 if Beurt.REKENSTAPPEN.has(stap) else 0
+		for stap in Beurt.stappen(winkel, 5):
+			r5 += 1 if Beurt.REKENSTAPPEN.has(stap) else 0
+		waar(r5 >= r4, "%s: groep 5 rekent minstens zoveel stappen (%d / %d)" % [winkel, r5, r4])
+		for n in [2, 5, 8]:
+			for dag in range(1, 31):
+				for w in Beurt.opzet(winkel, n, 5, dag)["waren"]:
+					waar(int(w["prijs"]) % 10 != 0, "%s groep 5: nooit een heel tiental" % winkel)
+
+## R2: a turn stored before 2026-12-11 (no `regel` in its stand) keeps the old
+## prices, so its question comes back unchanged; a new turn uses rule 2.
+func test_r2_oude_beurt_houdt_oude_prijzen() -> void:
+	# rule 1 is still there, and it did ask round prices (that is what changed)
+	var rond := 0
+	for n in [2, 5, 8]:
+		for dag in range(1, 31):
+			for w in Beurt.opzet("hoeden", n, 5, dag, 1)["waren"]:
+				rond += 1 if int(w["prijs"]) % 10 == 0 else 0
+	waar(rond > 0, "regel 1 vroeg ronde prijzen (%d)" % rond)
+	gelijk(int(WinkelSpel._normaliseer({"dag": 2, "N": 7, "band": 5, "stap": "kies"})["regel"]), 1,
+		"een stand zonder regel is van voor 2026-12-11")
+	gelijk(int(WinkelSpel._normaliseer({"dag": 2, "N": 7, "band": 5, "stap": "kies",
+		"regel": 2.0})["regel"]), 2, "de regel komt door het opslaan")
+	# the live game: an old stand with a miss on the half-price step
+	_op()
+	_wereld(7, 5)
+	var dag := int(State.s["dag"])
+	var oud := Beurt.opzet("hoeden", 7, 5, dag, 1)
+	var nieuw := Beurt.opzet("hoeden", 7, 5, dag)
+	var ding := ""
+	for w in oud["waren"]:
+		if Beurt.prijs_van(nieuw, str(w["naam"])) != int(w["prijs"]):
+			ding = str(w["naam"])
+			break
+	waar(not ding.is_empty(), "regel 1 en regel 2 verschillen op dag %d" % dag)
+	var gast := str(State.s["gasten"][0]["id"])
+	State.spel_data("hoeden")["stand"] = {"gast": gast, "dag": float(dag), "N": 7.0, "band": 5.0,
+		"stap": "half", "waar": ding, "plek": 0.0, "pog": 1.0, "missers": 1.0, "weg": 0.0,
+		"ster": 0.0, "keer": 0.0, "wens": 0.0}
+	waar(Games.start("hoeden"), "de hoedenkraam start met de oude beurt")
+	await _wacht(0.3)
+	var st := _stand("hoeden")
+	gelijk(int(st.get("regel", 0)), 1, "de oude beurt houdt regel 1")
+	gelijk(str(st.get("waar", "")), ding, "hetzelfde ding")
+	gelijk(str(st.get("stap", "")), "half", "dezelfde vraag")
+	var p := Beurt.prijs_van(oud, ding)
+	waar(_kaart_tekst("Kolom/Rij/Som").contains("€%d : 2" % p), "de oude prijs €%d staat op de kaart (%s)"
+		% [p, _kaart_tekst("Kolom/Rij/Som")])
+	var s := Beurt.sommen(oud, ding, str(State.gast_van(gast).get("kind", "hond")))
+	var verwacht: Array[String] = []
+	for v in _strook("half", s, oud):
+		verwacht.append("n%d" % v)
+	gelijk(str(_keuzes()), str(verwacht), "dezelfde vier keuzes als voor de nieuwe regel")
+	await _speel_goed("hoeden")
+	gelijk(str(_stand("hoeden").get("stap", "")), "af", "goed beantwoord, dan klaar")
+	_af()
+	# a new turn on another day: rule 2
+	_op()
+	_wereld(7, 5, 3)
+	waar(Games.start("hoeden"), "een nieuwe beurt")
+	await _wacht(0.3)
+	gelijk(int(_stand("hoeden").get("regel", 0)), Beurt.REGEL, "een nieuwe beurt gebruikt regel 2")
+	_af()
 	gelijk(Beurt.GELD[4], [50, 20, 10, 5, 2, 1], "groep 4: briefjes tot €50")

@@ -231,6 +231,20 @@ vergeten) en ±1.  Een strook met een breed handje ("20+20+5+2", meer dan 8 teke
 drie handjes in plaats van vier, zodat hij op een telefoon past (`Beurt.KORT_MAX`).  Groep 5
 gaat mee omhoog (kraam €24–78, schoenen €7–15), nooit makkelijker dan groep 4.
 
+**Groep 5 zonder ronde prijzen (2026-12-11, audit niveau §2 #8; vervangt "even" in de
+groep-5-kolom hierboven voor de kraampjes en de luxe winkel).** Een kind kon €40 kiezen →
+helft €20 → `€50 − €20`: geen tiental over.  Nu (`Beurt.REGEL` 2, `Beurt._lijst`) is elke
+prijs even, géén heel tiental en de helft oneven (prijs ≡ 2 mod 4): kraam €26, 34, 38, 42, 46,
+54, 58, 62, 66, 74, 78 (helft 13 … 39), luxe €42 … €98 (helft 21 … 49), door die lijst met
+k·N + 3k + r zoals groep 4.  De helft eindigt dus nooit op 0 of 5, zodat `€50 − €29` altijd
+over het tiental gaat.  Het cadeaudoosje is in groep 5 €4, €5, €6 of €8 (`DOOSJE_5`): helft +
+doosje is dan nooit een heel tiental, dus ook `€100 − €53` / `€50 − €36` gaat over het
+tiental.  Schoenen en groep 3/4 zijn ongewijzigd.  R2: de beurt bewaart haar regel
+(`stand.regel`); een beurt uit een oudere save heeft er geen (= regel 1, de oude even prijzen)
+en komt met dezelfde prijs, dezelfde som en dezelfde vier keuzes terug.  De rekening bij het
+uitchecken (`Sommen.GELD_BAND5`, nog `5 × €12 = €60`) zit in de bevroren kern: beslissing
+eigenaar.
+
 **Betalen** = vier handjes geld op de strook ("€5 + €2", smal "5+2"), precies één is het
 bedrag; de andere zijn een euro minder, een euro meer en twee meer (of drie), elk op zijn
 kleinst in munten en briefjes van de groep (groep 3: €10 €5 €2 €1; groep 4: €20 erbij),

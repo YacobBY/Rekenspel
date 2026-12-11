@@ -20,9 +20,10 @@ const WEG := "wk_weg"
 const STAL := "souvenirkraam"
 const Beurt := preload("res://games/_winkel/beurt.gd")
 
-## Every field a shop turn keeps (games-d.md §4.6).
+## Every field a shop turn keeps (games-d.md §4.6), and since 2026-12-11 the
+## price rule it began with (`regel`, games-d.md §4.2).
 const VELDEN := ["gast", "dag", "N", "band", "stap", "waar", "plek", "pog", "missers",
-	"weg", "ster", "keer", "wens"]
+	"weg", "ster", "keer", "wens", "regel"]
 
 var _laag: Control = null
 var _bewaard: Dictionary = {}
