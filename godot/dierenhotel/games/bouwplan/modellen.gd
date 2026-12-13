@@ -101,8 +101,12 @@ static func plek(p: Dictionary = {}) -> Array:
 			if not open:
 				_zet(m, x, 4, z, HOUT if (x + z) % 2 == 0 else HOUT_L)
 			elif not rand and lagen > 0:
+				# one voxel layer per box layer: 1 … 3 inside the walls, the
+				# fourth (a full box) heaped just over the rim — `kist 1` still
+				# shows cubes (review golf3: `+ 0` drew 0 … 3 and an empty box
+				# while cubes kept coming out of it)
 				var paar: Array = KLEUREN[(x + z) % KLEUREN.size()]
-				for y in range(1, mini(4, lagen) + 0):
+				for y in range(1, mini(4, lagen) + 1):
 					_zet(m, x, y, z, paar[y % 2])
 	return m.values()
 

@@ -23,7 +23,7 @@ extends MiniGame
 ## Maths first (R1): the only tap of the child is the answer — reken 1, spel 0.
 ## The turn lives in `ctx.data()["stand"]`; a missed question comes back
 ## unchanged after any exit (R2: the plan is rebuilt from the turn's own N,
-## band and day, the strip is seeded on the turn's day).
+## band, day and number of the day, the strip is seeded on the turn's day).
 
 const KAMER := "speelzaal"
 const SPEL_ID := "bouwplan"
@@ -64,8 +64,9 @@ const CEL_MAX := 52.0
 
 const SOM_S := 0.6           ## a right answer, then the box opens
 const BOUW_EERST := 0.5
-const BOUW_S := 0.14         ## one cube every BOUW_S ...
-const BOUW_MAX_S := 8.0      ## ... but the castle never takes longer than this
+const BOUW_S := 0.14         ## one cube every BOUW_S (a castle of ≤ 30) ...
+const BOUW_STUK_S := 0.6     ## ... a bigger one a tower or a layer every BOUW_STUK_S ...
+const BOUW_MAX_S := 8.0      ## ... and the castle never takes longer than this
 const AF_S := 3.4
 const LEEG_S := 1.8
 const BLIJF_S := 1.5
@@ -165,10 +166,13 @@ func start(_c: SpelCtx) -> void:
 		weg = _gast_id()
 		hervat = false
 	if not hervat:
-		S = _nieuwe_stand(wil if not wil.is_empty() else _kies_bouwer(kies, dag, n), n, band, dag)
+		# the turn's number of the day goes into the plan (review golf3: a second
+		# turn on one day was the same sum); an open question keeps its own
+		S = _nieuwe_stand(wil if not wil.is_empty() else _kies_bouwer(kies, dag, n), n, band, dag,
+			int(d.get("beurt_nr", 0)))
 	d["stand"] = S
 	ctx.speelt(_gast_id())
-	B = Beurt.maak(int(S["N"]), int(S["band"]), int(S["dag"]))
+	B = Beurt.maak(int(S["N"]), int(S["band"]), int(S["dag"]), int(S["nr"]))
 	_t0 = Time.get_ticks_msec()
 	_kaart = null
 	_kaart_stap = ""
@@ -216,12 +220,12 @@ func _meld_leeg() -> void:
 	ctx.ui.wolk_weg(LEEG_ID)
 	ctx.sluit()
 
-func _nieuwe_stand(bouwer: String, n: int, band: int, dag: int) -> Dictionary:
-	return {"gast": bouwer, "dag": dag, "N": n, "band": band,
+func _nieuwe_stand(bouwer: String, n: int, band: int, dag: int, nr := 0) -> Dictionary:
+	return {"gast": bouwer, "dag": dag, "N": n, "band": band, "nr": nr,
 		"stap": "vraag", "gebouwd": 0, "pog": 0, "missers": 0, "ster": 0}
 
 static func _normaliseer(st: Dictionary) -> Dictionary:
-	for k in ["dag", "N", "band", "gebouwd", "pog", "missers", "ster"]:
+	for k in ["dag", "N", "band", "nr", "gebouwd", "pog", "missers", "ster"]:
 		st[k] = int(st.get(k, 0))
 	st["gast"] = str(st.get("gast", ""))
 	var stap := str(st.get("stap", "vraag"))
@@ -309,9 +313,9 @@ func _kaart_neer() -> void:
 			o["liever"] = B["liever"]
 			o["min"] = 1
 			o["max"] = Beurt.GRENS
-			# the strip's seed is the turn's own day: an open question keeps
-			# its four numbers across a new day
-			o["zaad"] = (hash(KAART_ID) % 100003) + int(S["dag"]) * 17
+			# the strip's seed is the turn's own day and number: an open
+			# question keeps its four numbers across a new day
+			o["zaad"] = (hash(KAART_ID) % 100003) + int(S["dag"]) * 17 + int(S["nr"]) * 29
 			o["on_ok"] = _antwoord
 			# the right answer's PLACE on the sorted strip varies (else band 4
 			# is always the 2nd number): slips on both sides, `Afleiders._gespreid`
@@ -370,31 +374,40 @@ func _antwoord(n, k) -> void:
 
 # ------------------------------------------------------------------ bouwen
 
-## How many cubes go on per tick: one at a time, but a big castle is never
-## longer than BOUW_MAX_S — then a whole tower (row) or a row of a layer
-## (block) goes on at once, and the card counts in those steps.
-func _per_tik() -> int:
-	var t := goed()
-	if float(t) * BOUW_S <= BOUW_MAX_S:
-		return 1
-	return maxi(1, int(ceil(float(t) * BOUW_S / BOUW_MAX_S)))
+## How long one tick of the build takes: BOUW_S a cube; a big castle goes on a
+## whole tower or a whole layer per tick (`Beurt.stappen`), slow enough to say
+## the count along (7, 14, 21 …), and never longer than BOUW_MAX_S in all.
+func _tik_s() -> float:
+	var n := Beurt.stappen(B).size()
+	if goed() <= Beurt.PER_STUK_MAX:
+		return BOUW_S
+	return minf(BOUW_STUK_S, BOUW_MAX_S / float(maxi(1, n)))
 
-## The castle grows cube by cube; the card counts along, the tile of the
-## growing tower lights.  A reload in the middle goes on from what stands.
+## The count after the next tick, from what stands now (a reload in the middle
+## of a tower finishes that tower first).
+func _volgende(gebouwd: int) -> int:
+	for g in Beurt.stappen(B):
+		if g > gebouwd:
+			return g
+	return goed()
+
+## The castle grows cube by cube (a big one tower by tower or layer by layer);
+## the card counts along, the tile of the growing tower lights.  A reload in
+## the middle goes on from what stands.
 func _bouw() -> void:
 	if _bezig:
 		return
 	_bezig = true
 	var eerst := true
-	var stap := _per_tik()
 	var t := goed()
+	var tik := _tik_s()
 	while actief and not S.is_empty() and _stap() == "bouw" and int(S["gebouwd"]) < t:
-		if not await na(BOUW_EERST if eerst else BOUW_S):
+		if not await na(BOUW_EERST if eerst else tik):
 			return
 		eerst = false
 		if S.is_empty() or _stap() != "bouw":
 			break
-		S["gebouwd"] = mini(int(S["gebouwd"]) + stap, t)
+		S["gebouwd"] = mini(_volgende(int(S["gebouwd"])), t)
 		ctx.snd.plop(clampi(int(float(S["gebouwd"]) * 16.0 / float(maxi(1, t))), 1, 16))
 		if _kaart != null:
 			_kaart.zet(str(int(S["gebouwd"])))
@@ -414,6 +427,9 @@ func _beloon() -> void:
 		return
 	S["ster"] = 1
 	ctx.state.tel(int(S["missers"]) == 0, Time.get_ticks_msec() - _t0)
+	# the next turn of this day gets another plan (the build of this one
+	# always goes on, `start`)
+	ctx.data()["beurt_nr"] = int(S["nr"]) + 1
 	ctx.taak_klaar(SPEL_ID, {"sterren": 1})
 	ctx.data()["kasteel"] = {"soort": str(B["soort"]), "hoogtes": (B["hoogtes"] as Array).duplicate(),
 		"a": int(B["a"]), "b": int(B["b"]), "h": int(B["h"])}

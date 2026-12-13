@@ -18,9 +18,9 @@ func _alle(band: int, f: Callable) -> void:
 		for dag in DAGEN:
 			f.call(n, dag, Beurt.maak(n, band, dag))
 
-func _strook_van(kaart: Dictionary, dag: int) -> Array[int]:
-	return Afleiders.vier(int(kaart["goed"]), hash("ee_" + str(kaart["id"])) % 100003 + dag * 17,
-		{"min": kaart["min"], "max": kaart["max"], "liever": kaart["liever"], "spreid": true})
+func _strook_van(kaart: Dictionary, dag: int, nr := 0) -> Array[int]:
+	return Afleiders.vier(int(kaart["goed"]), hash("ee_" + str(kaart["id"])) % 100003 + dag * 17
+		+ nr * 29, {"min": kaart["min"], "max": kaart["max"], "liever": kaart["liever"], "spreid": true})
 
 func _som_waarde(som: String) -> int:
 	var s := 0
@@ -36,16 +36,17 @@ func test_groep4_concrete_beurten() -> void:
 	gelijk(b["aantal"], 3, "drie eendjes bij drie gasten")
 	gelijk((b["kaarten"] as Array).size(), 1, "groep 4: één kaart")
 	gelijk(_som_waarde(str(b["som"])), int(b["totaal"]), "de somregel telt op tot het totaal")
-	# N 6: four ducks, two handy pairs, a total in whole tens
+	# N 6: four ducks, one handy pair and two loose ducks: the total keeps its
+	# ones (review golf3: two pairs made every total a whole ten)
 	var c := Beurt.maak(6, 4, 5)
 	gelijk(c["aantal"], 4, "vier eendjes bij zes gasten")
-	gelijk((c["paren"] as Array).size(), 2, "twee handige paren")
-	gelijk(posmod(int(c["totaal"]), 10), 0, "vier eendjes: het totaal is een tiental")
+	gelijk((c["paren"] as Array).size(), 1, "één handig paar")
+	waar(posmod(int(c["totaal"]), 10) != 0, "vier eendjes: het totaal is geen heel tiental")
 	gelijk(c["goud"], -1, "groep 4 heeft geen gouden eend")
 	gelijk(str(b["som"]), "13 + 17 + 34 =", "groep 4, N 3, dag 5")
 	gelijk(int(b["totaal"]), 64, "13 + 17 + 34")
-	gelijk(str(c["som"]), "17 + 22 + 23 + 18 =", "groep 4, N 6, dag 5: 17 + 23 en 22 + 18")
-	gelijk(int(c["totaal"]), 80, "17 + 22 + 23 + 18")
+	gelijk(str(c["som"]), "23 + 16 + 17 + 21 =", "groep 4, N 6, dag 5: 23 + 17, dan 16 en 21")
+	gelijk(int(c["totaal"]), 77, "23 + 16 + 17 + 21")
 
 func test_groep5_concrete_beurten() -> void:
 	var b := Beurt.maak(6, 5, 5)
@@ -103,7 +104,8 @@ func test_groep4_bereik() -> void:
 			var y := int(eendjes[p[1]]["getal"])
 			gelijk(posmod(x + y, 10), 0, "een handig paar maakt een tiental")
 			waar(posmod(x, 10) != 0 and posmod(y, 10) != 0, "over de tien heen: %d + %d" % [x, y])
-		gelijk((b["paren"] as Array).size(), 1 if n <= 3 else 2, "paren per N")
+		gelijk((b["paren"] as Array).size(), 1, "één handig paar per beurt")
+		waar(posmod(som, 10) != 0, "N %d dag %d: het totaal is geen heel tiental (%d)" % [n, dag, som])
 		gelijk(_som_waarde(str(b["som"])), som, "de somregel")
 		per_n[n] = int(per_n.get(n, 0)) + som)
 	for n in range(2, 9):
@@ -164,16 +166,20 @@ func test_strook_precies_een_goed() -> void:
 func test_plek_van_het_goede_antwoord_gespreid() -> void:
 	for band in [3, 4, 5]:
 		var tel := {}
-		_alle(band, func(_n: int, dag: int, b: Dictionary) -> void:
-			for k in b["kaarten"]:
-				var strook := _strook_van(k, dag)
-				var id := str(k["id"])
-				if not tel.has(id):
-					tel[id] = [0, 0, 0, 0]
-				var rij0: Array = tel[id]
-				rij0[strook.find(int(k["goed"]))] += 1)
+		for nr in 3:
+			for n in range(1, 9):
+				for dag in DAGEN:
+					var b := Beurt.maak(n, band, dag, nr)
+					for k in b["kaarten"]:
+						var strook := _strook_van(k, dag, nr)
+						var id := str(k["id"])
+						if not tel.has(id):
+							tel[id] = [0, 0, 0, 0]
+						var rij0: Array = tel[id]
+						rij0[strook.find(int(k["goed"]))] += 1
 		for id in tel:
 			var rij: Array = tel[id]
+			gelijk(int(rij[0]) + int(rij[1]) + int(rij[2]) + int(rij[3]), 8 * DAGEN * 3, "band %d %s: elke beurt" % [band, id])
 			var som := 0
 			for x in rij:
 				som += int(x)
@@ -186,11 +192,91 @@ func test_plek_van_het_goede_antwoord_gespreid() -> void:
 ## whole ten (`11 + 19 + 20`): too easy for end of groep 4.
 func test_groep4_geen_rond_los_eendje() -> void:
 	_alle(4, func(n: int, dag: int, b: Dictionary) -> void:
-		if (b["eendjes"] as Array).size() != 3:
-			return
 		for e in b["eendjes"]:
 			waar(posmod(int((e as Dictionary)["getal"]), 10) != 0,
 				"N %d dag %d: geen eendje van een heel tiental (%s)" % [n, dag, str(b["som"])]))
+
+## Review golf3: with four ducks (N ≥ 4) the total was always a whole ten and
+## one or two values per N (N 5: always 70) — a child stops adding up and says
+## "70".  Per N over 60 days: at least eight different totals, under 30 % whole
+## tens (four ducks: none), over at least three tens.
+func test_groep4_het_totaal_wisselt_per_n() -> void:
+	for n in range(1, 9):
+		var totalen := {}
+		var tientallen := {}
+		var rond := 0
+		for dag in DAGEN:
+			var t := int(Beurt.maak(n, 4, dag)["totaal"])
+			totalen[t] = true
+			@warning_ignore("integer_division")
+			tientallen[t / 10] = true
+			if posmod(t, 10) == 0:
+				rond += 1
+		waar(totalen.size() >= 8, "N %d: %d verschillende totalen" % [n, totalen.size()])
+		waar(rond * 10 < DAGEN * 3, "N %d: %d van %d een heel tiental" % [n, rond, DAGEN])
+		if n >= 4:
+			gelijk(rond, 0, "N %d: vier eendjes, nooit een heel tiental" % n)
+			waar(tientallen.size() >= 3, "N %d: over %d tientallen" % [n, tientallen.size()])
+
+## Review golf3 / BRIEF theme 4: with T − 10 AND T + 10 on one strip the answer
+## is "the middle of three with the same last digit".  Never both, on any card,
+## in any band, for any N, day or turn of the day — on the real `spreid` strip.
+func test_nooit_beide_tientallen_op_de_strook() -> void:
+	for band in [4, 5]:
+		for nr in 3:
+			for n in range(1, 9):
+				for dag in DAGEN:
+					var b := Beurt.maak(n, band, dag, nr)
+					for k in b["kaarten"]:
+						var g := int(k["goed"])
+						var strook := _strook_van(k, dag, nr)
+						if strook.has(g - 10) and strook.has(g + 10):
+							fout("band %d N %d dag %d nr %d %s: %s" % [band, n, dag, nr, str(k["id"]),
+								str(strook)])
+							return
+						var lief: Array = k["liever"]
+						if lief.has(g - 10) and lief.has(g + 10):
+							fout("band %d N %d dag %d nr %d %s: beide tientallen genoemd %s" % [band, n,
+								dag, nr, str(k["id"]), str(lief)])
+							return
+	waar(true, "nooit beide tientallen")
+
+## Review golf3: the turn counter `nr` was saved but never used — a second turn
+## on the same day was the same sum with the same four numbers, tapped from
+## memory (a fake fast "right" for the adaptive signal).  nr 0 is the turn of
+## before; another nr is (almost always) another sum.
+func test_een_tweede_beurt_op_een_dag_is_een_andere_som() -> void:
+	for band in [4, 5]:
+		var anders := 0
+		var alle := 0
+		for n in range(1, 9):
+			for dag in range(1, 31):
+				var een := Beurt.maak(n, band, dag)
+				gelijk(een, Beurt.maak(n, band, dag, 0), "nr 0 is de beurt van altijd")
+				for nr in [1, 2]:
+					alle += 1
+					if str(Beurt.maak(n, band, dag, nr)["som"]) != str(een["som"]):
+						anders += 1
+		waar(anders * 10 >= alle * 9, "band %d: een volgende beurt, een andere som (%d van %d)" % [
+			band, anders, alle])
+	# in play: the second turn of the day asks the turn of number 1
+	_op()
+	_wereld(4, 4)
+	waar(Games.start(SPEL), "het spel start")
+	await _tot_de_kaart()
+	gelijk(int(_stand().get("nr", -1)), 0, "de eerste beurt van de dag")
+	var eerste := _beurt()
+	_druk("Kn%d" % _goed_nu())
+	gelijk(_stap(), "af", "goed opgeteld")
+	await _wacht(Spel.PRIJS_S + 0.3)
+	gelijk(Games.actief(), "", "dicht")
+	waar(Games.start(SPEL), "dezelfde dag nog een keer")
+	await _tot_de_kaart()
+	gelijk(int(_stand().get("nr", -1)), 1, "de tweede beurt van de dag")
+	gelijk(_beurt(), Beurt.maak(4, 4, 2, 1), "de eendjes van beurt 1")
+	waar(str(_beurt()["som"]) != str(eerste["som"]), "een andere som (%s / %s)" % [
+		str(eerste["som"]), str(_beurt()["som"])])
+	_af()
 
 ## Blind check 2026-12-11: groep 3 said four ducks while it made three.
 func test_aantal_is_wat_er_gemaakt_is() -> void:

@@ -40,8 +40,10 @@ const ICOON_MOOI := "🎉"
 const T_VRAAG := "Hoeveel blokjes zijn er nodig?"         ## 5 woorden, 30 tekens
 const T_BLOK := "Hoeveel blokjes zitten in het blok?"     ## 6 woorden, 35 tekens
 ## De tweede regel: de getallen van de som in de volgorde van de som (HOTEL.md
-## §9 "Wat moet ik doen?").  Hooguit 6 woorden, 25 tekens.
-const T_RIJ := "%d torens van %d, één van %d"
+## §9 "Wat moet ik doen?").
+## "één van 4" las als "één van de vier" (review golf3): de rest-toren heet
+## voluit "1 toren van 4".  Hooguit 7 woorden, 29 tekens.
+const T_RIJ := "%d torens van %d, 1 toren van %d"
 const T_LAGEN := "%d bij %d, %d lagen hoog"
 const T_TEL := "Tel mee met de bouwer"                    ## 5 woorden, 21 tekens
 const T_AF := "Het kasteel staat!"                        ## 3 woorden, 18 tekens
@@ -59,18 +61,22 @@ static func zinnen() -> Array[String]:
 static func vragen() -> Array[String]:
 	return [T_VRAAG, T_BLOK, T_TEL, T_AF]
 
-## Het plan van vandaag voor `n_gasten` gasten in groep `band` (3, 4, 5).
-## Sleutels:
+## Het plan van vandaag voor `n_gasten` gasten in groep `band` (3, 4, 5), de
+## `nr`-de beurt van die dag (review golf3: wie twee keer op één dag bouwt, kreeg
+## dezelfde som — en het kasteel van de eerste stond met het antwoord nog in de
+## zaal).  Sleutels:
 ##   band, soort ("rij" of "blok"), totaal, liever (drie afleiders), som (de
 ##   somregel op de kaart), maat (de tweede regel), vraag (de kaartzin);
 ##   rij:  s (torens van k), k, r (de rest-toren), rest_op (waar die staat),
 ##         hoogtes (s + 1 hoogtegetallen, van links naar rechts);
 ##   blok: a (rijen), b (kolommen), h (lagen), hoogtes (a·b keer h, rij na rij),
 ##         zichtbaar (wat je van het blok ziet), verborgen (wat erbinnen zit).
-static func maak(n_gasten: int, band: int, dag: int) -> Dictionary:
+static func maak(n_gasten: int, band: int, dag: int, nr := 0) -> Dictionary:
 	var n := clampi(n_gasten, 1, 8)
 	var g := clampi(band, 3, 5)
-	var rnd := Sommen.Prng.new(ZAAD + dag * 31 + n_gasten * 7 + band)
+	# the seed takes the CLAMPED N (verify golf3: 0 and 1, 9 and 8 gave two plans
+	# for one N); `nr` 0 keeps every plan of before
+	var rnd := Sommen.Prng.new(ZAAD + dag * 31 + n * 7 + band + nr * 1009)
 	if g >= 5:
 		return _blok(n, rnd)
 	return _rij(n, g, rnd)
@@ -199,6 +205,39 @@ static func blokjes(p: Dictionary) -> Array[Vector3i]:
 	for kol in hoogtes.size():
 		for laag in int(hoogtes[kol]):
 			uit.append(Vector3i(kol, laag, 0))
+	return uit
+
+## Tot zoveel blokjes groeit het kasteel blokje voor blokje (spec §3 stap 4).
+const PER_STUK_MAX := 30
+
+## Hoeveel blokjes er na elke tik van het bouwen staan, oplopend tot `totaal`.
+## Een klein kasteel (≤ 30) blokje voor blokje: 1, 2, 3 ….  Een groter per hele
+## toren (rij) of per hele laag (blok), zodat het vakje de tafel telt die
+## gebouwd wordt — 7, 14, 21, 25, … of 12, 24, 36 … (review golf3: het telde in
+## tweeën, 2, 4, 6, en de commentaar beloofde torens).
+static func stappen(p: Dictionary) -> Array[int]:
+	var uit: Array[int] = []
+	var lijst := blokjes(p)
+	var t := lijst.size()
+	if t <= PER_STUK_MAX:
+		for i in t:
+			uit.append(i + 1)
+		return uit
+	var stuk := 0
+	if str(p.get("soort", "rij")) == "blok":
+		stuk = maxi(1, int(p.get("a", 1)) * int(p.get("b", 1)))
+		var g := 0
+		while g < t:
+			g = mini(t, g + stuk)
+			uit.append(g)
+		return uit
+	var g2 := 0
+	for h in p.get("hoogtes", []):
+		g2 += int(h)
+		if int(h) > 0:
+			uit.append(mini(g2, t))
+	if uit.is_empty() or uit.back() != t:
+		uit.append(t)
 	return uit
 
 ## Hoe vol de dichte bouwkist is, in lagen (0 … 4): vol zolang er niets

@@ -37,7 +37,8 @@ tientallen; sterren telt patronen.  Optellen van drie of vier getallen zat nog n
 4. **Kaart:** `🦆 Hoeveel punten zijn het samen?` (6 woorden, 32 tekens), somregel met de getallen
    in de volgorde van het vissen (`13 + 17 + 34 =`; groep 5 met het dubbele erin:
    `14 + 46 + 76 + 12 =`), strook van vier (`goed: T`, `ui/afleiders.gd` met `liever`).  Het zaad
-   van de strook is `hash("ee_" + kaart-id) % 100003 + dag·17` met de EIGEN dag van de beurt.
+   van de strook is `hash("ee_" + kaart-id) % 100003 + dag·17 + nr·29` met de EIGEN dag en het
+   EIGEN beurtnummer van de beurt.
 5. **Fout:** de centrale misser van de `goed`-strook (het dier sip, `🔄 Nog een keer`, de strook
    even dicht, het dutje telt mee), `missers + 1` in `ctx.data()`.  Er gebeurt niets anders:
    geen eendje beweegt, geen prijs, geen getal.  Dezelfde kaart, dezelfde vier getallen.
@@ -57,9 +58,12 @@ tientallen; sterren telt patronen.  Optellen van drie of vier getallen zat nog n
 Bewezen met de echte `Reken.beurt()` per groep, N = 1 en N = 8 (`test_rekenaandeel`).
 
 **R2:** `ctx.data()` bewaart `stand`: gasten (de vissers), dag, N, band, stap (`vis`/`dubbel`/
-`samen`/`klaar`), missers, t0, ster.  De eendjes en de kaarten komen uit
-`Beurt.maak(N, band, dag)` met de EIGEN N/band/dag van de beurt, dus herladen, ⬅ Terug, een andere
+`samen`/`klaar`), missers, t0, ster, nr.  De eendjes en de kaarten komen uit
+`Beurt.maak(N, band, dag, nr)` met de EIGEN N/band/dag van de beurt, dus herladen, ⬅ Terug, een andere
 taakkaart, `Hotel.morgen()`, een andere groep of een gast minder veranderen een open vraag niet.
+`nr` = de hoeveelste beurt van die dag (`beurt_nr` in `ctx.data()`, opgehoogd na een afgeronde
+beurt; review golf3: een tweede beurt op één dag was dezelfde som met dezelfde strook — onthouden,
+niet opgeteld, en dat voedde het adaptieve signaal met een nep-snelle goede beurt).
 Vóór het goede antwoord: geen ster, geen vinkje, geen prijs.  Een goed dubbel (groep 5) blijft
 staan: na herladen komt meteen de tweede kaart.
 
@@ -71,17 +75,23 @@ Eén schaalregel: N geeft het aantal eendjes en de grootte van het totaal.
 |---|---|---|---|---|
 | 3 (vloer) | 3 | 10 + c, 12..19 | paar tot 10 + los getal 2..9 | `7 + 5 + 3 = 15` |
 | 4, N ≤ 3 | 3 | 7·N + 36 + r (r 0..8) | paar tot 30/40/50 + los getal (nooit een heel tiental) | N 3, dag 5: `13 + 17 + 34 = 64` |
-| 4, N ≥ 4 | 4 | idem, in tientallen, ≤ 100 | twee paren | N 6, dag 5: `17 + 22 + 23 + 18 = 80` |
+| 4, N ≥ 4 | 4 | 3·N + 50 + 3·r (r 0..9, over drie tientallen), ≤ 100, nooit een heel tiental | één paar + twee losse eendjes | N 6, dag 5: `23 + 16 + 17 + 21 = 77` |
 | 5 | 3–4 | 14·N + 86 + r, ≤ 200 | paar + (los) + goud ×2 | N 6, dag 5: `2 × 23`, `14 + 46 + 76 + 12 = 148` |
 
 - Elk handig paar: twee getallen van twee cijfers waarvan de enen samen 10 zijn (over de tien:
   17 + 23).  Alle eendjes van één beurt hebben een eigen getal, 11..89 (groep 3: 1..9).
 - De volgorde van het vissen is geschud: een paar ligt niet altijd naast elkaar — het kind zoekt het.
 - Het gouden eendje is nooit een tiental (verdubbelen gaat dan vaak over de tien: 2 × 37 = 74).
-- **Afleiders (`liever`, de klassieke fouten):** samen: T − 10 én T + 10 (de tien van een paar
-  vergeten of dubbel; welke eerst komt hangt van de dag af), T − het laatste eendje (een eendje
-  vergeten); groep 5: T − g (goud maar één keer geteld).  Dubbel: g (niet verdubbeld), 2g − 10 én
-  2g + 10 (de tien vergeten/te veel).  Er liggen dus missers aan BEIDE kanten van het antwoord.
+- **Afleiders (`liever`, de klassieke fouten):** samen: ÉÉN tien, T − 10 of T + 10 (de tien van
+  een paar vergeten of dubbel; de dag kiest), T − het laatste of het eerste eendje (een eendje
+  vergeten), T + het kleinste eendje (een eendje dubbel geteld); groep 5: T − g (goud maar één keer
+  geteld).  Dubbel: g (niet verdubbeld), alleen de tientallen verdubbeld (2 × 23 → 43), alleen de
+  enen (→ 26), en ÉÉN tien: 2g − 10 (de tien vergeten, enen ≥ 5) of 2g + 10.  Er liggen missers aan
+  BEIDE kanten van het antwoord, maar **nooit T − 10 én T + 10 op één strook** (review golf3: dan
+  is het antwoord "het middelste van drie met dezelfde eindcijfers"): de kant zonder de tien krijgt
+  eerst twee eigen missers (zo nodig een stap 1..9 uit het zaad van de beurt), zodat
+  `Afleiders._gespreid` daar pas aan de andere tien toekomt als de hele strook aan die kant ligt
+  (`EendjesBeurt._een_tien`, `test_nooit_beide_tientallen_op_de_strook`).
   Elke kaart vraagt `spreid: true` (blinde controle 2026-12-11: zonder stond het antwoord nooit
   links en in 52–56 % op het derde vakje): de plek van het goede getal op de strook komt uit het
   zaad (eerste/tweede/derde/laatste, elk even vaak, 15–35 % in de test over N 1..8 × 60 dagen),
@@ -89,7 +99,12 @@ Eén schaalregel: N geeft het aantal eendjes en de grootte van het totaal.
   1..100 (groep 4), 1..299 (groep 5).  `aantal` in de beurt = het aantal eendjes dat echt gemaakt
   is (groep 3 maakt er altijd drie).
 - **Prijs** (altijd één, hoger = mooier): groep 4 < 60 🎈, < 80 🧸, anders 👑; groep 5 < 120, < 160;
-  groep 3 < 14, < 17.  Meer gasten → groter totaal → een mooiere prijs.
+  groep 3 < 14, < 17.  Meer gasten → groter totaal → een mooiere prijs.  Bij de prijs vonkt de
+  prijzenplank even (de prijs komt van de plank, review golf3).
+- **Vier eendjes (groep 4, N ≥ 4):** één handig paar en twee losse eendjes waarvan de som zijn
+  enen houdt, dus het totaal is nooit een heel tiental (review golf3: met twee paren was het totaal
+  altijd een tiental, bij N 5 elke dag 70); per N over 60 dagen minstens 8 verschillende totalen
+  over minstens drie tientallen (`test_groep4_het_totaal_wisselt_per_n`).
 
 **Beslissingen (eigenaar kan overrulen):** (a) groep 5 krijgt het dubbele als EIGEN kaart vóór het
 totaal, i.p.v. `14 + 2 × 23 + 76 + 12` op één regel: zo geen voorrangsregel en één rekenstap meer

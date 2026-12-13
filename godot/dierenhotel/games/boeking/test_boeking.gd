@@ -189,20 +189,39 @@ func test_groep_4_gaat_meestal_over_het_tiental() -> void:
 	waar(alle > 0 and over * 10 >= alle * 9, "over het tiental: %d van %d" % [over, alle])
 
 func test_de_afleiders_zijn_de_vergissingen() -> void:
+	# review golf3: "a day early" ALWAYS on the strip (and "a day late" never)
+	# made the answer findable without the sum; now the telling neighbour is the
+	# most frequent one, not a constant: card 1 the day before (the days counted
+	# instead of the nights), card 2 one night more (both ends counted)
 	for band in [4, 5]:
-		for b in _beurten(band):
-			var g := int(b["goed"])
-			var l: Array = b["liever"]
-			if b["vraag"] == "dag":
-				waar(l.has(posmod(g - 1, 7)), "een dag te vroeg staat erbij")
-			elif band == 4:
-				waar(l.has(g - 1), "een dag te vroeg (de dagen geteld) staat erbij: %s" % [l])
-			else:
-				var vroeg := Beurt._dag_terug(Beurt.maand_van(g), Beurt.dag_van(g) - 1,
-					Beurt.maand_van(int(b["aankomst"])))
-				waar(l.has(vroeg), "groep 5: een dag te vroeg staat erbij")
-			if band == 5:
-				waar((b["liever2"] as Array).has(int(b["goed2"]) + 1), "kaart 2: de dagen geteld")
+		for kaart in ([1, 2] if band == 5 else [1]):
+			var hoofd := 0
+			var ander := 0
+			var alle := 0
+			for b in _beurten(band):
+				var s := "" if kaart == 1 else "2"
+				var g := int(b["goed" + s])
+				var l: Array = b["liever" + s]
+				var bu := Beurt._buren(b, kaart, g)
+				var h := int(bu[1] if kaart == 2 else bu[0])
+				var a := int(bu[0] if kaart == 2 else bu[1])
+				alle += 1
+				if l.has(h):
+					hoofd += 1
+				if l.has(a):
+					ander += 1
+				if band == 4 and kaart == 1 and b["vraag"] == "datum":
+					waar(h == g - 1, "groep 4: de dag ervoor is één eerder")
+			var wat := "groep %d kaart %d" % [band, kaart]
+			waar(hoofd * 100 >= alle * 30 and hoofd * 100 <= alle * 55,
+				"%s: de bekende vergissing in %d van %d" % [wat, hoofd, alle])
+			waar(ander * 100 >= alle * 15 and ander < hoofd,
+				"%s: de andere buur minder vaak (%d, %d)" % [wat, ander, hoofd])
+	# card 2 names the real slips: 7 (both ends) and 24 (27 − 3) are in its line
+	var b2 := {"band": 5, "aankomst2": Beurt.code(4, 27), "vertrek2": Beurt.code(5, 3),
+		"nachten2": 6, "goed2": 6}
+	var k2 := Beurt.kandidaten(b2, 2)
+	waar(k2.has(3), "alleen de dagen van mei, of alleen de nachten van april: 3")
 	# the share of groep-4 weekday turns and groep-5 two-week turns
 	var dag := 0
 	var weken := 0
@@ -463,6 +482,9 @@ func test_een_beurt_groep_4_en_3() -> void:
 			gelijk(groot.vakjes.size(), Beurt.lengte_van(int(b["maand"])), wat + ": de hele maand")
 			waar(groot.aankomst >= 0, wat + ": de vlag op de aankomstdag")
 			waar(not groot.toon_vertrek, wat + ": de vertrekdag is het antwoord, niet getekend")
+			waar(not groot.dicht, wat + ": groep 3/4: de hele maand open")
+			# review golf3: the nights stand in the world, not only on the card
+			gelijk(groot.nachten_label, str(int(b["nachten"])), wat + ": de nachten in de kop")
 		var keuzes := _strook()
 		gelijk(keuzes.size(), 4, wat + ": vier keuzes (%s)" % str(keuzes))
 		waar(keuzes.has(_goed(b)), wat + ": het goede antwoord staat erbij")
@@ -505,7 +527,17 @@ func test_een_beurt_groep_5_twee_kaarten() -> void:
 	waar(Games.start(SPEL), "het spel start")
 	var b := _beurt()
 	gelijk(str(b["vraag"]), "datum", "kaart 1 vraagt een datum")
+	var groot1 := _knoop(GROOT) as BoekingBord
+	waar(groot1 != null, "het grote bord staat er")
+	if groot1 != null:
+		# review golf3: the next month is a closed page before the answer — no
+		# boxes to count on from the flag; the nights stand in the title
+		waar(groot1.dicht, "kaart 1: de volgende maand is nog dicht")
+		gelijk(groot1.nachten_label, "7 + 7" if str(b["soort"]) == "weken" else str(int(b["nachten"])),
+			"kaart 1: de nachten in de kop")
 	_druk(_goed(b))
+	if groot1 != null:
+		waar(not groot1.dicht and groot1.balk, "goed: de volgende maand open, de balk erop")
 	gelijk(str(_stand().get("stap", "")), "nachten", "dan de tweede kaart")
 	gelijk(int(State.s["sterren"]), sterren, "nog geen ster na kaart 1")
 	await _wacht(TOON)
@@ -519,6 +551,8 @@ func test_een_beurt_groep_5_twee_kaarten() -> void:
 			"groep 5: twee weken van de ene en twee van de volgende maand")
 		waar(groot.aankomst >= 0 and groot.vertrek > groot.aankomst, "aankomst en vertrek op het bord")
 		waar(not groot.balk, "nog geen balk")
+		waar(groot.dicht, "kaart 2: de volgende maand weer dicht (de deur staat op de bladzijde)")
+		gelijk(groot.nachten_label, "", "kaart 2: de nachten zijn de vraag, niet in de kop")
 	_druk(_fout(_goed(b, 2), STROOK_2), STROOK_2)
 	gelijk(str(_stand().get("stap", "")), "nachten", "een misser op kaart 2")
 	gelijk(int(State.s["sterren"]), sterren, "geen ster na een misser")
@@ -790,3 +824,75 @@ func test_plek_van_het_antwoord_verspreid() -> void:
 				var deel := float(plek[i]) / totaal
 				waar(deel >= 0.15 and deel <= 0.35,
 					"band %d kaart %d plek %d: %d/%d" % [band, kaart, i + 1, plek[i], totaal])
+
+## Review golf3: card 2 was always the SMALLEST of the four numbers, card 1
+## always the later of the only two days in a row — both found without the sum.
+## Over N 1..8 × 60 days × 3 turns a day, per band and card: the rank of the
+## answer among the four values (smallest … largest) holds 10–45 % each, and
+## every shape a child could learn — "the one whose day before is there", "the
+## one whose day after is there", "the one standing alone" — picks the answer
+## in at most 45 % of the turns.
+func test_geen_vorm_verraadt_het_antwoord() -> void:
+	for band in [4, 5]:
+		for kaart in ([1, 2] if band == 5 else [1]):
+			var rang := [0, 0, 0, 0]
+			var regels := {"de dag ervoor staat er": 0, "de dag erna staat er": 0, "staat alleen": 0}
+			var alle := 0
+			for b in _beurten(band):
+				var s := "" if kaart == 1 else "2"
+				var g := int(b["goed" + s])
+				var k: Array = b["keuzes" + s]
+				alle += 1
+				var lager := 0
+				for v in k:
+					if int(v) < g:
+						lager += 1
+				rang[lager] += 1
+				var met_voor: Array = []
+				var met_na: Array = []
+				var los: Array = []
+				for v in k:
+					var vb := Beurt._buren(b, kaart, int(v))
+					var hv := k.has(int(vb[0]))
+					var hn := k.has(int(vb[1]))
+					if hv:
+						met_voor.append(int(v))
+					if hn:
+						met_na.append(int(v))
+					if not hv and not hn:
+						los.append(int(v))
+				if met_voor.size() == 1 and int(met_voor[0]) == g:
+					regels["de dag ervoor staat er"] += 1
+				if met_na.size() == 1 and int(met_na[0]) == g:
+					regels["de dag erna staat er"] += 1
+				if los.size() == 1 and int(los[0]) == g:
+					regels["staat alleen"] += 1
+			var wat := "groep %d kaart %d" % [band, kaart]
+			for i in 4:
+				waar(rang[i] * 100 >= alle * 10 and rang[i] * 100 <= alle * 45,
+					"%s: het antwoord als nummer %d van klein naar groot in %d van %d (%s)" % [
+						wat, i + 1, rang[i], alle, str(rang)])
+			for r in regels:
+				waar(int(regels[r]) * 100 <= alle * 45, "%s: '%s' wint %d van %d" % [wat, r,
+					int(regels[r]), alle])
+
+## The nap's new strip keeps the rule: never both neighbours of the answer, also
+## when it is topped up from the three shown before (open after the fix pass).
+func test_na_een_dutje_nooit_beide_buren() -> void:
+	for band in [4, 5]:
+		for b in _beurten(band):
+			for kaart in ([1, 2] if band == 5 else [1]):
+				var s := "" if kaart == 1 else "2"
+				var g := int(b["goed" + s])
+				var oud: Array = b["liever" + s]
+				var bu := Beurt._buren(b, kaart, g)
+				for wissel in [1, 2, 3]:
+					var k := Beurt.na_dutje(g, oud, Beurt.afleiders(b, kaart, oud), wissel, bu)
+					if k.has(int(bu[0])) and k.has(int(bu[1])):
+						fout("groep %d N %d dag %d kaart %d na dutje %d: %s" % [band, int(b["N"]),
+							int(b["dag"]), kaart, wissel, str(k)])
+						return
+					if k.size() != 4 or k.count(g) != 1:
+						fout("na dutje: vier keuzes, één goed: %s" % str(k))
+						return
+	waar(true, "nooit beide buren na een dutje")

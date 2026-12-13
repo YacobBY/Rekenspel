@@ -204,26 +204,84 @@ static func weekdag_na(w: int, nachten: int) -> int:
 
 # ------------------------------------------------------------------ afleiders
 
-## The three distractors of card 1 (`kaart` 1) or card 2 (groep 5), most
-## telling first, without the values in `overslaan`.
+## The three distractors of card 1 (`kaart` 1) or card 2 (groep 5), without
+## the values in `overslaan` (the ones shown before a nap).
+##
+## Never the value before AND the value after the answer together (verification
+## 2026-12-11: the answer was "the middle of three in a row").  Review golf3: with
+## "a day early" ALWAYS on the strip and "a day late" never, the answer was just
+## as findable — always the later of the only two days in a row, on card 2
+## always the smallest number.  So the turn's own generator decides: the
+## telling neighbour (40 %: on card 1 the day before — the days counted instead
+## of the nights, the slip this game is about —, on card 2 one night more — both
+## ends counted), the other neighbour (30 %) or neither (30 %); and how many of the three
+## stand below the answer, so the answer is the smallest, the second, the third
+## or the largest about as often.  Each side takes the known slips in their
+## order (`kandidaten`).  The same turn always gives the same three (R2).
 static func afleiders(b: Dictionary, kaart := 1, overslaan: Array = []) -> Array:
 	var goed := int(b.get("goed" if kaart == 1 else "goed2", -1))
-	var kand := kandidaten(b, kaart)
-	# Never the day before AND the day after the answer together: the answer
-	# would be "the middle of three in a row", found without the sum
-	# (verification 2026-12-11). The first of the two in line stays.
 	var buren := _buren(b, kaart, goed)
-	var uit: Array = []
+	var voor := int(buren[0])
+	var na := int(buren[1])
+	var rng := Sommen.Prng.new(_zaad(b) + kaart * 7919 + 101)
+	var keuze := _kies(rng, 10)
+	var hoofd := na if kaart == 2 else voor
+	var ander := voor if kaart == 2 else na
+	var buur := hoofd if keuze < 4 else (ander if keuze < 7 else -1)
+	var plek := _kies(rng, 4)
+	if buur == voor:
+		plek = 1 + _kies(rng, 3)
+	elif buur == na:
+		plek = _kies(rng, 3)
+	var kand := kandidaten(b, kaart)
+	var sleutel := _sleutel(b, kaart, goed)
+	var onder: Array = []
+	var boven: Array = []
 	for v in kand:
 		var x := int(v)
-		if x == goed or uit.has(x) or overslaan.has(x):
+		if x == goed or x == voor or x == na or overslaan.has(x) or onder.has(x) or boven.has(x):
 			continue
-		if buren.has(x) and uit.has(int(buren[0]) if x == int(buren[1]) else int(buren[1])):
-			continue
-		uit.append(x)
-		if uit.size() == 3:
+		if _sleutel(b, kaart, x) < sleutel:
+			onder.append(x)
+		else:
+			boven.append(x)
+	var uit: Array = []
+	var laag := 0
+	if buur != -1 and kand.has(buur) and not overslaan.has(buur):
+		uit.append(buur)
+		if buur == voor:
+			laag = 1
+	for x in onder:
+		if laag >= plek or uit.size() >= 3:
 			break
+		uit.append(x)
+		laag += 1
+	for x in boven:
+		if uit.size() >= 3:
+			break
+		uit.append(x)
+	for x in onder:
+		if uit.size() >= 3:
+			break
+		if not uit.has(x):
+			uit.append(x)
+	# short of slips (after a nap): a neighbour after all, never both
+	for x in [voor, na]:
+		if uit.size() >= 3:
+			break
+		if kand.has(x) and not overslaan.has(x) and not uit.has(voor) and not uit.has(na):
+			uit.append(x)
 	return uit
+
+## The turn's own seed, as `maak` makes it (N, band, day, number of the day).
+static func _zaad(b: Dictionary) -> int:
+	return ZAAD * 31 + int(b.get("dag", 0)) * 977 + int(b.get("nr", 0)) * 131 \
+		+ int(b.get("band", 4)) * 53 + int(b.get("N", 1)) * 7
+
+## Where a value stands among the others: a number, a weekday (maandag first) or
+## a date code (month · 100 + day, "35 mei" before "1 juni").
+static func _sleutel(_b: Dictionary, _kaart: int, v: int) -> int:
+	return v
 
 ## [the value one before, the value one after] the answer `goed`: a number,
 ## a weekday (0..6, round the week) or a date code (round the month end).
@@ -240,8 +298,9 @@ static func _buren(b: Dictionary, kaart: int, goed: int) -> Array:
 		voor = code(mv, lengte_van(mv))
 	return [voor, na_nachten(goed, 1)]
 
-## Every slip in order, the first three are shown; the rest stand by for the
-## fresh wrong choices after a nap (`na_dutje`).
+## Every slip in order, most telling first; `afleiders` takes them per side of
+## the answer, the rest stand by for the fresh wrong choices after a nap
+## (`na_dutje`).
 static func kandidaten(b: Dictionary, kaart := 1) -> Array:
 	var uit: Array = []
 	if kaart == 2:
@@ -252,9 +311,11 @@ static func kandidaten(b: Dictionary, kaart := 1) -> Array:
 		for v in [n2 + 1,                     # the days counted, both ends
 				a2 - d2,                      # the plain sum: 27 − 3 = 24
 				n2 + (30 if l2 == 31 else 31) - l2,   # a month of 30/31 swapped
-				n2 - 1, n2 + 2, n2 - 2, n2 + 10, n2 + 3, n2 - 3, n2 + 4]:
+				d2,                           # only the days of the new month
+				l2 - a2,                      # only the nights of the old month
+				n2 - 1, n2 + 2, n2 - 2, n2 + 10, n2 + 3, n2 - 3, n2 + 4, n2 - 4]:
 			var x := int(v)
-			if x >= 1 and x <= 40:
+			if x >= 1 and x <= 40 and not uit.has(x):
 				uit.append(x)
 		return uit
 	var vraag := str(b.get("vraag", "datum"))
@@ -267,12 +328,15 @@ static func kandidaten(b: Dictionary, kaart := 1) -> Array:
 		var w := weekdag(aankomst, int(b.get("eerste", 0)))
 		var g := weekdag_na(w, nachten)
 		for v in [g + 6, g + 1, w, g + 2, g + 5, g + 3, g + 4]:   # a day early, late, the arrival day
-			uit.append(posmod(int(v), 7))
+			var x := posmod(int(v), 7)
+			if not uit.has(x):
+				uit.append(x)
 		return uit
 	var v := a + nachten
 	if int(b.get("band", 4)) <= 4:
-		for x in [v - 1, v + 1, v - 10, v + 10, v + 2, v - 2, v + 3, v - 3, v + 11, v - 9]:
-			if x > a and x <= l:
+		for x in [v - 1, v + 1, v - 10, v + 10, v + 2, v - 2, v + 3, v - 3, v + 11, v - 9,
+				v + 4, v - 4, v + 5, v - 5]:
+			if x > a and x <= l and not uit.has(code(m, x)):
 				uit.append(code(m, x))
 		return uit
 	# groep 5: over the month end
@@ -286,18 +350,22 @@ static func kandidaten(b: Dictionary, kaart := 1) -> Array:
 		kand.append(_dag_terug(mv, d - 1, m))          # as if it had 31 days
 		if l == 28:
 			kand.append(_dag_terug(mv, d - 2, m))      # as if februari had 30
-			kand.append(_dag_terug(mv, d - 3, m))      # ... or 31
 	kand.append(code(m, v))                            # the month not turned: "35 mei"
+	if l == 28:
+		kand.append(_dag_terug(mv, d - 3, m))          # ... or 31 (review golf3: after
+		                                               # "35 februari", not before it)
 	if nachten == 14:
 		kand.append(na_nachten(aankomst, 7))           # one week instead of two
 		kand.append(na_nachten(aankomst, 13))
+	kand.append(code(mv, nachten))                     # counted from the 1st: "6 juni"
 	kand.append(code(mv, d + 1))
 	kand.append(code(mv, d + 2))
 	kand.append(_dag_terug(mv, d - 2, m))
 	kand.append(code(mv, d + 3))
 	kand.append(code(mv, d + 7))
+	kand.append(_dag_terug(mv, d - 3, m))
 	for x in kand:
-		if int(x) > 0:
+		if int(x) > 0 and not uit.has(int(x)):
 			uit.append(int(x))
 	return uit
 
@@ -316,12 +384,19 @@ static func _dag_terug(mv: int, d: int, m: int) -> int:
 ## up from `oud` when there are not three new ones — after an odd number of
 ## naps, the old three again after an even number; always in an order of its
 ## own, the same after a reload.
-static func na_dutje(goed: int, oud: Array, nieuw: Array, wissel: int) -> Array:
+static func na_dutje(goed: int, oud: Array, nieuw: Array, wissel: int, buren: Array = []) -> Array:
 	var fout: Array = oud.duplicate() if wissel % 2 == 0 else nieuw.duplicate()
-	for v in oud:
-		if fout.size() >= 3:
-			break
-		if not fout.has(v):
+	# topped up from the old three: never the second neighbour of the answer
+	# beside the first (verification 2026-12-11, open after the fix pass)
+	for ronde in 2:
+		for v in oud:
+			if fout.size() >= 3:
+				break
+			if fout.has(v):
+				continue
+			if ronde == 0 and buren.size() == 2 and buren.has(v) \
+					and (fout.has(buren[0]) or fout.has(buren[1])):
+				continue
 			fout.append(v)
 	return schud([goed] + fout.slice(0, 3), Sommen.Lcg31.new(goed * 31 + wissel * 7919 + 1))
 

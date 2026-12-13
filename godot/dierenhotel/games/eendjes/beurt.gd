@@ -13,17 +13,19 @@ extends RefCounted
 ##
 ##   groep 3 (vloer, alleen via `groep3()`): drie eendjes 1..9, één paar maakt
 ##            10 (7 + 3), samen ≤ 19.
-##   groep 4  drie of vier eendjes met getallen van twee cijfers, één of twee
-##            paren die een tiental maken over de tien heen (27 + 13 = 40),
-##            samen ≤ 100: `27 + 40 + 13 = __` → 80.
+##   groep 4  drie of vier eendjes met getallen van twee cijfers, één paar
+##            dat een tiental maakt over de tien heen (27 + 13 = 40) en één of
+##            twee losse eendjes, samen ≤ 100 en nooit een heel tiental:
+##            `27 + 14 + 13 + 21 = __` → 75.
 ##   groep 5  één eendje is van GOUD en telt dubbel: eerst `2 × 35 = __`, dan
 ##            het totaal met het dubbele erin (`27 + 13 + 70 = __`), samen tot
 ##            ≈ 200.  Twee kaarten.
 ##
 ## Eén schaalregel (HOTEL.md §3): N = het aantal gasten geeft het aantal
 ## eendjes (3 bij N ≤ 3, anders 4) en de grootte van het totaal: groep 4
-## T ≈ 7·N + 36 + r (r 0..8, hooguit 100; vier eendjes: in tientallen),
-## groep 5 T ≈ 14·N + 86 + r (r 0..9, hooguit 200).
+## T ≈ 7·N + 36 + r (r 0..8) bij drie eendjes, T ≈ 3·N + 50 + 3·r (r 0..9,
+## over drie tientallen) bij vier, hooguit 100; groep 5 T ≈ 14·N + 86 + r
+## (r 0..9, hooguit 200).
 ##
 ## Na het goede totaal geeft de prijzenplank ALTIJD een prijs; een hoger totaal
 ## geeft een mooiere (`prijs`): 🎈 ballon, 🧸 beer, 👑 kroon.
@@ -61,12 +63,16 @@ const MAX_5 := 200
 static func aantal(n_gasten: int) -> int:
 	return MIN_EENDJES if n_gasten <= 3 else MAX_EENDJES
 
-## The total the turn aims at (before it is split into ducks).
+## The total the turn aims at (before it is split into ducks).  Groep 4 with
+## four ducks (N ≥ 4) spreads over three tens (review golf3: 7·N + 36 + 0..8 in
+## whole tens gave one or two answers per N — at N 5 always 70).
 static func doel(band: int, n: int, r: int) -> int:
 	var nn := clampi(n, 1, 8)
 	if band <= 3:
 		return 10 + clampi(r, 2, 9)
 	if band == 4:
+		if aantal(nn) == MAX_EENDJES:
+			return mini(MAX_4, 3 * nn + 50 + 3 * posmod(r, 10))
 		return mini(MAX_4, 7 * nn + 36 + posmod(r, 9))
 	return mini(MAX_5, 14 * nn + 86 + posmod(r, 10))
 
@@ -86,20 +92,23 @@ static func _paar(rng: Sommen.Prng, som: int) -> Array:
 	var b := 10 * t + e
 	return [som - b, b]
 
-## One turn: `{band, n, dag, aantal, eendjes, paren, goud, dubbel, totaal,
+## One turn: `{band, n, dag, nr, aantal, eendjes, paren, goud, dubbel, totaal,
 ## kaarten, prijs, som}`.  The same arguments give the same turn (a reload asks
-## the same question).  `eendjes` is in the order the guests fish them:
+## the same question); `nr` is the turn's number of the day (review golf3: a
+## second turn on one day was the same sum with the same strip — remembered,
+## not added up), 0 keeps every turn of before.  `eendjes` is in the order the guests fish them:
 ## `[{getal, goud}]`; `paren` the index pairs that make a ten; `kaarten` the
 ## cards in order (groep 5: `dubbel` first, then `samen`), each
 ## `{id, regel, som, goed, liever, min, max}` with the pictogram in `regel`.
-static func maak(n: int, band: int, dag: int) -> Dictionary:
+static func maak(n: int, band: int, dag: int, nr := 0) -> Dictionary:
 	var b := clampi(band, 3, 5)
 	var nn := clampi(n, 1, 8)
 	var d := aantal(nn)
 	var poging := 0
 	var uit := {}
 	while poging < 60:
-		var rng := Sommen.Prng.new(ZAAD + 7919 * b + 101 * nn + 13 * dag + 100003 * poging)
+		var rng := Sommen.Prng.new(ZAAD + 7919 * b + 101 * nn + 13 * dag + 100003 * poging
+			+ 1000033 * nr)
 		uit = _probeer(rng, b, nn, d)
 		poging += 1
 		if not uit.is_empty():
@@ -109,6 +118,7 @@ static func maak(n: int, band: int, dag: int) -> Dictionary:
 	uit["band"] = b
 	uit["n"] = nn
 	uit["dag"] = dag
+	uit["nr"] = nr
 	# the ducks that were really made (groep 3 always makes three)
 	uit["aantal"] = (uit["eendjes"] as Array).size()
 	uit["kaarten"] = kaarten(uit)
@@ -134,12 +144,20 @@ static func _probeer(rng: Sommen.Prng, b: int, n: int, d: int) -> Dictionary:
 				return {}
 			getallen = [[paar[0], 0, false], [paar[1], 0, false], [t - 10 * p, -1, false]]
 		else:
+			# four ducks: ONE handy pair and two loose ducks whose sum keeps its
+			# ones, so the total is never a whole ten (review golf3: two pairs
+			# made every total a ten — at N 5 always 70)
+			if posmod(t, 10) == 0:
+				return {}
 			@warning_ignore("integer_division")
-			var tt := t / 10
-			var p := _tal(rng, 3, tt - 3)
-			var p1 := _paar(rng, 10 * p)
-			var p2 := _paar(rng, 10 * (tt - p))
-			getallen = [[p1[0], 0, false], [p1[1], 0, false], [p2[0], 1, false], [p2[1], 1, false]]
+			var p := _tal(rng, 3, mini(5, (t - 23) / 10))
+			var rest := t - 10 * p
+			var c1 := _tal(rng, 11, rest - 12)
+			var c2 := rest - c1
+			if posmod(c1, 10) == 0 or posmod(c2, 10) == 0:
+				return {}
+			var paar := _paar(rng, 10 * p)
+			getallen = [[paar[0], 0, false], [paar[1], 0, false], [c1, -1, false], [c2, -1, false]]
 	else:
 		var g := _tal(rng, 13, 45)
 		if posmod(g, 10) == 0:
@@ -210,11 +228,12 @@ static func _reserve(b: int, d: int) -> Dictionary:
 		getallen = [[27, false], [40, false], [13, false]]
 		paren = [[0, 2]]
 		if d == 4:
-			getallen = [[27, false], [16, false], [13, false], [24, false]]
-			paren = [[0, 2], [1, 3]]
+			getallen = [[27, false], [16, false], [13, false], [21, false]]
 	elif b >= 5:
 		getallen = [[27, false], [35, true], [13, false]]
 		paren = [[0, 2]]
+		if d == 4:
+			getallen.append([21, false])
 	var eendjes: Array = []
 	var goud := -1
 	for i in getallen.size():
@@ -246,11 +265,13 @@ static func som_samen(eendjes: Array) -> String:
 ## The cards of the turn, in order.  The wrong numbers the game names
 ## (`liever`) are the classic slips; `ui/afleiders.gd` fills the strip up to
 ## four with neighbours.
-##   dubbel: the number itself (not doubled), the lost or doubled ten
-##           (2 × 37 = 64 / 84);
-##   samen:  the lost or doubled ten of a pair (27 + 13 = 30 / 50, so T ∓ 10),
-##           a duck forgotten (the last one fished), groep 5 the golden duck
-##           counted once.
+##   dubbel: the number itself (not doubled), only the tens doubled (2 × 23 =
+##           43), only the ones (26), the lost or the doubled ten (2 × 37 = 64,
+##           2 × 23 = 56);
+##   samen:  the lost or doubled ten of a pair (T − 10 or T + 10, the day
+##           decides), a duck forgotten (the last one fished, the first), a duck
+##           counted twice, groep 5 the golden duck counted once.
+## Never the ten below AND the ten above on one strip (`_een_tien`).
 static func kaarten(beurt: Dictionary) -> Array:
 	var uit: Array = []
 	var b := int(beurt.get("band", 4))
@@ -258,34 +279,79 @@ static func kaarten(beurt: Dictionary) -> Array:
 	var t := int(beurt["totaal"])
 	var goud := int(beurt.get("goud", -1))
 	var dag := int(beurt.get("dag", 0))
+	var nr := int(beurt.get("nr", 0))
 	var plafond := 99 if b <= 3 else (MAX_4 if b == 4 else 299)
+	# the values as they stand on the sum line (the golden duck as its double)
+	var waarden: Array = []
+	for e in eendjes:
+		var v := int((e as Dictionary)["getal"])
+		waarden.append(2 * v if bool((e as Dictionary).get("goud", false)) else v)
 	if goud >= 0:
 		var g := int((eendjes[goud] as Dictionary)["getal"])
 		var dub := 2 * g
-		var tien := dub - 10 if posmod(g, 10) >= 5 else dub + 10
-		var andere_tien := dub + 10 if tien < dub else dub - 10
-		# slips on BOTH sides: the strip is `spreid`, so the answer's place comes
-		# from the seed and each side takes its named slips first
+		var een := posmod(g, 10)
+		var tien := dub - 10 if een >= 5 else dub + 10
+		var rng1 := Sommen.Prng.new(ZAAD * 7 + 31 * dag + 1009 * nr + dub)
 		uit.append({"id": "dubbel", "regel": "%s %s" % [ICOON_GOUD, T_DUBBEL],
 			"icoon": ICOON_GOUD, "tekst": T_DUBBEL,
 			"som": "2 × %d =" % g, "goed": dub,
-			"liever": _schoon([g, tien, andere_tien], dub, plafond),
+			"liever": _een_tien(dub, tien, [g, dub - een, g + een], [], plafond, rng1),
 			"min": 1, "max": plafond})
-	var slip := t - 10 if posmod(dag + t, 2) == 0 else t + 10
-	var andere := t + 10 if slip < t else t - 10
-	var vergeten := t - int((eendjes[eendjes.size() - 1] as Dictionary)["getal"])
-	if goud == eendjes.size() - 1:
-		vergeten = t - int(beurt.get("dubbel", 0))
-	var liever: Array = [slip, vergeten, andere]
+	var slip := t - 10 if posmod(dag + t + nr, 2) == 0 or t + 10 > plafond else t + 10
+	var vergeten := t - int(waarden[waarden.size() - 1])
+	var onder: Array = [vergeten, t - int(waarden[0])]
 	if goud >= 0:
-		liever = [t - int((eendjes[goud] as Dictionary)["getal"]), slip, andere]
+		onder.push_front(t - int((eendjes[goud] as Dictionary)["getal"]))
+	var klein: Array = waarden.duplicate()
+	klein.sort()
+	var boven: Array = [t + int(klein[0]), t + int(klein[1])]
+	var liever: Array = []
 	if b <= 3:
-		liever = [vergeten, t + 1]
+		liever = _schoon([vergeten, t + 1], t, plafond)
+	else:
+		var rng2 := Sommen.Prng.new(ZAAD * 11 + 31 * dag + 1009 * nr + t)
+		liever = _een_tien(t, slip, onder, boven, plafond, rng2)
 	uit.append({"id": "samen", "regel": "%s %s" % [ICOON, T_SAMEN],
 		"icoon": ICOON, "tekst": T_SAMEN,
-		"som": str(beurt["som"]), "goed": t, "liever": _schoon(liever, t, plafond),
+		"som": str(beurt["som"]), "goed": t, "liever": liever,
 		"min": 1, "max": plafond})
 	return uit
+
+## The named slips of a `spreid` strip with ONE ten slip (review golf3: with
+## both `goed − 10` and `goed + 10` on it, the answer was "the middle of three
+## with the same last digit", found without adding up).  `tien` comes first on
+## its side; the other side gets at least two slips of its own (named, else a
+## step of 1 … 9 from the turn's generator) before the strip would reach for the
+## other ten — `Afleiders._gespreid` takes ± 10 first — so it only ever shows
+## when the whole strip stands on that side.
+static func _een_tien(goed: int, tien: int, onder: Array, boven: Array, plafond: int,
+		rng: Sommen.Prng) -> Array:
+	var ander := 2 * goed - tien
+	var laag := tien < goed
+	var zijde: Array = [tien]
+	var tegen: Array = []
+	for v in onder + boven:
+		var w := int(v)
+		if w == goed or w == ander or w < 1 or w > plafond:
+			continue
+		if (w < goed) == laag:
+			if not zijde.has(w):
+				zijde.append(w)
+		elif not tegen.has(w):
+			tegen.append(w)
+	var stappen: Array = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+	for i in range(stappen.size() - 1, 0, -1):
+		var j := _tal(rng, 0, i)
+		var tmp = stappen[i]
+		stappen[i] = stappen[j]
+		stappen[j] = tmp
+	for st in stappen:
+		if tegen.size() >= 2:
+			break
+		var w := goed + (int(st) if laag else -int(st))
+		if w >= 1 and w <= plafond and not tegen.has(w):
+			tegen.append(w)
+	return _schoon(zijde + tegen, goed, plafond)
 
 static func _schoon(lijst: Array, goed: int, plafond: int) -> Array:
 	var uit: Array = []

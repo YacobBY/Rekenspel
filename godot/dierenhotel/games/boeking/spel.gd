@@ -234,8 +234,9 @@ func _keuzes(kaart: int, wissel := 0) -> Array:
 	var waarden: Array = B.get("keuzes" + sleutel, [])
 	if wissel > 0:
 		var oud: Array = B.get("liever" + sleutel, [])
-		waarden = Beurt.na_dutje(int(B["goed" + sleutel]), oud,
-			Beurt.afleiders(B, kaart, oud), wissel)
+		var goed := int(B["goed" + sleutel])
+		waarden = Beurt.na_dutje(goed, oud, Beurt.afleiders(B, kaart, oud), wissel,
+			Beurt._buren(B, kaart, goed))
 	var uit: Array = []
 	for w in waarden:
 		var v: int = int(w)
@@ -448,7 +449,11 @@ func _meld() -> void:
 	if not actief or S.is_empty() or B.is_empty():
 		return
 	var twee := _stap() == "nachten"
-	var keuzes: Array = B["keuzes2"] if twee else B["keuzes"]
+	# the strip as it stands, also after a nap (review golf3: B["keuzes"] gave
+	# the old order, so `speel.js` tapped the wrong box)
+	var keuzes: Array = []
+	for k in _keuzes(2 if twee else 1, Ui.dutje_wissel(KAART_2 if twee else KAART_1)):
+		keuzes.append(int(str(k["id"]).trim_prefix("v")))
 	var goed: int = int(B["goed2"]) if twee else int(B["goed"])
 	print("[probe] boeking stap=", _stap(), " band=", int(B["band"]), " N=", int(S["N"]),
 		" soort=", str(B["soort"]), " aankomst=", int(B["aankomst"]),

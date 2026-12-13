@@ -103,7 +103,7 @@ func test_groep4_een_muur_van_torens() -> void:
 	gelijk(str(Beurt.liever_rij(5, 7, 4)), str([35, 42, 46]),
 		"5 × 7 + 4: de rest vergeten, alles even hoog, een toren te veel")
 	gelijk(Beurt.som_rij(4, 5, 7, 4), "5 × 7 + 4 =", "de som op de kaart")
-	gelijk(Beurt.T_RIJ % [5, 7, 4], "5 torens van 7, één van 4", "de tweede regel")
+	gelijk(Beurt.T_RIJ % [5, 7, 4], "5 torens van 7, 1 toren van 4", "de tweede regel")
 	var p := Beurt.maak(5, 4, _dag_voor(5, 4, {"s": 5, "k": 7}))
 	gelijk(int(p["totaal"]), 35 + int(p["r"]), "vijf gasten, 5 torens van 7")
 	# the biggest plan stays under the hundred
@@ -910,14 +910,106 @@ func test_plek_van_het_antwoord_verspreid() -> void:
 		var alle := 0
 		for n in range(1, 9):
 			for dag in range(1, 61):
-				var b := Beurt.maak(n, band, dag)
-				var t := int(b["totaal"])
-				var zaad := (hash(KAART) % 100003) + dag * 17
-				var strook := Afleiders.vier(t, zaad, {"liever": b["liever"], "min": 1,
-					"max": Beurt.GRENS, "spreid": true})
-				gelijk(strook.count(t), 1, "groep %d N %d dag %d: één goed antwoord" % [band, n, dag])
-				plek[strook.find(t)] += 1
-				alle += 1
+				for nr in 3:
+					var b := Beurt.maak(n, band, dag, nr)
+					var t := int(b["totaal"])
+					var zaad := (hash(KAART) % 100003) + dag * 17 + nr * 29
+					var strook := Afleiders.vier(t, zaad, {"liever": b["liever"], "min": 1,
+						"max": Beurt.GRENS, "spreid": true})
+					gelijk(strook.count(t), 1, "groep %d N %d dag %d: één goed antwoord" % [band, n, dag])
+					plek[strook.find(t)] += 1
+					alle += 1
 		for i in 4:
 			var deel := float(plek[i]) / float(alle)
 			waar(deel >= 0.10 and deel <= 0.45, "groep %d: plek %d heeft %.0f %% (%s)" % [band, i, deel * 100.0, str(plek)])
+
+## Review golf3: a second turn on the same day was the same sum (and the castle
+## of the first, the answer, still stood in the room).  The turn's number of the
+## day goes into the plan: nr 0 is the plan of before, nr 1, 2 … mostly others.
+func test_een_tweede_beurt_op_een_dag_is_een_ander_plan() -> void:
+	for band in [4, 5]:
+		var anders := 0
+		var alle := 0
+		for n in range(1, 9):
+			for dag in range(1, 31):
+				var een := Beurt.maak(n, band, dag)
+				gelijk(str(een), str(Beurt.maak(n, band, dag, 0)), "nr 0 is het plan van altijd")
+				for nr in [1, 2]:
+					alle += 1
+					if str(Beurt.maak(n, band, dag, nr)["som"]) != str(een["som"]):
+						anders += 1
+		waar(anders * 10 >= alle * 8, "groep %d: een volgende beurt, een andere som (%d van %d)" % [
+			band, anders, alle])
+	# in play: a finished turn raises the number, the next start that day asks
+	# the plan of number 1
+	alleen_spellen([SPEL])
+	_op()
+	_wereld(3, 4)
+	waar(Games.start(SPEL), "het spel start")
+	gelijk(int(_stand().get("nr", -1)), 0, "de eerste beurt van de dag")
+	var eerste := Beurt.maak(3, 4, 2)
+	_kies(int(eerste["totaal"]))
+	gelijk(int(State.spel_data(SPEL).get("beurt_nr", 0)), 1, "goed: de teller gaat op")
+	await _wacht_op_stap("af")
+	await _wacht(Spel.AF_S + 0.3)
+	gelijk(Games.actief(), "", "de eerste beurt is dicht")
+	waar(Games.start(SPEL), "dezelfde dag nog een keer")
+	gelijk(int(_stand().get("nr", -1)), 1, "de tweede beurt van de dag")
+	var tweede := Beurt.maak(3, 4, 2, 1)
+	gelijk(str(_stand().get("stap", "")), "vraag", "een nieuwe vraag")
+	gelijk(_kaart_tekst("Kolom/Rij/Som"), str(tweede["som"]), "het plan van beurt 1")
+	waar(str(tweede["som"]) != str(eerste["som"]), "een andere som dan de eerste (%s / %s)" % [
+		str(eerste["som"]), str(tweede["som"])])
+	_af()
+
+## Review golf3: `range(1, kist + 0)` drew an EMPTY box at `kist 1` while cubes
+## still came out of it.  Every box layer 1 … 4 shows cubes, 0 none, a fuller box
+## never fewer.
+func test_de_open_kist_toont_wat_erin_zit() -> void:
+	var b := Beurt.maak(5, 4, 3)
+	var vorige := -1
+	for kist in 5:
+		var p := {"soort": b["soort"], "hoogtes": b["hoogtes"], "a": b["a"], "b": b["b"],
+			"h": b["h"], "gebouwd": 0, "kist": kist, "open": true}
+		var blokjes := 0
+		for vox in Modellen.plek(p):
+			var x := int(vox["x"])
+			var z := int(vox["z"])
+			if x > Modellen.KIST_X and x < Modellen.KIST_X + Modellen.KIST_W - 1 \
+					and z > Modellen.KIST_Z and z < Modellen.KIST_Z + Modellen.KIST_D - 1 \
+					and int(vox["y"]) >= 1:
+				blokjes += 1
+		if kist == 0:
+			gelijk(blokjes, 0, "een lege kist: geen blokjes")
+		else:
+			waar(blokjes > vorige, "kist %d: blokjes erin (%d, was %d)" % [kist, blokjes, vorige])
+		vorige = blokjes
+
+## Spec §3 step 4 / review golf3: up to 30 cubes the castle grows cube by cube;
+## a bigger one a whole tower (row plan) or a whole layer (block) per tick, so
+## the card counts the table that is built, never in twos.
+func test_het_bouwen_telt_per_toren_of_laag() -> void:
+	for band in [4, 5]:
+		for n in range(1, 9):
+			for dag in range(1, 21):
+				var p := Beurt.maak(n, band, dag)
+				var t := int(p["totaal"])
+				var st := Beurt.stappen(p)
+				var wat := "groep %d %s" % [band, str(p["som"])]
+				gelijk(st.back(), t, "%s: het laatste is het hele kasteel" % wat)
+				for i in range(1, st.size()):
+					waar(st[i] > st[i - 1], "%s: elke tik komt er iets bij" % wat)
+				if t <= Beurt.PER_STUK_MAX:
+					gelijk(st.size(), t, "%s: blokje voor blokje" % wat)
+				elif str(p["soort"]) == "rij":
+					var verwacht: Array[int] = []
+					var som := 0
+					for h in p["hoogtes"]:
+						som += int(h)
+						verwacht.append(som)
+					gelijk(str(st), str(verwacht), "%s: toren voor toren" % wat)
+				else:
+					gelijk(st.size(), int(p["h"]), "%s: laag voor laag" % wat)
+					gelijk(st[0], int(p["a"]) * int(p["b"]), "%s: een laag is a × b" % wat)
+	gelijk(str(Beurt.stappen({"soort": "rij", "hoogtes": [7, 7, 4, 7, 7, 7]})),
+		str([7, 14, 18, 25, 32, 39]), "5 × 7 + 4: 7, 14, 18, 25, 32, 39")

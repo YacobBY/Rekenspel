@@ -17,8 +17,9 @@ extends MiniGame
 ##
 ## R1: groep 3/4 one maths tap, groep 5 two; no other tap (walking, fishing,
 ## the prize and closing run by themselves).  R2: the turn lives in
-## `ctx.data()["stand"]` with its own N/band/day, and the ducks and cards are
-## rebuilt with `Beurt.maak(N, band, dag)`.
+## `ctx.data()["stand"]` with its own N/band/day and its number of the day, and
+## the ducks and cards are rebuilt with `Beurt.maak(N, band, dag, nr)` (a second
+## turn on one day is another sum; an open question stays the same).
 
 const KAMER := "zwembad"
 const Beurt := preload("res://games/eendjes/beurt.gd")
@@ -170,7 +171,8 @@ static func _normaliseer(st: Dictionary) -> Dictionary:
 	return st
 
 static func _beurt_uit(st: Dictionary) -> Dictionary:
-	return Beurt.maak(int(st.get("N", 1)), int(st.get("band", 4)), int(st.get("dag", 0)))
+	return Beurt.maak(int(st.get("N", 1)), int(st.get("band", 4)), int(st.get("dag", 0)),
+		int(st.get("nr", 0)))
 
 ## A saved turn whose question is asked and was already answered wrong at
 ## least once: it may not be swapped for an easier or a fresh one (R2).
@@ -264,9 +266,9 @@ func _toon_kaart() -> void:
 		# shape of the slips (blind check 2026-12-11)
 		"spreid": true,
 		"dier": _gast_id(), "titel": Beurt.T_TITEL,
-		# the strip's seed is the turn's own day: an open question keeps its
-		# four numbers across a new day
-		"zaad": (hash(id) % 100003) + int(S["dag"]) * 17,
+		# the strip's seed is the turn's own day and number: an open question
+		# keeps its four numbers across a new day
+		"zaad": (hash(id) % 100003) + int(S["dag"]) * 17 + int(S["nr"]) * 29,
 		"on_ok": _antwoord,
 	})
 	_meld()
@@ -320,6 +322,8 @@ func _klaar() -> void:
 	_meld()
 	var p: Dictionary = B["prijs"]
 	ctx.snd.hoera()
+	# the prize comes off the shelf: it sparkles where the prizes stand
+	ctx.wereld.spetter(KAMER, PLANK_X, PLANK_Z, 8, Color("#FFD84A"), true, 12.0)
 	ctx.ui.wolk({"id": PRIJS_ID, "kamer": KAMER, "op": "aan",
 		"x": GAST_X, "z": GAST_Z, "hoog": 22.0,
 		"icoon": str(p["icoon"]), "tekst": str(p["tekst"]), "prio": 12})

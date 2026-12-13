@@ -6,10 +6,15 @@ extends Control
 ## van de maand en de eerste twee van de volgende (die in een andere kleur, met
 ## zijn naam bij de 1e), zodat te zien is waar de maand ophoudt.
 ##
-## Vóór het antwoord: alleen het vlaggetje op de aankomstdag (en op kaart 2 ook
-## de deur op de vertrekdag — die hoort bij de vraag).  Na het goede antwoord
-## pas: de balk van aankomst tot vertrek en een maantje per nacht TUSSEN twee
-## vakjes (`zet_balk(true)`).  Geen knop: een tik gaat erdoorheen.
+## Vóór het antwoord: alleen het vlaggetje op de aankomstdag, op kaart 1 de
+## nachten in de kop (een maantje en het getal: "5", twee weken "7 + 7" — het
+## getal van de som staat in de wereld, review golf3).  Groep 5: de volgende
+## maand is dan nog een DICHTE bladzijde met zijn naam, zonder vakjes (review
+## golf3: anders telde een kind de vakjes vanaf de vlag en hoefde het de lengte
+## van de maand nooit te weten); op kaart 2 staat daarop de deur met de
+## vertrekdag (die hoort bij de vraag).  Na het goede antwoord pas: de volgende
+## maand open, de balk van aankomst tot vertrek en een maantje per nacht TUSSEN
+## twee vakjes (`zet_balk(true)`).  Geen knop: een tik gaat erdoorheen.
 
 const KL_PAPIER := Color("#FFF7E4")
 const KL_KOP := Color("#E07A5F")
@@ -35,6 +40,10 @@ var aankomst := -1            ## index in `vakjes`
 var vertrek := -1
 var toon_vertrek := false     ## card 2: the leaving day is part of the question
 var balk := false
+## Groep 5 before the right answer: the next month is a closed page.
+var dicht := false
+## Card 1: the nights beside a moon in the title ("5", "7 + 7"); "" on card 2.
+var nachten_label := ""
 var rijen := 1
 static var _font: Font = null
 
@@ -84,10 +93,18 @@ func zet(b: Dictionary, kaart := 1) -> void:
 	vertrek = _index(v)
 	toon_vertrek = kaart == 2
 	balk = false
+	dicht = band >= 5
+	nachten_label = ""
+	if kaart == 1:
+		nachten_label = "7 + 7" if str(b.get("soort", "")) == "weken" \
+			else str(int(b.get("nachten", 0)))
 	queue_redraw()
 
+## After the right answer: the bar and the moons, and the next month opens.
 func zet_balk(aan: bool) -> void:
 	balk = aan
+	if aan:
+		dicht = false
 	queue_redraw()
 
 func _index(c: int) -> int:
@@ -110,9 +127,20 @@ func _draw() -> void:
 	var f := _letter()
 	draw_rect(Rect2(Vector2.ZERO, size), KL_PAPIER)
 	var cel := size.x / 7.0
-	# the title
-	draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, cel * 0.85)), KL_KOP)
-	_tekst(f, Rect2(Vector2.ZERO, Vector2(size.x, cel * 0.85)), titel, Color.WHITE)
+	# the title, on card 1 with the nights: a moon and the number
+	var kop := Rect2(Vector2.ZERO, Vector2(size.x, cel * 0.85))
+	draw_rect(kop, KL_KOP)
+	if nachten_label.is_empty():
+		_tekst(f, kop, titel, Color.WHITE)
+	else:
+		_tekst(f, Rect2(kop.position, Vector2(size.x * 0.6, kop.size.y)), titel, Color.WHITE)
+		var straal := kop.size.y * 0.3
+		var c := Vector2(size.x * 0.6 + straal * 1.4, kop.size.y * 0.5)
+		draw_circle(c, straal, KL_MAAN)
+		draw_circle(c + Vector2(straal * 0.45, -straal * 0.25), straal * 0.8, KL_KOP)
+		var x0 := c.x + straal * 1.1
+		_tekst(f, Rect2(Vector2(x0, 0.0), Vector2(maxf(1.0, size.x - x0), kop.size.y)), nachten_label,
+			Color.WHITE)
 	# the weekdays
 	for k in 7:
 		_tekst(f, Rect2(Vector2(float(k) * cel, cel * 0.85), Vector2(cel, cel * 0.75)),
@@ -121,6 +149,8 @@ func _draw() -> void:
 	for i in vakjes.size():
 		var r := _vak_rect(i).grow(-maxf(1.0, cel * 0.04))
 		var vk: Dictionary = vakjes[i]
+		if dicht and int(vk["m"]) != m0:
+			continue
 		var kl := KL_VAK if int(vk["m"]) == m0 else KL_VAK2
 		if i == aankomst:
 			kl = KL_VLAG
@@ -142,6 +172,8 @@ func _draw() -> void:
 			var dr := Rect2(r.position + Vector2(r.size.x * 0.7, r.size.y * 0.45),
 				Vector2(r.size.x * 0.22, r.size.y * 0.45))
 			draw_rect(dr, KL_DEUR)
+	if dicht:
+		_dichte_maand(f, cel, m0)
 	if balk and aankomst >= 0 and vertrek > aankomst:
 		for i in range(aankomst, vertrek + 1):
 			var r := _vak_rect(i)
@@ -157,6 +189,52 @@ func _draw() -> void:
 			draw_circle(c, straal, KL_MAAN)
 			draw_circle(c + Vector2(straal * 0.45, -straal * 0.25), straal * 0.8, KL_VAK2)
 	draw_rect(Rect2(Vector2.ZERO, size), KL_RAND, false, maxf(1.0, cel * 0.05))
+
+## The next month as one closed page: a band per row over its days (no boxes
+## to count), its name in the widest band, and on card 2 the door with the
+## leaving day beside it.
+func _dichte_maand(f: Font, cel: float, m0: int) -> void:
+	var rijen_kol := {}
+	var m1 := 0
+	for vk in vakjes:
+		if int(vk["m"]) == m0:
+			continue
+		m1 = int(vk["m"])
+		var rij := int(vk["rij"])
+		var k := int(vk["kol"])
+		if not rijen_kol.has(rij):
+			rijen_kol[rij] = Vector2i(k, k)
+		var oud: Vector2i = rijen_kol[rij]
+		rijen_kol[rij] = Vector2i(mini(oud.x, k), maxi(oud.y, k))
+	if rijen_kol.is_empty():
+		return
+	var rand := maxf(1.0, cel * 0.04)
+	var hoog := minf(cel, (size.y - cel * 1.6) / float(maxi(1, rijen)))
+	var breedst := Rect2()
+	var eerste := true
+	for rij in rijen_kol.keys():
+		var kk: Vector2i = rijen_kol[rij]
+		var r := Rect2(Vector2(float(kk.x) * cel, cel * 1.6 + float(rij) * hoog),
+			Vector2(float(kk.y - kk.x + 1) * cel, hoog)).grow(-rand)
+		draw_rect(r, KL_VAK2)
+		if eerste:
+			draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.25)), KL_KOP2)
+			eerste = false
+		if r.size.x > breedst.size.x:
+			breedst = r
+	var naam := str(BoekingBeurt.MAANDEN[posmod(m1 - 1, 12)])
+	if toon_vertrek and vertrek >= 0:
+		var links := Rect2(breedst.position, Vector2(breedst.size.x * 0.62, breedst.size.y))
+		_tekst(f, links, naam, KL_INKT)
+		var vak := Rect2(Vector2(links.end.x, breedst.position.y),
+			Vector2(breedst.size.x - links.size.x, breedst.size.y))
+		var dr := Rect2(vak.position + Vector2(vak.size.x * 0.08, vak.size.y * 0.2),
+			Vector2(vak.size.x * 0.22, vak.size.y * 0.65))
+		draw_rect(dr, KL_DEUR)
+		_tekst(f, Rect2(Vector2(dr.end.x, vak.position.y), Vector2(vak.end.x - dr.end.x, vak.size.y)),
+			str((vakjes[vertrek] as Dictionary)["d"]), KL_INKT)
+	else:
+		_tekst(f, breedst, naam, KL_INKT)
 
 func _tekst(f: Font, vak: Rect2, t: String, kl: Color) -> void:
 	if f == null:

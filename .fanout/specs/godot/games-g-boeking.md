@@ -38,12 +38,19 @@ hangt het bord tegen de achterwand (z = 1), net als de posters, zodat het geen l
 zeven kolommen `ma … zo`, de naam van de maand erboven, de datums erin.  Groep 3/4: de hele maand.
 Groep 5: de laatste twee weken van de maand en de eerste twee van de volgende (lichtblauw, een
 blauw randje bij de 1e, titel `mei / juni`), zodat te zien is waar de maand ophoudt.  Vóór het
-antwoord alleen de vlag op de aankomstdag (kaart 2 ook de deur op de vertrekdag: die hoort bij de
-vraag).  Pas na het goede antwoord de balk van aankomst tot vertrek met een maantje per nacht OP
-DE LIJN tussen twee dagen.  Het bord staat linksboven of rechtsboven (wat groter is) en bedekt het
-dier, de kaart met strook en de rekenbalk niet (de plaatsing van `FilmBord`).  **Keuze:** het bord
-is een rooster waarop het kind mag tellen (een manipulatief, zoals de stenen van `hinkel`); de
-kaart noemt bovendien alle getallen.  Alternatief: alleen de kaart (te kaal voor een kind van 7).
+antwoord alleen de vlag op de aankomstdag, en op kaart 1 de nachten in de kop van het bord (een
+maantje en het getal, `5`; twee weken `7 + 7`): het getal van de som staat zo in de wereld en niet
+alleen in de tweede regel (review golf3).  **Groep 5:** vóór het antwoord is de volgende maand een
+DICHTE bladzijde (lichtblauw, één band per rij, de naam van de maand erin, geen vakjes en geen
+datums), zodat een kind niet vanaf de vlag de vakjes doortelt maar de lengte van de maand moet
+gebruiken (review golf3); kaart 2 tekent op die bladzijde de deur met de vertrekdag (`🚪 3`), die
+hoort bij de vraag.  Pas na het goede antwoord gaat de bladzijde open en komt de balk van aankomst
+tot vertrek met een maantje per nacht OP DE LIJN tussen twee dagen.  Het bord staat linksboven of rechtsboven (wat groter is) en bedekt het
+dier, de kaart met strook en de rekenbalk niet (de plaatsing van `FilmBord`).  **Keuze:** in groep
+3/4 is het bord een rooster waarop het kind mag tellen (een manipulatief, zoals de stenen van
+`hinkel`): doortellen op de kalender IS de vaardigheid van eind groep 4, en wie de aankomstdag
+meetelt komt op "een dag te vroeg" uit — de vergissing waar het spel om draait.  Alternatief: ook in
+groep 4 het deel na de vlag dicht (dan wordt het een kale optelsom; aan de eigenaar).
 
 **Het rekenen** (`beurt.gd` `maak(n, band, dag, nr)`; zaad `52817`, de dag en het beurtnummer).
 Een datum is `maand * 100 + dag` (4 juni = 604).  Vertrek = aankomst + nachten.  T = N + r:
@@ -53,20 +60,24 @@ Een datum is `maand * 100 + dag` (4 juni = 604).  Vertrek = aankomst + nachten. 
 | 3 (terugval) | `week` | 2 + N mod 3 | komt dinsdag, 4 nachten → zaterdag | de dag ervoor (dagen geteld), erna, de aankomstdag |
 | 4 | `datum` (2 van 3) | N + 1..4, over het tiental | 15 februari + 9 → 24 februari; 5 mei + 6 → 11 mei | een dag te vroeg (de dagen geteld), een te laat, ±10 (het tiental), ±2 |
 | 4 | `dag` (1 van 3) | 8 … 13 (meer dan een week) | komt dinsdag, 10 nachten → vrijdag | de dag ervoor, erna, de aankomstdag, ±2 |
-| 5 kaart 1 | `maand` (2 van 3) | N + 3..5, over het maandeinde | 29 november + 7 → 6 december | een dag te vroeg, de maand als 30/31 dagen, de maand niet omgeslagen ("36 november"), +1, +2 |
-| 5 kaart 1 | `weken` (1 van 3) | 14 ("twee weken") | 27 september → 11 oktober | een dag te vroeg, "41 september", één week (4 oktober), +1 |
-| 5 kaart 2 | `nachten` | N + 2..5 | 29 mei → 4 juni: 6 nachten | de dagen geteld (7), het aftreksommetje 29 − 4 (25), 30/31 verwisseld, ±1, ±2 |
+| 5 kaart 1 | `maand` (2 van 3) | N + 3..5, over het maandeinde | 29 november + 7 → 6 december | een dag te vroeg, de maand als 30/31 dagen, de maand niet omgeslagen ("36 november"; februari: na "als 30 dagen", vóór "als 31"), vanaf de 1e geteld ("7 december"), +1, +2 |
+| 5 kaart 1 | `weken` (1 van 3) | 14 ("twee weken") | 27 september → 11 oktober | een dag te vroeg, "41 september", één week (4 oktober), vanaf de 1e geteld, +1 |
+| 5 kaart 2 | `nachten` | N + 2..5 | 29 mei → 4 juni: 6 nachten | de dagen geteld (7), het aftreksommetje 29 − 4 (25), 30/31 verwisseld, alleen de nieuwe maand (4), alleen de oude maand (2), ±1, ±2 |
 
-**Nooit beide buren (verificatie 2026-12-11).**  De lijsten hierboven zijn de volgorde waarin de
-vergissingen worden gekozen; de strook toont de eerste drie, maar NOOIT de dag (of het getal)
-vóór én de dag ná het goede antwoord samen — dan is het antwoord "het middelste van drie op een
-rij", te vinden zonder te rekenen.  Van de twee buren blijft de eerste in de rij (bijna altijd
-"een dag te vroeg", de dagen geteld; op kaart 2 "de dagen geteld" = +1); de ander valt weg en
-de volgende vergissing schuift door (`Beurt.afleiders`, `Beurt._buren`; weekdagen rond de week,
-datums over het maandeinde).  Welke drie er per maandlengte staan volgt daaruit (groep 5: bij
-31 dagen valt "als 30 dagen" = +1 weg).  De plek van het goede antwoord op de
-strook komt uit het zaad van de beurt (Fisher–Yates, `Beurt.schud`): over N = 1..8 × 60 dagen
-staat het op elk van de vier plekken in 15–35 % van de beurten (`test_boeking.gd`).
+**Nooit beide buren, en geen vaste vorm (verificatie en review 2026-12-11).**  De lijsten
+hierboven zijn de volgorde waarin de vergissingen worden gekozen.  De strook toont NOOIT de dag
+(of het getal) vóór én de dag ná het goede antwoord samen — dan is het antwoord "het middelste van
+drie op een rij".  Maar ook een VASTE buur verraadt het: met "een dag te vroeg" altijd erbij en
+"een dag te laat" nooit was het antwoord altijd de latere van de enige twee dagen op een rij, en op
+kaart 2 altijd het kleinste getal.  Daarom kiest het zaad van de beurt (`Beurt.afleiders`): de
+bekende buur (40 %: kaart 1 de dag ervoor = de dagen geteld; kaart 2 één nacht meer = beide
+kanten geteld), de andere buur (30 %) of geen van beide (30 %), en hoeveel van de drie onder het
+antwoord liggen; aan elke kant schuiven de vergissingen in hun volgorde door.  Over N = 1..8 × 60
+dagen × 3 beurten per dag is het antwoord per kaart en groep in 10–45 % het kleinste, het tweede,
+het derde of het grootste, en wint geen vorm ("die met de dag ervoor erbij", "die met de dag erna",
+"die alleen staat") vaker dan 45 % (`test_geen_vorm_verraadt_het_antwoord`).  Na een dutje geldt
+het ook (`na_dutje` vult nooit de tweede buur aan).  De plek van het goede antwoord op de strook
+komt uit het zaad van de beurt (Fisher–Yates, `Beurt.schud`): elk van de vier plekken in 15–35 %.
 
 Groep 4 blijft binnen één maand en laat twee dagen achter het vertrek vrij (zodat "een dag te laat"
 op het bord bestaat); groep 5 gaat altijd over het eind van de maand (december → januari).

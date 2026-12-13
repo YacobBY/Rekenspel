@@ -33,7 +33,7 @@ De speelzaal (etage 3), rechts achterin tussen de lift (x ≤ 63) en de ballenba
 2. Staat hij er: de **grote tekening** (`BouwplanBord`, `kind: "eigen"`, zelfde plaatsing als
    `HekjesPlan`) toont het plan groot naast hem.  Eén kaart met een strook van vier
    (`goed`, `liever`, `min 1`, `max 100`, zaad = de dag van de beurt):
-   groep 3/4 `🧱 Hoeveel blokjes zijn er nodig?`, regel 2 `5 torens van 7, één van 4`, som
+   groep 3/4 `🧱 Hoeveel blokjes zijn er nodig?`, regel 2 `5 torens van 7, 1 toren van 4`, som
    `5 × 7 + 4 =`; groep 5 `🧱 Hoeveel blokjes zitten in het blok?`, regel 2
    `3 bij 4, 5 lagen hoog`, som `3 × 4 × 5 =` (HOTEL.md §9: de vraag eerst, regel 2 de getallen
    in de volgorde van de som, het echte teken ×).
@@ -43,8 +43,12 @@ De speelzaal (etage 3), rechts achterin tussen de lift (x ≤ 63) en de ballenba
 4. **Goed:** ✓, `ja`; de kist gaat open, kaart `📦 Tel mee met de bouwer`: het kasteel groeit blokje
    voor blokje (`BouwplanBeurt.blokjes`: toren na toren van onder naar boven; het blok laag na laag),
    het vakje telt mee, de tegel van de toren die groeit licht op de grote tekening op.  Bij meer
-   dan 30 blokjes gaat het per toren (groep 4) of per laag (groep 5), zodat het wachten onder
-   ~15 s blijft.  De kist loopt leeg.
+   dan 30 blokjes gaat het per toren (groep 4) of per laag (groep 5), 0,6 s per stap en nooit
+   langer dan 8 s, en telt het vakje de tafel die gebouwd wordt (`7, 14, 21, 25, …`,
+   `BouwplanBeurt.stappen`; review golf3: het telde in tweeën).  De kist loopt leeg (in vier lagen;
+   de vierde ligt als bult boven de rand, zodat ook `kist 1` nog blokjes toont).
+   **De ster, `tel` en het kasteel komen bij de goede tik** (review golf3): wie tijdens het bouwen
+   weggaat verliest niets, en een kasteel in aanbouw bouwt na elke uitgang verder.
 5. Eindkaart `✨ Het kasteel staat!` (vakje = het totaal), wolk `🎉 wat een kasteel!`, `hoera`,
    `ctx.state.tel(missers == 0, ms)` één keer, één ster (`ctx.taak_klaar("bouwplan")`), het kasteel
    bewaard, 3,4 s later dicht.
@@ -59,8 +63,11 @@ het plan komt uit de bewaarde N, band en dag.  Geen `ctx.reken_goed()`: de kaart
 
 ## 4. Het rekenen
 
-`BouwplanBeurt.maak(n, band, dag)`, zaad `Sommen.Prng.new(52817 + dag·31 + n·7 + band)`,
-N = `State.n_gasten()` begrensd 1..8.
+`BouwplanBeurt.maak(n, band, dag, nr)`, zaad `Sommen.Prng.new(52817 + dag·31 + n·7 + band +
+nr·1009)` met de begrensde N (1..8) en `nr` = de hoeveelste beurt van die dag (`beurt_nr` in
+`ctx.data()`, opgehoogd bij het goede antwoord; review golf3: een tweede beurt op een dag was
+dezelfde som).  Het zaad van de strook neemt `nr` ook mee (`+ nr·29`).  Een open vraag houdt haar
+eigen `nr` (R2).
 
 | groep | plan | som | voorbeeld | afleiders (`liever`) |
 |---|---|---|---|---|
@@ -77,7 +84,8 @@ laatste T ± 1, ± 2 ….  Groep 4 komt tot 89 (9 × 9 + 8); groep 5 tot 100 (4 
 ## 5. Kindtekst, letterlijk (`beurt.gd`)
 
 "Hoeveel blokjes zijn er nodig?" (🧱) · "Hoeveel blokjes zitten in het blok?" (🧱) ·
-regel 2 "%d torens van %d, één van %d" / "%d bij %d, %d lagen hoog" · "Tel mee met de bouwer" (📦)
+regel 2 "%d torens van %d, 1 toren van %d" ("één van 4" las als "één van de vier", review golf3) /
+"%d bij %d, %d lagen hoog" · "Tel mee met de bouwer" (📦)
 · "Het kasteel staat!" (✨) · wolk "🎉 wat een kasteel!" · wolk "🛏 nog geen gasten" · knop
 `🧱 Bouwen` · taak `🧱 Bouw het blokkenkasteel`.  Alle pictogrammen staan al in `fonts/tekens.txt`
 (🧱 📦 ✨ 🎉 🛏); het onderzoek vroeg om 🏗️ voor "welke tekening hoort erbij?", dat teken ontbreekt
