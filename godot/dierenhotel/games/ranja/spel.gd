@@ -29,6 +29,10 @@ const KAART := "ranja_som"
 const STROOK := "ranja_som_keuzes"
 const LEEG := "ranja_leeg"
 const KAN := "ranja_kan_%d"
+## The one empty jug beside the table from the start of the turn: its marks
+## are the measure of card 2 (groep 4: one mark = one cup of the jug; groep 5:
+## the cups in one liter) — the measure, never the number of jugs.
+const MAAT := "ranja_kan_maat"
 const TAAK := "ranja"
 
 ## The table on the lawn (plekken.md: x 22..56, z 58..84); the animal of the
@@ -38,6 +42,9 @@ const TAFEL_Z := 70.0
 const GAST_X := 50.0
 const GAST_Z := 76.0
 const KAN_Z := 84.0
+## The jugs in one row in front of the table, centred on it; `Beurt.KANNEN_MAX`
+## keeps them on the lawn (x 14 … 54 at most).
+const KAN_STAP := 5.0
 const KNOP_HOOG := 20
 const KAART_HOOG := 22.0
 const KAN_S := 0.35          ## one jug filled
@@ -117,6 +124,7 @@ func start(_c: SpelCtx) -> void:
 	ctx.speelt(_gast_id())
 	B = _beurt_uit(S)
 	_zet_tafel({"rijen": int(B["n"]), "per": int(B["per"])})
+	_zet_maat()
 	_kaart = null
 	_kaart_stap = ""
 	_t0 = Time.get_ticks_msec()
@@ -169,8 +177,11 @@ static func _normaliseer(st: Dictionary) -> Dictionary:
 	st["stap"] = stap if stap in ["samen", "kannen", "af"] else "samen"
 	return st
 
+## The turn's numbers from its own N, band, day and turn number (R2: an open
+## question keeps them all, so it comes back unchanged).
 static func _beurt_uit(st: Dictionary) -> Dictionary:
-	return Beurt.maak(int(st.get("N", 1)), int(st.get("band", 4)), int(st.get("dag", 1)))
+	return Beurt.maak(int(st.get("N", 1)), int(st.get("band", 4)), int(st.get("dag", 1)),
+		int(st.get("nr", 0)))
 
 ## A saved question still asked, already answered wrong at least once: it may
 ## not be swapped for a fresh one (R2).
@@ -311,19 +322,17 @@ func _nog_af() -> bool:
 ## one maybe not full (`Beurt.vulling`).
 func _schenk() -> void:
 	var vulling := Beurt.vulling(B)
-	var kan := int(B["kan"])
-	var band := int(B["band"])
-	var streep := kan if band < 5 else 4
+	var streep := strepen(B)
+	var per_streep := maxi(1, int(B["beker_ml"])) if int(B["band"]) >= 5 else 1
 	var j := vulling.size()
-	var stap := 5.0
-	var x0 := TAFEL_X - stap * float(j - 1) * 0.5
 	for i in j:
-		var vul := int(vulling[i])
-		var marks := vul if band < 5 else int(round(float(vul) * 4.0 / float(kan)))
-		ctx.wereld.decor(KAMER, {"id": KAN % i, "model": M_KAN, "x": x0 + stap * float(i),
+		var x := kan_x(j, i)
+		@warning_ignore("integer_division")
+		var marks := int(vulling[i]) / per_streep
+		ctx.wereld.decor(KAMER, {"id": KAN % i, "model": M_KAN, "x": x,
 			"z": KAN_Z, "params": {"streep": streep, "vul": marks}})
 		ctx.snd.plop(i % 4)
-		ctx.wereld.spetter(KAMER, x0 + stap * float(i), KAN_Z, 3, RanjaModellen.RANJA, true, 8.0)
+		ctx.wereld.spetter(KAMER, x, KAN_Z, 3, RanjaModellen.RANJA, true, 8.0)
 		if not Ui.rust_modus():
 			if not await na(KAN_S):
 				return
@@ -353,6 +362,26 @@ func _drink() -> void:
 			ctx.wereld.mood(id, "blij")
 
 # ------------------------------------------------------------------ tekenen
+
+## The marks on a jug: groep 3/4 the cups it holds, groep 5 the cups in one
+## liter (1000 : 250 = 4) — so the jugs and the empty one beside the table
+## speak the same measure, one mark is one cup.
+static func strepen(b: Dictionary) -> int:
+	if int(b.get("band", 4)) >= 5:
+		@warning_ignore("integer_division")
+		return clampi(Beurt.LITER / maxi(1, int(b.get("beker_ml", 250))), 1, 10)
+	return int(b.get("kan", 5))
+
+## Where jug `i` of `j` stands: one row in front of the table, centred on it.
+static func kan_x(j: int, i: int) -> float:
+	return TAFEL_X - KAN_STAP * float(j - 1) * 0.5 + KAN_STAP * float(i)
+
+## The empty jug beside the table (left of it, by the barrel): the measure.
+func _zet_maat() -> void:
+	var m := RanjaModellen.maat(int(B["n"]), int(B["per"]))
+	ctx.wereld.decor(KAMER, {"id": MAAT, "model": M_KAN,
+		"x": TAFEL_X - float(m.x >> 1) - 4.0, "z": TAFEL_Z - 2.0,
+		"params": {"streep": strepen(B), "vul": 0}})
 
 func _zet_tafel(params: Dictionary) -> void:
 	ctx.wereld.decor(KAMER, {"id": TAFEL, "model": M_TAFEL, "x": TAFEL_X, "z": TAFEL_Z,

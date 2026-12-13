@@ -24,7 +24,7 @@ func _strook_van(t: Dictionary, i: int, nr: int = 0) -> Array[int]:
 ## goede antwoord altijd op dezelfde knop (kaart 1 de derde, kaart 2 in groep 5
 ## een van de twee kleinste).  Nu loot het zaad de plek: over N 1..8 × 60 dagen
 ## staat het goede antwoord per kaart en per groep op elk van de vier plekken in
-## 15–35 % van de beurten.
+## 10–45 % van de beurten (kaart 2 groep 5 heeft daarvoor minstens 3 kannen).
 ## Bevinding 3: groep 4 vraagt ALLE tafels ≤ 10 × 10; de kap op 6 bekers per
 ## gast liet 7 × 7 … 9 × 9 nooit voorkomen.
 func test_groep_4_vraagt_de_moeilijke_tafels() -> void:
@@ -50,11 +50,10 @@ func test_de_plek_van_het_goede_antwoord_wisselt() -> void:
 					if p >= 0:
 						plek[p] += 1
 					totaal += 1
-			# card 2 asks 2 … 12 jugs and the strip never goes below 1, so a
-			# small answer cannot stand last: there only "never one fixed place"
-			# (OPEN in ranja.verslag.md: a card-2 answer with room below it)
-			var lo := 0.15 if i == 0 else 0.03
-			var hi := 0.35 if i == 0 else 0.45
+			# card 2 asks 2 … 9 jugs and the strip never goes below 1, so an
+			# answer of 2 or 3 cannot stand last: 10 … 45 % (BRIEF fix-ronde)
+			var lo := 0.10
+			var hi := 0.45
 			for p in 4:
 				var deel := float(plek[p]) / float(totaal)
 				waar(deel >= lo and deel <= hi,
@@ -78,27 +77,29 @@ func test_de_voorbeelden_uit_het_ontwerp() -> void:
 	gelijk(bool(t["past"]), false, "de laatste kan is niet vol")
 	gelijk(int(t["over"]), 4, "in de laatste kan is plek voor 4 bekers")
 	gelijk(str(t["kaarten"][0]["som"]), "6 × 6 =", "regel 2 van kaart 1")
-	gelijk(str(t["kaarten"][1]["som"]), "36 bekers, 5 in een kan", "regel 2 van kaart 2")
+	gelijk(str(t["kaarten"][1]["som"]), "36 bekers, 1 kan = 5 bekers", "regel 2 van kaart 2")
 	gelijk(Beurt.vulling(t), [5, 5, 5, 5, 5, 5, 5, 1], "zo gaan de bekers in de kannen")
-	# groep 4: 6 × 5 = 30 → precies 6 kannen
+	# groep 4: 6 × 6 = 36 → kannen van 4: precies 9 kannen
+	# (tot 2026-12-13 6 × 5 = 30 met een kan van 5: dat was het aantal rijen)
 	t = Beurt.maak(6, 4, 2)
 	gelijk([int(t["bekers"]), int(t["kan"]), int(t["kannen"]), bool(t["past"])],
-		[30, 5, 6, true], "groep 4, N 6, dag 2: 30 bekers, 6 volle kannen")
-	# groep 4 met de kan van 8: 30 bekers → 4 kannen
-	t = Beurt.maak(6, 4, 3)
-	gelijk([int(t["bekers"]), int(t["kan"]), int(t["kannen"])], [30, 8, 4],
-		"groep 4, N 6, dag 3: 30 bekers, kan van 8, 4 kannen")
+		[36, 4, 9, true], "groep 4, N 6, dag 2: 36 bekers, 9 volle kannen")
+	gelijk(str(t["kaarten"][1]["som"]), "36 bekers, 1 kan = 4 bekers", "regel 2, de kan van 4")
+	# groep 4 met de kan van 10: 6 × 7 = 42 → 5 kannen, de laatste 2 bekers
+	t = Beurt.maak(6, 4, 4)
+	gelijk([int(t["bekers"]), int(t["kan"]), int(t["kannen"])], [42, 10, 5],
+		"groep 4, N 6, dag 4: 42 bekers, kan van 10, 5 kannen")
 	# groep 5: 16 × 200 ml = 3200 ml → 4 kannen van een liter
-	t = Beurt.maak(8, 5, 1)
+	t = Beurt.maak(8, 5, 2)
 	gelijk([int(t["bekers"]), int(t["beker_ml"]), int(t["ml"]), int(t["kannen"])],
-		[16, 200, 3200, 4], "groep 5, N 8, dag 1: 16 × 200 ml = 3200 ml, 4 kannen")
+		[16, 200, 3200, 4], "groep 5, N 8, dag 2: 16 × 200 ml = 3200 ml, 4 kannen")
 	gelijk(str(t["kaarten"][0]["som"]), "16 × 200 ml =", "regel 2 in ml")
 	gelijk(str(t["kaarten"][1]["som"]), "3200 ml, kannen van 1 liter", "regel 2 in liter")
 	gelijk(int(t["over"]), 800, "de laatste kan houdt 800 ml over")
-	# groep 5: 8 × 500 ml = 4000 ml = 4 liter
-	t = Beurt.maak(8, 5, 2)
+	# groep 5: 16 × 250 ml = 4000 ml = 4 liter
+	t = Beurt.maak(8, 5, 1)
 	gelijk([int(t["ml"]), int(t["kannen"]), bool(t["past"])], [4000, 4, true],
-		"groep 5, N 8, dag 2: 4000 ml is precies 4 liter")
+		"groep 5, N 8, dag 1: 4000 ml is precies 4 liter")
 	# groep 3 (de vloer, alleen via groep3()): 4 + 4 = 8 bekers → 2 kannen
 	groep3()
 	t = Beurt.maak(4, 3, 1)
@@ -118,6 +119,46 @@ func test_dezelfde_argumenten_dezelfde_beurt() -> void:
 		if Beurt.maak(6, 4, dag) != Beurt.maak(6, 4, 1):
 			anders = true
 	waar(anders, "groep 4: niet elke dag dezelfde beurt")
+
+## Review 2026-12-11: `maak(N, band, dag)` alone gave a child who plays twice on
+## one day the SAME sum with the same strip — two remembered taps.  The turn
+## number of the day (`beurt_nr`, raised after a finished turn) is in the seed.
+func test_een_tweede_beurt_op_een_dag_is_een_andere_som() -> void:
+	var anders := 0
+	var totaal := 0
+	for band in [4, 5]:
+		for n in range(1, 9):
+			for dag in range(1, 21):
+				var a := Beurt.maak(n, band, dag, 0)
+				var b := Beurt.maak(n, band, dag, 1)
+				gelijk(Beurt.maak(n, band, dag, 1), b, "dezelfde beurt_nr, dezelfde beurt")
+				gelijk(Beurt.maak(n, band, dag), a, "zonder beurt_nr: beurt 0")
+				totaal += 1
+				if str(a["kaarten"][0]["som"]) != str(b["kaarten"][0]["som"]) \
+						or str(a["kaarten"][1]["som"]) != str(b["kaarten"][1]["som"]):
+					anders += 1
+	waar(anders * 4 >= totaal * 3, "de tweede beurt vraagt meestal iets anders (%d van %d)" % [anders, totaal])
+
+## Review 2026-12-11: 18 jugs in one row ran from x −8.5 (behind the wall) to
+## 76.5.  Now 2 … 9 jugs (groep 5: 3 … 8), and every jug stands on the lawn in
+## front of the table; the marks of a jug are whole cups.
+func test_de_kannen_staan_op_het_gras() -> void:
+	for band in [3, 4, 5]:
+		for n in range(1, 9):
+			for dag in range(1, 121):
+				for nr in 2:
+					var t := Beurt.maak(n, band, dag, nr)
+					var wat := "groep %d, N %d, dag %d, beurt %d" % [band, n, dag, nr]
+					var j := int(t["kannen"])
+					waar(j <= int(Beurt.KANNEN_MAX[band]), wat + ": hooguit %d kannen (%d)" % [int(Beurt.KANNEN_MAX[band]), j])
+					for i in j:
+						var x := Spel.kan_x(j, i)
+						waar(x >= 10.0 and x <= 56.0, wat + ": kan %d op x %.1f" % [i, x])
+					var streep := Spel.strepen(t)
+					waar(streep >= 1 and streep <= 10, wat + ": %d streepjes" % streep)
+					if band >= 5:
+						for v in Beurt.vulling(t):
+							gelijk(int(v) % int(t["beker_ml"]), 0, wat + ": hele bekers in een kan")
 
 func test_het_bereik_voor_elke_n_en_dag() -> void:
 	for band in [3, 4, 5]:
@@ -150,16 +191,18 @@ func test_het_bereik_voor_elke_n_en_dag() -> void:
 						gelijk([k, kan], [2, 5], wat + ": twee bekers elk, kan van 5")
 					4:
 						waar(k >= 2 and k <= 9, wat + ": 2 … 9 bekers per gast (%d)" % k)
-						waar([4, 5, 6, 8].has(kan), wat + ": kan van 4, 5, 6 of 8")
+						waar([4, 5, 6, 8, 10].has(kan), wat + ": kan van 4, 5, 6, 8 of 10")
 						waar(bekers <= 100, wat + ": hooguit 100 bekers")
 						waar(bekers >= 9, wat + ": minstens 9 bekers")
-						waar(int(t["kannen"]) >= 2 and int(t["kannen"]) <= 18, wat + ": 2 … 18 kannen")
+						waar(int(t["kannen"]) >= 2 and int(t["kannen"]) <= 9, wat + ": 2 … 9 kannen")
+						# the jug is not N (the answer would be k) and not k (the rows)
+						waar(kan != n and kan != k, wat + ": kaart 2 is een echte deling (kan %d)" % kan)
 					5:
 						gelijk(kan, Beurt.LITER, wat + ": een kan van een liter")
 						waar([200, 250, 500].has(int(t["beker_ml"])), wat + ": beker van 200, 250 of 500 ml")
-						waar(bekers >= 4 and bekers <= 16, wat + ": 4 … 16 bekers")
+						waar(bekers >= 6 and bekers <= 20, wat + ": 6 … 20 bekers")
 						gelijk(int(t["ml"]) % 50, 0, wat + ": hele milliliters, geen komma")
-						waar(int(t["kannen"]) >= 1 and int(t["kannen"]) <= 8, wat + ": 1 … 8 kannen")
+						waar(int(t["kannen"]) >= 3 and int(t["kannen"]) <= 8, wat + ": 3 … 8 kannen")
 		if band >= 4:
 			waar(precies >= 60 and met_rest >= 60,
 				"groep %d: allebei komt vaak voor (precies %d, met rest %d)" % [band, precies, met_rest])
@@ -428,6 +471,12 @@ func test_een_beurt_per_band() -> void:
 		var params: Dictionary = World.decor_plek(TAFEL, KAMER).get("params", {})
 		gelijk([int(params.get("rijen", 0)), int(params.get("per", 0))], [n, int(b["per"])],
 			"%s: één rij bekers per gast op de tafel" % wat)
+		# the measure of card 2 stands in the world from the start: one empty jug
+		var maat: Dictionary = World.decor_plek(Spel.MAAT, KAMER)
+		waar(not maat.is_empty(), "%s: een lege kan naast de tafel" % wat)
+		var mp: Dictionary = maat.get("params", {})
+		gelijk([int(mp.get("streep", 0)), int(mp.get("vul", -1))], [Spel.strepen(b), 0],
+			"%s: de kan toont haar maat en is leeg" % wat)
 		var gast := str(_stand().get("gast", ""))
 		for i in 2:
 			var stap := "samen" if i == 0 else "kannen"
@@ -463,6 +512,33 @@ func test_een_beurt_per_band() -> void:
 		await _wacht(SLUIT_S)
 		gelijk(Games.actief(), "", "%s: het spel sluit zichzelf" % wat)
 		_af()
+
+## Review 2026-12-11: a second turn on the same day asked the same sum.  Now the
+## finished turn raises `beurt_nr` and the next turn is built from it.
+func test_een_tweede_beurt_op_dezelfde_dag() -> void:
+	alleen_spellen([SPEL])
+	# a day on which turn 0 and turn 1 differ (most do: the pure test above)
+	var dag := 2
+	while str(Beurt.maak(6, 4, dag, 0)["kaarten"]) == str(Beurt.maak(6, 4, dag, 1)["kaarten"]):
+		dag += 1
+	_op()
+	_wereld(6, 4, dag)
+	waar(Games.start(SPEL), "het spel start")
+	var b1 := _beurt()
+	gelijk(b1, Beurt.maak(6, 4, dag, 0), "de eerste beurt van de dag")
+	_druk("Kn%d" % _goed(0))
+	await _wacht(0.8)
+	_druk("Kn%d" % _goed(1))
+	gelijk(str(_stand().get("stap", "")), "af", "de eerste beurt is af")
+	gelijk(int(State.spel_data(SPEL).get("beurt_nr", 0)), 1, "de beurt telt")
+	await _wacht(SLUIT_S)
+	gelijk(Games.actief(), "", "het spel is dicht")
+	waar(Games.start(SPEL), "nog een keer, dezelfde dag")
+	var b2 := _beurt()
+	gelijk(int(_stand().get("nr", -1)), 1, "de tweede beurt van de dag")
+	gelijk(b2, Beurt.maak(6, 4, dag, 1), "de beurt komt uit beurt 1")
+	waar(str(b2["kaarten"]) != str(b1["kaarten"]), "een andere som dan de eerste")
+	_af()
 
 ## R2: a question answered wrong comes back UNCHANGED after ⬅ Terug, a reload,
 ## a new day, another band, a guest less; nothing is won before the right one.
