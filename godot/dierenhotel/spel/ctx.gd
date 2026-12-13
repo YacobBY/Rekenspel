@@ -38,7 +38,12 @@ func data() -> Dictionary:
 ## a second star.  `o.sterren = 0` asks for the tick without any star at all —
 ## the day is then not stamped either, so a later turn that does ask for a star
 ## still gets one.
+##
+## Every finished turn — with or without a star — also writes today's day as
+## the day this game was last played (`State.zet_gespeeld`): the prikbord's day
+## menu puts games never played, and then the longest unplayed, first.
 func taak_klaar(taak_naam: String = "", o: Dictionary = {}) -> void:
+	State.zet_gespeeld(id)
 	var n := int(o.get("sterren", 1))
 	if n > 0 and not State.ster_gehad(id):
 		Econ.sterren(n, id)

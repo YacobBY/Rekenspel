@@ -3,19 +3,28 @@ extends RefCounted
 ## The task board (world.md §3.7).  Three cards at most, rebuilt whenever the
 ## fingerprint of everything a card depends on changes.
 ##
-## Two rules that look small and are not:
+## Three rules that look small and are not:
 ##
-## * **The fair rotation.** There are more games than the three places on the
-##   board.  Every ORDINARY game chip (it has a `spel` and `prio >= LAAG`)
-##   counts equally (`_bord_prio` clamps them to LAAG) and they shift one place
-##   per day, so a chip with a low number cannot camp on the board forever
-##   while another never appears.  Animal wishes (prio 0..4) keep their own
-##   order and their own priority.  Ported as is from `hotel.js roteerSpel`
-##   (architecture.md §13, Q-X3-14).
-## * **The sort must be STABLE.**  The rotation only survives the sort because
+## * **The day menu** (2026-12-13, replaces the HTML's fair rotation
+##   `hotel.js roteerSpel`; design `tmp/golf3/review/geheel.md` §2).  With some
+##   forty-five games the rotation came round to a game once in fifteen days and
+##   often hung three tafel games side by side.  The hotel's own cards and the
+##   animals' wishes (prio 0..4) keep their order and their priority exactly as
+##   before.  The places left go to the ORDINARY game chips (a `spel` and
+##   `prio >= LAAG`; `_bord_prio` clamps them to LAAG) in the order of today's
+##   menu (`dagmenu`, `rangschik`): never played > longest unplayed > a
+##   learning line not played yesterday > a room not played in yesterday, the
+##   last tie drawn by lot per day.  The menu is ranked ONCE per day and kept
+##   in the save (`State.s.dagmenu`), so a game played this afternoon does not
+##   reshuffle the board and a reload shows the same cards.
+## * **One card per learning line.**  An ordinary chip whose line
+##   (`HotelLeerlijnen`) is already on the board — by a wish chip or an earlier
+##   chip — is passed over, so the board never shows two tafel games at once.
+##   The hotel's own cards (bel, bed, voer, uit, spelen) carry no line; a wish
+##   chip is never passed over.
+## * **The sort must be STABLE.**  The menu order only survives the sort because
 ##   equal priorities keep their order; `Array.sort_custom` is introsort and is
-##   NOT stable, so the comparison carries the original index.  Without that
-##   the whole rotation silently collapses back to "the same three every day".
+##   NOT stable, so the comparison carries the original index.
 
 const LAAG := 5           ## from this priority up, a game chip is "ordinary"
 const PLEKKEN := 3        ## the board holds three cards
@@ -87,8 +96,9 @@ func bouw(forceer := false) -> Array:
 		t.append(_kaart("spelen", "🧶", "%s wil spelen" % spelen[0]["naam"],
 			kamer if not kamer.is_empty() else "kamer1", "kamer"))
 
-	# ---- the game chips, in their turn for today
-	var alles: Array = t + _roteer(Hotel.spel_taken())
+	# ---- the game chips: the wishes where they are, the ordinary ones in the
+	#      order of today's menu
+	var alles: Array = t + _volgens_menu(Hotel.spel_taken())
 
 	# ---- what was ticked today keeps its tick for the rest of the day, and a
 	#      card that leaves the list while it was on the board is marked done
@@ -112,10 +122,17 @@ func bouw(forceer := false) -> Array:
 
 	alles = _stabiel_op_prio(alles)
 	var uit: Array = []
-	for i in mini(PLEKKEN, alles.size()):
-		var q: Dictionary = alles[i]
+	var lijnen := {}
+	for q in alles:
+		if uit.size() >= PLEKKEN:
+			break
+		var lijn := leerlijn(q)
+		if _laag_taak(q) and not lijn.is_empty() and lijnen.has(lijn):
+			continue                  # one card per learning line
 		q["klaar"] = af.has(str(q["id"]))
 		uit.append(q)
+		if not lijn.is_empty():
+			lijnen[lijn] = 1
 	s["taken"] = uit
 	return uit
 
@@ -163,30 +180,117 @@ static func _bord_prio(q: Dictionary) -> int:
 	var p := int(q.get("prio", 0))
 	return LAAG if p >= LAAG else p
 
-## `roteerSpel`: day `d` starts the list of ordinary chips at `(d - 1) mod n`;
-## the wish chips stay exactly where they are.
-func _roteer(sp: Array) -> Array:
+## The learning line of a card: its game's (`HotelLeerlijnen`), or "" for the
+## hotel's own cards, which have no game.
+static func leerlijn(q: Dictionary) -> String:
+	var spel := str(q.get("spel", ""))
+	return "" if spel.is_empty() else HotelLeerlijnen.van(spel)
+
+## The ordinary chips in the order of today's menu; the wish chips stay exactly
+## where they are.
+func _volgens_menu(sp: Array) -> Array:
 	var laag: Array = []
 	for q in sp:
 		if _laag_taak(q):
 			laag.append(q)
-	var n := laag.size()
-	if n < 2:
+	if laag.size() < 2:
 		return sp
-	var start := posmod(int(State.s["dag"]) - 1, n)
-	var rij: Array = laag.slice(start) + laag.slice(0, start)
+	var plek := {}
+	var rij := dagmenu()
+	for i in rij.size():
+		plek[str(rij[i])] = i
+	var paren: Array = []
+	for i in laag.size():
+		paren.append([int(plek.get(str(laag[i]["spel"]), rij.size())), i, laag[i]])
+	paren.sort_custom(func(a, b) -> bool:
+		if a[0] != b[0]:
+			return a[0] < b[0]
+		return a[1] < b[1])
 	var k := 0
 	var uit: Array = []
 	for q in sp:
 		if _laag_taak(q):
-			uit.append(rij[k])
+			uit.append(paren[k][2])
 			k += 1
 		else:
 			uit.append(q)
 	return uit
 
-## Stable sort on `_bord_prio`: the index breaks every tie, so the rotation
-## order of the ordinary chips survives.
+## Today's menu: every registered game, best first.  Read from the save when it
+## was ranked today and knows every game; otherwise ranked now and kept, so the
+## whole day — every rebuild, every reload — uses the same row.  Ranked once a
+## day because `gespeeld` changes during the day: ranked again after lunch, the
+## game just played would drop and its ticked card would leave the board.
+func dagmenu() -> Array:
+	var s: Dictionary = State.s
+	var dag := int(s["dag"])
+	var ids: Array = Games.lijst()
+	var m = s.get("dagmenu", null)
+	if typeof(m) == TYPE_DICTIONARY and int(m.get("dag", 0)) == dag \
+			and typeof(m.get("rij")) == TYPE_ARRAY:
+		var oud: Array = m["rij"]
+		var compleet := true
+		for id in ids:
+			if not oud.has(id):
+				compleet = false
+				break
+		if compleet:
+			return oud
+	var kamers := {}
+	for id in ids:
+		kamers[str(id)] = str(Games.definitie(str(id)).get("kamer", ""))
+	var gespeeld = s.get("gespeeld", {})
+	var rij := rangschik(ids, dag, gespeeld if typeof(gespeeld) == TYPE_DICTIONARY else {},
+		kamers)
+	s["dagmenu"] = {"dag": dag, "rij": rij}
+	return rij
+
+## The menu's order, pure (the tests call it with numbers of their own): every
+## id of `ids`, best first, weighed in this order (geheel.md §2):
+##   1. never played (`gespeeld` has no day for it) before played;
+##   2. the longest unplayed first (the smallest day);
+##   3. a learning line nobody played yesterday (`dag - 1`) first;
+##   4. a room (`kamers[id]`) nobody played in yesterday first;
+##   5. a lot drawn per day and per game (`Sommen.Prng`), so two days rarely
+##      share an order, and the same day always does.
+static func rangschik(ids: Array, dag: int, gespeeld: Dictionary,
+		kamers: Dictionary) -> Array:
+	var gisteren_lijn := {}
+	var gisteren_kamer := {}
+	for k in gespeeld.keys():
+		if int(gespeeld[k]) == dag - 1:
+			gisteren_lijn[HotelLeerlijnen.van(str(k))] = 1
+			var kamer := str(kamers.get(str(k), ""))
+			if not kamer.is_empty():
+				gisteren_kamer[kamer] = 1
+	var sleutels: Array = []
+	for id in ids:
+		var sid := str(id)
+		var laatst := int(gespeeld.get(sid, 0))
+		sleutels.append([
+			1 if laatst > 0 else 0,
+			laatst,
+			1 if gisteren_lijn.has(HotelLeerlijnen.van(sid)) else 0,
+			1 if gisteren_kamer.has(str(kamers.get(sid, ""))) else 0,
+			_lot(dag, sid),
+			sid])
+	sleutels.sort_custom(func(a, b) -> bool:
+		for i in 5:
+			if a[i] != b[i]:
+				return a[i] < b[i]
+		return str(a[5]) < str(b[5]))
+	var rij: Array = []
+	for r in sleutels:
+		rij.append(r[5])
+	return rij
+
+## The day's lot of one game, in [0, 1): one step of the frozen core's
+## mulberry32 seeded with the id's hash and the day.
+static func _lot(dag: int, id: String) -> float:
+	return Sommen.Prng.new(id.hash() ^ (dag * 0x9E3779B1)).volgende()
+
+## Stable sort on `_bord_prio`: the index breaks every tie, so the menu order
+## of the ordinary chips survives.
 static func _stabiel_op_prio(lijst: Array) -> Array:
 	var paren: Array = []
 	for i in lijst.size():

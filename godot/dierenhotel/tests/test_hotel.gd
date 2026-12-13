@@ -704,9 +704,12 @@ func test_taak_af_op_id_en_op_spel_id() -> void:
 	gelijk(_taak("bedden").get("klaar", false), true, "ook dan staat het vinkje")
 	_na()
 
-## The fair rotation: `n` ordinary chips shift one place per day, so every one
-## of them reaches the board within `n` days (architecture.md §13, Q-X3-14).
-func test_prikbord_rotatie_over_zes_dagen() -> void:
+## The day menu (2026-12-13; it replaced the fair rotation of architecture.md
+## §13, Q-X3-14): a child who plays what the board offers meets every ordinary
+## chip within `n` days, because a game never played comes before one played
+## yesterday — and the board never shows two chips of one learning line
+## (hinkel and sleutels are both `getallenlijn`).
+func test_prikbord_dagmenu_over_zes_dagen() -> void:
 	_voor()
 	_bakken_vol()
 	_hotel_vol()
@@ -730,16 +733,24 @@ func test_prikbord_rotatie_over_zes_dagen() -> void:
 		State.s["taken"] = []
 		var taken := Hotel.bouw_taken(true)
 		var ids := []
+		var lijnen := {}
 		for q in taken:
 			ids.append(str(q["id"]))
-		var start := (dag - 1) % n
-		var verwacht := (basis.slice(start) + basis.slice(0, start)).slice(0, 3)
-		gelijk(ids, verwacht, "dag %d schuift één plaats door" % dag)
-		gelijk(ids.size(), 3, "dag %d: hooguit drie kaartjes" % dag)
+			var lijn := HotelPrikbord.leerlijn(q)
+			waar(not lijnen.has(lijn), "dag %d: %s staat er maar één keer" % [dag, lijn])
+			lijnen[lijn] = 1
+		gelijk(ids.size(), 3, "dag %d: drie kaartjes, elk een eigen leerlijn" % dag)
+		for q in taken:
+			State.zet_gespeeld(str(q["spel"]))   # het kind speelt wat er hangt
+		var weer := []
+		for q in Hotel.bouw_taken(true):
+			weer.append(str(q["id"]))
+		gelijk(weer, ids, "dag %d: na het spelen hangt hetzelfde bord" % dag)
 		for id in ids:
 			gezien[id] = 1
-	for id in basis:
-		waar(gezien.has(id), "%s kwam binnen zes dagen aan de beurt" % id)
+		if dag == n - 1:
+			for id in basis:
+				waar(gezien.has(id), "%s kwam binnen %d dagen aan de beurt" % [id, n - 1])
 	Rooms.herstel()
 	_na()
 

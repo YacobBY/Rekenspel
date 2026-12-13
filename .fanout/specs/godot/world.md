@@ -1301,15 +1301,19 @@ had `{🛏, "Zet de bedden op rij", when ≥2 guests}`),
 `sleutels → {🔑, "Hang de sleutels op", when ≥2 guests}`,
 `meubels → {📖, "Koop iets moois", when ≥5 coins}`) and default to `prio = 5`.
 
-**The fair rotation with the 3-chip cap.** Every *ordinary* game chip (has a `spel` and
-`prio ≥ LAAG = 5`) counts equally on the board (`bordPrio` clamps them all to 5), and they
-shift one place per day: with `n` such chips, day `d` starts the list at
-`(d − 1) mod n`. Animal wishes (prio 0..4) keep their own order. After that the list is
-sorted stably on `bordPrio` and **cut to three**.
-Worked example: chips `[hinkel(5), was(8), bedden(5), sleutels(5)]` — all four are "low", so
-on day 1 the order is hinkel, was, bedden, sleutels; on day 2 was, bedden, sleutels,
-hinkel; on day 3 bedden, sleutels, hinkel, was. Each of them reaches the board within four
-days instead of one of them living there forever.
+**The day menu with the 3-chip cap** (2026-12-13; it replaced the HTML's fair rotation
+`roteerSpel`, design `tmp/golf3/review/geheel.md` §2). Animal wishes (prio 0..4) and the
+hotel's own cards keep their own order and priority. Every *ordinary* game chip (has a
+`spel` and `prio ≥ LAAG = 5`) counts equally (`bordPrio` clamps them to 5) and takes its
+place in the order of **today's menu** (`HotelPrikbord.rangschik`): never played >
+longest unplayed (`State.s.gespeeld[id]` = the day `ctx.taak_klaar` last ran) > a
+learning line nobody played yesterday > a room nobody played in yesterday, the last tie a
+lot per day (`Sommen.Prng`). The menu is ranked ONCE per day and kept in the save
+(`State.s.dagmenu = {dag, rij}`), so playing a game or reloading leaves the board as it
+is. The list is sorted stably on `bordPrio` and **cut to three**, passing over every
+ordinary chip whose learning line (`hotel/leerlijnen.gd`, one table for all games) is
+already on the board: never two tafel games at once. A child who plays what the board
+offers meets every game, because a game never played always comes first.
 
 A card that was just ticked keeps its ✅ for the rest of the day, even when it is no longer
 needed; a card that disappears from the list while it was on the board is marked done

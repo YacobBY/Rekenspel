@@ -141,6 +141,9 @@ func standaard() -> Dictionary:
 		"kar": null, "spel": {}, "gezien": {},
 		"kamerNu": "receptie", "uitcheck": [], "nieuweGast": null,
 		"checkin": null, "rekening": null, "geluid": true,
+		# the prikbord's day menu (2026-12-13): game id -> the day it was last
+		# played to the end (`zet_gespeeld`), and today's ranked menu
+		"gespeeld": {}, "dagmenu": null,
 	}
 
 func nieuw_spel() -> void:
@@ -367,7 +370,7 @@ func _vorm_klopt(uit: Dictionary) -> bool:
 	for id in uit["uitcheck"]:
 		if not _is_tekst(id):
 			return false
-	for k in ["spel", "gezien"]:
+	for k in ["spel", "gezien", "gespeeld"]:
 		if typeof(uit[k]) != TYPE_DICTIONARY:
 			return false
 	for laatje in (uit["spel"] as Dictionary).values():
@@ -467,6 +470,40 @@ func _normaliseer(d: Dictionary) -> void:
 		_maak_int(q, ["prio"])
 	for b in d["brieven"]:
 		_maak_int(b, ["dag"])
+	_normaliseer_dagmenu(d)
+
+## The prikbord's day menu (2026-12-13).  `gespeeld` keeps only whole day
+## numbers (anything else is a hand-edit and is dropped: it is a hint for the
+## board, never worth refusing a hotel over).  A hotel saved before the menu
+## existed learns from the star drawer: the day a game last paid its star
+## (`gezien.ster_<id>`, one per day) is a day it was played to the end.
+## `dagmenu` is a cache the board can always rebuild, so a wrong shape just
+## goes back to `null`.
+func _normaliseer_dagmenu(d: Dictionary) -> void:
+	var gespeeld := {}
+	for k in (d["gespeeld"] as Dictionary).keys():
+		var v = d["gespeeld"][k]
+		if _is_getal(v) and int(v) > 0:
+			gespeeld[str(k)] = int(v)
+	for k in (d["gezien"] as Dictionary).keys():
+		var sleutel := str(k)
+		var v = d["gezien"][k]
+		if sleutel.begins_with("ster_") and _is_getal(v) and int(v) > 0:
+			var id := sleutel.substr(5)
+			gespeeld[id] = maxi(int(gespeeld.get(id, 0)), int(v))
+	d["gespeeld"] = gespeeld
+	var m = d.get("dagmenu", null)
+	if typeof(m) != TYPE_DICTIONARY or not _is_getal(m.get("dag")) \
+			or typeof(m.get("rij")) != TYPE_ARRAY:
+		d["dagmenu"] = null
+		return
+	var rij: Array = []
+	for id in m["rij"]:
+		if not _is_tekst(id):
+			d["dagmenu"] = null
+			return
+		rij.append(str(id))
+	d["dagmenu"] = {"dag": int(m["dag"]), "rij": rij}
 
 func _maak_int(d: Dictionary, sleutels: Array) -> void:
 	for k in sleutels:
@@ -621,6 +658,20 @@ func ster_gehad(spel: String) -> bool:
 func zet_ster(spel: String) -> void:
 	s["gezien"]["ster_" + spel] = int(s["dag"])
 	bewaar()
+
+## The prikbord's day menu (2026-12-13): the day game `spel` was last played to
+## the end (`ctx.taak_klaar`), 0 when never.  The board ranks on it
+## (`HotelPrikbord.rangschik`); the caller writes the save.
+func gespeeld_op(spel: String) -> int:
+	var lijst = s.get("gespeeld", {})
+	if typeof(lijst) != TYPE_DICTIONARY:
+		return 0
+	return int(lijst.get(spel, 0))
+
+func zet_gespeeld(spel: String) -> void:
+	if typeof(s.get("gespeeld")) != TYPE_DICTIONARY:
+		s["gespeeld"] = {}
+	s["gespeeld"][spel] = int(s["dag"])
 
 # ------------------------------------------------------------ bedden, gasten
 
