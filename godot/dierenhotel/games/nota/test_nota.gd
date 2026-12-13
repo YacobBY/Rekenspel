@@ -60,7 +60,7 @@ func test_de_voorbeelden_uit_het_ontwerp() -> void:
 	# groep 5: tafels 6 … 9, terug van €100, a total line
 	var b5 := Beurt.maak(6, 5, 3)
 	var r5: Array = b5["regels"]
-	gelijk(int(r5[0]["a"]), 7, "groep 5, zes gasten: 7 bedden (N + 1)")
+	gelijk(int(r5[0]["a"]), 6, "groep 5, zes gasten: 6 bedden (één per gast)")
 	waar(int(r5[0]["p"]) >= 6 and int(r5[0]["p"]) <= 9, "groep 5: tafels van 6 … 9")
 	gelijk(int(r5[2]["s"]), 100, "groep 5: terug van €100")
 	var t5: Dictionary = b5["totaal"]
@@ -685,6 +685,43 @@ func test_een_gemiste_vraag_komt_onveranderd_terug() -> void:
 	State.s.erase("speler")
 	waar(Games.start(SPEL), "na het goede antwoord")
 	gelijk(int(_stand().get("missers", -1)), 0, "een nieuwe beurt")
+	_af()
+
+## Review golf3: another animal on the game bar after card 1 (no miss) replayed
+## card 1 of the SAME bill — its answer already framed — and paid it back a
+## second time.  The new animal takes over the bill at the step it is on.
+func test_een_ander_dier_na_kaart_1_vraagt_kaart_1_niet_opnieuw() -> void:
+	alleen_spellen([SPEL])
+	_op()
+	var dag := _dag_met(5, 4, true)
+	var gasten := _wereld(5, 4, dag)
+	waar(Games.start(SPEL), "het spel start")
+	var b := _beurt()
+	_druk(_goed_knop())
+	await _wacht(Spel.STAP_S + 0.2)
+	gelijk(str(_stand().get("stap", "")), "herstel", "kaart 1 goed: nu herstellen")
+	var goed_voor := int(Reken.beurt()["goed"])
+	var wie := str(_stand().get("gast", ""))
+	var ander := ""
+	for g in gasten:
+		if str(g["id"]) != wie:
+			ander = str(g["id"])
+			break
+	Games.stop()
+	State.s["speler"] = ander
+	waar(Games.start(SPEL), "het spel start met het andere dier")
+	gelijk(str(_stand().get("gast", "")), ander, "het gekozen dier")
+	gelijk(str(_stand().get("stap", "")), "herstel", "dezelfde stap: geen kaart 1 opnieuw")
+	gelijk(_beurt(), b, "dezelfde nota")
+	gelijk(_kaart_tekst("Kolom/Regel"), Beurt.zin("herstel"), "de herstelkaart staat")
+	var bl := _blad()
+	if bl != null:
+		gelijk(bl.gemarkeerd(), int(b["fout"]), "de gevonden regel blijft omkaderd")
+	_druk(_goed_knop())
+	gelijk(str(_stand().get("stap", "")), "af", "na het herstel is de nota af")
+	gelijk(int(Reken.beurt()["goed"]), 1, "in deze beurt alleen het herstel betaald (kaart 1 niet opnieuw)")
+	waar(goed_voor >= 1, "kaart 1 was de vorige beurt betaald")
+	State.s.erase("speler")
 	_af()
 
 func _keur(kader: Vector2, wat: String) -> void:

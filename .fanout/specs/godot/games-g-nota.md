@@ -62,7 +62,7 @@ Drie regels, altijd in deze volgorde, de keer-regel volgt de schaalregel (N gast
 |---|---|---|---|---|
 | 3 (vloer) | `€5 + €5 + €5` (a = N in 2 … 3 — vier termen breken de 8-woordenregel, p 2 … 5, ≤ 20) | `€3 + €2` (≤ 20) | `€20 − €7` (van 10/20) | — |
 | 4 | `4 × €7 = €28` (a = N in 2 … 8, p 3 … 9) | `€54 + €36 = €90` (over het tiental, ≤ 99) | `€70 − €23 = €47` (van 30 … 90, lenen) | — |
-| 5 | `7 × €8 = €56` (a = N+1 in 3 … 9, p 6 … 9) | `€46 + €24 = €70` (50 … 99, over het tiental) | `€100 − €57 = €43` (terug van €100) | `€56 + €70 + €43 = 169` (≤ 200) |
+| 5 | `7 × €8 = €56` (a = N in 3 … 8 — één bed per gast, review golf3; p 6 … 9) | `€46 + €24 = €70` (50 … 99, over het tiental) | `€100 − €57 = €43` (terug van €100) | `€56 + €70 + €43 = 169` (≤ 200) |
 
 - **De foute regel** (−1 = alles klopt, kans 1/4; anders regel 1, 2 of 3) toont één van de twee
   meest klassieke vergissingen van die soort (`vergissingen`):
@@ -85,10 +85,13 @@ Drie regels, altijd in deze volgorde, de keer-regel volgt de schaalregel (N gast
   vraagt een fout te vinden.
 - **Na een dutje** (`herstel_keuzes(regel, mijd)`): het goede bedrag en drie NIEUWE foute.
   Kaart 1 heeft geen andere keuzes (de drie regels + 👍): die blijft gelijk.
+- **Een ander dier op de spelbalk** (zonder misser) neemt de nota over op de stap waar hij is:
+  een goed beantwoorde kaart wordt niet nog eens gevraagd en betaald (review golf3).  De
+  `[probe] nota`-regel noemt de antwoorden pas als de nota af is.
 
 Voorbeelden (vast zaad 41161): `maak(4, 4, 3)` → `🛏 4 × €7 = €28 · 🍪 €54 + €36 = €90 ·
 🎁 €70 − €23 = €57` (fout: regel 3, goed €47; de plek van 47 op de strook komt uit het zaad).  `maak(6, 5, 3)` →
-`🛏 7 × €8 = €64` fout (goed €56), totaal `€56 + €70 + €43 = __` → 169.
+`🛏 6 × €8 = €56` fout (één bed te veel, goed €48), totaal `€48 + €70 + €43 = __` → 161.
 
 ## 4. Teksten (allemaal in `beurt.gd`)
 

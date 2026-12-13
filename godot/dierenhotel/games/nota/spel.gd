@@ -109,8 +109,11 @@ func start(_c: SpelCtx) -> void:
 		elif g.is_empty():
 			S["gast"] = str((kies[posmod(dag + n, kies.size())] as Dictionary).get("id", ""))
 	elif hervat and not wil.is_empty() and wil != _gast_id():
+		# another animal on the game bar takes over the SAME bill at the same
+		# step: a card answered right is not asked (and paid back) a second time
+		# (review golf3: the switch after card 1 replayed card 1)
 		weg = _gast_id()
-		hervat = false
+		S["gast"] = wil
 	if not hervat:
 		var nr := int(d.get("beurt_nr", 0))
 		g = kies[posmod(dag + n + nr, kies.size())] if wil.is_empty() else ctx.state.gast_van(wil)
@@ -501,8 +504,11 @@ func _meld() -> void:
 	await get_tree().process_frame
 	if not actief or S.is_empty() or B.is_empty():
 		return
+	# the answers only once the bill is stamped: a player reading the console
+	# may not find them while a question is open (review golf3)
+	var af := _stap() == "af"
 	print("[probe] nota stap=", _stap(), " band=", int(B["band"]), " N=", int(S["N"]),
-		" fout=", int(B["fout"]), " goed=", str(B["goed_id"]),
-		" herstel=", str((B["herstel"] as Dictionary).get("goed", "")),
-		" totaal=", str((B["totaal"] as Dictionary).get("goed", "")),
+		(" fout=%d goed=%s herstel=%s totaal=%s" % [int(B["fout"]), str(B["goed_id"]),
+			str((B["herstel"] as Dictionary).get("goed", "")),
+			str((B["totaal"] as Dictionary).get("goed", ""))]) if af else "",
 		" missers=", int(S["missers"]), " ster=", int(S["ster"]))

@@ -64,7 +64,9 @@ static func aantal(n: int, band: int) -> int:
 		return clampi(n, 2, 3)
 	if band == 4:
 		return clampi(n, 2, 8)
-	return clampi(n + 1, 3, 9)
+	# one bed per guest, also in groep 5: `7 × €8` with 6 guests was a bed the
+	# child could not find in the hotel (review golf3); only the floor is raised
+	return clampi(n, 3, 9)
 
 # ------------------------------------------------------------ the three lines
 
