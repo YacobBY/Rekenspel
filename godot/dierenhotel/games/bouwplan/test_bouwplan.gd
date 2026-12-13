@@ -583,7 +583,8 @@ func test_een_beurt_in_groep_4() -> void:
 	_af()
 
 ## Groep 5: the closed block, its three sizes on the plan; 3 × 4 × 5 = 60 with
-## "only what you see" (36) among the four; a miss on 36 builds nothing.
+## "only what you see" (36) first below it when the day's place leaves room
+## there; a miss builds nothing.
 func test_een_beurt_in_groep_5() -> void:
 	alleen_spellen([SPEL])
 	var dag := _dag_voor(7, 5, {"a": 3, "b": 4, "h": 5})
@@ -595,9 +596,14 @@ func test_een_beurt_in_groep_5() -> void:
 	var bord := _bord()
 	waar(bord != null and str(bord.p.get("soort", "")) == "blok", "het blok staat groot in beeld")
 	var keuzes := _strook()
-	for l in [60, 36, 48]:
-		waar(keuzes.has("Kn%d" % l), "%d staat op de strook (%s)" % [l, str(keuzes)])
-	_druk("Kn36")
+	waar(keuzes.has("Kn60"), "60 staat op de strook (%s)" % str(keuzes))
+	# a `spreid` strip: the place of 60 is the day's; the named slips (36, 48,
+	# … all below 60) fill the room below it first, as far as there is room
+	var liever: Array = Beurt.maak(7, 5, dag)["liever"]
+	var onder := keuzes.find("Kn60")
+	for i in mini(onder, liever.size()):
+		waar(keuzes.has("Kn%d" % int(liever[i])), "%d staat op de strook (%s)" % [int(liever[i]), str(keuzes)])
+	_druk(_foute_knop(60, liever))
 	gelijk(int(_stand().get("missers", 0)), 1, "alleen wat je ziet: een misser")
 	gelijk(int(_plek().get("params", {}).get("gebouwd", -1)), 0, "geen blokje")
 	await _wacht(Ui.MIS_PAUZE + 0.25)
