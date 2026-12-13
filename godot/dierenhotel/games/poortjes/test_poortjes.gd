@@ -181,7 +181,10 @@ func test_het_getal_in_de_poort() -> void:
 				var o := Beurt.maak(n, b, dag)
 				gelijk(str(o["soort"]), "getal", "oneven dag: getal")
 				var g: Dictionary = o["getal"]
-				var strook := Afleiders.vier(int(g["goed"]), dag, g)
+				# the strip as the screen builds it: its own seed, `spreid`
+				var opties := g.duplicate(true)
+				opties["spreid"] = true
+				var strook := Afleiders.vier(int(g["goed"]), Spel.strook_zaad(dag, 0), opties)
 				gelijk(strook.size(), 4, "vier getallen")
 				gelijk(strook.count(int(g["goed"])), 1, "het goede getal één keer")
 				var gat := str(o["som"])
@@ -200,6 +203,33 @@ func test_het_getal_in_de_poort() -> void:
 					match b:
 						4: waar(s * v != t, "een fout getal maakt T niet")
 						5: waar(s * v + int(o["r"]) != t, "een fout getal maakt T niet")
+
+## Theme 4 of the golf3 fix round: the right number of the getal card may not
+## be found by its place.  The plus-slip is always far above the answer, so
+## without `spreid` the right one was NEVER the largest (verifier: 0 of 240).
+## N 1..8 × day 1..60 (the getal turn of the day: nr 0 on odd days, nr 1 on
+## even ones), the strip the screen builds: every place 10–45 %.
+func test_het_goede_getal_staat_overal() -> void:
+	for b in [4, 5]:
+		var plek := [0, 0, 0, 0]
+		var totaal := 0
+		for n in range(1, 9):
+			for dag in range(1, DAGEN + 1):
+				var nr := 0 if dag % 2 == 1 else 1
+				var o := Beurt.maak(n, b, dag, nr)
+				gelijk(str(o["soort"]), "getal", "band %d dag %d nr %d: de getal-vraag" % [b, dag, nr])
+				var g: Dictionary = o["getal"]
+				var opties := {"min": g["min"], "max": g["max"], "liever": g["liever"], "spreid": true}
+				var strook := Afleiders.vier(int(g["goed"]), Spel.strook_zaad(dag, nr), opties)
+				var i := strook.find(int(g["goed"]))
+				waar(i >= 0, "het goede getal staat op de strook")
+				if i >= 0:
+					plek[i] += 1
+					totaal += 1
+		for i in 4:
+			var deel := float(plek[i]) / float(maxi(1, totaal))
+			waar(deel >= 0.10 and deel <= 0.45,
+				"band %d: het goede getal op plek %d in %d van %d (%s)" % [b, i + 1, plek[i], totaal, str(plek)])
 
 ## After a nap the strip shows new wrong gates where the turn has them; the
 ## same after a reload.
@@ -507,6 +537,17 @@ func test_een_beurt_per_band() -> void:
 			gelijk(bord.voort, 0.0, "%s: de pups wachten bij de heg" % wat)
 		var keuzes := _strook()
 		gelijk(keuzes.size(), 4, "%s: vier keuzes" % wat)
+		if str(b["soort"]) == "getal":
+			# the screen's strip is the spread one `test_het_goede_getal_staat_overal` measures
+			var g: Dictionary = b["getal"]
+			var verwacht: Array[String] = []
+			for v in Afleiders.vier(int(g["goed"]), Spel.strook_zaad(dag, 0),
+					{"min": g["min"], "max": g["max"], "liever": g["liever"], "spreid": true}):
+				verwacht.append("Kn%d" % v)
+			gelijk(keuzes, verwacht, "%s: de gespreide strook van het zaad" % wat)
+		else:
+			gelijk(_bord_namen(), (b["poorten"] as Array).map(func(p): return Beurt.tekst(p)),
+				"%s: het bord toont de poorten van de strook" % wat)
 		waar(Hits.spot(TAG) == null, "%s: nog geen getal" % wat)
 		var voor := beeld(SPEL)
 		_druk(_fout_knop(b))
@@ -735,3 +776,76 @@ func test_na_een_dutje_andere_poorten_op_de_strook() -> void:
 				nieuw += 1
 		gelijk(nieuw, 3, "drie nieuwe foute poorten (%s -> %s)" % [str(voor), str(teksten)])
 	_af()
+
+## The tooltips of the strip's buttons, in order: the gate words ("× 8").
+func _strook_titels() -> Array:
+	var uit: Array = []
+	var strook := _knoop(STROOK)
+	var rij := strook.get_node_or_null("Rij") if strook != null else null
+	if rij == null:
+		return uit
+	for k in rij.get_children():
+		uit.append(str((k as Control).tooltip_text))
+	return uit
+
+## A REAL nap (the dutje on, its own clock): three wrong gates, the animal
+## sleeps, wakes, the strip has three new wrong gates — and the hedge in the
+## large view shows exactly the gates of the strip, in its order (review golf3:
+## it kept the old four, so the right gate was the only one on both).  The same
+## after ⬅ Terug with the nap behind it, and the right gate lights up.
+var _t := 1000.0
+func test_na_een_echt_dutje_toont_het_bord_de_poorten_van_de_strook() -> void:
+	alleen_spellen([SPEL])
+	_op()
+	_wereld(5, 4, 2)
+	_t = 1000.0
+	Ui.dutje.aan = true
+	Ui.dutje.klok = func() -> float: return _t
+	waar(Games.start(SPEL), "het spel start")
+	var sp := _spel()
+	var b := _beurt()
+	gelijk(str(b["soort"]), "kies", "dag 2: een poort kiezen")
+	gelijk(sp.bord_teksten(), _strook_titels(), "voor het dutje: het bord toont de poorten van de strook")
+	var voor: Array = sp.bord_teksten()
+	var goed := _goed_knop(b)
+	for naam in _strook():
+		if naam == goed or Ui.dutje.slaapt():
+			continue
+		_t += 3.0
+		_druk(naam)
+		Ui._mis_vrij(sp._kaart)
+	waar(Ui.dutje.slaapt(), "drie fout: het dier slaapt")
+	_t += UiDutje.SLAAP_S[0] + 0.1
+	Ui._dutje_einde()
+	await _wacht(0.1)
+	gelijk(Ui.dutje_wissel(KAART), 1, "nieuwe foute poorten")
+	var na := _strook_titels()
+	gelijk(na.size(), 4, "vier poorten na het dutje")
+	waar(na != voor, "de strook is veranderd (%s -> %s)" % [str(voor), str(na)])
+	gelijk(sp.bord_teksten(), na, "na het dutje: het bord toont de NIEUWE poorten, in dezelfde volgorde")
+	var bord := _bord()
+	if bord != null:
+		var gates: Array = PoortjesBord.poorten(bord._b, false)
+		var i := na.find(Beurt.tekst(b["poort"]))
+		waar(i >= 0 and bool((gates[i] as Dictionary)["goed"]), "het bord weet welke poort de goede is")
+	# ⬅ Terug with the nap behind it: the same new strip, the same hedge
+	Games.stop()
+	waar(Games.start(SPEL), "het spel start weer")
+	sp = _spel()
+	gelijk(_strook_titels(), na, "na ⬅ Terug: dezelfde strook als na het dutje")
+	gelijk(sp.bord_teksten(), na, "na ⬅ Terug: het bord toont dezelfde poorten")
+	var knop := "Kp%d" % na.find(Beurt.tekst(b["poort"]))
+	_druk(knop)
+	gelijk(str(_stand().get("stap", "")), "af", "de goede poort")
+	bord = _bord()
+	if bord != null:
+		var gates: Array = PoortjesBord.poorten(bord._b, true)
+		gelijk(str((gates[na.find(Beurt.tekst(b["poort"]))] as Dictionary)["tekst"]), Beurt.tekst(b["poort"]),
+			"de pups lopen door de poort die de goede is op het bord")
+	Ui.dutje.aan = false
+	_af()
+
+## The gates the large view draws now (texts, left to right).
+func _bord_namen() -> Array:
+	var sp := _spel()
+	return sp.bord_teksten() if sp != null else []

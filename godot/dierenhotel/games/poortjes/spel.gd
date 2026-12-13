@@ -60,6 +60,11 @@ var B: Dictionary = {}
 var _kaart = null
 var _t0 := 0
 var _plek_vast: Dictionary = {}
+## The gates of the kies strip as the child sees them now (after a nap: the
+## new ones, `Beurt.strook_na_dutje`) — the large view draws THESE, in this
+## order (review golf3: after a nap the hedge kept the old four, and the right
+## gate was the only one on both).
+var _lijst: Array = []
 
 # ------------------------------------------------------------- aanmelding
 
@@ -84,6 +89,7 @@ func start(_c: SpelCtx) -> void:
 		Art.registreer_model(MODEL, Callable(PoortjesModellen, "heg"))
 	_zet_heg()
 	_plek_vast = {}
+	_lijst = []
 	var kies := _kandidaten()
 	if kies.is_empty():
 		_meld_leeg()
@@ -148,6 +154,7 @@ func stop() -> void:
 	B = {}
 	_kaart = null
 	_plek_vast = {}
+	_lijst = []
 
 func _kandidaten() -> Array:
 	var uit: Array = []
@@ -236,6 +243,9 @@ func _houd_bij_de_heg() -> void:
 func _toon() -> void:
 	if not actief or S.is_empty() or B.is_empty():
 		return
+	var keuzes: Array = []
+	if str(B["soort"]) == "kies" and _stap() == "som":
+		keuzes = _keuzes(Ui.dutje_wissel(KAART_ID))
 	_bord_neer()
 	if _kaart != null or _stap() != "som":
 		return
@@ -244,9 +254,15 @@ func _toon() -> void:
 	if str(B["soort"]) == "kies":
 		o["reken"] = true
 		o["keuze_titel"] = Beurt.T_KEUZE_TITEL
-		o["keuzes"] = _keuzes(Ui.dutje_wissel(KAART_ID))
-		# after a nap against guessing: three new wrong gates beside the right one
-		o["dutje_keuzes"] = func(wissel: int) -> Array: return _keuzes(wissel)
+		o["keuzes"] = keuzes
+		# after a nap against guessing: three new wrong gates beside the right
+		# one — and the hedge in the large view shows those same gates
+		o["dutje_keuzes"] = func(wissel: int) -> Array:
+			var nieuw := _keuzes(wissel)
+			var bord := _bord()
+			if bord != null:
+				bord.zet(_bord_b(), false)
+			return nieuw
 	else:
 		var g: Dictionary = B["getal"]
 		o["goed"] = int(g["goed"])
@@ -254,17 +270,27 @@ func _toon() -> void:
 		o["max"] = 2
 		o["max_getal"] = int(g["max"])
 		o["liever"] = g["liever"]
+		# the place of the right number on the strip comes from the seed: the
+		# plus-slip is always far above, so without it the right one was never
+		# the largest (verifier golf3)
+		o["spreid"] = true
 		o["keuze_titel"] = "kies een getal"
 		# the strip's seed is the turn's own day, not today's (R2)
-		o["zaad"] = (hash(KAART_ID) % 100003) + int(S["dag"]) * 17 + int(S["nr"]) * 7
+		o["zaad"] = strook_zaad(int(S["dag"]), int(S["nr"]))
 		o["on_ok"] = _getal
 	_kaart = ctx.ui.somkaart(HEG_ID, str(B["som"]), o)
 	_meld()
 
+## The seed of the getal strip: the turn's own day and number (R2).
+static func strook_zaad(dag: int, nr: int) -> int:
+	return (hash(KAART_ID) % 100003) + dag * 17 + nr * 7
+
 ## The four gates of the strip, in the turn's own order; after `wissel` naps
 ## three new wrong ones (`Beurt.strook_na_dutje`), the same after a reload.
+## Remembered in `_lijst`: the large view draws the same gates.
 func _keuzes(wissel := 0) -> Array:
 	var lijst: Array = B["poorten"] if wissel <= 0 else Beurt.strook_na_dutje(B, wissel)
+	_lijst = lijst.duplicate(true)
 	var uit: Array = []
 	for p in lijst:
 		var poort: Dictionary = p
@@ -324,7 +350,7 @@ func _klaar() -> void:
 	_bewaar()
 	var bord := _bord()
 	if bord != null:
-		bord.zet(B, false)
+		bord.zet(_bord_b(), false)
 		bord.loop()
 	ctx.snd.hup()
 	_meld()
@@ -360,14 +386,34 @@ func _bord_neer() -> void:
 	var af := _stap() == "af"
 	var s := Hits.spot(BORD_ID)
 	if s != null and is_instance_valid(s.knoop) and s.knoop is PoortjesBord:
-		(s.knoop as PoortjesBord).zet(B, af)
+		(s.knoop as PoortjesBord).zet(_bord_b(), af)
 		return
 	var bord := PoortjesBord.new()
 	bord.meet = _bord_maat
-	bord.zet(B, af)
+	bord.zet(_bord_b(), af)
 	ctx.hotspots.maak({"id": BORD_ID, "kind": "eigen", "knoop": bord, "kamer": KAMER,
 		"x": HEG_X, "z": HEG_Z, "y": 30.0, "op": "midden",
 		"geen_vlak": true, "vast": true, "prio": 20, "volg": _volg_bord()})
+
+## The turn as the large view draws it: the kies gates in the order (and, after
+## a nap, the choice) of the strip on screen.
+func _bord_b() -> Dictionary:
+	if _lijst.is_empty() or str(B.get("soort", "")) != "kies":
+		return B
+	var b := B.duplicate(true)
+	b["poorten"] = _lijst.duplicate(true)
+	b["goed"] = _lijst.find(B["poort"])
+	return b
+
+## The gates the large view shows now (texts, left to right) — for the tests.
+func bord_teksten() -> Array:
+	var uit: Array = []
+	var bord := _bord()
+	if bord == null:
+		return uit
+	for g in PoortjesBord.poorten(bord._b, false):
+		uit.append(str((g as Dictionary)["tekst"]))
+	return uit
 
 func _bord() -> PoortjesBord:
 	var s := Hits.spot(BORD_ID)
@@ -473,11 +519,14 @@ func _meld() -> void:
 	await get_tree().process_frame
 	if not actief or S.is_empty() or B.is_empty():
 		return
+	# the answer only once it was given: a player reading the console may not
+	# find it while the question is open (review golf3)
 	var goed := ""
-	if str(B["soort"]) == "kies":
-		goed = Beurt.tekst(B["poort"])
-	else:
-		goed = str(int((B["getal"] as Dictionary)["goed"]))
+	if _stap() == "af":
+		if str(B["soort"]) == "kies":
+			goed = " goed=" + Beurt.tekst(B["poort"])
+		else:
+			goed = " goed=" + str(int((B["getal"] as Dictionary)["goed"]))
 	print("[probe] poortjes stap=", _stap(), " band=", int(B["band"]), " N=", int(S["N"]),
-		" soort=", str(B["soort"]), " som=", str(B["som"]), " goed=", goed,
+		" soort=", str(B["soort"]), " som=", str(B["som"]), goed,
 		" missers=", int(S["missers"]), " ster=", int(S["ster"]))

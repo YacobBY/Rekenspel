@@ -188,6 +188,11 @@ func _draw() -> void:
 			var thuis := o + Vector2(BREED * 0.5 - 2.4 + float(i % 5) * 1.2, y_pups + floorf(float(i) / 5.0) * 1.3) * u
 			var doel := Vector2(door_x, o.y + (y_heg + 0.6) * u)
 			var p := thuis.lerp(doel, stap)
+			if not eerste.is_empty():
+				# groep 5: first through the open `× k` gate below, then on to
+				# the asked gate — never straight through the lower hedge
+				var via := Vector2(o.x + BREED * 0.5 * u, o.y + (7.8 + 0.6) * u)
+				p = thuis.lerp(via, stap * 2.0) if stap < 0.5 else via.lerp(doel, (stap - 0.5) * 2.0)
 			_pup(p, u * 0.5, KL_PUP)
 		# the number of pups on a little board beside them
 		var bord := Rect2(o + Vector2(1.0, y_pups) * u, Vector2(2.2, 1.3) * u)

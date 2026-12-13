@@ -28,12 +28,17 @@ poort?), in groep 5 een keten van twee poorten — dat IS de schaalregel T = k·
 1. Het dier van de beurt (een gast met een bed; het dier van de spelbalk gaat voor) loopt naar de
    heg (`ctx.wacht_op`).  Dan komt het grote beeld.
 2. Eén kaart, `reken: true`, met de vraag en de som op regel 2 (het gat is `__`):
-   - **kies** (even dag + nr): `🚪 Welke poort maakt er 42?` · `6 __ = 42` — een strook van
+   - **kies** (even dag + nr): `🚪 Welke poort maakt er 42 van?` · `6 __ = 42` — een strook van
      vier EIGEN keuzes, de poorten (`🚪 × 7`), in de volgorde van de beurt; dezelfde vier poorten
      staan als bordjes in de heg.  `dutje_keuzes`: na een dutje drie nieuwe foute poorten
-     (`Beurt.strook_na_dutje`).
+     (`Beurt.strook_na_dutje`) — en de heg in het grote beeld toont DIE poorten, in de volgorde
+     van de strook, ook na ⬅ Terug of herladen (review golf3: de heg hield de oude vier, en de
+     goede poort was de enige die op allebei stond).  Na een dutje komen eerst de buurtafels
+     (`× (k ± 1)`, `× (k ± 2)`), pas daarna de verre slips.
    - **getal** (oneven): `🚪 Welk getal hoort in de poort?` · `6 × __ = 42` — de heg heeft één
-     poort met `× __`; een `goed: n` strook (`ui/afleiders.gd`, onveranderd).
+     poort met `× __`; een `goed: n` strook met `spreid: true` (`ui/afleiders.gd::_gespreid`): de
+     plus-slip staat altijd ver boven het antwoord, zonder spreid was het goede getal NOOIT het
+     grootste.  Test: elke plek 10–45 % over N 1 … 8 × dag 1 … 60.
 3. **Fout:** niets beweegt, geen getal, geen kanteling: `Ui.misser` (het dier is sip,
    `🔄 Nog een keer`, de strook even dicht; het dutje telt mee), `missers + 1`; dezelfde vraag met
    dezelfde vier keuzes in dezelfde volgorde.  De pups blijven staan: de keuze speelt NIETS af
@@ -82,7 +87,7 @@ S = de pups bij de heg = N + 0 … 2 (zaad), tussen 3 en 9.  Een poort is `{op, 
 |---|---|
 | ingang | `🚪 Poortjes` |
 | briefje | `🚪 Stuur de pups door de poort` (6 woorden) |
-| kaart kies | `🚪 Welke poort maakt er 42?` (6 woorden, ≤ 28 tekens) |
+| kaart kies | `🚪 Welke poort maakt er 42 van?` (7 woorden, ≤ 32 tekens; "maakt er 42" alleen las raar) |
 | kaart getal | `🚪 Welk getal hoort in de poort?` (7 woorden, 31 tekens) |
 | regel 2 | `6 __ = 42` · `6 × __ = 42` · `6 × 4 __ = 27` · `6 × __ + 3 = 27` |
 | strook | `🚪 × 7`, `🚪 + 7`, `🚪 − 2` (titel "kies een poort") |
@@ -104,13 +109,16 @@ S = de pups bij de heg = N + 0 … 2 (zaad), tussen 3 en 9.  Een poort is `{op, 
   poort.  Groep 5 hetzelfde bereik, met de + r erachter (T ≤ 90).
 - **Een misser speelt niets af**, ook niet "de pups trekken zich terug achter de heg" uit het
   onderzoek: zelfs dat verraadt welke poorten niet kloppen.
+- **De `[probe] poortjes`-regel** noemt het antwoord (`goed=`) pas als de vraag af is.
+- **Groep 5 loopt in twee stappen**: eerst door de open `× k`-poort onderaan, dan naar de gevraagde
+  poort (niet schuin door de onderste heg).
 
 ## 6. Bestanden
 
 `games/poortjes/spel.tscn`, `spel.gd` (het spel), `beurt.gd` (`PoortjesBeurt`, de som, puur),
 `bord.gd` (`PoortjesBord`, het grote beeld: tafel en vlag boven, de heg met de poorten en hun
 bordjes in de volgorde van de strook, de pups onder; groep 5 twee heggen), `modellen.gd`
-(`PoortjesModellen.heg`, het voxelmodel `poortjes_heg`), `test_poortjes.gd` (17 tests).  Geen
+(`PoortjesModellen.heg`, het voxelmodel `poortjes_heg`), `test_poortjes.gd` (19 tests).  Geen
 gedeeld bestand veranderd: de heg is een rustspul van het spel zelf (`definitie().rust`).
 
 De `kies`-kaart heeft eigen keuzes: haar som `6 __ = 48` staat met het gat als lijntje op de kaart

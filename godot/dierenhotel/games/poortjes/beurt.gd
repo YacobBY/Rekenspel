@@ -40,7 +40,9 @@ const ICOON_AF := "🎉"
 const ICOON_LEEG := "🛏"
 const T_KNOP := "Poortjes"                          ## the entry on the hedge
 const T_TAAK := "Stuur de pups door de poort"       ## board card: 6 words
-const T_KIES := "Welke poort maakt er %d?"          ## 🚪 + 5 woorden, ≤ 28 tekens
+## "maakt er 42" alone read oddly (verifier golf3): "maakt er 42 van" = the
+## pups that go through become 42.
+const T_KIES := "Welke poort maakt er %d van?"      ## 🚪 + 6 woorden, ≤ 32 tekens
 const T_GETAL := "Welk getal hoort in de poort?"    ## 🚪 + 6 woorden, 31 tekens
 const T_KEUZE_TITEL := "kies een poort"
 const T_AF := "%d pups vieren feest!"               ## 🎉 + 4 woorden, ≤ 25 tekens
@@ -200,11 +202,14 @@ static func kandidaten(o: Dictionary, rnd = null) -> Array:
 			var k := int(o["k"])
 			var x: Array = [k, k + int(z[0]), k + int(z[1])]
 			var plus_n := int(x[_tussen(rnd, 0, 2)]) if rnd != null else k
+			# the neighbouring tables come before the far ones: after a nap the
+			# strip (three NEW wrong gates) stays a real question, not `× 8`
+			# beside `− 2` and `× 5` for 48 (review golf3)
 			lijst = [{"op": MAAL, "n": k + int(z[0])}, {"op": MAAL, "n": k + int(z[1])},
-				{"op": PLUS, "n": plus_n}, {"op": PLUS, "n": k}, {"op": MAAL, "n": k - 3},
-				{"op": MAAL, "n": k + 3}, {"op": MIN, "n": 2}, {"op": MAAL, "n": s},
-				{"op": PLUS, "n": k + 1}, {"op": MAAL, "n": k - 1}, {"op": MAAL, "n": k + 1},
-				{"op": MAAL, "n": k - 2}, {"op": MAAL, "n": k + 2}]
+				{"op": PLUS, "n": plus_n}, {"op": MAAL, "n": k - 1}, {"op": MAAL, "n": k + 1},
+				{"op": MAAL, "n": k - 2}, {"op": MAAL, "n": k + 2}, {"op": PLUS, "n": k},
+				{"op": MAAL, "n": k - 3}, {"op": MAAL, "n": k + 3}, {"op": MAAL, "n": s},
+				{"op": PLUS, "n": k + 1}, {"op": MIN, "n": 2}]
 		_:
 			var r := int(o["r"])
 			lijst = [{"op": PLUS, "n": r + s},
