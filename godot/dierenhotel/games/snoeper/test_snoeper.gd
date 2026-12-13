@@ -49,13 +49,15 @@ func test_vaste_beurten_per_band() -> void:
 	# groep 4, N 6, dag 2: 85 − __ = 38 → 47 (7·6 + 43; over het tiental: 5 < 8).
 	gelijk([b4["totaal"], b4["weg"], b4["over"]], [85, 47, 38], "groep 4: 85 − 38 = 47")
 	gelijk(b4["stappen"][0]["som"], "85 − __ = 38", "groep 4: de somregel")
-	gelijk(Beurt.keuzes(b4["stappen"][0]), [38, 47, 53, 57], "groep 4: wat over is, goed, kleiner-van-groter, tiental vergeten")
+	# (kern 2026-12-13: the seed is mixed before it draws the place — every
+	# `spreid` strip moved once; here the answer is last, the slip below it first)
+	gelijk(Beurt.keuzes(b4["stappen"][0]), [38, 45, 46, 47], "groep 4: wat over is, twee buren, goed")
 	# groep 5, N 4, dag 2: 6 × 9 = 54, dan 54 − __ = 29 → 25.
 	gelijk([b5["rijen"], b5["breed"], b5["totaal"], b5["weg"], b5["over"]], [6, 9, 54, 25, 29], "groep 5: 6 × 9 = 54, 54 − 29 = 25")
 	gelijk(b5["stappen"][0]["som"], "6 × 9 = __", "groep 5: eerst de plaat")
 	# (review 2026-12-13: `spreid`, the place from the seed — here the answer is last)
 	gelijk(Beurt.keuzes(b5["stappen"][0]), [15, 45, 48, 54], "groep 5: opgeteld, een rij minder, een kolom minder, goed")
-	gelijk(Beurt.keuzes(b5["stappen"][1]), [22, 23, 24, 25], "groep 5: de tweede kaart (+1 vergeten, verkeerd om gecompenseerd)")
+	gelijk(Beurt.keuzes(b5["stappen"][1]), [23, 24, 25, 35], "groep 5: de tweede kaart (+1 vergeten, goed, tiental vergeten)")
 	# groep 3 (vloer), N 5, dag 2: 15 − __ = 8 → 7, de gaten blijven.
 	gelijk([b3["totaal"], b3["weg"], b3["over"]], [15, 7, 8], "groep 3: 15 − 8 = 7")
 	gelijk(Beurt.keuzes(b3["stappen"][0]), [6, 7, 13, 17], "groep 3: de strook")
