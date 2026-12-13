@@ -81,8 +81,9 @@ static func vier(goed: int, zaad: int, o: Dictionary = {}) -> Array[int]:
 ## seed moves by a fixed step, and the third draw of the LCG is linear in its
 ## seed — the place walked a staircase over the days (3 3 2 2 1 1 0 0 …) or
 ## stood still for five days in a row: even in count, learnable in order.
-## Where `min`/`max` leave no room on one side the place is not free: an
-## answer AT `min` is always first (inherent to a sorted strip).  And where the
+## Where `min`/`max` leave no room on one side the place is drawn evenly from
+## the places that are open: an answer AT `min` is always first (inherent to a
+## sorted strip), one just above it first or second.  And where the
 ## range does not hold three wrong numbers near the answer (`max − min < 3`, or
 ## an answer outside `min`..`max`) this is the old `vier` exactly (F6).
 static func _gespreid(goed: int, zaad: int, o: Dictionary) -> Array[int]:
@@ -90,7 +91,6 @@ static func _gespreid(goed: int, zaad: int, o: Dictionary) -> Array[int]:
 	var hoog: int = int(o.get("max", 99))
 	var mijd: Array = o.get("mijd", [])
 	var h := _meng(zaad * 31 + goed * 7 + 1)
-	var plek: int = h % AANTAL
 	var rnd := Sommen.Lcg31.new(_meng(h + 0x9E3779B9) & 0x7FFFFFFF)
 	var buren: Array[int] = BUREN.duplicate()
 	for i in range(buren.size() - 1, 0, -1):
@@ -132,9 +132,14 @@ static func _gespreid(goed: int, zaad: int, o: Dictionary) -> Array[int]:
 		var oud := o.duplicate()
 		oud.erase("spreid")
 		return vier(goed, zaad, oud)
-	var n_onder: int = mini(plek, onder.size())
-	var n_boven: int = mini(AANTAL - 1 - n_onder, boven.size())
-	n_onder = mini(AANTAL - 1 - n_boven, onder.size())
+	# the place = how many wrong ones stand below the answer, drawn evenly from
+	# the places `min`/`max` leave open (a free draw clamped to the room piled
+	# the shut places onto the nearest open one: an answer 1 above `min` stood
+	# second three times out of four)
+	var n_min: int = maxi(0, AANTAL - 1 - boven.size())
+	var n_max: int = mini(AANTAL - 1, onder.size())
+	var n_onder: int = n_min + h % (n_max - n_min + 1)
+	var n_boven: int = AANTAL - 1 - n_onder
 	var laag_deel: Array[int] = onder.slice(0, n_onder)
 	var hoog_deel: Array[int] = boven.slice(0, n_boven)
 	# Never BOTH tens (2026-12-13): `goed − 10, goed, goed + 10` on one strip
@@ -147,7 +152,7 @@ static func _gespreid(goed: int, zaad: int, o: Dictionary) -> Array[int]:
 		var genoemd: Array = o.get("liever", [])
 		var min_genoemd := genoemd.has(min10)
 		var plus_genoemd := genoemd.has(plus10)
-		var weg_laag: bool = plus_genoemd if min_genoemd != plus_genoemd else (((h >> 2) & 1) == 0)
+		var weg_laag: bool = plus_genoemd if min_genoemd != plus_genoemd else (((h >> 8) & 1) == 0)
 		if weg_laag and onder.size() <= n_onder:
 			weg_laag = false
 		elif not weg_laag and boven.size() <= n_boven:
