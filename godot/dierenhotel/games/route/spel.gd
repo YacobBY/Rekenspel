@@ -14,8 +14,8 @@ extends MiniGame
 ##   3. Wrong: `Ui.misser` (the courier sulks, `🔄 Nog een keer`); the cart does
 ##      not move; the same four buttons wait.  No help.
 ##   4. Right: the cart drives the route card by card (the card lights up).
-##   5. `📮 Hoeveel stappen rijdt de kar?` with the sum `3 × (2 + 1) =` on a
-##      number strip (`goed: n`).
+##   5. `📮 Hoeveel stappen reed de kar samen?` with the sum `3 × 3 =` on a
+##      number strip (`goed: n`, `spreid`).
 ##   6. Right: the trail lights up tile by tile with 1, 2, 3 … (only now), the
 ##      end card, the star, and a moment later the game closes itself.
 ##
@@ -65,6 +65,8 @@ var S: Dictionary = {}
 var B: Dictionary = {}
 var _kaart = null
 var _kaart_stap := ""
+## When the current question appeared on this visit (0: no question on screen);
+## the thinking time of earlier visits and of question 1 is in `S["ms"]`.
 var _t0 := 0
 var _bezig := false
 ## The cart on the plan while it drives (tiles, may be between two).
@@ -134,11 +136,12 @@ func start(_c: SpelCtx) -> void:
 		weg = _gast_id()
 		hervat = false
 	if not hervat:
-		S = _nieuwe_stand(wil if not wil.is_empty() else _kies_bezorger(kies, dag, n), n, band, dag)
+		S = _nieuwe_stand(wil if not wil.is_empty() else _kies_bezorger(kies, dag, n), n, band, dag,
+			int(d.get("beurt_nr", 0)))
 	d["stand"] = S
 	ctx.speelt(_gast_id())
-	B = Beurt.maak(int(S["N"]), int(S["band"]), int(S["dag"]))
-	_t0 = Time.get_ticks_msec()
+	B = beurt_uit(S)
+	_t0 = 0
 	_kaart = null
 	_kaart_stap = ""
 	_bezig = false
@@ -153,6 +156,7 @@ func start(_c: SpelCtx) -> void:
 func stop() -> void:
 	if ctx != null:
 		if not S.is_empty():
+			_klok_stop()
 			ctx.data()["stand"] = S
 			State.bewaar()
 		World.decor_wis_eigenaar(ctx.id)
@@ -161,6 +165,18 @@ func stop() -> void:
 	_kaart = null
 	_kaart_stap = ""
 	_bezig = false
+	_t0 = 0
+
+## The thinking time: runs while a question is on the card, stops at its right
+## answer and when the game stops (⬅ Terug), so `state.tel` gets the real time.
+func _klok_start() -> void:
+	if _t0 == 0 and _stap() in ["waar", "stappen"]:
+		_t0 = Time.get_ticks_msec()
+
+func _klok_stop() -> void:
+	if _t0 > 0 and not S.is_empty():
+		S["ms"] = int(S.get("ms", 0)) + Time.get_ticks_msec() - _t0
+	_t0 = 0
 
 func _kandidaten() -> Array:
 	var uit: Array = []
@@ -187,12 +203,18 @@ func _meld_leeg() -> void:
 	ctx.ui.wolk_weg(LEEG_ID)
 	ctx.sluit()
 
-func _nieuwe_stand(wie: String, n: int, band: int, dag: int) -> Dictionary:
-	return {"gast": wie, "dag": dag, "N": n, "band": band, "stap": "waar",
-		"tel": 0, "pog": 0, "missers": 0, "ster": 0}
+func _nieuwe_stand(wie: String, n: int, band: int, dag: int, nr: int) -> Dictionary:
+	return {"gast": wie, "dag": dag, "N": n, "band": band, "nr": nr, "stap": "waar",
+		"tel": 0, "pog": 0, "missers": 0, "ster": 0, "ms": 0, "wissel": 0}
+
+## The turn's route from its own N, band, day and turn number of the day (R2:
+## an open question keeps all four, so it comes back unchanged).
+static func beurt_uit(st: Dictionary) -> Dictionary:
+	return Beurt.maak(int(st.get("N", 1)), int(st.get("band", 4)), int(st.get("dag", 1)),
+		int(st.get("nr", 0)))
 
 static func _normaliseer(st: Dictionary) -> Dictionary:
-	for k in ["dag", "N", "band", "tel", "pog", "missers", "ster"]:
+	for k in ["dag", "N", "band", "nr", "tel", "pog", "missers", "ster", "ms", "wissel"]:
 		st[k] = int(st.get(k, 0))
 	st["gast"] = str(st.get("gast", ""))
 	var stap := str(st.get("stap", "waar"))
@@ -227,6 +249,7 @@ func _begin() -> void:
 		return
 	if not actief or S.is_empty() or B.is_empty():
 		return
+	_klok_start()
 	_kaart_neer()
 	_teken()
 	match _stap():
@@ -298,7 +321,10 @@ func _kaart_neer() -> void:
 			o["liever"] = B["liever"]
 			o["min"] = 1
 			o["keuze_titel"] = "hoeveel stappen"
-			o["zaad"] = (hash(KAART_ID + stap) % 100003) + int(S["dag"]) * 17
+			# the place of the right answer comes from the seed, not from the
+			# slips (blind check 2026-12-11: always the 2nd button in groep 4)
+			o["spreid"] = true
+			o["zaad"] = stappen_zaad(int(S["dag"]), int(S["nr"]))
 			o["on_ok"] = _stappen
 		"rijden":
 			o["icoon"] = Beurt.ICOON_RIJ
@@ -321,6 +347,10 @@ func _kaart_neer() -> void:
 			_kaart.zet(str(int(B["stappen"])))
 	_meld()
 
+## The seed of the steps strip: the turn's own day and turn number, never today.
+static func stappen_zaad(dag: int, nr: int = 0) -> int:
+	return (hash(KAART_ID + "stappen") % 100003) + dag * 17 + nr * 101
+
 ## The four buttons: mark i on tile i of the turn's own order (or, after a
 ## nap against guessing, the order with three new wrong tiles).
 func _keuzes(wissel := 0) -> Array:
@@ -338,9 +368,15 @@ func _keuzes(wissel := 0) -> Array:
 func kies(t: Vector2i) -> void:
 	_kies(t, _kaart)
 
-## The tiles of the four marks as they are shown now.
+## The tiles of the four marks as they are shown now: while the question is
+## open the nap count of its card; after the right answer the count it HAD
+## (`S["wissel"]`) — `Kaart.klaar()` forgets the nap, and the marks must not
+## jump back to the old tiles while the cart drives (review golf3).
 func doelen() -> Array:
-	return Beurt.doelen_na_dutje(B, Ui.dutje_wissel(KAART_ID)) if not B.is_empty() else []
+	if B.is_empty():
+		return []
+	var w: int = Ui.dutje_wissel(KAART_ID) if _stap() == "waar" else int(S.get("wissel", 0))
+	return Beurt.doelen_na_dutje(B, w)
 
 func _kies(t: Vector2i, k) -> void:
 	if S.is_empty() or B.is_empty() or _stap() != "waar":
@@ -358,6 +394,9 @@ func _kies(t: Vector2i, k) -> void:
 		return
 	ctx.reken_goed()
 	ctx.snd.ja()
+	# the marks as the child saw them stay for the rest of the turn
+	S["wissel"] = Ui.dutje_wissel(KAART_ID)
+	_klok_stop()
 	if k != null:
 		k.klaar()
 	S["pog"] = 0
@@ -388,6 +427,7 @@ func _stappen(n, k) -> void:
 		k.zet(str(int(B["stappen"])))
 		k.klaar()
 	ctx.snd.ja()
+	_klok_stop()
 	S["pog"] = 0
 	S["stap"] = "tel"
 	S["tel"] = 0
@@ -441,6 +481,7 @@ func _rijd() -> void:
 	_kar = Vector2(_kar_eind())
 	S["stap"] = "stappen"
 	_bewaar()
+	_klok_start()
 	_kaart_neer()
 	_teken()
 
@@ -472,7 +513,9 @@ func _tel() -> void:
 func _klaar() -> void:
 	S["stap"] = "af"
 	if int(S["ster"]) == 0:
-		ctx.state.tel(int(S["missers"]) == 0, Time.get_ticks_msec() - _t0)
+		_klok_stop()
+		ctx.state.tel(int(S["missers"]) == 0, int(S["ms"]))
+		ctx.data()["beurt_nr"] = int(S["nr"]) + 1
 		S["ster"] = 1
 		ctx.taak_klaar("route", {"sterren": 1})
 	ctx.snd.hoera()

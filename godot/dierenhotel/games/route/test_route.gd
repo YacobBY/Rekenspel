@@ -25,18 +25,20 @@ func _alle(band: int) -> Array:
 # ------------------------------------------------------------- de sommen
 
 ## Groep 4, het voorbeeld van het ontwerp: 3 × (2 ▸ 1 ▴) uitgeschreven.  De kar
-## komt 6 opzij en 3 omhoog uit, 9 stappen; de afleiders zijn de bekende fouten.
+## komt 6 opzij en 3 omhoog uit, 9 stappen; de som op de kaart is `3 × 3 =` (geen
+## haakjes: die zijn er pas in groep 6); de afleiders zijn de bekende fouten.
 func test_groep4_drie_keer_twee_en_een() -> void:
 	var stuk := _stuk([["rechts", 2], ["op", 1]])
 	var start := Vector2i(1, 7)
 	var pad := Beurt.pad_van(start, stuk, 3)
 	gelijk(pad.size(), 9, "3 × (2 + 1) = 9 stappen")
 	gelijk(pad[pad.size() - 1], Vector2i(7, 4), "de kar staat 6 rechts en 3 omhoog")
-	gelijk(Beurt.som(3, stuk), "3 × (2 + 1) =", "de som op de tweede kaartregel")
+	gelijk(Beurt.som(3, stuk), "3 × 3 =", "de som op de tweede kaartregel")
 	var liever := Beurt.liever_stappen(3, stuk)
 	waar(liever.has(6), "3 + 3 (opgeteld in plaats van keer) staat erbij: %s" % str(liever))
 	waar(liever.has(10), "de starttegel meegeteld (10) staat erbij: %s" % str(liever))
-	gelijk(liever.size(), 3, "drie afleiders")
+	waar(liever.has(12) and liever.has(6), "slips aan beide kanten (6 onder, 12 boven): %s" % str(liever))
+	waar(liever.size() >= 3 and liever.size() <= 5, "drie tot vijf afleiders")
 	var fout := Beurt.afleiders(start, stuk, 3)
 	gelijk(fout[0], Vector2i(5, 5), "één keer te weinig (2 × het stuk)")
 	gelijk(fout[1], Vector2i(7, 6), "alleen de pijl opzij drie keer")
@@ -49,10 +51,11 @@ func test_groep5_de_luskaart() -> void:
 	var pad := Beurt.pad_van(Vector2i(0, 8), stuk, 4)
 	gelijk(pad.size(), 20, "4 × (3 + 2) = 20")
 	gelijk(pad[19], Vector2i(12, 0), "de kar staat in de hoek rechtsboven")
-	gelijk(Beurt.som(4, stuk), "4 × (3 + 2) =", "de som")
+	gelijk(Beurt.som(4, stuk), "4 × 5 =", "de som: k keer de stappen van één stuk")
 	var terug := _stuk([["rechts", 3], ["op", 2], ["links", 1]])
 	var pad2 := Beurt.pad_van(Vector2i(0, 8), terug, 4)
 	gelijk(pad2.size(), 24, "4 × (3 + 2 + 1) = 24 stappen")
+	gelijk(Beurt.som(4, terug), "4 × 6 =", "de terugpijl telt mee als stappen")
 	gelijk(pad2[23], Vector2i(8, 0), "4 × (3 − 1) = 8 tegels opzij")
 	var liever := Beurt.liever_stappen(4, terug)
 	waar(liever.has(16), "de terugpijl afgetrokken (4 × 4 = 16): %s" % str(liever))
@@ -97,7 +100,10 @@ func _keur_beurt(o: Dictionary, wat: String) -> void:
 			gelijk(int(o["goed_i"]), i, "%s: goed_i wijst het doel aan" % wat)
 	gelijk(keer, 1, "%s: precies één goede tegel" % wat)
 	var liever: Array = o["liever"]
-	gelijk(liever.size(), 3, "%s: drie afleiders" % wat)
+	waar(liever.size() >= 3 and liever.size() <= 5, "%s: drie tot vijf afleiders" % wat)
+	waar(not str(o["som"]).contains("("), "%s: geen haakjes in de som (%s)" % [wat, str(o["som"])])
+	if int(o["k"]) > 1:
+		gelijk(str(o["som"]), "%d × %d =" % [int(o["k"]), int(o["per_stuk"])], "%s: k × p" % wat)
 	for l in liever:
 		waar(int(l) > 0 and int(l) != int(o["stappen"]) and liever.count(l) == 1,
 			"%s: afleider %d" % [wat, int(l)])
@@ -186,6 +192,73 @@ func test_na_een_dutje_nieuwe_foute_tegels() -> void:
 						nieuw += 1
 	waar(nieuw >= 70, "meestal drie nieuwe foute tegels (%d van 80)" % nieuw)
 
+## Blind check 2026-12-11: the steps answer was always the 2nd button (groep 4)
+## — `t + 1` and `t + p` above, `k + p` below.  Now the strip is spread and the
+## slips stand on both sides: over N 1..8 × 60 days the right answer is on each
+## of the four places in 10–45 % of the turns (built as `spel.gd` builds it).
+func test_plek_van_het_antwoord_wisselt() -> void:
+	for band in [4, 5]:
+		var plek := [0, 0, 0, 0]
+		var onder := 0
+		for o in _alle(band):
+			var t := int(o["stappen"])
+			var st := Afleiders.vier(t, Spel.stappen_zaad(int(o["dag"])),
+				{"liever": o["liever"], "min": 1, "max": 99, "spreid": true})
+			gelijk(st.count(t), 1, "groep %d: precies één goed" % band)
+			plek[st.find(t)] += 1
+			for l in o["liever"]:
+				if int(l) < t:
+					onder += 1
+					break
+		print("  stappen, plek van goed, groep %d: %s" % [band, str(plek)])
+		for p in 4:
+			var deel := float(plek[p]) / 480.0
+			waar(deel >= 0.10 and deel <= 0.45, "groep %d: plek %d in %d van 480 (%s)" % [band, p + 1, plek[p], str(plek)])
+		waar(onder == 480, "groep %d: altijd een slip onder het antwoord (%d)" % [band, onder])
+
+func _afstand(a: Vector2i, t: Vector2i) -> int:
+	return absi(t.x - a.x) + absi(t.y - a.y)
+
+## Blind check 2026-12-11: "tap the mark furthest from the cart" won 65 % in
+## groep 4.  Now each turn draws how many wrong marks lie further than the goal
+## (`verder`); a goal in a corner of the floor is still the furthest.  Neither
+## "the furthest" nor "the nearest" wins more than 35 % (chance: 25 %).
+func test_het_doel_is_niet_steeds_de_verste_tegel() -> void:
+	for band in [4, 5]:
+		var verst := 0
+		var naast := 0
+		for o in _alle(band):
+			var s: Vector2i = o["start"]
+			var d := _afstand(s, o["eind"])
+			var meer := 0
+			var minder := 0
+			for t in o["fout"]:
+				if _afstand(s, t) > d:
+					meer += 1
+				elif _afstand(s, t) < d:
+					minder += 1
+			if minder == 3:
+				verst += 1
+			if meer == 3:
+				naast += 1
+		print("  doel het verst: groep %d %d van 480, het dichtst %d" % [band, verst, naast])
+		waar(verst <= 168, "groep %d: het doel is niet vaak de verste tegel (%d van 480)" % [band, verst])
+		waar(naast <= 168, "groep %d: ook niet vaak de dichtste (%d van 480)" % [band, naast])
+
+## Review 2026-12-11: `maak(N, band, dag)` alone gave the same route all day.  The
+## turn number of the day is in the seed; the same number gives the same route.
+func test_een_tweede_beurt_op_een_dag_is_een_andere_route() -> void:
+	var anders := 0
+	for band in [4, 5]:
+		for n in range(1, 9):
+			for dag in range(1, 21):
+				var a := Beurt.maak(n, band, dag, 0)
+				gelijk(str(Beurt.maak(n, band, dag)), str(a), "zonder nummer: beurt 0")
+				gelijk(str(Beurt.maak(n, band, dag, 1)), str(Beurt.maak(n, band, dag, 1)), "zelfde nummer, zelfde route")
+				if str(a["doelen"]) != str(Beurt.maak(n, band, dag, 1)["doelen"]):
+					anders += 1
+	waar(anders >= 300, "de tweede beurt rijdt een andere route (%d van 320)" % anders)
+
 # ------------------------------------------------------------- de tekst
 
 func test_zinnen_volgen_de_tekstregels() -> void:
@@ -205,7 +278,9 @@ func test_zinnen_volgen_de_tekstregels() -> void:
 		for woord in ["fout", "nee", "jammer", "snel"]:
 			waar(not str(zin).to_lower().contains(woord), "%s: niets straffends (%s)" % [zin, woord])
 	gelijk(Beurt.T_WAAR, "Waar komt de postkar uit?", "de kaartzin uit het ontwerp")
-	gelijk(Beurt.T_STAP, "Hoeveel stappen rijdt de kar?", "de tweede kaartzin uit het ontwerp")
+	# review 2026-12-11: gevraagd als de kar al stilstaat (verleden tijd), en
+	# "samen" (alle stappen) — niet "hoe ver van de start"
+	gelijk(Beurt.T_STAP, "Hoeveel stappen reed de kar samen?", "de tweede kaartzin")
 	waar(Ui.keur_taak(SPEL, Beurt.TAAK), "het briefje heeft ≤ 6 woorden")
 	var ks := Beurt.keuzes(Beurt.maak(3, 4, 5)["doelen"])
 	gelijk(ks.size(), 4, "vier knoppen")
@@ -440,6 +515,13 @@ func test_na_een_echt_dutje_volgt_het_plaatje() -> void:
 	waar(_strook().has(goed), "het goede merk staat op de strook")
 	_druk(goed)
 	waar(str(_stand().get("stap", "")) != "waar", "het merk op de eindtegel is goed")
+	# `Kaart.klaar()` forgets the nap: the marks must not jump back to the old
+	# tiles while the cart drives (review golf3)
+	gelijk(int(_stand().get("wissel", 0)), 1, "de beurt onthoudt de merken van na het dutje")
+	await _wacht(Spel.SOM_S + Spel.RIJ_EERST + 0.2)
+	plan = _plan()
+	if plan != null:
+		gelijk(str(plan.p["merken"]), str(verwacht), "tijdens het rijden: dezelfde merken")
 	Ui.dutje.aan = false
 	_af()
 
@@ -483,6 +565,11 @@ func test_een_beurt_in_groep_4() -> void:
 	var strook := _strook()
 	gelijk(strook.size(), 4, "vier getallen")
 	waar(strook.has("Kn%d" % int(b["stappen"])), "het goede getal staat erbij")
+	var verwacht: Array[String] = []
+	for x in Afleiders.vier(int(b["stappen"]), Spel.stappen_zaad(3),
+			{"liever": b["liever"], "min": 1, "max": 99, "spreid": true}):
+		verwacht.append("Kn%d" % x)
+	gelijk(str(strook), str(verwacht), "de strook op het scherm is de gespreide strook")
 	_druk(_fout_getal(int(b["stappen"])))
 	gelijk(str(_stand().get("stap", "")), "stappen", "een misser: dezelfde vraag")
 	gelijk(str(_strook()), str(strook), "dezelfde vier getallen")
@@ -493,6 +580,14 @@ func test_een_beurt_in_groep_4() -> void:
 	gelijk(int(_stand().get("tel", 0)), int(b["stappen"]), "het spoor telde alle stappen")
 	gelijk(int(State.s["sterren"]), sterren + 1, "één ster")
 	gelijk(int(_stand().get("missers", 0)), 2, "twee missers geteld")
+	# a second turn on the same day rides another route (`beurt_nr`)
+	gelijk(int(State.spel_data(SPEL).get("beurt_nr", 0)), 1, "de beurt telt")
+	await _wacht(Spel.AF_S + 0.3)
+	gelijk(Games.actief(), "", "het spel is dicht")
+	waar(Games.start(SPEL), "nog een keer, dezelfde dag")
+	gelijk(int(_stand().get("nr", -1)), 1, "de tweede beurt van de dag")
+	gelijk(str(_spel().beurt()), str(Beurt.maak(5, 4, 3, 1)), "de route van beurt 1")
+	waar(str(_spel().beurt()["doelen"]) != str(b["doelen"]), "een andere route dan de eerste")
 	_af()
 
 func test_een_beurt_in_groep_5_en_3() -> void:
@@ -516,45 +611,64 @@ func test_een_beurt_in_groep_5_en_3() -> void:
 		_af()
 
 ## Nothing before a right answer, and a missed question comes back UNCHANGED
-## after ⬅ Terug, a reload (stop/start), `Hotel.morgen()`, another band and N.
+## after ⬅ Terug, a reload, `Hotel.morgen()`, another band and a guest fewer —
+## each through the game's own save path (`stop()` → `ctx.data()` → `start()`),
+## for both questions (review golf3: card 2 only after Terug, card 1 only with a
+## hand-made save).
+const UITGANGEN := ["terug", "herladen", "een nieuwe dag", "een andere band", "een gast minder"]
+
+func _weg_en_terug(stap: String) -> void:
+	Games.stop()
+	match stap:
+		"herladen":
+			State.s = JSON.parse_string(JSON.stringify(State.s))
+		"een nieuwe dag":
+			State.s["dag"] = int(State.s["dag"]) + 1
+			World.zet_dag(int(State.s["dag"]))
+			Hotel.morgen()
+		"een andere band":
+			groep3()
+			State.s["kunnen"] = 2
+		"een gast minder":
+			(State.s["gasten"] as Array).pop_back()
+			World.sync(State.s["gasten"])
+	waar(Games.start(SPEL), "%s: het spel start" % stap)
+
 func test_een_gemiste_vraag_komt_onveranderd_terug() -> void:
 	alleen_spellen([SPEL])
 	_op()
 	_wereld(5, 4, 6)
 	var b := Beurt.maak(5, 4, 6)
+	var sterren := int(State.s["sterren"])
 	waar(Games.start(SPEL), "het spel start")
 	_druk(_merk(false))
+	await _wacht(Ui.MIS_PAUZE + 0.25)
 	var strook := _strook()
 	var doelen := str(_spel().doelen())
-	# ⬅ Terug / another card: the game stops
-	Games.stop()
-	waar(Games.start(SPEL), "weer open")
-	gelijk(str(_stand().get("stap", "")), "waar", "na Terug: dezelfde vraag")
-	gelijk(str(_strook()), str(strook), "na Terug: dezelfde vier knoppen")
-	gelijk(str(_spel().doelen()), doelen, "na Terug: dezelfde tegels")
-	# a new day, more guests, another band
-	Games.stop()
-	Hotel.morgen()
-	_wereld(8, 5, 9)
-	waar(Games.start(SPEL), "na een nieuwe dag weer open")
-	# the save was reset by _wereld (nieuw_spel); put the open turn back
-	Games.stop()
-	State.spel_data(SPEL)["stand"] = {"gast": "boef", "dag": 6, "N": 5, "band": 4,
-		"stap": "waar", "tel": 0, "pog": 1, "missers": 1, "ster": 0}
-	waar(Games.start(SPEL), "met de open vraag in de opslag")
-	gelijk(int(_stand().get("band", 0)), 4, "de band van de beurt blijft")
-	gelijk(int(_stand().get("N", 0)), 5, "de N van de beurt blijft")
-	gelijk(str(_spel().doelen()), doelen, "andere dag, band en N: dezelfde tegels")
-	gelijk(str(_strook()), str(strook), "en dezelfde vier knoppen")
+	for stap in UITGANGEN:
+		_weg_en_terug(stap)
+		gelijk(str(_stand().get("stap", "")), "waar", "%s: dezelfde vraag" % stap)
+		gelijk([int(_stand().get("N", 0)), int(_stand().get("band", 0)), int(_stand().get("dag", 0))],
+			[5, 4, 6], "%s: de N, band en dag van de beurt blijven" % stap)
+		gelijk(str(_spel().beurt()), str(b), "%s: dezelfde route" % stap)
+		gelijk(str(_spel().doelen()), doelen, "%s: dezelfde tegels" % stap)
+		gelijk(str(_strook()), str(strook), "%s: dezelfde vier knoppen" % stap)
+		gelijk(int(State.s["sterren"]), sterren, "%s: geen ster" % stap)
 	# the second question
 	_druk(_merk(true))
 	await _wacht_op_stap("stappen", 20.0)
 	_druk(_fout_getal(int(b["stappen"])))
+	await _wacht(Ui.MIS_PAUZE + 0.25)
 	var getallen := str(_strook())
-	Games.stop()
-	waar(Games.start(SPEL), "weer open")
-	gelijk(str(_stand().get("stap", "")), "stappen", "de stappenvraag komt terug")
-	gelijk(str(_strook()), getallen, "met dezelfde vier getallen")
+	for stap in UITGANGEN:
+		_weg_en_terug(stap)
+		gelijk(str(_stand().get("stap", "")), "stappen", "%s: de stappenvraag komt terug" % stap)
+		gelijk(str(_spel().beurt()), str(b), "%s: dezelfde route en som" % stap)
+		gelijk(str(_strook()), getallen, "%s: met dezelfde vier getallen" % stap)
+		gelijk(int(State.s["sterren"]), sterren, "%s: nog geen ster" % stap)
+	_druk("Kn%d" % int(b["stappen"]))
+	await _wacht_op_stap("af", 25.0)
+	gelijk(int(State.s["sterren"]), sterren + 1, "pas nu de ster")
 	_af()
 
 func test_zonder_gasten() -> void:
