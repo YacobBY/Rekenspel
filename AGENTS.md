@@ -128,7 +128,14 @@ The design contract the code must keep serving (details: `ANALYSIS.md` §1,
 1. **One scale rule.** Every sum derives from N = number of guests
    (`T = k·N + r`); the band (groep 3/4/5) comes from an adaptive signal
    (`State.band()`, `State.tel(goed, ms)`). Right or wrong never buys access,
-   only the size of the next sum.  **Band 4 is END of groep 4** (owner
+   only the size of the next sum.  `ms` is the THINKING TIME per card (golf3,
+   2026-12-13): `Ui` measures from the strip opening to the right answer,
+   misses included, pauses and naps excluded (`Ui.denk_goed`); a card that
+   closes unanswered drops its time.  **`sprong`** (save field, default 0): a
+   child who is right first time and quick on band 4 for two windows while
+   `kunnen` is already 5 gets band 5 without 7 guests; below 50 % right on
+   band 5 it falls back to 0.  With `sprong` 0 the band is the old formula
+   (`tests/test_state_band.gd`).  **Band 4 is END of groep 4** (owner
    2026-11-15: "het is nu wat te makkelijk"): + and − t/m 100 across the ten,
    all tafels ≤ 10 × 10, sharing ≤ 100, whole euros t/m €100, quarter hours —
    and the hotel never plays below it (`State.BAND_MIN = 4`; a test about the
@@ -207,7 +214,11 @@ godot/dierenhotel/        THE GAME (Godot 4.7.2, GDScript). Everything you edit 
                           Wake Lock; only on the web) …
   web/                    own HTML shell (shell.html), offline.html, the PWA icons (.gdignore:
                           kept out of import and pck; export.sh fails if the shell is not used)
-  hotel/prikbord.gd       task board (≤ 3 cards);  hotel/rekening.gd  the checkout bill
+  hotel/prikbord.gd       task board (≤ 3 cards; since golf3 a DAGMENU: wish/care cards first,
+                          then per day a fixed row weighted never-played > longest-ago > another
+                          leerlijn than yesterday > another room, never two of one leerlijn;
+                          kept in `s.dagmenu`, `s.gespeeld[id] = dag`);
+  hotel/leerlijnen.gd     game id → leerlijn (tafels, delen, geld, klok, meten, …), one table;  hotel/rekening.gd  the checkout bill
   scenes/main.gd          the shell (boots the world, owns the `[probe] …` lines)
   scenes/kamer.gd dier.gd vloer.gd wereldobject.gd   the room in view
   art/                    voxel models (decor, gasten + the wardrobe, vorm, vloer, effect);
@@ -454,7 +465,11 @@ Maths first (2026-10-09, §1 rule 6; the full text is
 sentence with a verb or question word, pictogram first, ≤ 8 words and ≤ 40
 characters (violations still draw but log a warning; `Ui.keur_regel` checks
 it). Give either `keuzes` (≤ 4, each `{id, icoon, tekst, kort, kies}`) or
-`goed: n` (+ optional `liever`, `min`, `max`): then `ui/afleiders.gd` builds a
+`goed: n` (+ optional `liever`, `min`, `max_getal` = the highest number on the strip
+(`max` is the DIGIT count of the answer box), `zaad`, and `spreid: true` = the answer's place
+on the sorted strip is drawn evenly from the seed, slips on both sides, never both
+`goed ± 10` unless the game names both — golf3: a sorted strip otherwise gives the answer
+away by its place; every game's `test_…` proves each place gets 10–45 %): then `ui/afleiders.gd` builds a
 strip of four numbers and `on_ok(n, kaart)` fires on the tap. `kaart.zet(str)`,
 `kaart.klaar()`.
 
@@ -575,7 +590,20 @@ after a nap they too show new wrong choices).
   for that reason.
 - Headless shell at 296×314 segfaults (pre-existing, no such device).
 
-## 9. Current state and backlog (2026-09-16; updated 2026-10-09)
+## 9. Current state and backlog (2026-09-16; updated 2026-12-13)
+
+- 2026-12-13: **golf3** is on `main` — eighteen new games (§6, specs
+  `games-g-<id>.md`, source `MINIGAMES-RESEARCH.md`), level refinements of the
+  older games for end groep 4 / groep 5 (no answer guessable from the strip's
+  shape, a turn number in the seed so a second turn on one day is another sum),
+  `spreid` strips, thinking time per card, `sprong`, and the dagmenu.  Built by
+  Opus workers from blind verifications and Fable reviews
+  (`tmp/golf3/`, `.burn/journal.md`).  Left open: hinkel band 4 is still partly
+  guessable by parity (the frozen `Sommen.Hinkel` distances 10/15); the review
+  ideas kegels+sjoel / poortjes+machine merge, the ✨ on never-played games
+  (built, left out: too many icons), the misser/wachten/meubels/hub patches of
+  golf3 (`tmp/golf3/w2`, `w3`, not merged), lengths/grams/numbers to 1000 as
+  new content.  No game has been played by a real child yet.
 
 - 2026-10-09: "rekenen voorop en Android" is on `main` — `59b6a21`, `4ecf8d4`,
   `2d16e0e` (the Rekenwacht, `Reken`), `9d9c957` (browser/Android: back button,
