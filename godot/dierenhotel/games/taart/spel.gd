@@ -21,6 +21,9 @@ extends MiniGame
 ##
 ## The turn lives in `ctx.data()["stand"]`; a reload resumes the same card with
 ## the same four numbers (the strip's seed is the card and the turn's day).
+## `ctx.data()["beurt_nr"]` counts the FINISHED turns: it is part of the seed, so
+## a second turn on one day is another tray (review 2026-12-13); it moves only
+## after the last right answer, so an open missed question stays the same.
 
 const KAMER := "keuken"
 const Beurt := preload("res://games/taart/beurt.gd")
@@ -52,7 +55,7 @@ const AF_S := 3.2            ## the end card is readable this long before it clo
 const LEEG_S := 1.8
 const BLIJF_S := 1.5
 
-## The turn: {gast, dag, N, band, kaart, stap ("som" | "af"), pog, missers,
+## The turn: {gast, dag, N, band, nr, kaart, stap ("som" | "af"), pog, missers,
 ## mis_kaart, ster}.  Numbers come back from JSON as floats: read via `int()`.
 var S: Dictionary = {}
 ## The question of the turn's own day, N and band (`TaartBeurt.maak`).
@@ -119,11 +122,12 @@ func start(_c: SpelCtx) -> void:
 		weg = _gast_id()
 		hervat = false
 	if not hervat:
-		g = kies[(dag + n) % kies.size()] if wil.is_empty() else ctx.state.gast_van(wil)
-		S = _nieuwe_stand(g, n, band, dag)
+		var nr := int(d.get("beurt_nr", 0))
+		g = kies[(dag + n + nr) % kies.size()] if wil.is_empty() else ctx.state.gast_van(wil)
+		S = _nieuwe_stand(g, n, band, dag, nr)
 	d["stand"] = S
 	ctx.speelt(_gast_id())
-	B = Beurt.maak(int(S["N"]), int(S["band"]), int(S["dag"]))
+	B = Beurt.maak(int(S["N"]), int(S["band"]), int(S["dag"]), int(S["nr"]))
 	_t0 = Time.get_ticks_msec()
 	_kaart = null
 	_kaart_stap = ""
@@ -166,12 +170,12 @@ func _meld_leeg() -> void:
 	ctx.ui.wolk_weg(LEEG_ID)
 	ctx.sluit()
 
-func _nieuwe_stand(g: Dictionary, n: int, band: int, dag: int) -> Dictionary:
-	return {"gast": str(g.get("id", "")), "dag": dag, "N": n, "band": band, "kaart": 0,
-		"stap": "som", "pog": 0, "missers": 0, "mis_kaart": 0, "ster": 0}
+func _nieuwe_stand(g: Dictionary, n: int, band: int, dag: int, nr := 0) -> Dictionary:
+	return {"gast": str(g.get("id", "")), "dag": dag, "N": n, "band": band, "nr": nr,
+		"kaart": 0, "stap": "som", "pog": 0, "missers": 0, "mis_kaart": 0, "ster": 0}
 
 static func _normaliseer(st: Dictionary) -> Dictionary:
-	for k in ["dag", "N", "band", "kaart", "pog", "missers", "mis_kaart", "ster"]:
+	for k in ["dag", "N", "band", "nr", "kaart", "pog", "missers", "mis_kaart", "ster"]:
 		st[k] = int(st.get(k, 0))
 	st["gast"] = str(st.get("gast", ""))
 	var stap := str(st.get("stap", "som"))
@@ -262,7 +266,7 @@ func _kaart_neer() -> void:
 		o["min"] = 1
 		# the strip's seed is the turn's own day and card, not today's: an open
 		# question keeps its four numbers across a new day
-		o["zaad"] = (hash(KAART_ID) % 100003) + int(S["dag"]) * 17 + _nr() * 5
+		o["zaad"] = zaad(int(S["dag"]), _nr(), int(S["nr"]))
 		o["on_ok"] = _antwoord
 	else:
 		o["icoon"] = Beurt.ICOON_AF
@@ -271,6 +275,11 @@ func _kaart_neer() -> void:
 	if _kaart != null and _stap() == "af":
 		_kaart.klaar()
 		_kaart.zet(str(int(k["goed"])))
+
+## The seed of a card's strip: the card id, the turn's own day, the card and
+## the turn number (the tests build the same strip with it).
+static func zaad(dag: int, kaart: int, nr: int) -> int:
+	return (hash(KAART_ID) % 100003) + dag * 17 + kaart * 5 + nr * 3
 
 ## One tap on the number strip.  Wrong: the strip has already made the cook
 ## sulk (`Ui.misser`); this game only counts it — nothing moves on the tray.
@@ -296,6 +305,7 @@ func _antwoord(n, k) -> void:
 	var laatste := _nr() + 1 >= Beurt.aantal(B)
 	if laatste:
 		ctx.state.tel(int(S["missers"]) == 0, Time.get_ticks_msec() - _t0)
+		ctx.data()["beurt_nr"] = int(S["nr"]) + 1
 		if int(S["ster"]) == 0:
 			S["ster"] = 1
 			ctx.taak_klaar("taart", {"sterren": 1})

@@ -54,6 +54,10 @@ func zet(params: Dictionary) -> void:
 	p = params.duplicate(true)
 	queue_redraw()
 
+## Quarters of the tray under the cover now (groep 5 between the cards: 3).
+func onder_deksel() -> int:
+	return 3 if bool(p.get("deksel", false)) else 0
+
 ## The tray's inner size in cells for T pancakes (the size of the WHOLE tray,
 ## so the board never changes size during a turn).
 static func _plaat_maat(q: Dictionary) -> Vector2:
@@ -103,10 +107,21 @@ func _draw() -> void:
 	var x := px + RIM * cel + 0.2 * cel
 	var bodem := py + (RIM + STAPEL_H) * cel
 	if bool(p.get("deksel", false)):
+		# groep 5 after card 1: the cover lies over THREE quarters of the tray
+		# (two seams), the fourth quarter is an empty place — the ¾ that stays is
+		# seen, not read (review 2026-12-13); the number stays hidden
 		var r := plaat_r.grow(-RIM * cel * 0.5)
-		draw_rect(Rect2(r.position + Vector2(0, r.size.y * 0.15), Vector2(r.size.x, r.size.y * 0.85)), KL_DEKSEL)
-		draw_rect(Rect2(r.position + Vector2(r.size.x * 0.1, 0), Vector2(r.size.x * 0.8, r.size.y * 0.3)), KL_DEKSEL)
-		draw_rect(Rect2(r.position + Vector2(r.size.x * 0.45, -cel * 0.4), Vector2(r.size.x * 0.1, cel * 0.5)), KL_DEKSEL_D)
+		var kw := r.size.x * 0.25
+		var dek := Rect2(r.position, Vector2(kw * 3.0, r.size.y))
+		draw_rect(Rect2(dek.position + Vector2(0, dek.size.y * 0.15), Vector2(dek.size.x, dek.size.y * 0.85)), KL_DEKSEL)
+		draw_rect(Rect2(dek.position + Vector2(dek.size.x * 0.1, 0), Vector2(dek.size.x * 0.8, dek.size.y * 0.3)), KL_DEKSEL)
+		draw_rect(Rect2(dek.position + Vector2(dek.size.x * 0.45, -cel * 0.4), Vector2(dek.size.x * 0.1, cel * 0.5)), KL_DEKSEL_D)
+		var lijn := maxf(1.0, cel * 0.08)
+		for j in [1, 2]:
+			var sx := dek.position.x + kw * float(j)
+			draw_line(Vector2(sx, dek.position.y + dek.size.y * 0.2), Vector2(sx, dek.end.y), KL_DEKSEL_D, lijn)
+		var leeg := Rect2(Vector2(dek.end.x, r.position.y), Vector2(kw, r.size.y)).grow(-cel * 0.12)
+		draw_rect(leeg, KL_DEKSEL_D, false, lijn)
 	else:
 		for i in tien:
 			for laag in 10:

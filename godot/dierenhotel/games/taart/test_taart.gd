@@ -157,7 +157,10 @@ func test_een_goed_antwoord_tussen_vier() -> void:
 			for k in b["kaarten"]:
 				var goed := int(k["goed"])
 				var liever: Array = k["liever"]
-				gelijk(liever.size(), 3, "drie afleiders: " + str(k["som"]))
+				# review 2026-12-13: at least three (per side as far as 1 … 99 allows)
+				waar(liever.size() >= 3, "minstens drie afleiders: %s %s" % [k["som"], str(liever)])
+				waar(not (liever.has(goed - 10) and liever.has(goed + 10)),
+					"hooguit één tiental ernaast: %s %s" % [k["som"], str(liever)])
 				var alle := {goed: true}
 				for x in liever:
 					waar(int(x) > 0, "afleider boven nul: " + str(liever))
@@ -165,37 +168,140 @@ func test_een_goed_antwoord_tussen_vier() -> void:
 					waar(int(x) <= 100, "afleider hooguit 100: " + str(liever))
 					waar(absi(int(x) - goed) <= t, "afleider dichtbij: %s %s" % [k["som"], str(liever)])
 					alle[int(x)] = true
-				gelijk(alle.size(), 4, "vier verschillende getallen: %s %s" % [k["som"], str(liever)])
+				gelijk(alle.size(), liever.size() + 1, "allemaal verschillend: %s %s" % [k["som"], str(liever)])
 				waar(Beurt.keur(b, (b["kaarten"] as Array).find(k), goed), "keur kent het antwoord")
 
 ## Findings 1 and 2 (golf3): the place of the right answer on the sorted strip,
 ## built as the game screen builds it (`spreid`, the card's own seed, max 99),
 ## is first / second / third / last in 15–35 % of the turns per band and card.
+## Review 2026-12-13, per card kind: the strip never holds goed − 10, goed and
+## goed + 10 together, and where three share the answer's last digit the answer
+## is not mostly the middle one ("tap the middle of three" is no rule).
 func test_plek_van_het_antwoord_verspreid() -> void:
 	for band in [4, 5]:
-		var plek := [0, 0, 0, 0]
-		var totaal := 0
+		var per := {}
 		for n in range(1, 9):
 			for dag in range(1, DAGEN + 1):
 				var b := Beurt.maak(n, band, dag)
 				for nr in range(Beurt.aantal(b)):
 					var k := Beurt.kaart(b, nr)
-					var zaad: int = (hash(Spel.KAART_ID) % 100003) + dag * 17 + nr * 5
-					var rij := Afleiders.vier(int(k["goed"]), zaad,
-						{"min": 1, "max": 99, "liever": k["liever"], "spreid": true})
+					var goed := int(k["goed"])
+					var rij := _rij(b, nr)
 					gelijk(rij.size(), 4, "vier knoppen: " + str(k["som"]))
-					var i := rij.find(int(k["goed"]))
+					var i := rij.find(goed)
 					waar(i >= 0, "het antwoord staat op de strook: " + str(k["som"]))
+					gelijk(_rij(b, nr), rij, "dezelfde strook bij hetzelfde zaad (R2)")
+					var sleutel := "groep %d %s kaart %d" % [band, b["soort"], nr]
+					if not per.has(sleutel):
+						per[sleutel] = {"plek": [0, 0, 0, 0], "totaal": 0, "beide": 0, "trio": 0, "midden": 0}
+					var st: Dictionary = per[sleutel]
 					if i >= 0:
-						plek[i] += 1
-					totaal += 1
-					gelijk(Afleiders.vier(int(k["goed"]), zaad,
-						{"min": 1, "max": 99, "liever": k["liever"], "spreid": true}), rij,
-						"dezelfde strook bij hetzelfde zaad (R2)")
-		for i in 4:
-			var aandeel := float(plek[i]) / float(totaal)
-			waar(aandeel >= 0.15 and aandeel <= 0.35,
-				"groep %d: plek %d heeft het antwoord in %.0f %% (%s)" % [band, i + 1, aandeel * 100.0, str(plek)])
+						st["plek"][i] += 1
+					st["totaal"] = int(st["totaal"]) + 1
+					if rij.has(goed - 10) and rij.has(goed + 10):
+						st["beide"] = int(st["beide"]) + 1
+					var zelfde: Array = rij.filter(func(v): return int(v) % 10 == goed % 10)
+					if zelfde.size() >= 3:
+						st["trio"] = int(st["trio"]) + 1
+						if goed != zelfde.min() and goed != zelfde.max():
+							st["midden"] = int(st["midden"]) + 1
+		for sleutel in per:
+			var st: Dictionary = per[sleutel]
+			var totaal := int(st["totaal"])
+			print("    [taart] %s: plek %s, ±10 samen %d, trio %d (midden %d)" % [sleutel, str(st["plek"]),
+				int(st["beide"]), int(st["trio"]), int(st["midden"])])
+			for i in 4:
+				var aandeel := float(st["plek"][i]) / float(totaal)
+				waar(aandeel >= 0.15 and aandeel <= 0.35,
+					"%s: plek %d heeft het antwoord in %.0f %% (%s)" % [sleutel, i + 1, aandeel * 100.0, str(st["plek"])])
+			gelijk(int(st["beide"]), 0, sleutel + ": nooit goed − 10, goed en goed + 10 samen")
+			waar(int(st["midden"]) <= totaal * 0.05 or float(st["midden"]) / float(st["trio"]) <= 0.55,
+				"%s: drie met hetzelfde eindcijfer — het middelste is %d van %d keer goed" % [
+					sleutel, int(st["midden"]), int(st["trio"])])
+
+## The four numbers card `nr` of turn `b` shows, built as `spel.gd` builds them.
+func _rij(b: Dictionary, nr: int) -> Array[int]:
+	var k := Beurt.kaart(b, nr)
+	return Afleiders.vier(int(k["goed"]), Spel.zaad(int(b["dag"]), nr, int(b.get("nr", 0))),
+		{"min": 1, "max": 99, "liever": k["liever"], "spreid": true})
+
+## Review 2026-12-13: the strip ON THE SCREEN is the spread one (the test above
+## builds it itself and could not see a lost `spreid`), every card kind.
+func test_de_echte_strook_is_de_gespreide() -> void:
+	alleen_spellen([SPEL])
+	for geval in [[4, 4, "helft"], [6, 4, "kwart"], [5, 5, "kwart5"]]:
+		var n: int = geval[0]
+		var band: int = geval[1]
+		var dag := _dag_voor(n, band, str(geval[2]))
+		_op()
+		_wereld(n, band, dag)
+		waar(Games.start(SPEL), "het spel start")
+		var b := Beurt.maak(n, band, dag)
+		for nr in Beurt.aantal(b):
+			var verwacht: Array[String] = []
+			for g in _rij(b, nr):
+				verwacht.append("Kn%d" % g)
+			gelijk(_strook(), verwacht, "%s kaart %d: de strook op het scherm" % [str(geval[2]), nr])
+			_kies(int(Beurt.kaart(b, nr)["goed"]))
+			if nr + 1 < Beurt.aantal(b):
+				await _naar_kaart(nr + 1)
+		_af()
+
+## Review 2026-12-13 (theme 1): the turn number is part of the seed — a child
+## who plays twice on one day gets another tray; the number moves only after a
+## finished turn.
+func test_een_tweede_beurt_op_een_dag_is_een_andere() -> void:
+	alleen_spellen([SPEL])
+	for band in [4, 5]:
+		var verschil := 0
+		for n in range(1, 9):
+			for dag in range(1, 21):
+				if str(Beurt.maak(n, band, dag, 1)["kaarten"]) != str(Beurt.maak(n, band, dag, 0)["kaarten"]):
+					verschil += 1
+				gelijk(str(Beurt.maak(n, band, dag, 2)), str(Beurt.maak(n, band, dag, 2)), "nr 2: dezelfde beurt")
+		waar(verschil >= 150, "groep %d: de tweede beurt van een dag is (bijna) altijd anders (%d van 160)" % [band, verschil])
+	_op()
+	_wereld(4, 4, 3)
+	waar(Games.start(SPEL), "het spel start")
+	var b0 := Beurt.maak(4, 4, 3, 0)
+	for nr in Beurt.aantal(b0):
+		_kies(int(Beurt.kaart(b0, nr)["goed"]))
+		if nr + 1 < Beurt.aantal(b0):
+			await _naar_kaart(nr + 1)
+	gelijk(str(_stand().get("stap", "")), "af", "de eerste beurt is af")
+	gelijk(int(State.spel_data(SPEL).get("beurt_nr", 0)), 1, "één beurt afgerond")
+	Games.stop()
+	waar(Games.start(SPEL), "dezelfde dag nog een keer")
+	gelijk(int(_stand().get("nr", -1)), 1, "beurt 1")
+	var b1 := Beurt.maak(4, 4, 3, 1)
+	waar(str(b1["kaarten"]) != str(b0["kaarten"]), "een andere plaat dan de eerste beurt")
+	gelijk(_kaart_tekst("Kolom/Rij/Som"), str(Beurt.kaart(b1, 0)["som"]), "de som van beurt 1 op de kaart")
+	_druk(_foute_knop(int(Beurt.kaart(b1, 0)["goed"])))
+	await _wacht(Ui.MIS_PAUZE + 0.25)
+	Games.stop()
+	waar(Games.start(SPEL), "na een misser weer open")
+	gelijk(int(_stand().get("nr", -1)), 1, "nog steeds beurt 1: een misser telt niet als af")
+	gelijk(_kaart_tekst("Kolom/Rij/Som"), str(Beurt.kaart(b1, 0)["som"]), "dezelfde som")
+	_af()
+
+## Review 2026-12-13: the tray on the stove counts exactly what the big board
+## counts (38 showed as 36: at most six loose ones, at most eight stacks).
+func test_de_plaat_op_het_fornuis_telt_als_het_bord() -> void:
+	for n in [0, 9, 19, 38, 59, 98, 100]:
+		var vox: Array = TaartModellen.plaat({"plaat": n})
+		var los := 0
+		var stapels := {}
+		for v in vox:
+			var dv: Dictionary = v
+			var kl: Color = dv["k"]
+			if kl != TaartModellen.PANNENKOEK and kl != TaartModellen.PANNENKOEK_D:
+				continue
+			if int(dv["z"]) >= 0:
+				los += 1
+			else:
+				stapels["%d,%d" % [int(dv["x"]), int(dv["z"])]] = true
+		gelijk(stapels.size(), n / 10, "%d: %d stapels van tien" % [n, n / 10])
+		gelijk(los, n % 10, "%d: %d los" % [n, n % 10])
 
 ## Finding 3 (golf3): at a fixed N no question comes back more than 6 times in
 ## 60 days (band 4 and 5), and every N sees at least 12 different trays.
@@ -543,6 +649,8 @@ func test_een_beurt_per_soort() -> void:
 					waar(delen.has(str(bd["deel"])), "%s: het bordje %s staat getekend" % [wat, str(bd["deel"])])
 				if soort == "kwart5":
 					gelijk(str(delen), str([Beurt.KWART]), "%s: één bordje, een kwart" % wat)
+					# review 2026-12-13: the ¾ under the cover is seen, not read
+					gelijk(_bord().onder_deksel(), 3, "%s: drie kwart onder het deksel" % wat)
 		gelijk(int(State.s["sterren"]), sterren + 1, "%s: één ster voor het meedoen" % wat)
 		gelijk(str(_stand().get("stap", "")), "af", "%s: de beurt is af" % wat)
 		await _wacht(Spel.SCHUIF_S + 0.3)

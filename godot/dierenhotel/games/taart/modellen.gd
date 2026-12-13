@@ -5,9 +5,10 @@ extends RefCounted
 ## Registered as `taart_plaat` (`definitie().modellen`).
 ##
 ## params (`TaartBeurt.toestand` + `rust`):
-##   plaat   how many pancakes lie on the tray; drawn as stacks of ten (at most
-##           eight stacks fit, the rest are loose discs) — the big board
-##           (`TaartBord`) shows every pancake, this is the room's picture;
+##   plaat   how many pancakes lie on the tray, EXACTLY (review 2026-12-13: 38
+##           showed as 36): the stacks of ten in two rows of five at the back,
+##           the loose ones in two rows of five in front — as the big board
+##           (`TaartBord`) counts them;
 ##   deksel  true: a cover over the tray (groep 5, the rest until card 2);
 ##   borden  [{deel, n}]: small plates at the front edge of the hob, each with
 ##           a little pile.
@@ -25,10 +26,10 @@ static func plaat(p := {}) -> Array:
 	# the tray: one voxel thick with a rim
 	ArtVorm.bx(v, -7, 0, -5, 14, 1, 9, PLAAT)
 	ArtVorm.verf(v, -7, 6, 0, 0, -5, -5, PLAAT_L)
-	var n := maxi(0, int(p.get("plaat", 30)))
+	var n := clampi(int(p.get("plaat", 30)), 0, 109)
 	@warning_ignore("integer_division")
-	var tien := mini(n / 10, 8)
-	var los := mini(n - tien * 10, 6)
+	var tien := n / 10
+	var los := n - tien * 10
 	if bool(p.get("deksel", false)):
 		# a dome over the whole tray: the rest can not be counted yet
 		ArtVorm.bx(v, -6, 1, -4, 12, 4, 7, DEKSEL)
@@ -36,17 +37,17 @@ static func plaat(p := {}) -> Array:
 		ArtVorm.bx(v, -1, 6, -1, 2, 1, 2, DEKSEL_D)
 	else:
 		for i in tien:
-			var sx := -6 + (i % 4) * 3
+			# a stack of ten: a slim pile, five per row, two rows at the back
 			@warning_ignore("integer_division")
-			var sz := -4 + (i / 4) * 4
+			var sz := -4 + (i / 5) * 2
 			for laag in 5:
-				ArtVorm.bx(v, sx, 1 + laag, sz, 2, 1, 2, PANNENKOEK if laag % 2 == 0 else PANNENKOEK_D)
+				ArtVorm.bx(v, -4 + (i % 5) * 2, 1 + laag, sz, 1, 1, 1,
+					PANNENKOEK if laag % 2 == 0 else PANNENKOEK_D)
 		for j in los:
-			# loose ones: a little grid in the free corner of the tray
-			var lx := 5 if tien > 4 else -6 + (j % 3) * 2
+			# loose ones: five per row, two rows in front
 			@warning_ignore("integer_division")
-			var lz := (-4 + j) if tien > 4 else (0 + (j / 3) * 2)
-			ArtVorm.bx(v, lx, 1, lz, 1, 1, 1, PANNENKOEK)
+			var lz := (j / 5) * 2
+			ArtVorm.bx(v, -4 + (j % 5) * 2, 1, lz, 1, 1, 1, PANNENKOEK)
 	# the plates at the front edge of the hob, a small pile on each
 	var borden: Array = p.get("borden", [])
 	for b in borden.size():

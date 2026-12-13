@@ -16,7 +16,9 @@ zijn cijferhelft-vergissing — wat taart toevoegt is ¼ / de helft van de rest 
 ## 1. De plek
 
 - **Kamer:** de keuken (etage 1).  De bakplaat (`taart_plaat`, `games/taart/modellen.gd`) staat
-  OP het fornuis (80, 6), y 12 (de kookplaat); de bordjes aan de voorrand.  De kok (het dier van
+  OP het fornuis (80, 6), y 12 (de kookplaat); de bordjes aan de voorrand.  Het model telt
+  PRECIES wat het grote bord telt: de stapels van tien in twee rijen van vijf achter, de losse in
+  twee rijen van vijf voor (review 2026-12-13: 38 werd 3 stapels + 6 los).  De kok (het dier van
   de beurt) staat ervoor op (80, 24).  Geclaimd in `tmp/golf3/plekken.md` (x 70..90, z 2..30);
   `snoeper` heeft de keukentafel (104, 98).  **Geen rustspul:** de ingang hangt aan het fornuis
   zelf en de plaat staat er alleen tijdens een beurt — `test_voerkar`
@@ -67,7 +69,9 @@ N·7 + band`.  Open: N maakt de som niet groter (het bereik is voor elke N hetze
   antwoord ("shown as such").  Groep 4 deelt nooit door 4.
 - Groep 5: na kaart 1 legt de kok ¼ (15) op zijn bordje en de rest gaat **onder een
   deksel**: de rest is niet te tellen tot kaart 2 goed is (anders telt het kind in plaats van te
-  rekenen).  Kaart 2: `T − ¼ =` (60 − 15 → 45, driekwart van de plaat, zonder het woord).
+  rekenen).  Het deksel ligt over DRIE kwart van de plaat (twee naden), het vierde kwart is een
+  lege plek: driekwart is te zien, niet te lezen (review 2026-12-13).  Kaart 2: `T − ¼ =`
+  (60 − 15 → 45, driekwart van de plaat, zonder het woord).
 - **Gewijzigd** (golf3-fix, blinde controle bevinding 1): eerst was kaart 2 `60 − 30 − 15 =` → 15,
   hetzelfde getal als kaart 1 en het laatste getal van de eigen somregel: af te lezen zonder
   te rekenen (AGENTS.md §1 regel 6).  Nu is het antwoord nooit dat van kaart 1 en staat het nooit
@@ -77,22 +81,28 @@ N·7 + band`.  Open: N maakt de som niet groter (het bereik is voor elke N hetze
   band, `test_plek_van_het_antwoord_verspreid`); hetzelfde zaad geeft dezelfde strook (R2).
   Ook gekozen: groep 4 kent twee soorten per dag (½ alleen, of ½
   en dan ½ van de rest), zodat 70 → 35 en 90 → 45 (oneven helften) ook voorkomen.
+- **Beurtnummer** (review 2026-12-13): `ctx.data()["beurt_nr"]` telt de AFGERONDE beurten en
+  zit in het zaad (`Beurt.maak(n, band, dag, nr)`, de strook `+ nr·3`): wie twee keer op één
+  dag speelt krijgt een andere plaat; een open gemiste vraag houdt haar nummer (R2).
 
-**Afleiders** (`liever`, de eerste drie geldige uit de lijst, geen nul, geen dubbele):
+**Afleiders** (`liever`, in deze volgorde, 1 … 99, geen dubbele; ÉÉN tiental ernaast — +10 of
+−10 uit het zaad, nooit beide: dan was het antwoord "de middelste van drie met hetzelfde
+eindcijfer"; daarna ±1, ±2 … tot er aan elke kant drie zijn, zodat `spreid` nooit de ±10-buren
+hoeft te halen — review 2026-12-13):
 
 | kaart | vergissingen |
 |---|---|
-| helft van T | elk cijfer apart gehalveerd (70 → 30, 36 → 13, `cijferhelft`), een tiental ernaast (±10), ±1 |
-| helft van de rest h | cijferhelft(h), h zelf (vergeten te halveren), +10, ±1 |
-| kwart van T (g5) | de helft (gevraagd ¼, gegeven ½), +10, −5, ±1 |
-| wat over is (g5) | ¼ (wat weg is in plaats van over), de helft, ±10, T zelf, ±1 |
+| helft van T | elk cijfer apart gehalveerd (70 → 30, 36 → 13, `cijferhelft`), één tiental ernaast, het halve tiental naar boven (70 → 40, `half_tien_op`), de eenheden niet gehalveerd (48 → 28, `eenheden_heel`), T zelf |
+| helft van de rest h | cijferhelft(h), h zelf (vergeten te halveren), één tiental ernaast, half_tien_op(h), eenheden_heel(h) |
+| kwart van T (g5) | de helft (gevraagd ¼, gegeven ½), één tiental ernaast, ±5 |
+| wat over is (g5) | ¼ (wat weg is in plaats van over), de helft, één tiental ernaast, T zelf |
 
 ## 4. R1, R2, R4
 
 - **R1** (zonder de openingstik): `helft`/`helft3` reken 1, spel 0; `kwart`/`kwart5` reken 2,
   spel 0.  Lopen, schuiven, uitdelen en sluiten gaan vanzelf.  Een misser is ook een reken-tik.
-- **R2:** `ctx.data()` bewaart `{gast, dag, n, band, stap, missers, t0}`; de plaat en de kaarten
-  komen uit `Beurt.maak(n, band, dag)` van de BEURT (niet van vandaag).  Na ⬅ Terug, herladen,
+- **R2:** `ctx.data()` bewaart `{gast, dag, n, band, nr, stap, missers, t0}`; de plaat en de kaarten
+  komen uit `Beurt.maak(n, band, dag, nr)` van de BEURT (niet van vandaag).  Na ⬅ Terug, herladen,
   `Hotel.morgen()`, een andere N of band: dezelfde kaart (stap), dezelfde vier getallen in
   dezelfde volgorde.  Vóór het goede antwoord: geen ster, geen bordje, geen getal.
 - **R4:** `goed: n` stroken betalen centraal terug (geen eigen `ctx.reken_goed()`).

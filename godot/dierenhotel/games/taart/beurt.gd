@@ -27,8 +27,15 @@ class_name TaartBeurt
 ##                     nooit een getal uit de eigen somregel)
 ##
 ## Afleiders zijn de klassieke vergissingen: elk cijfer apart halveren (70 → 30,
-## 36 → 13), de helft waar een kwart gevraagd is, vergeten te halveren, een
-## tiental ernaast, wat er weg is in plaats van wat er over is.
+## 36 → 13), de helft waar een kwart gevraagd is, vergeten te halveren, het halve
+## tiental verkeerd (70 : 2 → 40), ÉÉN tiental ernaast (+10 of −10, uit het zaad:
+## nooit −10, goed en +10 samen op de strook), wat er weg is in plaats van wat er
+## over is; dan één ernaast tot er minstens drie aan elke kant zijn (`spreid`,
+## review 2026-12-13).
+##
+## Beurtnummer `nr` (review 2026-12-13): een tweede beurt op dezelfde dag is een
+## andere plaat; `nr` gaat pas omhoog na een AFGERONDE beurt (`spel.gd`), dus een
+## open gemiste vraag blijft dezelfde.
 
 const ZAAD := 52817
 
@@ -70,20 +77,34 @@ static func vragen() -> Array[String]:
 ## kaarten (Array van {regel, som, goed, liever, deel}).  `deel` is wat het
 ## bordje na het goede antwoord laat zien: "½", "¼" of "over" (het deksel gaat
 ## eraf).
-static func maak(n_gasten: int, band: int, dag: int) -> Dictionary:
+static func maak(n_gasten: int, band: int, dag: int, nr := 0) -> Dictionary:
 	var n := clampi(n_gasten, 1, 8)
 	var b := clampi(band, 3, 5)
-	var rnd := Sommen.Prng.new(ZAAD + dag * 31 + n * 7 + b)
+	var beurt := maxi(0, nr)
+	var rnd := Sommen.Prng.new(ZAAD + dag * 31 + n * 7 + b + beurt * 977)
+	var uit: Dictionary
 	match b:
 		3:
-			return _groep3(n, dag, rnd)
+			uit = _groep3(n, dag, rnd, beurt)
 		4:
-			return _groep4(n, dag, rnd)
+			uit = _groep4(n, dag, rnd, beurt)
 		_:
-			return _groep5(n, dag, rnd)
+			uit = _groep5(n, dag, rnd, beurt)
+	uit["nr"] = beurt
+	return uit
 
-static func _groep3(n: int, dag: int, rnd: Sommen.Prng) -> Dictionary:
-	var s := _schaal(n, rnd, 4, 18, 2, 0, dag, 3)
+## One ten off for a card: `goed` + 10 or − 10, from the seed (only ONE of them
+## per card); the other side when this one would leave the strip (1 … 99).
+static func _tien(rnd: Sommen.Prng, goed: int) -> int:
+	var op := rnd.volgende() < 0.5
+	if goed - 10 < 1:
+		op = true
+	elif goed + 10 > MAX_STROOK:
+		op = false
+	return goed + (10 if op else -10)
+
+static func _groep3(n: int, dag: int, rnd: Sommen.Prng, nr := 0) -> Dictionary:
+	var s := _schaal(n, rnd, 4, 18, 2, 0, dag, 3, nr)
 	var t := int(s["t"])
 	@warning_ignore("integer_division")
 	var h := t / 2
@@ -91,43 +112,43 @@ static func _groep3(n: int, dag: int, rnd: Sommen.Prng) -> Dictionary:
 		_liever(h, [h + 1, h - 1, t, h + 2]), HALF)
 	return _beurt("helft3", 3, n, dag, s, [k0])
 
-static func _groep4(n: int, dag: int, rnd: Sommen.Prng) -> Dictionary:
+static func _groep4(n: int, dag: int, rnd: Sommen.Prng, nr := 0) -> Dictionary:
 	if rnd.volgende() < 0.5:
 		# twee kaarten: de helft, dan de helft van de rest (= een kwart)
-		var s := _schaal(n, rnd, 20, 100, 4, 0, dag, 4)
+		var s := _schaal(n, rnd, 20, 100, 4, 0, dag, 4, nr)
 		var t := int(s["t"])
 		@warning_ignore("integer_division")
 		var h := t / 2
 		@warning_ignore("integer_division")
 		var q := h / 2
 		var k1 := _kaart(T_HELFT, "%d : 2 =" % t, h,
-			_liever(h, [cijferhelft(t), h + 10, h - 10, h + 1, h - 1]), HALF)
+			_liever(h, [cijferhelft(t), _tien(rnd, h), half_tien_op(t), eenheden_heel(t), t]), HALF)
 		var k2 := _kaart(T_REST_HELFT, "%d : 2 =" % h, q,
-			_liever(q, [cijferhelft(h), h, q + 10, q + 1, q - 1]), KWART)
+			_liever(q, [cijferhelft(h), h, _tien(rnd, q), half_tien_op(h), eenheden_heel(h)]), KWART)
 		return _beurt("kwart", 4, n, dag, s, [k1, k2])
 	# één kaart: T ≡ 2 (mod 4), dus de helft is oneven (70 → 35, 38 → 19)
-	var s2 := _schaal(n, rnd, 22, 98, 4, 2, dag, 4)
+	var s2 := _schaal(n, rnd, 22, 98, 4, 2, dag, 4, nr)
 	var t2 := int(s2["t"])
 	@warning_ignore("integer_division")
 	var h2 := t2 / 2
 	var k3 := _kaart(T_HELFT, "%d : 2 =" % t2, h2,
-		_liever(h2, [cijferhelft(t2), h2 + 10, h2 - 10, h2 + 1, h2 - 1]), HALF)
+		_liever(h2, [cijferhelft(t2), _tien(rnd, h2), half_tien_op(t2), eenheden_heel(t2), t2]), HALF)
 	return _beurt("helft", 4, n, dag, s2, [k3])
 
-static func _groep5(n: int, dag: int, rnd: Sommen.Prng) -> Dictionary:
-	var s := _schaal(n, rnd, 40, 100, 4, 0, dag, 5)
+static func _groep5(n: int, dag: int, rnd: Sommen.Prng, nr := 0) -> Dictionary:
+	var s := _schaal(n, rnd, 40, 100, 4, 0, dag, 5, nr)
 	var t := int(s["t"])
 	@warning_ignore("integer_division")
 	var h := t / 2
 	@warning_ignore("integer_division")
 	var q := t / 4
 	var k1 := _kaart(T_KWART, "%d : 4 =" % t, q,
-		_liever(q, [h, q + 10, q - 5, q + 1, q - 1]), KWART)
+		_liever(q, [h, _tien(rnd, q), q - 5, q + 5]), KWART)
 	# card 2: a quarter went to its plate, how many stay?  T − ¼ = ¾ of the
 	# tray: never card 1's answer and never a number of its own sum line
 	var a := t - q
 	var k2 := _kaart(T_OVER, "%d − %d =" % [t, q], a,
-		_liever(a, [q, h, a - 10, a + 10, t, a - 1, a + 1]), "over")
+		_liever(a, [q, h, _tien(rnd, a), t]), "over")
 	return _beurt("kwart5", 5, n, dag, s, [k1, k2])
 
 ## T = k·N + r tussen `laag` en `hoog`: k zo dat k·N in het bereik valt, r de
@@ -139,7 +160,7 @@ static func _groep5(n: int, dag: int, rnd: Sommen.Prng) -> Dictionary:
 ## k = T div N and r = T mod N (T = k·N + r, r < N).  `rnd` is kept in the
 ## signature: the band-4 choice of kind before it still draws from it.
 static func _schaal(n: int, _rnd: Sommen.Prng, laag: int, hoog: int, mod: int,
-		rest: int, dag: int = 0, band: int = 4) -> Dictionary:
+		rest: int, dag: int = 0, band: int = 4, nr: int = 0) -> Dictionary:
 	var waarden: Array[int] = []
 	for v in range(laag, hoog + 1):
 		if posmod(v, mod) == posmod(rest, mod):
@@ -150,7 +171,8 @@ static func _schaal(n: int, _rnd: Sommen.Prng, laag: int, hoog: int, mod: int,
 		if _ggd(p, aantal_w) == 1:
 			stap = p
 			break
-	var t := waarden[posmod(dag * stap + n * 5 + band, aantal_w)]
+	# a second turn on one day (`nr` 1, 2, …) walks on by three trays
+	var t := waarden[posmod(dag * stap + n * 5 + band + nr * 3, aantal_w)]
 	@warning_ignore("integer_division")
 	var k := t / n
 	return {"t": t, "k": k, "r": t - k * n}
@@ -177,6 +199,20 @@ static func _beurt(soort: String, band: int, n: int, dag: int, s: Dictionary,
 		"k": int(s["k"]), "r": int(s["r"]), "helft": h, "kwart": q,
 		"over": t - h - q if q > 0 else t - h, "kaarten": kaarten}
 
+## De vergissing "het halve tiental naar boven": 70 → 40, 76 → 43 (bij een even
+## tiental is dat gewoon de helft, en valt hij weg).
+static func half_tien_op(x: int) -> int:
+	@warning_ignore("integer_division")
+	var tien := ((x / 10) + 1) / 2
+	@warning_ignore("integer_division")
+	var een := (x % 10) / 2
+	return tien * 10 + een
+
+## De vergissing "de eenheden niet gehalveerd": 48 → 28, 76 → 36.
+static func eenheden_heel(x: int) -> int:
+	@warning_ignore("integer_division")
+	return ((x / 10) / 2) * 10 + x % 10
+
 ## De vergissing "elk cijfer apart halveren": 70 → 30 (3 + 0), 36 → 13, 38 → 14.
 static func cijferhelft(x: int) -> int:
 	@warning_ignore("integer_division")
@@ -185,22 +221,40 @@ static func cijferhelft(x: int) -> int:
 	var een := (x % 10) / 2
 	return tien * 10 + een
 
-## Afleiders: anders dan het goede antwoord, groter dan nul, geen dubbele; de
-## eerste drie die passen.
+## The strip holds two digits: a slip above this is never shown.
+const MAX_STROOK := 99
+
+## Afleiders: anders dan het goede antwoord, 1 … 99, geen dubbele, in de
+## volgorde van de vergissingen — en hooguit ÉÉN van goed − 10 en goed + 10
+## (met allebei is het antwoord de middelste van drie met hetzelfde eindcijfer,
+## review 2026-12-13).  Dan één, twee, … ernaast tot er aan elke kant drie zijn:
+## `spreid` trekt de plek van het antwoord uit het zaad en neemt de afleiders
+## per kant, zo hoeft het nooit de ±10-buren erbij te halen.
 static func _liever(goed: int, kandidaten: Array) -> Array:
 	var uit: Array = []
+	var tien := 0
 	for k in kandidaten:
 		var n := int(k)
-		if n > 0 and n != goed and not uit.has(n):
-			uit.append(n)
-		if uit.size() == 3:
-			return uit
-	var extra := goed + 2
-	while uit.size() < 3:
-		if extra != goed and not uit.has(extra):
-			uit.append(extra)
-		extra += 1
+		if n <= 0 or n > MAX_STROOK or n == goed or uit.has(n):
+			continue
+		if absi(n - goed) == 10:
+			if tien != 0 and tien != n - goed:
+				continue
+			tien = n - goed
+		uit.append(n)
+	for d in range(1, 10):
+		for n in [goed - d, goed + d]:
+			if n > 0 and n <= MAX_STROOK and not uit.has(n) and _aan_kant(uit, goed, n) < 3:
+				uit.append(n)
 	return uit
+
+## How many of `lijst` lie on the same side of `goed` as `n`.
+static func _aan_kant(lijst: Array, goed: int, n: int) -> int:
+	var tel := 0
+	for x in lijst:
+		if (int(x) < goed) == (n < goed):
+			tel += 1
+	return tel
 
 static func _tot(rnd: Sommen.Prng, n: int) -> int:
 	return mini(int(floor(rnd.volgende() * n)), n - 1)
