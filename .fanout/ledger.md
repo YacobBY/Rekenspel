@@ -465,3 +465,40 @@ S1/S2/S3 | 1 | fanout-scout | r1 | dispatched 22:35Z | a0607c1adf00f3a20 / a8770
 W1 DONE (59b6a21 4ecf8d4 2d16e0e) | W2 DONE_WITH_CONCERNS | GA–GF DONE/DWC | integration 9d9c957 + c72edf8 (suite 994/0) | VA DONE (9eb0f15, suite 1000/0) | VB DONE (307459d) | blind play verifier PASS_WITH_NOTES (F1, F2 medium) | F12 DWC → branch burn/f12-rekenwacht-lekken e130043 (filtered green, no full suite) | status a484e33
 RUN STOPPED 02:48Z: weekly reset at 03:00Z.
 
+
+
+# Fanout Ledger — burn-credits: onderzoekssuggesties bouwen, eind groep 4 / begin groep 5 (2026-12-11 02:09Z)
+BASELINE: 94ef019 (main, = origin/main) | clean (untracked ANALYSIS.md MINIGAMES-RESEARCH.md) | lead seat Fable 5.2; crew claude-opus-5-5 via T3 delegate_task (worktree isolation needs delegate_task in this harness; the fanout seat definitions map to: implementation = xhigh)
+Owner (verbatim): "Ja voeg al je suggesties toe en andere ideeen. Focus op eind groep 4 begin groep 5 niveau wiskunde. Verfijn aspect en waar je van denkt dat ze beter kunnen." (/burn-credits)
+## Decisions
+- No interview: AGENTS.md §0 (decide and continue), the owner is away; the task continues the research of this thread.
+- Weekly quota window ends 02:59:59Z (46 min after dispatch) → one wide wave, two phases per game so that Phase 1 is mergeable before the reset.
+- Already built since the research: pakje (#2), snoeppot (schatpot), film, hekjes → not re-ticketed. Speelzaal would carry six games → spread: kegels + boeking in the gang, recept + trommel in the bakkerij, nota + route in the postkamer, machine in the wasserij, eendjes + ranja at the zwembad, groepsfoto + feesttafel on the dakterras. Receptie gets nothing new (too full on a phone).
+- All seats xhigh (default); no seat below it.
+## Plan
+G01–G18 | 1 | implement | one new game each: taart wip recept bouwplan sjoel kegels boeking pootjes snoeper poortjes machine nota trommel groepsfoto eendjes ranja route feesttafel | opus-5-5 xhigh, worktree | WRITE SET: .fanout/specs/godot/games-g-<id>.md, godot/dierenhotel/games/<id>/** (+ phase 2: additive rooms.gd / art/decor_*.gd, claimed in tmp/golf3/plekken.md)
+A1 | 1 | scout | maths-level audit of the 27 existing games at band 4/5 → tmp/golf3/audit-niveau.md
+A2 | 1 | scout | play-through audit of the export (tablet + phone) → tmp/golf3/audit-spelen.md
+I | 2 | lead | apply the Phase-1 patches, filtered tests, full suite, commit; shared docs (AGENTS.md §6, PLAN.md §7)
+## Attempts
+G01–G18, A1, A2 | 1 | opus-5-5 xhigh | r1 | dispatched 02:13Z | task ids in .burn/journal.md
+A1b/A2b | 1 | opus-5-5 xhigh | r1 | dispatched 02:17Z | scouts kamerdruk + mechanieken (read-only), ids in .burn/journal.md
+V1 | 1 | fanout-verifier ×18 (+ skeptics) | Workflow wf_7e205353-f54 | blind verify of the Phase-1 patches | launched 02:28Z
+W2 | 2 | fanout-worker ×13, fanout-worker-max ×2 (hub, denktijd: cross-module) → fanout-verifier each | Workflow wf_a0ca7d23-a37 | audit refinements + hub + denktijd | launched 02:31Z | patches tmp/golf3/w2/
+W3 | 3 | fanout-worker-max (wachten: shared ctx/world) + fanout-worker ×3 → fanout-verifier each | Workflow wf_65c224bf-5f1 | play obstacles | launched 02:36Z | patches tmp/golf3/w3/
+LEAD | 2 | lead | Afleiders spreid (opt-in) + Ui pass-through + test | tmp/golf3/lead/afleiders-spreid.patch | 7/0
+F1 | 2 | fanout-worker ×14 | Workflow wf_3bb7a81d-7dd | fix confirmed verification findings per game | launched 02:44Z | no verify stage (window ends): unverified
+--- results (02:58Z) ---
+G01–G18 | 17 DONE_WITH_CONCERNS, 1 DONE | patches tmp/golf3/<id>.patch | blind verify of Phase 1: 16 PASS_WITH_NOTES, 2 FAIL (bouwplan, sjoel); 27 serious findings confirmed, 7 refuted
+A1 DONE · A2 DONE_WITH_CONCERNS · kamerdruk DWC · mechanieken DWC · samenvoeglijst DWC
+W2 | 15/15 implemented and verified PASS_WITH_NOTES | W3 | wachten FAIL, meubels/wekker/misser PASS_WITH_NOTES | F1 | 13 fix deltas, unverified (workflow stopped at the owner's stop)
+R (owner: 20 × claude-fable-5-2 @ max, read-only) | 18 game reviews: 1 LOOKS_GOOD (machine), 17 FIX_FIRST (3 blockers: taart, nota, route) | kern, geheel cancelled at the stop with partial reports
+Decisions: integration on branch golf3-integ only (head 1aea6c1); NOT accepted for main — the reviews say fix first. Routing note: the crew did analysis-free typing well and fast (a game in 20–30 min); what it missed was judgment (answer leaks, wording with two readings, same sum all day) — found only by the blind verifiers and the Fable reviews.
+RUN STOPPED 02:57:49Z by the owner ("Stop in 10 min direct"); weekly reset 03:00Z.
+
+### 2026-12-13 — golf3 afgemaakt en naar main (Opus lead, eigenaar: "maak het af en push")
+- Tien Opus-workers (worktrees tmp/fx/*, patches + verslagen tmp/golf3/fx/): review-bevindingen van de 18 spellen
+  (6 × 3 spellen), kern (denktijd per kaart, spreid gemengd zaad / nooit beide tientallen / overleeft dutje, `sprong`),
+  dagmenu (prikbord per leerlijn; ✨-commit bewust weggelaten), strookvorm van tien verfijnde oude spellen.
+- Lead: vier blockers (f994a10), kern-beslissingen (genoemde tientallen blijven, N in groepsfoto-zaad, max_getal), docs.
+- Volledige suite op de eindstand: 1570 goed, 0 fout (3732 s). Fast-forward van main naar golf3-integ, gepusht.
