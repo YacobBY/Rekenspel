@@ -947,7 +947,9 @@ func somkaart(obj: Variant, som: String, o: Dictionary) -> Kaart:
 		# only the plain values the strip is made of: a callable or the card in
 		# a meta of the card itself would be a reference cycle, never freed
 		var getal_o := {}
-		for sleutel in ["goed", "zaad", "min", "max_getal", "liever", "icoon"]:
+		# ... `spreid` too: the strip a nap draws again (`_nieuwe_keuzes`) is
+		# spread like the one the card opened with, and like the one a reload draws
+		for sleutel in ["goed", "zaad", "min", "max_getal", "liever", "icoon", "spreid"]:
 			if o.has(sleutel):
 				getal_o[sleutel] = o[sleutel]
 		kaart.set_meta("getal_o", getal_o)

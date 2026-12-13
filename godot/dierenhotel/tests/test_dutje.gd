@@ -281,6 +281,52 @@ func test_snel_gokken_laat_het_dier_slapen() -> void:
 	World.weg(GAST)
 	_af()
 
+## A `spreid` card (2026-12-13): the strip a nap draws again is spread too —
+## the same strip a reload of the card draws (`getal_o` carries `spreid`).
+## Before, `_nieuwe_keuzes` lost it: right after the nap the old shape, after a
+## reload the spread one, two different strips for one question.
+func test_een_gespreide_strook_blijft_gespreid_na_een_dutje() -> void:
+	_op(Vector2(1000, 648))
+	_aan()
+	var keer: Array = []
+	var goed := 47
+	var maak := func() -> Variant:
+		var o := {
+			"id": "dkS", "door": "test", "kamer": World.kamer_nu(), "goed": goed, "max": 2,
+			"icoon": "🍪", "regel": "🍪 Hoeveel koekjes zie je?", "spreid": true,
+			"on_ok": func(n, _k) -> void: keer.append(n)}
+		var k := Ui.somkaart({"x": 20.0, "z": 20.0}, "29 + 18 =", o)
+		Hits.plaats()
+		return k
+	var kaart = maak.call()
+	var zaad: int = (hash("dkS") % 100003) + int(State.s.get("dag", 1)) * 17
+	gelijk(_getallen("dkS"), Afleiders.vier(goed, zaad, {"min": 0, "max": 99, "liever": [], "spreid": true}),
+		"de eerste strook is gespreid")
+	var fout := _fout("dkS", goed)
+	_t += 0.4
+	waar(_kies("dkS", fout[0]), "snel fout")
+	_einde_misser(kaart)
+	_t += 0.4
+	waar(_kies("dkS", fout[1]), "en nog eens")
+	waar(Ui.dutje.slaapt(), "het dier slaapt")
+	_t += UiDutje.SLAAP_S[0] + 0.1
+	Ui._dutje_einde()
+	var na := _getallen("dkS")
+	var sleutel := "dkS|%d" % goed
+	gelijk(Ui.dutje.wissel(sleutel), 1, "één dutje")
+	var opties := {"min": 0, "max": 99, "liever": [], "spreid": true, "mijd": Ui.dutje.gezien(sleutel)}
+	var verwacht := Afleiders.vier(goed, zaad + 7919, opties)
+	gelijk(na, verwacht, "na het dutje de gespreide strook (%s)" % str(na))
+	opties.erase("spreid")
+	var plat := Afleiders.vier(goed, zaad + 7919, opties)
+	waar(str(plat) != str(verwacht), "(de test onderscheidt: zonder spreid %s)" % str(plat))
+	waar(not (na.has(goed - 10) and na.has(goed + 10)), "niet 37, 47 en 57 samen (%s)" % str(na))
+	kaart.weg()
+	kaart = maak.call()
+	gelijk(_getallen("dkS"), na, "opnieuw gebouwd: dezelfde strook als na het dutje (R2)")
+	kaart.weg()
+	_af()
+
 ## From three points on the miss bubble yawns — a warning before the nap:
 ## `🥱 Rustig denken, niet gokken` instead of `🔄 Nog een keer`.  A quick miss
 ## (two points) and then a slow one (three).  Slow misses alone never get there:

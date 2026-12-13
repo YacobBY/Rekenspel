@@ -200,3 +200,45 @@ func test_meng_is_vast() -> void:
 	gelijk(Afleiders._meng(0xFFFFFFFF), 0x81F16F39, "fmix32(0xFFFFFFFF)")
 	gelijk(Afleiders._meng(-1), Afleiders._meng(0xFFFFFFFF), "negatief = de lage 32 bits")
 	gelijk(Afleiders._maal32(0xFFFFFFFF, 0xFFFFFFFF), 1, "(2³² − 1)² mod 2³² = 1")
+
+## Never both tens (2026-12-13): with `goed − 10` AND `goed + 10` on the strip
+## the answer is the middle one of three with the same last digit.  Over many
+## seeds and answers — with and without named slips (after a nap there are
+## none), with a game that names both, and with `mijd` — never both; and from 20
+## on, one of them is still there (the forgotten ten stays a slip).
+func test_nooit_allebei_de_tientallen() -> void:
+	var met_tien := 0
+	var beurten := 0
+	var boven := 0
+	for goed in range(20, 90, 3):
+		for zaad in 80:
+			var gevallen := [
+				{"max": 99, "spreid": true},
+				{"max": 99, "spreid": true, "liever": [goed - 10, goed + 10, goed * 2]},
+				{"max": 99, "spreid": true, "liever": [goed + 10, goed - 1]},
+				{"max": 99, "spreid": true, "mijd": [goed - 1, goed + 1, goed - 2]},
+			]
+			for o in gevallen:
+				var s := Afleiders.vier(goed, zaad * 17 + 5, o)
+				var wat := "goed %d, zaad %d, %s: %s" % [goed, zaad, str(o), str(s)]
+				waar(not (s.has(goed - 10) and s.has(goed + 10)), "nooit beide tientallen (%s)" % wat)
+				gelijk(s.size(), 4, "vier knoppen (%s)" % wat)
+				if (o as Dictionary).size() == 2:
+					beurten += 1
+					if s.has(goed - 10) or s.has(goed + 10):
+						met_tien += 1
+					if s.has(goed + 10):
+						boven += 1
+	gelijk(met_tien, beurten, "zonder genoemde slips staat er steeds één tiental op")
+	var deel := float(boven) / float(beurten)
+	waar(deel >= 0.3 and deel <= 0.7,
+		"het tiental staat niet steeds aan dezelfde kant (+10 in %d %%)" % int(round(deel * 100.0)))
+	# a game that names only one keeps that one
+	for zaad in 80:
+		var s2 := Afleiders.vier(56, zaad, {"max": 99, "spreid": true, "liever": [66, 15, 49]})
+		waar(not s2.has(46) or not s2.has(66), "56: niet 46 en 66 samen (%s)" % str(s2))
+		if s2.has(46):
+			waar(not s2.has(66), "46 alleen als 66 er niet staat")
+		var plek := s2.find(56)
+		if plek <= 2:
+			waar(s2.has(66), "boven het antwoord de genoemde 66, niet weggegooid (%s)" % str(s2))

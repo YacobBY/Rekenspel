@@ -70,7 +70,8 @@ static func vier(goed: int, zaad: int, o: Dictionary = {}) -> Array[int]:
 ## seed — first, second, third or last, each as likely where `min`/`max` leave
 ## room — and the wrong ones are then taken per side: the slips the game names
 ## first, then the neighbours (from 20 on the two with the same last digit
-## first: ± 10, the forgotten ten), then counting on.  Same seed, same strip;
+## first: ± 10, the forgotten ten — but never both on one strip), then
+## counting on.  Same seed, same strip;
 ## `mijd` as in `vier`: left out while the strip can be filled without them.
 ## A game opts in per card; a card that does not ask for it gets the strip it
 ## always got.
@@ -134,11 +135,32 @@ static func _gespreid(goed: int, zaad: int, o: Dictionary) -> Array[int]:
 	var n_onder: int = mini(plek, onder.size())
 	var n_boven: int = mini(AANTAL - 1 - n_onder, boven.size())
 	n_onder = mini(AANTAL - 1 - n_boven, onder.size())
+	var laag_deel: Array[int] = onder.slice(0, n_onder)
+	var hoog_deel: Array[int] = boven.slice(0, n_boven)
+	# Never BOTH tens (2026-12-13): `goed − 10, goed, goed + 10` on one strip
+	# gives the answer away as the middle of three with the same last digit —
+	# after a nap (no named slips) that was most strips.  One goes: the one the
+	# game did not name, else the seed picks; its side takes its next number.
+	var min10 := goed - 10
+	var plus10 := goed + 10
+	if laag_deel.has(min10) and hoog_deel.has(plus10):
+		var genoemd: Array = o.get("liever", [])
+		var min_genoemd := genoemd.has(min10)
+		var plus_genoemd := genoemd.has(plus10)
+		var weg_laag: bool = plus_genoemd if min_genoemd != plus_genoemd else (((h >> 2) & 1) == 0)
+		if weg_laag and onder.size() <= n_onder:
+			weg_laag = false
+		elif not weg_laag and boven.size() <= n_boven:
+			weg_laag = true
+		if weg_laag and onder.size() > n_onder:
+			laag_deel.erase(min10)
+			laag_deel.append(onder[n_onder])
+		elif not weg_laag and boven.size() > n_boven:
+			hoog_deel.erase(plus10)
+			hoog_deel.append(boven[n_boven])
 	var uit: Array[int] = [goed]
-	for i in n_onder:
-		uit.append(onder[i])
-	for i in n_boven:
-		uit.append(boven[i])
+	uit.append_array(laag_deel)
+	uit.append_array(hoog_deel)
 	uit.sort()
 	return uit
 
