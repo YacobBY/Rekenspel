@@ -395,7 +395,7 @@ func _klaar() -> void:
 	var wd = World.dier(dader)
 	# only a nibbler in the kitchen and free nibbles in view; else the bubble
 	# hangs at the tray
-	var hier: bool = wd != null and wd.kamer == KAMER and _vrij(wd, dader)
+	var hier: bool = wd != null and wd.kamer == KAMER and (dader == _gast_id() or _vrij(wd, dader))
 	var wx: float = wd.x if hier else PLAAT_X
 	var wz: float = wd.z if hier else PLAAT_Z
 	ctx.ui.wolk({"id": WOLK_ID, "kamer": KAMER, "x": wx, "z": wz, "hoog": 26.0,
