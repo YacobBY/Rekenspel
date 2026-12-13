@@ -10,8 +10,9 @@ extends MiniGame
 ##      (`FeesttafelBord`, `kind: "eigen"`) shows the pattern large: 1, 2 and 3
 ##      tables with their stools and the count beside each row; groep 5 also a
 ##      row of ten under the sign "10 tafels: 22 stoelen".
-##   2. Card 1 (`goed: n`): groep 3/4 "how many more per table?", groep 5 "how
-##      many stools at 20 (or 30) tables?".
+##   2. Card 1 (`goed: n`): groep 4 "how many stools at 4 tables?" (the row
+##      after the board's 1, 2, 3), groep 3 "how many more per table?", groep 5
+##      "how many stools at 20 (or 30) tables?".
 ##   3. Wrong: the strip answers it centrally (`Ui.misser`: the host sulks,
 ##      `🔄 Nog een keer`) and the SAME question stays — nothing moves.
 ##   4. Right: card 2: groep 3/4 "how many stools at t tables?", groep 5 "how
@@ -23,8 +24,9 @@ extends MiniGame
 ## Maths first (R1): every tap of the child is an answer — reken 2, spel 0; the
 ## tables and the stools come by themselves.  The turn lives in
 ## `ctx.data()["stand"]`; a missed question comes back unchanged after any exit
-## (R2: the turn is rebuilt from its own N, band and day, the strip is seeded on
-## the turn's day).
+## (R2: the turn is rebuilt from its own N, band, day and number, the strip is
+## seeded on the turn's day and number).  `beurt_nr` in the save drawer counts
+## the finished turns, so a second turn on one day is another one.
 
 const KAMER := "dakterras"
 const Beurt := preload("res://games/feesttafel/beurt.gd")
@@ -122,23 +124,25 @@ func start(_c: SpelCtx) -> void:
 			or int(S["N"]) != n or int(S["band"]) != band or _stap() == "af")
 	var weg := ""
 	# An open question that had a miss comes back UNCHANGED after any exit (R2):
-	# the turn is rebuilt from its own day, N and band.  The picked animal may
-	# take over as host; the question stays.
-	if open_vraag(S):
+	# the turn is rebuilt from its own day, N, band and number.  So does a turn
+	# whose answers were both right but whose tables were still going out
+	# (review 2026-12-11: a new day threw it away, and with it its star).  The
+	# picked animal may take over as host; the question stays.
+	if open_vraag(S) or (not S.is_empty() and _stap() == "tel"):
 		hervat = true
-		if not wil.is_empty() and wil != _gast_id():
-			weg = _gast_id()
-			S["gast"] = wil
-		elif g.is_empty():
+		if g.is_empty() and wil.is_empty():
 			S["gast"] = _kies_gastheer(kies, dag, n)
-	elif hervat and not wil.is_empty() and wil != _gast_id():
+	if hervat and not wil.is_empty() and wil != _gast_id():
+		# another animal on the game bar takes over the turn as it stands: a
+		# right answer already given is not asked again
 		weg = _gast_id()
-		hervat = false
+		S["gast"] = wil
 	if not hervat:
-		S = _nieuwe_stand(wil if not wil.is_empty() else _kies_gastheer(kies, dag, n), n, band, dag)
+		var nr := int(d.get("beurt_nr", 0))
+		S = _nieuwe_stand(wil if not wil.is_empty() else _kies_gastheer(kies, dag, n), n, band, dag, nr)
 	d["stand"] = S
 	ctx.speelt(_gast_id())
-	B = Beurt.maak(int(S["N"]), int(S["band"]), int(S["dag"]))
+	B = Beurt.maak(int(S["N"]), int(S["band"]), int(S["dag"]), int(S["nr"]))
 	_t0 = Time.get_ticks_msec()
 	_kaart = null
 	_kaart_stap = ""
@@ -187,12 +191,12 @@ func _meld_leeg() -> void:
 	ctx.ui.wolk_weg(LEEG_ID)
 	ctx.sluit()
 
-func _nieuwe_stand(gast: String, n: int, band: int, dag: int) -> Dictionary:
-	return {"gast": gast, "dag": dag, "N": n, "band": band, "stap": "v1",
+func _nieuwe_stand(gast: String, n: int, band: int, dag: int, nr: int) -> Dictionary:
+	return {"gast": gast, "dag": dag, "N": n, "band": band, "nr": nr, "stap": "v1",
 		"gezet": 0, "kruk": 0, "pog": 0, "missers": 0, "ster": 0}
 
 static func _normaliseer(st: Dictionary) -> Dictionary:
-	for k in ["dag", "N", "band", "gezet", "kruk", "pog", "missers", "ster"]:
+	for k in ["dag", "N", "band", "nr", "gezet", "kruk", "pog", "missers", "ster"]:
 		st[k] = int(st.get(k, 0))
 	st["gast"] = str(st.get("gast", ""))
 	var stap := str(st.get("stap", "v1"))
@@ -303,9 +307,9 @@ func _kaart_neer() -> void:
 			# shape of the named slips (blind check 2026-12-11: it was always the
 			# second button on band-4 card 2 and band-5 card 1)
 			o["spreid"] = true
-			# the strip's seed is the turn's own day: an open question keeps its
-			# four numbers across a new day
-			o["zaad"] = (hash(KAART_ID + stap) % 100003) + int(S["dag"]) * 17
+			# the strip's seed is the turn's own day and number: an open question
+			# keeps its four numbers across a new day
+			o["zaad"] = Beurt.kaart_zaad(KAART_ID + stap, int(S["dag"]), int(S["nr"]))
 			o["on_ok"] = _antwoord
 		"tel":
 			o["icoon"] = Beurt.ICOON_TEL
@@ -363,7 +367,10 @@ func _antwoord(n, k) -> void:
 
 ## Only after the last right answer: the tables go out one by one, then the
 ## stools round them in the order a child counts, and the card counts along.
-## A reload in the middle goes on from what stands.
+## A reload in the middle goes on from what was last written: `S` IS the save
+## drawer's `stand`, but the file is written only at the start of the count
+## (`_antwoord`), on `stop()` and at the end — not once per table and stool
+## (review 2026-12-11: up to 62 atomic saves in eight seconds on a phone).
 func _tel() -> void:
 	if _bezig:
 		return
@@ -379,7 +386,6 @@ func _tel() -> void:
 			break
 		S["gezet"] = int(S["gezet"]) + 1
 		ctx.snd.plop(mini(int(S["gezet"]), 16))
-		_bewaar()
 		_teken()
 	while actief and not S.is_empty() and _stap() == "tel" and int(S["kruk"]) < s:
 		if not await na(KRUK_S):
@@ -390,7 +396,6 @@ func _tel() -> void:
 		ctx.snd.plop(mini(int(S["kruk"]), 16))
 		if _kaart != null:
 			_kaart.zet(str(int(S["kruk"])))
-		_bewaar()
 		_teken()
 	_bezig = false
 	if not actief or S.is_empty() or _stap() != "tel":
@@ -402,6 +407,7 @@ func _tel() -> void:
 func _klaar() -> void:
 	S["stap"] = "af"
 	ctx.state.tel(int(S["missers"]) == 0, Time.get_ticks_msec() - _t0)
+	ctx.data()["beurt_nr"] = int(S["nr"]) + 1
 	if int(S["ster"]) == 0:
 		S["ster"] = 1
 		ctx.taak_klaar("feesttafel", {"sterren": 1})

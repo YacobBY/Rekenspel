@@ -28,33 +28,44 @@ func _zin_ok(zin: String) -> bool:
 	var woorden := zin.strip_edges().split(" ", false)
 	return woorden.size() <= 8 and zin.length() <= 40
 
-## The strip of four the card will hold for a `goed: n` question
-## (`Ui._getal_keuzes` builds it with `Afleiders.vier`).
-func _vier_van(goed: int, liever: Array, laag := 1) -> Array[int]:
-	return Afleiders.vier(goed, 17, {"min": laag, "max": 99, "liever": liever})
+## The strip of four the card will hold for a `goed: n` question, built as the
+## screen builds it (`spel.gd::_toon` → `Ui._getal_keuzes` → `Afleiders.vier`
+## with `spreid`, the turn's own seed; card 2 of `rest` one more).
+func _vier_van(goed: int, liever: Array, laag := 1, zaad := 17) -> Array[int]:
+	return Afleiders.vier(goed, zaad, {"min": laag, "max": 99, "liever": liever, "spreid": true})
+
+func _strook_van(b: Dictionary, tweede := false) -> Array[int]:
+	var zaad := Beurt.kaart_zaad(int(b["dag"]), int(b["nr"])) + (1 if tweede else 0)
+	if tweede:
+		return _vier_van(int(b["goed2"]), b["liever2"], 0, zaad)
+	return _vier_van(int(b["goed"]), b["liever"], int(b["min"]), zaad)
 
 # ------------------------------------------------------------- het rekenen
 
 ## Concrete numbers per band: the turns a child really meets.
 func test_concrete_sommen_per_band() -> void:
-	# groep 4 (eind groep 4): `per_rij` on even days, `rijen` on odd days
-	var a := Beurt.maak(5, 4, 0)
-	gelijk(a["soort"], "per_rij", "groep 4, dag 0: hoeveel per rij")
-	gelijk(int(a["T"]), int(a["rijen"]) * int(a["per"]), "groep 4: T = rijen × per rij")
-	gelijk(a["som"], "%d : %d =" % [int(a["T"]), int(a["rijen"])], "groep 4: de som met het echte deelteken")
-	gelijk(int(a["goed"]), int(a["per"]), "groep 4: het antwoord is de lengte van een rij")
-	var b := Beurt.maak(5, 4, 1)
-	gelijk(b["soort"], "rijen", "groep 4, dag 1: hoeveel rijen")
-	gelijk(int(b["goed"]), int(b["rijen"]), "groep 4: het antwoord is het aantal rijen")
-	gelijk(b["som"], "%d : %d =" % [int(b["T"]), int(b["per"])], "groep 4: rijen van per")
-	# groep 5: `rest` on even days, `niet` on odd days
-	var c := Beurt.maak(6, 5, 0)
-	gelijk(c["soort"], "rest", "groep 5, dag 0: delen met rest")
+	# groep 4 (eind groep 4): rows of q with a rest; turn 0 how many FULL rows,
+	# turn 1 how many beside the photo
+	var a := Beurt.maak(5, 4, 0, 0)
+	gelijk(a["soort"], "volle", "groep 4, beurt 0: hoeveel volle rijen")
+	gelijk(int(a["T"]), int(a["rijen"]) * int(a["per"]) + int(a["rest"]), "groep 4: T = rijen × per + rest")
+	waar(int(a["rest"]) >= 1 and int(a["rest"]) < int(a["per"]), "groep 4: een echte rest, kleiner dan een rij")
+	gelijk(a["som"], "%d : %d = __ rest …" % [int(a["T"]), int(a["per"])], "groep 4: de som met het echte deelteken")
+	gelijk(int(a["goed"]), int(a["rijen"]), "groep 4: het antwoord is het aantal volle rijen")
+	gelijk(a["regel"], Beurt.T_VOLLE % int(a["per"]), "groep 4: rijen van q")
+	var b := Beurt.maak(5, 4, 1, 1)
+	gelijk(b["soort"], "over", "groep 4, beurt 1: hoeveel naast de foto")
+	gelijk(int(b["goed"]), int(b["rest"]), "groep 4: het antwoord is de rest")
+	gelijk(b["som"], "%d : %d = … rest __" % [int(b["T"]), int(b["per"])], "groep 4: de rest in het gat")
+	gelijk(int(b["min"]), 0, "groep 4: 0 mag op de strook (gaat precies op)")
+	# groep 5: turn 0 `rest`, turn 1 `niet`
+	var c := Beurt.maak(6, 5, 0, 0)
+	gelijk(c["soort"], "rest", "groep 5, beurt 0: delen met rest")
 	gelijk(int(c["T"]), int(c["rijen"]) * int(c["per"]) + int(c["rest"]), "groep 5: T = rijen × per + rest")
 	waar(int(c["rest"]) >= 1 and int(c["rest"]) < int(c["rijen"]), "groep 5: de rest is kleiner dan een rij")
-	gelijk(c["som"], "%d : %d = __ rest" % [int(c["T"]), int(c["rijen"])], "groep 5: kaart 1")
+	gelijk(c["som"], "%d : %d = __ rest …" % [int(c["T"]), int(c["rijen"])], "groep 5: kaart 1")
 	gelijk(c["som2"], "%d : %d = %d rest __" % [int(c["T"]), int(c["rijen"]), int(c["per"])], "groep 5: kaart 2")
-	var d := Beurt.maak(6, 5, 1)
+	var d := Beurt.maak(6, 5, 1, 1)
 	gelijk(d["soort"], "niet", "groep 5, dag 1: welke rijen passen niet")
 	gelijk((d["keuzes"] as Array).size(), 4, "groep 5: vier delingen op de strook")
 	waar(int(d["T"]) % int(d["goed"]) != 0, "groep 5: het goede antwoord gaat niet op")
@@ -78,7 +89,8 @@ func test_de_voorbeelden_van_de_spec() -> void:
 	waar(Beurt.rijk().has(36) and Beurt.rijk().has(60) and not Beurt.rijk().has(49),
 		"36 en 60 hebben genoeg delers, 49 niet")
 
-## Every band, N 1..8 and sixty days: the sum is right and inside the band.
+## Every band, N 1..8, sixty days and two turn numbers: the sum is right and
+## inside the band.
 func test_elke_groep_elke_dag_een_kloppende_som() -> void:
 	var gezien := {}
 	var tafels_d := {}
@@ -86,48 +98,48 @@ func test_elke_groep_elke_dag_een_kloppende_som() -> void:
 	for band in [3, 4, 5]:
 		for n in range(1, 9):
 			for dag in DAGEN:
-				var b := Beurt.maak(n, band, dag)
-				var wat := "groep %d, N %d, dag %d (%s)" % [band, n, dag, b["soort"]]
-				gezien[b["soort"]] = true
-				var t := int(b["T"])
-				var d := int(b["rijen"])
-				var q := int(b["per"])
-				var r := int(b["rest"])
-				gelijk(t, d * q + r, wat + ": T = rijen × per + rest")
-				waar(t >= n, wat + ": minstens zoveel dieren als gasten (%d)" % t)
-				waar(t <= (20 if band == 3 else 100), wat + ": T binnen de groep (%d)" % t)
-				waar(d >= 2 and d <= 10 and q >= 2 and q <= 10, wat + ": deeltafels tot 10 × 10")
-				match str(b["soort"]):
-					"half":
-						gelijk(d, 2, wat + ": twee rijen")
-						gelijk(r, 0, wat + ": geen rest")
-						gelijk(int(b["goed"]), q, wat)
-					"per_rij":
-						gelijk(r, 0, wat + ": gaat op")
-						gelijk(int(b["goed"]), q, wat)
-						tafels_d[d] = true
-						tafels_q[q] = true
-					"rijen":
-						gelijk(r, 0, wat + ": gaat op")
-						gelijk(int(b["goed"]), d, wat)
-						tafels_d[d] = true
-						tafels_q[q] = true
-					"rest":
-						waar(r >= 1 and r < d, wat + ": een echte rest")
-						gelijk(int(b["goed"]), q, wat)
-						gelijk(int(b["goed2"]), r, wat + ": kaart 2 is de rest")
-						waar(Beurt.keur2(b, r) and not Beurt.keur2(b, r + 1), wat + ": de rest keurt")
-					"niet":
-						gelijk(t % int(b["goed"]), r, wat + ": de rest van het foute aantal")
-						waar(r > 0, wat + ": het goede antwoord gaat NIET op")
-				waar(Beurt.keur(b, int(b["goed"])), wat + ": het goede antwoord keurt")
-				waar(not Beurt.keur(b, int(b["goed"]) + 1), wat + ": één te veel keurt niet")
-	for s in ["half", "per_rij", "rijen", "rest", "niet"]:
+				for nr in 2:
+					_kloppend(Beurt.maak(n, band, dag, nr), band, n, dag, gezien, tafels_d, tafels_q)
+	for s in ["half", "volle", "over", "rest", "niet"]:
 		waar(gezien.has(s), "soort %s komt voor" % s)
-	for k in [2, 3, 4, 5, 6, 7, 8, 9, 10]:
-		waar(tafels_d.has(k), "groep 4: %d rijen komen voor" % k)
-	for k in [4, 5, 6, 7, 8, 9, 10]:
+	for k in [3, 4, 5, 6, 7, 8, 9, 10]:
+		waar(tafels_d.has(k), "groep 4: %d volle rijen komen voor" % k)
+	for k in [3, 4, 5, 6, 7, 8, 9, 10]:
 		waar(tafels_q.has(k), "groep 4: rijen van %d komen voor" % k)
+
+func _kloppend(b: Dictionary, band: int, n: int, dag: int, gezien: Dictionary,
+		tafels_d: Dictionary, tafels_q: Dictionary) -> void:
+	var wat := "groep %d, N %d, dag %d (%s)" % [band, n, dag, b["soort"]]
+	gezien[b["soort"]] = true
+	var t := int(b["T"])
+	var d := int(b["rijen"])
+	var q := int(b["per"])
+	var r := int(b["rest"])
+	gelijk(t, d * q + r, wat + ": T = rijen × per + rest")
+	waar(t >= n, wat + ": minstens zoveel dieren als gasten (%d)" % t)
+	waar(t <= (20 if band == 3 else 100), wat + ": T binnen de groep (%d)" % t)
+	waar(d >= 2 and d <= 10 and q >= 2 and q <= 10, wat + ": deeltafels tot 10 × 10")
+	match str(b["soort"]):
+		"half":
+			gelijk(d, 2, wat + ": twee rijen")
+			gelijk(r, 0, wat + ": geen rest")
+			gelijk(int(b["goed"]), q, wat)
+		"volle", "over":
+			waar(r >= 1 and r < q, wat + ": een echte rest, kleiner dan een rij")
+			waar(d * q >= Beurt.T_MIN_4, wat + ": minstens %d in de rijen" % Beurt.T_MIN_4)
+			gelijk(int(b["goed"]), d if str(b["soort"]) == "volle" else r, wat)
+			tafels_d[d] = true
+			tafels_q[q] = true
+		"rest":
+			waar(r >= 1 and r < d, wat + ": een echte rest")
+			gelijk(int(b["goed"]), q, wat)
+			gelijk(int(b["goed2"]), r, wat + ": kaart 2 is de rest")
+			waar(Beurt.keur2(b, r) and not Beurt.keur2(b, r + 1), wat + ": de rest keurt")
+		"niet":
+			gelijk(t % int(b["goed"]), r, wat + ": de rest van het foute aantal")
+			waar(r > 0, wat + ": het goede antwoord gaat NIET op")
+	waar(Beurt.keur(b, int(b["goed"])), wat + ": het goede antwoord keurt")
+	waar(not Beurt.keur(b, int(b["goed"]) + 1), wat + ": één te veel keurt niet")
 
 ## Exactly one right answer on every strip; the slips are distinct, plausible
 ## and never the answer.
@@ -135,43 +147,47 @@ func test_precies_een_goed_antwoord_en_echte_afleiders() -> void:
 	for band in [3, 4, 5]:
 		for n in range(1, 9):
 			for dag in DAGEN:
-				var b := Beurt.maak(n, band, dag)
-				var wat := "groep %d, N %d, dag %d (%s)" % [band, n, dag, b["soort"]]
-				var goed := int(b["goed"])
-				if str(b["soort"]) == "niet":
-					var k: Array = b["keuzes"]
-					gelijk(k.size(), 4, wat + ": vier keuzes")
-					var gaat_niet := 0
-					var uniek := {}
-					for x in k:
-						uniek[int(x)] = true
-						waar(int(x) >= 2 and int(x) <= 10, wat + ": %d rijen kan" % int(x))
-						if int(b["T"]) % int(x) != 0:
-							gaat_niet += 1
-					gelijk(gaat_niet, 1, wat + ": precies één deling gaat niet op")
-					gelijk(uniek.size(), 4, wat + ": vier verschillende")
-					waar(k.has(goed), wat + ": het goede staat erbij")
-					var klein := k.duplicate()
-					klein.sort()
-					gelijk(k, klein, wat + ": klein naar groot, als een getallenlijn")
-					continue
-				var liever: Array = b["liever"]
-				waar(liever.size() >= 1 and liever.size() <= 3, wat + ": één tot drie afleiders")
-				for l in liever:
-					waar(int(l) > 0 and int(l) != goed, wat + ": afleider %d deugt" % int(l))
-					waar(absi(int(l) - goed) <= 10 or int(l) == int(b["T"]),
-						wat + ": afleider %d ligt in de buurt" % int(l))
-				var vier := _vier_van(goed, liever)
-				gelijk(vier.size(), 4, wat + ": vier getallen")
-				gelijk(vier.count(goed), 1, wat + ": precies één goed")
-				if b.has("goed2"):
-					var goed2 := int(b["goed2"])
-					for l in b["liever2"]:
-						waar(int(l) > 0 and int(l) != goed2, wat + ": afleider 2 %d deugt" % int(l))
-					var vier2 := _vier_van(goed2, b["liever2"], 0)
-					gelijk(vier2.count(goed2), 1, wat + ": kaart 2: precies één goed")
-					waar((b["liever2"] as Array).has(int(b["rijen"]) - goed2) or int(b["rijen"]) - goed2 == goed2,
-						wat + ": de aanvulling tot een rij is een keuze")
+				_een_goed(Beurt.maak(n, band, dag, posmod(dag + n, 2)), band, n, dag)
+
+func _een_goed(b: Dictionary, band: int, n: int, dag: int) -> void:
+	var wat := "groep %d, N %d, dag %d (%s)" % [band, n, dag, b["soort"]]
+	var goed := int(b["goed"])
+	if str(b["soort"]) == "niet":
+		var k: Array = b["keuzes"]
+		gelijk(k.size(), 4, wat + ": vier keuzes")
+		var gaat_niet := 0
+		var uniek := {}
+		for x in k:
+			uniek[int(x)] = true
+			waar(int(x) >= 2 and int(x) <= 10, wat + ": %d rijen kan" % int(x))
+			if int(b["T"]) % int(x) != 0:
+				gaat_niet += 1
+		gelijk(gaat_niet, 1, wat + ": precies één deling gaat niet op")
+		gelijk(uniek.size(), 4, wat + ": vier verschillende")
+		waar(k.has(goed), wat + ": het goede staat erbij")
+		var klein := k.duplicate()
+		klein.sort()
+		gelijk(k, klein, wat + ": klein naar groot, als een getallenlijn")
+		return
+	var liever: Array = b["liever"]
+	waar(liever.size() >= 1 and liever.size() <= 3, wat + ": één tot drie afleiders")
+	for l in liever:
+		waar(int(l) > 0 and int(l) != goed, wat + ": afleider %d deugt" % int(l))
+		waar(absi(int(l) - goed) <= 10 or int(l) == int(b["T"]),
+			wat + ": afleider %d ligt in de buurt" % int(l))
+	var vier := _strook_van(b)
+	gelijk(vier.size(), 4, wat + ": vier getallen")
+	gelijk(vier.count(goed), 1, wat + ": precies één goed")
+	if str(b["soort"]) == "rest":
+		waar(not liever.has(int(b["rest"])), wat + ": de rest is geen afleider van kaart 1")
+	if b.has("goed2"):
+		var goed2 := int(b["goed2"])
+		for l in b["liever2"]:
+			waar(int(l) > 0 and int(l) != goed2, wat + ": afleider 2 %d deugt" % int(l))
+		var vier2 := _strook_van(b, true)
+		gelijk(vier2.count(goed2), 1, wat + ": kaart 2: precies één goed")
+		waar((b["liever2"] as Array).has(int(b["rijen"]) - goed2) or int(b["rijen"]) - goed2 == goed2,
+			wat + ": de aanvulling tot een rij is een keuze")
 
 ## A nap (the dutje): the same row count that does not fit, new wrong ones
 ## where the photo has them, still exactly one that does not fit.
@@ -179,7 +195,7 @@ func test_na_een_dutje_nieuwe_foute_keuzes() -> void:
 	var nieuw := 0
 	for n in range(1, 9):
 		for dag in range(1, DAGEN, 2):
-			var b := Beurt.maak(n, 5, dag)
+			var b := Beurt.maak(n, 5, dag, 1)
 			var wat := "N %d, dag %d" % [n, dag]
 			gelijk(Beurt.keuzes_na_dutje(b, 0), b["keuzes"], wat + ": zonder dutje dezelfde strook")
 			for w in [1, 2]:
@@ -199,12 +215,60 @@ func test_na_een_dutje_nieuwe_foute_keuzes() -> void:
 func test_dezelfde_dag_dezelfde_vraag() -> void:
 	for band in [4, 5]:
 		for dag in [0, 1, 7, 42]:
-			gelijk(Beurt.maak(4, band, dag), Beurt.maak(4, band, dag), "groep %d dag %d: dezelfde beurt" % [band, dag])
+			for nr in [0, 1, 5]:
+				gelijk(Beurt.maak(4, band, dag, nr), Beurt.maak(4, band, dag, nr),
+					"groep %d dag %d beurt %d: dezelfde beurt" % [band, dag, nr])
 	waar(Beurt.maak(4, 4, 0) != Beurt.maak(4, 4, 2), "een andere dag, een andere foto")
-	gelijk(Beurt.soort(4, 0), "per_rij", "groep 4 even dag")
-	gelijk(Beurt.soort(4, 1), "rijen", "groep 4 oneven dag")
-	gelijk(Beurt.soort(5, 0), "rest", "groep 5 even dag")
-	gelijk(Beurt.soort(5, 1), "niet", "groep 5 oneven dag")
+	waar(Beurt.maak(4, 4, 3, 0) != Beurt.maak(4, 4, 3, 2), "een tweede beurt op een dag, een andere foto")
+	gelijk(Beurt.soort(4, 0), "volle", "groep 4 beurt 0")
+	gelijk(Beurt.soort(4, 1), "over", "groep 4 beurt 1")
+	gelijk(Beurt.soort(5, 0), "rest", "groep 5 beurt 0")
+	gelijk(Beurt.soort(5, 1), "niet", "groep 5 beurt 1")
+	# review 2026-12-11: one photo a day moves day AND number by one; the kind
+	# may not stand still
+	for band in [4, 5]:
+		var soorten := {}
+		for i in 4:
+			soorten[str(Beurt.maak(4, band, 5 + i, i)["soort"])] = true
+		gelijk(soorten.size(), 2, "groep %d: één foto per dag geeft beide soorten" % band)
+
+## Theme 4 of the fix round (2026-12-13): the right answer may not be found by
+## its place.  Over N 1..8 × 60 days × two turn numbers, built as the screen
+## builds the strip (`spreid`), every place holds the answer in 10–45 % of the
+## cards, per card kind; `niet` (own choices, small to large) the same.
+func test_de_plek_van_het_antwoord_wisselt() -> void:
+	var plekken := {}
+	for band in [4, 5]:
+		for n in range(1, 9):
+			for dag in range(1, DAGEN + 1):
+				for nr in 2:
+					var b := Beurt.maak(n, band, dag, nr)
+					var soort := str(b["soort"])
+					if soort == "niet":
+						_tel_plek(plekken, soort, (b["keuzes"] as Array).find(int(b["goed"])))
+						continue
+					_tel_plek(plekken, soort, _strook_van(b).find(int(b["goed"])))
+					if b.has("goed2"):
+						_tel_plek(plekken, soort + " 2", _strook_van(b, true).find(int(b["goed2"])))
+	for soort in ["volle", "over", "rest", "rest 2", "niet"]:
+		waar(plekken.has(soort), "%s komt voor" % soort)
+		if not plekken.has(soort):
+			continue
+		var p: Array = plekken[soort]
+		print("[plek] groepsfoto %s: %s" % [soort, str(p)])
+		var totaal := 0
+		for x in p:
+			totaal += int(x)
+		for i in 4:
+			var deel := float(p[i]) / float(maxi(1, totaal))
+			waar(deel >= 0.10 and deel <= 0.45, "%s: plek %d heeft %.0f %% (%s)" % [soort, i + 1, deel * 100.0, str(p)])
+
+func _tel_plek(plekken: Dictionary, soort: String, i: int) -> void:
+	if not plekken.has(soort):
+		plekken[soort] = [0, 0, 0, 0]
+	waar(i >= 0, "%s: het antwoord staat op de strook" % soort)
+	if i >= 0:
+		plekken[soort][i] += 1
 
 ## A fuller hotel takes longer rows (the scale rule).
 func test_meer_gasten_langere_rijen() -> void:
@@ -221,7 +285,7 @@ func test_meer_gasten_langere_rijen() -> void:
 func test_elke_zin_past() -> void:
 	if Ui.thema == null or Ui.thema.default_font == null:
 		Ui._bouw_thema(17)
-	var zinnen: Array = [Beurt.T_PER_RIJ % 10, Beurt.T_PER_RIJ % 2, Beurt.T_RIJEN % 10,
+	var zinnen: Array = [Beurt.T_PER_RIJ % 10, Beurt.T_PER_RIJ % 2, Beurt.T_VOLLE % 10,
 		Beurt.T_REST, Beurt.T_NIET]
 	for zin in zinnen:
 		var heel := Beurt.zin(zin)
@@ -230,10 +294,10 @@ func test_elke_zin_past() -> void:
 		waar(heel.begins_with(Beurt.ICOON + " "), "pictogram eerst: %s" % heel)
 	waar(Ui.keur_taak(SPEL, Beurt.T_TAAK), "het briefje: %s" % Beurt.T_TAAK)
 	var alles: Array = zinnen + [Beurt.ICOON, Beurt.T_NAAM, Beurt.T_KNOP, Beurt.T_TAAK, Beurt.T_LEEG,
-		"🛏", "0123456789 : = rest"]
+		"🛏", "0123456789 : = rest …"]
 	for band in [3, 4, 5]:
 		for dag in 4:
-			var b := Beurt.maak(5, band, dag)
+			var b := Beurt.maak(5, band, dag, dag)
 			alles.append(Beurt.zin(str(b["regel"])))
 			alles.append(str(b["som"]))
 			if b.has("som2"):
@@ -246,7 +310,7 @@ func test_elke_zin_past() -> void:
 	for band in [3, 4, 5]:
 		for n in range(1, 9):
 			for dag in DAGEN:
-				var b := Beurt.maak(n, band, dag)
+				var b := Beurt.maak(n, band, dag, dag)
 				var z := Beurt.zin(str(b["regel"]))
 				waar(_zin_ok(z), "groep %d N %d dag %d: %s" % [band, n, dag, z])
 				waar(not str(b["regel"]).contains(Beurt.ICOON), "de kaart zet het pictogram er zelf voor")
@@ -401,13 +465,15 @@ func test_de_definitie_op_het_dakterras() -> void:
 ## A whole turn per kind through the real strip: one miss first — the animal
 ## sulks, nothing moves, the same four choices come back — then the right one.
 func test_een_beurt_per_soort() -> void:
-	for geval in [[4, 4, 2, "per_rij"], [5, 4, 3, "rijen"], [6, 5, 2, "rest"], [8, 5, 3, "niet"]]:
+	for geval in [[4, 4, 2, 0, "volle"], [5, 4, 3, 1, "over"], [6, 5, 2, 0, "rest"], [8, 5, 3, 1, "niet"]]:
 		var n: int = geval[0]
 		var band: int = geval[1]
 		var dag: int = geval[2]
-		var wat := "groep %d %s" % [band, geval[3]]
+		var nr: int = geval[3]
+		var wat := "groep %d %s" % [band, geval[4]]
 		_op()
 		_wereld(n, band, dag)
+		State.spel_data(SPEL)["beurt_nr"] = nr
 		var sterren := int(State.s["sterren"])
 		var signaal := (State.s["signaal"] as Array).size()
 		waar(Games.start(SPEL), wat + ": het spel start")
@@ -415,8 +481,8 @@ func test_een_beurt_per_soort() -> void:
 		waar(not World.decor_plek(CAMERA, KAMER).is_empty(), wat + ": de camera staat er")
 		waar(World.decor_plek(RUST, KAMER).is_empty(), wat + ": de rustende camera is weg")
 		var b := _beurt()
-		gelijk(b, Beurt.maak(n, band, dag), wat + ": de beurt komt uit het zaad")
-		gelijk(str(b["soort"]), geval[3], wat + ": de soort")
+		gelijk(b, Beurt.maak(n, band, dag, nr), wat + ": de beurt komt uit het zaad")
+		gelijk(str(b["soort"]), geval[4], wat + ": de soort")
 		var gast := str(_stand().get("gast", ""))
 		var d = World.dier(gast)
 		waar(d != null and d.kamer == KAMER, wat + ": de fotograaf is op het dak")
@@ -426,13 +492,18 @@ func test_een_beurt_per_soort() -> void:
 		if beeld != null:
 			gelijk(beeld.aantal_dieren(), int(b["T"]), wat + ": alle T dieren in beeld")
 			gelijk(beeld.aantal_in_rijen(), 0, wat + ": nog niemand in de rijen")
-			if str(b["soort"]) == "rijen":
+			if GroepsfotoBeeld.een_bank(str(b["soort"])):
 				gelijk(beeld.banken(), {"banken": 1, "plekken": int(b["per"])}, wat + ": één bank met q plekken")
 			elif str(b["soort"]) != "niet":
 				gelijk(beeld.banken(), {"banken": int(b["rijen"]), "plekken": 0}, wat + ": d lege banken")
 		var keuzes := _strook()
 		gelijk(keuzes.size(), 4, wat + ": vier keuzes (%s)" % str(keuzes))
 		waar(keuzes.has(_goed_knop(b)), wat + ": het goede staat erbij")
+		if str(b["soort"]) != "niet":
+			var namen: Array[String] = []
+			for g in _strook_van(b):
+				namen.append("Kn%d" % g)
+			gelijk(str(keuzes), str(namen), wat + ": de strook zoals de test hem bouwt (spreid)")
 		var voor := beeld(SPEL)
 		_druk(_foute_knop(b))
 		gelijk(str(_stand().get("stap", "")), "vraag", wat + ": een misser, dezelfde vraag")
@@ -468,9 +539,32 @@ func test_een_beurt_per_soort() -> void:
 			waar(beeld.opgesteld(), wat + ": iedereen in de rijen")
 			gelijk(beeld.aantal_in_rijen() + beeld.aantal_ernaast(), int(b["T"]), wat + ": niemand weg")
 			gelijk(beeld.aantal_ernaast(), int(b["rest"]), wat + ": de rest naast de foto")
+		gelijk(int(State.spel_data(SPEL).get("beurt_nr", 0)), nr + 1, wat + ": de volgende beurt is een andere")
 		await _wacht(Spel.AF_S + 0.3)
 		gelijk(Games.actief(), "", wat + ": het spel sluit zichzelf")
 		waar(not World.decor_plek(RUST, KAMER).is_empty(), wat + ": de camera rust weer")
+		_af()
+
+## Review 2026-12-11 (major): one photo a day — the normal pattern of the task
+## card — gave the same kind for ever.  Four days, one finished photo each, per
+## band: both kinds of the band come up.
+func test_een_foto_per_dag_geeft_beide_soorten() -> void:
+	alleen_spellen([SPEL])
+	for band in [4, 5]:
+		_op()
+		_wereld(6, band, 2)
+		var soorten := {}
+		for dag in 4:
+			waar(Games.start(SPEL), "groep %d, dag %d: het spel start" % [band, dag])
+			var b := _beurt()
+			soorten[str(b["soort"])] = true
+			_druk(_goed_knop(b))
+			if str(b["soort"]) == "rest":
+				_druk(_goed_knop(b, true), STROOK2)
+			gelijk(str(_stand().get("stap", "")), "af", "groep %d, dag %d: de foto is af" % [band, dag])
+			Games.stop()
+			Hotel.morgen()
+		gelijk(soorten.size(), 2, "groep %d: beide soorten in vier dagen (%s)" % [band, str(soorten.keys())])
 		_af()
 
 ## A reload in the middle of a question: the same photo, the same four.
@@ -510,18 +604,20 @@ func _va_begin() -> int:
 ## without a miss.  The entry tap is not counted; everything else runs alone.
 func test_rekenaandeel() -> void:
 	alleen_spellen([SPEL])
-	for geval in [[1, 3, 2, true], [6, 3, 3, false], [1, 4, 2, false], [8, 4, 3, true],
-			[2, 5, 2, true], [8, 5, 2, false], [1, 5, 3, false], [7, 5, 3, true]]:
+	for geval in [[1, 3, 2, true, 0], [6, 3, 3, false, 1], [1, 4, 2, false, 0], [8, 4, 3, true, 1],
+			[2, 5, 2, true, 0], [8, 5, 2, false, 0], [1, 5, 3, false, 1], [7, 5, 3, true, 1]]:
 		var n: int = geval[0]
 		var band: int = geval[1]
 		var dag: int = geval[2]
 		var mis: bool = geval[3]
-		var wat := "groep %d, %d gasten, dag %d" % [band, n, dag]
+		var nr: int = geval[4]
+		var wat := "groep %d, %d gasten, dag %d, beurt %d" % [band, n, dag, nr]
 		_teller = {"reken": 0, "spel": 0}
 		_op()
 		if band == 3:
 			groep3()
 		_wereld(n, band, dag)
+		State.spel_data(SPEL)["beurt_nr"] = nr
 		var va_b := _va_begin()
 		waar(Games.start(SPEL), wat + ": het spel start")
 		var b := _beurt()
@@ -550,9 +646,11 @@ func test_rekenaandeel() -> void:
 ## another band, a guest less and the animal on the game bar.
 func test_een_gemiste_vraag_komt_onveranderd_terug() -> void:
 	alleen_spellen([SPEL])
-	for dag in [2, 3]:
+	for geval in [[2, 0], [3, 1]]:
+		var dag: int = geval[0]
 		_op()
 		var gasten := _wereld(5, 5, dag)
+		State.spel_data(SPEL)["beurt_nr"] = geval[1]
 		waar(Games.start(SPEL), "het spel start")
 		var b := _beurt()
 		var regel := _kaart_tekst("Kolom/Regel")

@@ -7,8 +7,10 @@ dier met `🔄 Nog een keer` en dezelfde vraag, geen hulp, één ster voor meedo
 `core/sommen.gd` blijft bevroren: de som staat in `games/groepsfoto/beurt.gd`
 (`GroepsfotoBeurt`, puur en statisch, een `RandomNumberGenerator` met een vast zaad).
 
-**Domein.**  Delen als verdelen en als opdelen: de deeltafels tot 10 × 10 (eind groep 4), delen
-met rest en "gaat (niet) op" (groep 5).  Geen ander spel vraagt de deling zonder verhaal eromheen
+**Domein.**  Delen met rest als opdelen (eind groep 4: rijen van q, hoeveel volle rijen, hoeveel
+ernaast) en als verdelen, en "gaat (niet) op" (groep 5).  Fix-ronde 2026-12-13 (review geheel):
+groep 4 vroeg `56 : 7`, precies op — sterren achterstevoren en trommel in een andere kamer; een
+foto met een rest is van dit spel.  Geen ander spel vraagt de deling zonder verhaal eromheen
 (`tobbe` verdeelt scheppen over dieren, `koekjes` g5 deelt met rest voor de kok; hier is de
 VORM het verhaal: even lange rijen, een rooster).
 
@@ -32,8 +34,9 @@ VORM het verhaal: even lange rijen, een rooster).
    in hun eigen soort, de rest knuffels) in blokken van tien (2 × 5) en losse
    (`Beurt.wachtrij`): zo is T te zien zonder één voor één te tellen.  Rechts het **fotovlak**
    met de rijen als lege bankjes:
-   - `per_rij`, `rest`, `half`: d lege bankjes onder elkaar (het aantal rijen is te zien);
-   - `rijen`: één bankje met q plekken (de lengte van een rij is te zien).
+   - `rest`, `half`: d lege bankjes onder elkaar (het aantal rijen is te zien);
+   - `volle`, `over`: één bankje met q plekken (de lengte van een rij is te zien, niet het
+     aantal rijen en niet de rest).
    - `niet`: alleen de groep; de strook draagt de delingen.
 3. Eén kaart (rekenbalk of bij de camera), `reken: true`, strook van vier (zie §3).
 4. **Fout:** niets beweegt, geen getal, geen dier gaat zitten: `Ui.misser` (sip, `🔄 Nog een
@@ -46,13 +49,14 @@ VORM het verhaal: even lange rijen, een rooster).
    `flits` (wit beeld 0,2 s, `Snd.klik`), de foto hangt even groot in beeld, `tel(missers == 0, ms)`,
    `ctx.taak_klaar`, `ctx.sluit()` na 2,4 s.
 
-**R1:** `per_rij`/`rijen`/`half`/`niet` reken 1, spel 0; `rest` reken 2, spel 0 (de opening niet
+**R1:** `volle`/`over`/`half`/`niet` reken 1, spel 0; `rest` reken 2, spel 0 (de opening niet
 meegeteld; lopen, opstellen, flitsen en sluiten gaan vanzelf).  Bewezen met de echte
 `Reken.beurt()` per groep, N 1 en N 8 (`test_rekenaandeel`).
 
-**R2:** `ctx.data()` bewaart `stand`: gast, n, band, dag (het zaad), stap (`vraag`, `rest`, `af`),
-missers, `t0`.  Alles komt uit `Beurt.maak(n, band, dag)`: na ⬅ Terug, herladen, `Hotel.morgen()`,
-een andere N of groep dezelfde vraag.  Vóór het goede antwoord: geen ster, geen vinkje, geen
+**R2:** `ctx.data()` bewaart `stand`: gast, n, band, dag, nr (het zaad), stap (`vraag`, `rest`,
+`af`), missers, mis_open; en `beurt_nr` (de beurten die af zijn).  Alles komt uit
+`Beurt.maak(n, band, dag, nr)`: na ⬅ Terug, herladen, `Hotel.morgen()`, een andere N of groep
+dezelfde vraag.  Een ander dier op de spelbalk neemt de foto over zoals hij staat.  Vóór het goede antwoord: geen ster, geen vinkje, geen
 opstelling, geen foto.
 
 ## 3. De som (`beurt.gd`)
@@ -60,26 +64,40 @@ opstelling, geen foto.
 T = N gasten + K knuffels (elk dier neemt knuffels mee): N schaalt de rijlengte
 (`q_min`: N 1–3 → 3, N 4–7 → 4, N 8 → 5; groep 5 één meer), de deling gaat op zoals de vraag zegt.
 
-| groep | soort (dag even / oneven) | kaart | som | voorbeeld |
+| groep | soort (beurt even / oneven) | kaart | som | voorbeeld |
 |---|---|---|---|---|
 | 3 (vloer) | `half` | `📸 Hoeveel dieren per rij bij 2 rijen?` | — | 14 dieren → **7** |
-| 4 | `per_rij` | `📸 Hoeveel dieren per rij bij 7 rijen?` | `56 : 7 =` | **8** (N 8, dag 0: `49 : 7` → 7) |
-| 4 | `rijen` | `📸 Hoeveel rijen van 7 dieren?` | `42 : 7 =` | **6** |
-| 5 | `rest` kaart 1 | `📸 Hoeveel dieren per rij bij 6 rijen?` | `50 : 6 = __ rest` | **8** |
+| 4 | `volle` | `📸 Hoeveel volle rijen van 6?` | `47 : 6 = __ rest …` | **7** |
+| 4 | `over` | `📸 Hoeveel staan er naast de foto?` | `47 : 6 = … rest __` | **5** |
+| 5 | `rest` kaart 1 | `📸 Hoeveel dieren per rij bij 6 rijen?` | `50 : 6 = __ rest …` | **8** |
 | 5 | `rest` kaart 2 | `📸 Hoeveel staan er naast de foto?` | `50 : 6 = 8 rest __` | **2** |
 | 5 | `niet` | `📸 Welke rijen worden niet even lang?` | knoppen `36 : 4`, `36 : 5`, … | **36 : 5** |
 
-- Groep 4: d en q alle tafels 2 … 10, T = d × q, 12 ≤ T ≤ 100.  Groep 5 `rest`: d 3 … 10,
-  r 1 … d − 1, 18 ≤ d × q, T ≤ 100.  `niet`: T ≤ 100 met minstens drie delers 3 … 10 (`rijk`),
-  drie delers + één niet-deler x (3 … 10, rijen van 2 … 10), klein naar groot.
-- **Afleiders (de echte slips):** `per_rij` het aantal rijen i.p.v. de lengte (d), de buurtafel
-  q ± 1; `rijen` andersom (q, d ± 1); `half` ± 1 en het totaal; `rest` kaart 2 de aanvulling tot
-  een rij (d − r), r ± 1; `niet` de niet-deler naast een deler (36 : 5 naast 36 : 4 en 36 : 6).
-  De `goed: n`-stroken bouwt `ui/afleiders.gd` met `liever`; precies één goed.
+- **De soort komt uit het beurtnummer** (`beurt_nr`, de beurten die af zijn), de getallen uit
+  dag + nummer (review 2026-12-11: met de soort uit `dag + nr` kreeg een kind dat één foto per
+  dag maakt altijd dezelfde soort — beide tellers gingen elke dag één omhoog).
+- Groep 4: rijen van q (`q_min` … 10), d 3 … 10 volle rijen, r 1 … q − 1, 20 ≤ d × q, T ≤ 100.
+  Groep 5 `rest`: d 3 … 10, r 1 … d − 1, 18 ≤ d × q, T ≤ 100.  `niet`: T ≤ 100 met minstens drie
+  delers 3 … 10 (`rijk`), drie delers + één niet-deler x (3 … 10, rijen van 2 … 10), klein naar
+  groot; de PLEK van x tussen de vier wordt eerst getrokken (`passend`), dan de foto en x.
+- "…" in de som is het andere getal van `q rest r` dat deze kaart niet vraagt (zoals `trommel`):
+  `50 : 6 = __ rest` las als "vul de rest in".
+- **Afleiders (de echte slips):** `volle` de halve rij meegeteld (d + 1), d − 1, de lengte (q);
+  `over` de aanvulling tot een rij (q − r), de volle rijen i.p.v. de rest (d), r ± 1 (`min` 0:
+  "gaat precies op" mag op de strook); `half` ± 1 en het totaal; `rest` kaart 1 q ± 1, d (nooit r);
+  `rest` kaart 2 de aanvulling tot een rij (d − r), r ± 1; `niet` de niet-deler naast een deler
+  (36 : 5 naast 36 : 4 en 36 : 6).  De `goed: n`-stroken bouwt `ui/afleiders.gd` met `liever` en
+  `spreid: true` (zaad `Beurt.kaart_zaad(dag, nr)`, kaart 2 + 1); precies één goed.  Over N 1..8 ×
+  60 dagen × twee beurtnummers staat het antwoord per soort kaart op elke plek in 10–45 %
+  (`test_de_plek_van_het_antwoord_wisselt`; blinde controle: 73 % van de groep-4-kaarten was "het
+  middelste van drie op een rij").
 - **Dutje:** `niet` is een eigen-keuzekaart: `dutje_keuzes` → `Beurt.keuzes_na_dutje(b, wissel)`:
   dezelfde niet-deler, drie ándere delers waar T ze heeft.  De `goed: n`-kaarten wisselen centraal.
-- Besluit: groep 4 ook `rijen` (opdelen), niet alleen `per_rij` (verdelen) — beide deeltafels.
-  Alternatief: alleen `per_rij` zoals de rij in de brief; verworpen, te eentonig.
+- Besluit (fix-ronde 2026-12-13): groep 4 met een rest, opdelen in rijen van q — `volle` (het
+  quotiënt) en `over` (de rest), elk één kaart; groep 5 verdelen met beide kaarten en `niet`.
+  Alternatief: groep 4 `per_rij`/`rijen` zonder rest (zo was het); verworpen, dubbel met sterren
+  en trommel.  Delen met rest heet in IDEAS.md groep 5; hier is het in context (wie past er niet
+  op de foto), zoals pakje en ranja het op band 4 al doen.
 - Besluit: `rest` als twee kaarten met de schoolnotatie `50 : 6 = 8 rest 2`; het antwoordvakje
   staat in het gat (`__`).  Alternatief: één kaart "hoeveel blijven er over" — dan is het quotiënt
   nergens gevraagd.
@@ -101,9 +119,9 @@ T = N gasten + K knuffels (elk dier neemt knuffels mee): N schaalt de rijlengte
 `games/groepsfoto/spel.tscn`, `spel.gd` (het spel), `beurt.gd` (`GroepsfotoBeurt`, de som,
 puur), `beeld.gd` (`GroepsfotoBeeld`: de wachtende groep in tientallen, het fotovlak met de
 bankjes, de opstelling en de flits), `modellen.gd` (het voxelmodel `groepsfoto_camera`: camera
-op een houten statief), `test_groepsfoto.gd` (14 tests: de som per groep over N 1 … 8 en 60
-dagen, de afleiders, het dutje, de teksten, de definitie, een hele beurt per soort met een
-misser, herladen, R1 met de echte `Reken.beurt()` per groep en N, R2 na ⬅ Terug /
+op een houten statief), `test_groepsfoto.gd` (16 tests: de som per groep over N 1 … 8 en 60
+dagen, de afleiders, de plek van het antwoord, het dutje, de teksten, de definitie, een hele
+beurt per soort met een misser, één foto per dag geeft beide soorten, herladen, R1 met de echte `Reken.beurt()` per groep en N, R2 na ⬅ Terug /
 `Hotel.morgen()` / andere groep / gast minder / spelbalk, vier schermen).
 Gedeeld bestand: geen (de camera is een rustspul uit `definitie().rust`, geen `rooms.gd`).
 

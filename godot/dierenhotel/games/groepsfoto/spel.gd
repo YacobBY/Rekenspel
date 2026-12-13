@@ -7,16 +7,18 @@ extends MiniGame
 ## sees (`GroepsfotoBeeld`): all T animals of the photo — the guests and their
 ## cuddly toys — waiting in blocks of ten, and the photo frame with its empty
 ## benches.  The photographer wants EVEN rows.  One card (`beurt.gd`):
-##   * groep 4: `56 : 7 =` how many per row / `42 : 7 =` how many rows;
-##   * groep 5: `50 : 6 = __ rest`, then `50 : 6 = 8 rest __`; or which of four
+##   * groep 4, rows of 6 (one bench with 6 seats): `47 : 6 = __ rest …` how
+##     many FULL rows, or `47 : 6 = … rest __` how many stand beside the photo;
+##   * groep 5: `50 : 6 = __ rest …`, then `50 : 6 = 8 rest __`; or which of four
 ##     divisions (`36 : 5`) does NOT make even rows (own choices);
 ##   * groep 3 (floor only): halve up to 20 in two rows.
+## The kind takes turns by the save drawer's `beurt_nr` (finished turns).
 ## Wrong: the animal sulks and the SAME question stays (`Ui.misser`) — no help,
 ## nothing moves.  Right (the last card): everyone stands in the rows, the rest
 ## beside the frame, the flash, one star for taking part; then it closes.
 ##
 ## The save holds only the seed of the turn (`stand`): the photo is rebuilt
-## with `Beurt.maak(N, band, zd)`, so a reload asks the same question.
+## with `Beurt.maak(N, band, dag, nr)`, so a reload asks the same question.
 
 const KAMER := "dakterras"
 const Beurt := preload("res://games/groepsfoto/beurt.gd")
@@ -94,17 +96,16 @@ func start(_c: SpelCtx) -> void:
 			or int(S["N"]) != n or int(S["band"]) != band or _stap() == "af")
 	var weg := ""
 	# An open question that had a miss comes back UNCHANGED after any exit (R2):
-	# the photo is seeded on the turn's own N, band and seed day.
+	# the photo is seeded on the turn's own N, band, day and number.
 	if open_vraag(S):
 		hervat = true
-		if not wil.is_empty() and wil != _gast_id():
-			weg = _gast_id()
-			S["gast"] = wil
-		elif g.is_empty():
+		if g.is_empty() and wil.is_empty():
 			S["gast"] = str((kies[posmod(dag + n, kies.size())] as Dictionary).get("id", ""))
-	elif hervat and not wil.is_empty() and wil != _gast_id():
+	if hervat and not wil.is_empty() and wil != _gast_id():
+		# another animal on the game bar takes the photo as it stands: a right
+		# first card of `rest` is not asked again
 		weg = _gast_id()
-		hervat = false
+		S["gast"] = wil
 	if not hervat:
 		var nr := int(d.get("beurt_nr", 0))
 		g = kies[posmod(dag + n + nr, kies.size())] if wil.is_empty() else ctx.state.gast_van(wil)
@@ -161,14 +162,14 @@ func _meld_leeg() -> void:
 	ctx.ui.wolk_weg(LEEG_ID)
 	ctx.sluit()
 
-## `zd` is the seed day of the photo: the day plus the turn number, so two
-## turns on one day are two photos, and the kind alternates per turn.
+## `nr` is the turn number (`beurt_nr`): two turns on one day are two photos,
+## and the kind takes turns per finished turn (`Beurt.soort`).
 func _nieuwe_stand(g: Dictionary, n: int, band: int, dag: int, nr: int) -> Dictionary:
 	return {"gast": str(g.get("id", "")), "dag": dag, "N": n, "band": band, "nr": nr,
-		"zd": dag + nr, "stap": "vraag", "missers": 0, "mis_open": 0, "ster": 0}
+		"stap": "vraag", "missers": 0, "mis_open": 0, "ster": 0}
 
 static func _normaliseer(st: Dictionary) -> Dictionary:
-	for k in ["dag", "N", "band", "nr", "zd", "missers", "mis_open", "ster"]:
+	for k in ["dag", "N", "band", "nr", "missers", "mis_open", "ster"]:
 		st[k] = int(st.get(k, 0))
 	st["gast"] = str(st.get("gast", ""))
 	var stap := str(st.get("stap", "vraag"))
@@ -176,7 +177,8 @@ static func _normaliseer(st: Dictionary) -> Dictionary:
 	return st
 
 static func _beurt_uit(st: Dictionary) -> Dictionary:
-	return Beurt.maak(int(st.get("N", 1)), int(st.get("band", 4)), int(st.get("zd", 0)))
+	return Beurt.maak(int(st.get("N", 1)), int(st.get("band", 4)), int(st.get("dag", 0)),
+		int(st.get("nr", 0)))
 
 ## A saved turn whose open question was already answered wrong: it may not be
 ## swapped for an easier or a fresh one (R2).
@@ -232,7 +234,7 @@ func _toon() -> void:
 	_beeld_neer()
 	if _kaart != null:
 		return
-	var zaad := (hash(KAART_ID) % 100003) + int(S["zd"]) * 17
+	var zaad := Beurt.kaart_zaad(int(S["dag"]), int(S["nr"]))
 	match _stap():
 		"vraag":
 			if str(B["soort"]) == "niet":
@@ -244,11 +246,16 @@ func _toon() -> void:
 					"dutje_keuzes": func(wissel: int) -> Array: return _keuzes_niet(wissel),
 				})
 			else:
+				# `spreid`: the place of the right answer comes from the seed, not
+				# from the shape of the slips (blind check 2026-12-11: 73 % of the
+				# groep-4 cards were "the middle of three in a row"); `max_getal` is
+				# the strip's ceiling (`max` on a card counts the box's digits)
 				var goed := int(B["goed"])
 				_kaart = ctx.ui.somkaart(CAMERA_ID, str(B.get("som", "")), {
 					"id": KAART_ID, "kamer": KAMER, "hoog": KAART_HOOG, "icoon": Beurt.ICOON,
-					"regel": str(B["regel"]), "goed": goed, "liever": B["liever"], "min": 1,
-					"max": 99, "dier": _gast_id(), "titel": "de groepsfoto",
+					"regel": str(B["regel"]), "goed": goed, "liever": B["liever"],
+					"min": int(B.get("min", 1)), "max_getal": 99, "spreid": true,
+					"dier": _gast_id(), "titel": "de groepsfoto",
 					"zaad": zaad, "on_ok": _antwoord,
 				})
 		"rest":
@@ -256,7 +263,7 @@ func _toon() -> void:
 			_kaart = ctx.ui.somkaart(CAMERA_ID, str(B.get("som2", "")), {
 				"id": KAART2_ID, "kamer": KAMER, "hoog": KAART_HOOG, "icoon": Beurt.ICOON,
 				"regel": str(B["regel2"]), "goed": goed2, "liever": B["liever2"], "min": 0,
-				"max": 99, "dier": _gast_id(), "titel": "de groepsfoto",
+				"max_getal": 99, "spreid": true, "dier": _gast_id(), "titel": "de groepsfoto",
 				"zaad": zaad + 1, "on_ok": _antwoord2,
 			})
 	_meld()
@@ -301,9 +308,13 @@ func _antwoord2(n, k) -> void:
 	_goed_open(k, int(B["goed2"]))
 	_klaar()
 
-## One tap on a division of `niet` (own choices: `reken_goed` is ours).
+## One tap on a division of `niet` (own choices: `reken_goed` is ours).  Not
+## while a miss holds the strip shut (`k.pauze`, as snoeppot and pakje): the
+## buttons are locked then, a scripted tap is not.
 func _antwoord_niet(x: int, k) -> void:
 	if S.is_empty() or B.is_empty() or _stap() != "vraag":
+		return
+	if k != null and k.pauze:
 		return
 	if not Beurt.keur(B, x):
 		_mis(true)

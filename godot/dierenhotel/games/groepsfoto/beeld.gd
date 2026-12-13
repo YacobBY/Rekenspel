@@ -6,8 +6,9 @@ extends Control
 ## teddy brown — in blocks of ten (two rows of five) and the loose ones, so T
 ## can be seen without counting one by one.  On the right the photo frame with
 ## the benches: d long plain benches (the number of rows is shown, never their
-## length) or one bench with q seats (`rijen`: the length is shown, never the
-## number of rows).  Only after the last right answer (`stel_op`) do the
+## length) or one bench with q seats (`volle`, `over`: the length is shown,
+## never the number of rows nor the rest).  Only after the last right answer
+## (`stel_op`) do the
 ## animals stand in their rows — and a rest beside the frame.  A miss changes
 ## nothing here (HOTEL.md §9).  Not a button: a tap goes through it.
 
@@ -101,9 +102,14 @@ func banken() -> Dictionary:
 	if _opgesteld:
 		var o := _opstelling()
 		return {"banken": int(o["rijen"]), "plekken": 0}
-	if str(_b.get("soort", "")) == "rijen":
+	if een_bank(str(_b.get("soort", ""))):
 		return {"banken": 1, "plekken": int(_b["per"])}
 	return {"banken": int(_b["rijen"]), "plekken": 0}
+
+## The kinds that show ONE bench with q seats (the row length is given, the
+## number of rows is asked or needed): rows of q with a rest (groep 4).
+static func een_bank(soort: String) -> bool:
+	return soort in ["volle", "over"]
 
 # ------------------------------------------------------------------ indeling
 
@@ -169,7 +175,7 @@ func _draw() -> void:
 	# the benches
 	var soort := str(_b.get("soort", ""))
 	if not _opgesteld and soort != "niet":
-		if soort == "rijen":
+		if een_bank(soort):
 			var q := int(_b["per"])
 			var y := o.y + 1.2 * cel
 			draw_rect(Rect2(o.x + 12.3 * cel, y, float(q) * cel, cel * 0.35), KL_BANK)

@@ -55,11 +55,19 @@ met 1–3 gasten is er dan niets te rekenen en de driehoek 4-3-2-1 is weg.
 |---|---|---|---|---|
 | 3 (terugval, `groep3()`) | tellen | f 4..8 vallen | N 4, dag 2: `10 − 2 =` → 8 | vallen |
 | 4 (eind groep 4) | punten | v 6..9, f 3..9, ≤ 81 | N 4, dag 2: `10 − 2 =` 8, `8 × 8 =` 64 | vallen, punten |
-| 5 | samen (½) | eerste worp f1·v (f1 4..9) op het bord | N 6, dag 1: `10 − 3`, `7 × 7 = 49`, `35 + 49 = 84` | vallen, punten, samen |
+| 5 | samen (½) | eerste worp f1·v (f1 4..9, nooit f of f ± 1) op het bord | N 6, dag 1: `10 − 3`, `7 × 7 = 49`, `35 + 49 = 84` | vallen, punten, samen |
 | 5 | terug (½) | P = f·v op het bord | N 6, dag 2: `__ × 8 = 48` → 6 | terug |
 
 De koppen valt altijd (de bal raakt eerst de voorste); welke andere vallen komt uit het zaad
 (`staat`, tien booleans).  Het hoogste totaal is 162 (81 + 81).
+
+**Het bord verklapt niets** (review 2026-12-11, fix-ronde 2026-12-13): het bord toont de eerste
+worp de hele beurt.  Met f1 = f stond het antwoord van de puntenkaart erop (`📋 49 punten` boven
+"Hoeveel punten is deze worp waard?"), met f1 = f ± 1 een foute knop van die strook (p ± v).  Dus
+|f1 − f| ≥ 2: valt de trekking te dichtbij, dan f1 = f − 2 (of f + 2 als dat onder 4 komt) — het
+voorbeeld N 6 dag 1 blijft.  Het bord zegt bovendien `📋 Eerst 35 punten` (T_BORD_EERST); het doel
+van "terug" en de uitslag blijven `📋 63 punten` (T_BORD).  Getest over N 1..8 × 60 dagen × nr 0..2
+(`test_het_bord_verklapt_niets`: nooit het antwoord, nooit op de strook).
 
 **Afleiders** (`liever`, in deze volgorde, ≠ goed, > 0, geen dubbele; `Afleiders.vier` vult aan):
 - vallen: de staande geteld (s = 10 − f), f + 1, f − 1.
@@ -89,7 +97,9 @@ op elke soort kaart soms eerst en soms laatst (`test_de_plek_van_het_goede_antwo
   start opnieuw uit `maak(n, band, dag, nr)` met de EIGEN n/band/dag van de beurt, dus een vraag
   met een misser komt onveranderd terug (zelfde som, zelfde vier in dezelfde volgorde) na ⬅ Terug,
   herladen, `Hotel.morgen()`, een andere groep en een gast meer.  Zonder misser: zelfde dag en
-  groep → hervatten; anders nieuw.  Na `af` op dezelfde dag → `nr + 1`.
+  groep → hervatten; anders nieuw.  Na `af` op dezelfde dag → `nr + 1`.  Een ander dier op de
+  spelbalk neemt de beurt over zoals hij staat (review: hij ging terug naar kaart 1 en vroeg een
+  goed antwoord opnieuw; `test_een_ander_dier_neemt_de_beurt_over`).
 - **R4:** alle kaarten zijn `goed: n`-stroken (centraal terugbetaald, geen `reken_goed`); geen
   eigen keuzes, dus geen `dutje_keuzes` nodig (na een dutje maakt `Ui` zelf drie nieuwe foute).
 
@@ -97,7 +107,7 @@ op elke soort kaart soms eerst en soms laatst (`test_de_plek_van_het_goede_antwo
 
 taak "Gooi de kegels om" · knop "Kegels" · "Hoeveel kegels vielen om?" · "Hoeveel punten is deze
 worp waard?" · "Hoeveel punten zijn het samen?" · "Hoeveel kegels moeten er om?" · wolk "🎈 elk %d" ·
-bord "📋 %d punten" · slot "%s gooit %d punten!" / "%s gooit %d kegels om!" · "🥳 Hoera!" ·
+bord "📋 Eerst %d punten" (samen) / "📋 %d punten" (terug, uitslag) · slot "%s gooit %d punten!" / "%s gooit %d kegels om!" · "🥳 Hoera!" ·
 "🧹 Weg ermee!".  Pictogrammen ⚽ 📋 🎉 🥳 🧹 🎈 — **er is geen 🎳 in de fontsubset**: ⚽ (de bal)
 staat voor het spel, 📋 voor het scorebord.  Elke zin ≤ 8 woorden en ≤ 40 tekens mét pictogram
 (langste: "🎉 Stampertje gooit 162 punten!", 31).

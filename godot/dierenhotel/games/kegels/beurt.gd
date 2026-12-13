@@ -54,7 +54,11 @@ const T_REGEL_PUNTEN := "%d kegels, elk %d punten"      ## ≤ 24 tekens
 const T_REGEL_SAMEN := "Eerst %d, nu %d punten"         ## ≤ 23 tekens
 const T_REGEL_TERUG := "%d punten, elke kegel %d"       ## ≤ 25 tekens
 const T_WAARDE := "elk %d"                              ## wolk bij de kegels: 🎈 elk 8
-const T_BORD_EERST := "%d punten"                       ## bord, eerste worp (band 5)
+## The board: the earlier throw of "samen" says it IS the earlier one (review
+## 2026-12-11: a bare "📋 35 punten" read as the answer to "Hoeveel punten is
+## deze worp waard?"); the target of "terug" and the result say only the points.
+const T_BORD_EERST := "Eerst %d punten"                 ## bord, eerste worp (band 5)
+const T_BORD := "%d punten"                             ## bord: doel (terug), uitslag
 const T_AF := "%s gooit %d punten!"                     ## eindkaart, ≤ 31 tekens met 🎉
 const T_AF_KEGELS := "%s gooit %d kegels om!"           ## eindkaart groep 3
 const T_BLIJ := "Hoera!"                                ## wolk boven de werper
@@ -99,8 +103,13 @@ static func maak(n: int, band: int, dag: int, nr: int = 0) -> Dictionary:
 			o["waarde"] = v
 			o["vallen"] = f
 			if rnd.volgende() < 0.5:
-				# two throws: the first is already on the board, this one adds
+				# two throws: the first is already on the board, this one adds.
+				# Never f or f ± 1 pins (review 2026-12-11): with f1 = f the board
+				# showed the answer of the points card, with f ± 1 a wrong button
+				# of its strip (p ± v) — two readings, one of them a miss.
 				var f1 := _tussen(rnd, 4, 9)
+				if absi(f1 - f) <= 1:
+					f1 = f - 2 if f - 2 >= 4 else f + 2
 				o["soort"] = "samen"
 				o["eerder"] = f1 * v
 				kaarten.append(_vallen(f))
@@ -156,6 +165,7 @@ static func zinnen() -> Array[String]:
 		"%s %s" % [ICOON_BORD, T_SAMEN], "%s %s" % [ICOON, T_TERUG],
 		T_REGEL_VALLEN % 10, T_REGEL_PUNTEN % [10, 9], T_REGEL_SAMEN % [81, 81],
 		T_REGEL_TERUG % [81, 9], "%s %s" % [ICOON_BORD, T_BORD_EERST % 81],
+		"%s %s" % [ICOON_BORD, T_BORD % 162],
 		"🎈 %s" % (T_WAARDE % 9),
 		"%s %s" % [ICOON_AF, T_AF % ["Stampertje", 162]],
 		"%s %s" % [ICOON_AF, T_AF_KEGELS % ["Stampertje", 10]],

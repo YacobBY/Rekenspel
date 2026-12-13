@@ -10,7 +10,8 @@ extends MiniGame
 ##   2. Cards, one after the other, each a strip of four numbers:
 ##      `⚽ Hoeveel kegels vielen om?` (10 − 3 =), band 4/5 then
 ##      `📋 Hoeveel punten is deze worp waard?` (7 × 8 =), band 5 "samen" then
-##      `📋 Hoeveel punten zijn het samen?` (35 + 49 =).  Band 5 "terug": the
+##      `📋 Hoeveel punten zijn het samen?` (35 + 49 =; the board says
+##      `📋 Eerst 35 punten` from the start).  Band 5 "terug": the
 ##      board already says `📋 48 punten`, nothing has rolled yet:
 ##      `⚽ Hoeveel kegels moeten er om?` (__ × 8 = 48) — the ball rolls only
 ##      after the right answer (commit first, then watch).
@@ -125,14 +126,14 @@ func start(_c: SpelCtx) -> void:
 	# (R2): the turn is seeded on its own N, band, day and number.
 	if open_vraag(S):
 		hervat = true
-		if not wil.is_empty() and wil != _gast_id():
-			weg = _gast_id()
-			S["gast"] = wil
-		elif g.is_empty():
+		if g.is_empty() and wil.is_empty():
 			S["gast"] = str((kies[posmod(dag + n, kies.size())] as Dictionary).get("id", ""))
-	elif hervat and not wil.is_empty() and wil != _gast_id():
+	if hervat and not wil.is_empty() and wil != _gast_id():
+		# another animal on the game bar takes over the turn as it stands
+		# (review 2026-12-11: it went back to card 1 and asked a right answer
+		# again); the pins it finds are the pins of this throw
 		weg = _gast_id()
-		hervat = false
+		S["gast"] = wil
 	if not hervat:
 		var nr := int(d.get("beurt_nr", 0))
 		B = Beurt.maak(n, band, dag, nr)
@@ -348,7 +349,7 @@ func _klaar() -> void:
 		await _rol()
 		if not actief or S.is_empty():
 			return
-	var uitslag := Beurt.T_BORD_EERST % int(B["totaal"])
+	var uitslag := Beurt.T_BORD % int(B["totaal"])
 	if str(B["soort"]) == "tellen":
 		uitslag = "%d kegels" % int(B["vallen"])
 	ctx.ui.wolk({"id": BORD_WOLK, "kamer": KAMER, "op": "aan", "x": BORD.x, "z": BORD.y,
@@ -406,9 +407,9 @@ func _toon_bord() -> void:
 	elif str(B["soort"]) == "terug":
 		bord = int(B["totaal"])
 	if bord > 0:
+		var tekst: String = Beurt.T_BORD_EERST % bord if str(B["soort"]) == "samen" else Beurt.T_BORD % bord
 		ctx.ui.wolk({"id": BORD_WOLK, "kamer": KAMER, "op": "aan", "x": BORD.x, "z": BORD.y,
-			"hoog": 22.0, "icoon": Beurt.ICOON_BORD, "tekst": Beurt.T_BORD_EERST % bord,
-			"prio": 10})
+			"hoog": 22.0, "icoon": Beurt.ICOON_BORD, "tekst": tekst, "prio": 10})
 
 func stand() -> Dictionary:
 	return S.duplicate(true)

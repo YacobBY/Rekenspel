@@ -183,6 +183,29 @@ func test_de_plek_van_het_goede_antwoord() -> void:
 			waar(per_soort[id][0] > 0 and per_soort[id][3] > 0,
 				"band %d %s: soms eerste, soms laatste %s" % [band, id, str(per_soort[id])])
 
+## Review 2026-12-11 (findings 1 and 2): in band 5 "samen" the board shows the
+## first throw for the whole turn.  It may never be the answer of the points
+## card nor a button on its strip (f1 is never f or f ± 1), and it says that it
+## is the earlier throw.
+func test_het_bord_verklapt_niets() -> void:
+	var samen := 0
+	for n in range(1, 9):
+		for dag in range(1, 61):
+			for nr in 3:
+				var o := Beurt.maak(n, 5, dag, nr)
+				if str(o["soort"]) != "samen":
+					continue
+				samen += 1
+				var e := int(o["eerder"])
+				var v := int(o["waarde"])
+				var kp := Beurt.kaart(o, "punten")
+				var wat := "N %d dag %d nr %d: eerst %d" % [n, dag, nr, e]
+				waar(absi(e - int(o["vallen"]) * v) >= 2 * v, wat + ": de eerste worp ligt twee kegels of meer van deze")
+				waar(e != int(kp["goed"]), wat + ": het bord is niet het antwoord")
+				waar(not _strook_van(kp).has(e), wat + ": het bord staat niet op de strook %s" % str(_strook_van(kp)))
+	waar(samen > 300, "genoeg beurten met twee worpen (%d)" % samen)
+	gelijk(Beurt.T_BORD_EERST % 35, "Eerst 35 punten", "het bord zegt dat het de eerste worp is")
+
 func test_dezelfde_vraag_na_een_misser() -> void:
 	# the strip of a card depends only on the turn's own numbers and seed:
 	# the same four in the same order, every time it is built (R2)
@@ -387,6 +410,12 @@ func test_een_hele_beurt() -> void:
 	waar(Games.start(SPEL), "het spel start")
 	waar(await _wacht_op_kaart("vallen"), "de eerste kaart vraagt")
 	var o: Dictionary = _spel().beurt()
+	# the real strip on screen is the strip the place test counts (`spreid`
+	# reaches the card; review 2026-12-11 finding 3)
+	var namen: Array[String] = []
+	for g in _strook_van(Beurt.kaart(o, "vallen")):
+		namen.append("Kn%d" % g)
+	gelijk(_strook(), namen, "de strook op het scherm is de gespreide strook")
 	gelijk(_kegels_staan(), int(o["staan"]), "alleen de staande kegels staan er (de rest is weg)")
 	gelijk(int(State.s["sterren"]), sterren, "geen ster vóór het goede antwoord")
 	_druk("Kn%d" % int(o["vallen"]))
@@ -460,6 +489,33 @@ func _wereld_meer(n: int) -> void:
 	var data = State.s.get("spel", {}).duplicate(true)
 	_wereld(n, 4, 2)
 	State.s["spel"] = data
+
+## Review 2026-12-11 (finding 5): another animal on the game bar after a right
+## first card takes over at the SECOND card — the pins it finds are the pins of
+## this throw, and the right answer is not asked again.
+func test_een_ander_dier_neemt_de_beurt_over() -> void:
+	alleen_spellen([SPEL])
+	_op()
+	var gasten := _wereld(4, 4, 2)
+	waar(Games.start(SPEL), "het spel start")
+	waar(await _wacht_op_kaart("vallen"), "de eerste kaart")
+	_druk("Kn%d" % _goed())
+	waar(await _wacht_op_kaart("punten"), "dan de punten")
+	var werper := str(_stand().get("gast", ""))
+	var ander := ""
+	for g in gasten:
+		if str(g["id"]) != werper:
+			ander = str(g["id"])
+			break
+	Games.stop()
+	State.s["speler"] = ander
+	waar(Games.start(SPEL), "het gekozen dier neemt het over")
+	waar(await _wacht_op_kaart("punten"), "de punten, niet opnieuw de kegels")
+	gelijk(str(_stand().get("stap", "")), "punten", "de beurt staat nog bij de punten")
+	gelijk(str(_stand().get("gast", "")), ander, "het gekozen dier gooit")
+	gelijk(_kegels_staan(), int(_spel().beurt()["staan"]), "dezelfde worp: alleen de staande kegels")
+	State.s.erase("speler")
+	_af()
 
 func test_terug_rolt_pas_na_goed() -> void:
 	alleen_spellen([SPEL])

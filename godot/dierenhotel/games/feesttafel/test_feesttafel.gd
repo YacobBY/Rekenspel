@@ -70,9 +70,9 @@ func _elke(band: int, fn: Callable) -> void:
 
 ## The strip of question `i` (0 = v1, 1 = v2) on day `dag`, built exactly as the
 ## game screen builds it (`spel.gd::_kaart_neer` → `Ui._getal_keuzes`).
-func _getallen(v: Dictionary, i: int, dag: int) -> Array[int]:
+func _getallen(v: Dictionary, i: int, dag: int, nr := 0) -> Array[int]:
 	var stap := "v1" if i == 0 else "v2"
-	var zaad: int = (hash(KAART + stap) % 100003) + dag * 17
+	var zaad: int = Beurt.kaart_zaad(KAART + stap, dag, nr)
 	return Afleiders.vier(int(v["goed"]), zaad, {"liever": v["liever"], "min": int(v["min"]),
 		"max": int(v["max"]), "spreid": true})
 
@@ -85,7 +85,9 @@ func _namen(v: Dictionary, i: int, dag: int) -> Array[String]:
 
 ## Blind check 2026-12-11: the right answer sat on the second button on every
 ## band-4 card 2 and band-5 card 1.  Over N = 1 … 8 × 60 days per band each of
-## the four places holds the right answer in 15–35 % of the turns, per card.
+## the four places holds the right answer in 15–35 % of the turns, per card —
+## band-4 card 1 too, since it asks the stools at 4 tables (fix round
+## 2026-12-13; "erbij per tafel" had answer 2 above a floor of 1).
 func test_de_plek_van_het_antwoord_wisselt() -> void:
 	for band in [4, 5]:
 		for i in 2:
@@ -99,14 +101,28 @@ func test_de_plek_van_het_antwoord_wisselt() -> void:
 					totaal += 1
 			for p in 4:
 				var deel := float(plek[p]) / float(totaal)
-				if band == 4 and i == 0:
-					# "erbij per tafel" answers 2 or 4 above a floor of 1: answer 2
-					# has one number below it, so it cannot be third or last (open
-					# finding: this card is too easy and needs another question)
-					waar(deel <= 0.60, "groep 4, kaart 1: plek %d heeft %.0f %% (%s)" % [p + 1, deel * 100.0, str(plek)])
-					continue
 				waar(deel >= 0.15 and deel <= 0.35,
 					"groep %d, kaart %d: plek %d heeft %.0f %% (%s)" % [band, i + 1, p + 1, deel * 100.0, str(plek)])
+
+## A day has more than one turn: the number of finished turns (`beurt_nr`) is in
+## the seed, so the second turn of a day is (almost always) another one, while
+## the same number gives the same turn (R2).  Review theme 2026-12-13.
+func test_een_tweede_beurt_op_een_dag_is_een_andere() -> void:
+	for band in [4, 5]:
+		var zelfde := 0
+		var totaal := 0
+		for n in range(1, 9):
+			for dag in range(1, 61):
+				var a := Beurt.maak(n, band, dag, 0)
+				var b := Beurt.maak(n, band, dag, 1)
+				gelijk(str(b), str(Beurt.maak(n, band, dag, 1)), "groep %d: hetzelfde nummer, dezelfde beurt" % band)
+				gelijk(str(a), str(Beurt.maak(n, band, dag)), "groep %d: nummer 0 is de beurt zonder nummer" % band)
+				totaal += 1
+				if str(a["vragen"]) == str(b["vragen"]) \
+						and str(_getallen(a["vragen"][1], 1, dag, 0)) == str(_getallen(b["vragen"][1], 1, dag, 1)):
+					zelfde += 1
+		waar(float(zelfde) / float(totaal) <= 0.25,
+			"groep %d: de tweede beurt van een dag is meestal een andere (%d van %d gelijk)" % [band, zelfde, totaal])
 
 ## Groep 4 (the floor): square or long tables, t = 5 … 12; first "how many
 ## more per table", then "how many seats at t tables" — T = k·N + r.
@@ -119,8 +135,9 @@ func test_groep4_stoelen_bij_t_tafels() -> void:
 		var r := t - n
 		waar(r >= 3 and r <= 5 or t == 5 or t == 12, "groep 4: t = N + 3 … 5 (%d, %d)" % [n, t])
 		waar(int(b["stoelen"]) <= 50, "groep 4: hooguit 50 stoelen")
-		gelijk(str(b["vragen"][0]["soort"]), "erbij", "groep 4: eerst erbij per tafel")
-		gelijk(int(b["vragen"][0]["goed"]), int(b["k"]), "groep 4: k erbij")
+		gelijk(str(b["vragen"][0]["soort"]), "volgende", "groep 4: eerst de rij na het bord")
+		gelijk(str(b["vragen"][0]["zin"]), "Hoeveel stoelen bij 4 tafels?", "groep 4: vier tafels")
+		gelijk(int(b["vragen"][0]["goed"]), 4 * int(b["k"]) + 2, "groep 4: 4·k + 2")
 		gelijk(str(b["vragen"][1]["soort"]), "stoelen", "groep 4: dan de stoelen")
 		gelijk(int(b["vragen"][1]["goed"]), int(b["stoelen"]), "groep 4: k·t + 2"))
 	waar(vormen.has("vierkant") and vormen.has("lang"), "groep 4: vierkante en lange tafels")
@@ -150,7 +167,12 @@ func test_groep5_ver_en_omgekeerd() -> void:
 		gelijk(int(b["vragen"][0]["goed"]), int(b["ver_stoelen"]), "groep 5: de verre vraag")
 		gelijk(str(b["vragen"][1]["soort"]), "tafels", "groep 5: dan omgekeerd")
 		gelijk(int(b["vragen"][1]["goed"]), int(b["t"]), "groep 5: t tafels")
-		gelijk(int(b["dieren"]), int(b["stoelen"]), "groep 5: zoveel dieren als stoelen"))
+		gelijk(int(b["dieren"]), int(b["stoelen"]), "groep 5: zoveel dieren als stoelen")
+		# the sign "10 tafels: 22 stoelen" stands on the board during card 2:
+		# it may never be the question (review 2026-12-11, answer leak)
+		waar(int(b["t"]) != int(b["basis"]), "groep 5: nooit %d tafels (het bordje)" % int(b["basis"]))
+		waar(int(b["dieren"]) != int(b["basis_stoelen"]) and int(b["dieren"]) != int(b["ver_stoelen"]),
+			"groep 5: de dieren staan niet op het bord (%d)" % int(b["dieren"])))
 	waar(verre.has(20) and verre.has(30), "groep 5: 20 en 30 tafels")
 	gelijk(Beurt.stoelen(20, 2), 42, "20 tafels: 42")
 	gelijk(str(Beurt.liever_ver(20, 2)), str([44, 40, 80]), "het dubbele van 22, de koppen vergeten, elke tafel 4")
@@ -434,8 +456,8 @@ func test_aanmelding() -> void:
 
 # ------------------------------------------------------------- beurten
 
-## Groep 4: 4 guests, 7 square tables.  "Erbij per tafel?" 2, then "stoelen bij
-## 7 tafels?" 16 — a miss first: the host sulks, nothing moves.
+## Groep 4: 4 guests, 7 square tables.  "Stoelen bij 4 tafels?" 10, then "stoelen
+## bij 7 tafels?" 16 — a miss first: the host sulks, nothing moves.
 func test_een_beurt_in_groep_4() -> void:
 	alleen_spellen([SPEL])
 	var dag := _dag_voor(4, 4, 7, 2)
@@ -458,14 +480,14 @@ func test_een_beurt_in_groep_4() -> void:
 	waar(bord != null, "het patroon staat groot in beeld")
 	if bord != null:
 		gelijk(FeesttafelBord.rijen(bord.p).size(), 3, "1, 2 en 3 tafels")
-	gelijk(_kaart_tekst("Kolom/Regel"), "%s %s" % [Beurt.ICOON, Beurt.T_ERBIJ], "de eerste vraag")
+	gelijk(_kaart_tekst("Kolom/Regel"), "%s Hoeveel stoelen bij 4 tafels?" % Beurt.ICOON, "de eerste vraag")
 	var b4 := Beurt.maak(4, 4, dag)
 	var v1: Dictionary = (b4["vragen"] as Array)[0]
 	var v2: Dictionary = (b4["vragen"] as Array)[1]
-	gelijk(str(_strook()), str(_namen(v1, 0, dag)), "2 en zijn fouten, gebouwd zoals het scherm")
-	waar(_strook().has("Kn2"), "2 staat op de strook")
+	gelijk(str(_strook()), str(_namen(v1, 0, dag)), "10 en zijn fouten, gebouwd zoals het scherm")
+	waar(_strook().has("Kn10"), "10 staat op de strook")
 	var voor := beeld(SPEL)
-	_druk(_foute_knop(2, v1["liever"]))
+	_druk(_foute_knop(10, v1["liever"]))
 	waar(is_sip(gast), "de gastheer is teleurgesteld")
 	waar(mis_wolk(KAART, gast), "🔄 Nog een keer")
 	gelijk(str(_stand().get("stap", "")), "v1", "dezelfde vraag")
@@ -476,7 +498,7 @@ func test_een_beurt_in_groep_4() -> void:
 	niets_erbij(voor, beeld(SPEL), "groep 4")
 	gelijk(str(_strook()), str(_namen(v1, 0, dag)), "dezelfde vier getallen")
 	gelijk(int(_rij().get("params", {}).get("gezet", -1)), 0, "nog steeds geen tafel")
-	_kies(2)
+	_kies(10)
 	gelijk(str(_stand().get("stap", "")), "v2", "nu de tweede vraag")
 	await _wacht(Spel.SOM_S + 0.1)
 	gelijk(_kaart_tekst("Kolom/Regel"), "%s Hoeveel stoelen bij 7 tafels?" % Beurt.ICOON, "de tweede vraag")
@@ -504,6 +526,7 @@ func test_een_beurt_in_groep_4() -> void:
 	gelijk(_kaart_tekst("Kolom/Regel"), "%s %s" % [Beurt.ICOON_AF, Beurt.T_AF], "de slotzin")
 	gelijk(_kaart_tekst("Kolom/Rij/Vak"), "16", "met het aantal stoelen")
 	waar(_knoop(STROOK) == null, "geen strook meer")
+	gelijk(int(State.spel_data(SPEL).get("beurt_nr", 0)), 1, "de volgende beurt is een andere")
 	await _wacht(Spel.AF_S + 0.3)
 	gelijk(Games.actief(), "", "het spel is vanzelf dicht")
 	gelijk(int(State.s["sterren"]), sterren + 1, "nog steeds één ster")
@@ -511,10 +534,10 @@ func test_een_beurt_in_groep_4() -> void:
 
 ## Groep 5 (seven guests: the band needs them): the board also shows the row
 ## of ten under its sign; "stoelen bij 20 of 30 tafels?" (44 = the double of
-## 22), then "tafels voor 22 dieren?" 10.
+## 22), then "tafels voor 24 dieren?" 11 (never 10: the sign says 22).
 func test_een_beurt_in_groep_5() -> void:
 	alleen_spellen([SPEL])
-	var dag := _dag_voor(7, 5, 10, 2)
+	var dag := _dag_voor(7, 5, 11, 2)
 	_op()
 	_wereld(7, 5, dag)
 	var b := Beurt.maak(7, 5, dag)
@@ -529,16 +552,16 @@ func test_een_beurt_in_groep_5() -> void:
 	await _wacht(Ui.MIS_PAUZE + 0.25)
 	_kies(int(v1["goed"]))
 	await _wacht(Spel.SOM_S + 0.1)
-	gelijk(_kaart_tekst("Kolom/Regel"), "%s Hoeveel tafels voor 22 dieren?" % Beurt.ICOON, "omgekeerd")
-	waar(_strook().has("Kn10"), "10 staat op de strook (%s)" % str(_strook()))
-	_druk(_foute_knop(10, (b["vragen"] as Array)[1]["liever"]))
+	gelijk(_kaart_tekst("Kolom/Regel"), "%s Hoeveel tafels voor 24 dieren?" % Beurt.ICOON, "omgekeerd")
+	waar(_strook().has("Kn11"), "11 staat op de strook (%s)" % str(_strook()))
+	_druk(_foute_knop(11, (b["vragen"] as Array)[1]["liever"]))
 	gelijk(str(_stand().get("stap", "")), "v2", "dezelfde vraag")
 	gelijk(int(_rij().get("params", {}).get("gezet", -1)), 0, "geen tafel na een misser")
 	await _wacht(Ui.MIS_PAUZE + 0.25)
-	_kies(10)
+	_kies(11)
 	await _wacht_op_stap("af", 15.0)
-	gelijk(int(_rij().get("params", {}).get("gezet", 0)), 10, "tien tafels")
-	gelijk(int(_rij().get("params", {}).get("kruk", 0)), 22, "tweeëntwintig krukjes")
+	gelijk(int(_rij().get("params", {}).get("gezet", 0)), 11, "elf tafels")
+	gelijk(int(_rij().get("params", {}).get("kruk", 0)), 24, "vierentwintig krukjes")
 	gelijk(int(_stand().get("missers", 0)), 2, "twee missers")
 	_af()
 
@@ -677,6 +700,45 @@ func test_een_gemiste_vraag_komt_onveranderd_terug() -> void:
 		Games.stop()
 		State.s.erase("speler")
 		_af()
+
+## Review 2026-12-11: a turn whose answers were right is not thrown away.
+## Another animal on the game bar after a right first answer takes over at the
+## SECOND question; a turn stopped while its tables go out comes back after a
+## new day and ends with its star.
+func test_een_goed_antwoord_blijft_staan() -> void:
+	alleen_spellen([SPEL])
+	_op()
+	var gasten := _wereld(4, 4, 2)
+	var sterren := int(State.s["sterren"])
+	waar(Games.start(SPEL), "het spel start")
+	var b := Beurt.maak(4, 4, 2)
+	var gastheer := str(_stand().get("gast", ""))
+	var ander := ""
+	for g in gasten:
+		if str(g["id"]) != gastheer:
+			ander = str(g["id"])
+			break
+	_kies(int(b["vragen"][0]["goed"]))
+	await _wacht(Spel.SOM_S + 0.1)
+	gelijk(str(_stand().get("stap", "")), "v2", "de tweede vraag")
+	Games.stop()
+	State.s["speler"] = ander
+	waar(Games.start(SPEL), "het gekozen dier neemt het over")
+	gelijk(str(_stand().get("stap", "")), "v2", "de eerste vraag komt niet terug")
+	gelijk(str(_stand().get("gast", "")), ander, "het gekozen dier is de gastheer")
+	_kies(int(b["vragen"][1]["goed"]))
+	await _wacht(Spel.SOM_S + Spel.TAFEL_EERST + Spel.TAFEL_S * 1.5)
+	gelijk(str(_stand().get("stap", "")), "tel", "de tafels gaan erbij")
+	Games.stop()
+	State.s.erase("speler")
+	Hotel.morgen()
+	waar(Games.start(SPEL), "een nieuwe dag")
+	gelijk(str(_stand().get("stap", "")), "tel", "het tellen gaat verder")
+	gelijk(int(_stand().get("dag", 0)), 2, "met de eigen dag van de beurt")
+	await _wacht_op_stap("af", 15.0)
+	gelijk(int(_stand().get("kruk", 0)), int(b["stoelen"]), "alle krukjes staan")
+	gelijk(int(State.s["sterren"]), sterren + 1, "en de ster komt")
+	_af()
 
 func test_zonder_gasten() -> void:
 	alleen_spellen([SPEL])

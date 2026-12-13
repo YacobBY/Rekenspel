@@ -32,8 +32,9 @@ het eind springt hij blij (`bouncy`).  (Andere gasten laten aanschuiven is uitge
    plaatsing als `HekjesPlan`) toont van boven het patroon: 1 tafel, 2 tafels, 3 tafels tegen
    elkaar, met hun krukjes (groep 4: onder elk het getal 4, 6, 8 — of 6, 10, 14 bij lange
    tafels).  Groep 5 ook een vierde vak: een lange rij met het bordje `10 tafels: 22 stoelen`.
-2. **Kaart 1** (`goed: n`, `liever`, `min 1`, zaad = dag van de beurt):
-   groep 3/4 `🥳 Hoeveel stoelen komen erbij per tafel?` → k;
+2. **Kaart 1** (`goed: n`, `liever`, `min 1`, zaad = dag en nummer van de beurt):
+   groep 4 `🥳 Hoeveel stoelen bij 4 tafels?` → 4k + 2 (de rij na het bord: 10 of 18);
+   groep 3 `🥳 Hoeveel stoelen komen erbij per tafel?` → k;
    groep 5 `🥳 Hoeveel stoelen bij 20 tafels?` → 42.
 3. **Fout:** `Ui.misser` (gastheer sip, `🔄 Nog een keer`), `pog`/`missers + 1`; niets
    verschuift, geen tafel, geen hulp, dezelfde vier getallen.
@@ -58,16 +59,21 @@ antwoord op kaart 2; bij een misser schuift er niets.
 
 ## 4. Het rekenen
 
-`FeesttafelBeurt.maak(n, band, dag)`, zaad `Sommen.Prng.new(71809 + dag·37 + n·11 + band)`,
-N = `State.n_gasten()` 1..8.  Stoelen bij t tafels = **k·t + 2** (k = 2 vierkant: één per
+`FeesttafelBeurt.maak(n, band, dag, nr)`, zaad `Sommen.Prng.new(71809 + dag·37 + n·11 + band +
+nr·7919)`, N = `State.n_gasten()` 1..8, `nr` = de beurten die al af zijn (`beurt_nr` in de
+spellade; een tweede beurt op één dag is een andere, een open vraag houdt haar eigen nr).  Stoelen bij t tafels = **k·t + 2** (k = 2 vierkant: één per
 lange kant; k = 4 lang: twee per lange kant; één aan elke kop).  t = N + 3 + (0..2): het aantal
 stoelen is k·N + r — de schaalregel T = k·N + r.  Groep 4/5: de dag kiest k = 2 of 4 (½–½).
 
 | groep | k | vraag 1 | vraag 2 | voorbeeld |
 |---|---|---|---|---|
 | 3 (vloer) | 2 | erbij per tafel → 2 | stoelen bij t = 4..6 | 5 tafels → **12** |
-| 4 | 2/4 | erbij per tafel → k (4 → 2) | stoelen bij t = 5..12 (≤ 50) | 7 vierkant → **16**, 7 lang → **30** |
-| 5 | 2/4 | stoelen bij 20 (of 30) tafels, het bord zegt 10 → 22 | tafels voor d = k·t + 2 dieren | 20 → **42**; 20 dieren → **9** |
+| 4 | 2/4 | stoelen bij 4 tafels → 4k + 2 (10 of 18) | stoelen bij t = 5..12 (≤ 50) | 7 vierkant → **16**, 7 lang → **30** |
+| 5 | 2/4 | stoelen bij 20 (of 30) tafels, het bord zegt 10 → 22 | tafels voor d = k·t + 2 dieren, t ≠ 10 | 20 → **42**; 20 dieren → **9** |
+
+**Nooit t = 10 in groep 5** (fix-ronde 2026-12-13): het bordje `10 tafels: 22 stoelen` staat bij
+kaart 2 op het bord, dus "tafels voor 22 dieren?" was af te lezen.  Valt t op 10, dan wordt het
+9 of 11 (de dag + het nummer kiest).
 
 **Afleiders** (`liever`, de echte fouten, drie, > 0, nooit het antwoord, geen dubbele):
 - erbij: de stoelen van één tafel (k + 2), alleen de kop (2), de buren → k 2: 4, 1, 3.
@@ -78,9 +84,10 @@ stoelen is k·N + r — de schaalregel T = k·N + r.  Groep 4/5: de dag kiest k 
 **De plek van het antwoord** (blinde controle 2026-12-11): met drie genoemde fouten kreeg elke
 strook dezelfde vorm, en stond het antwoord op groep-4 kaart 2 en groep-5 kaart 1 ALTIJD op de
 tweede knop.  Elke `goed: n`-kaart zet daarom `spreid: true` (`Afleiders.vier`): de plek
-(eerste … laatste) komt uit het zaad van de kaart (`hash(ft_kaart + stap) % 100003 + dag·17`),
-de genoemde fouten gaan per kant voor.  Per groep en kaart staat het antwoord over N 1..8 ×
-60 dagen op elke plek in 15–35 % van de beurten (`test_de_plek_van_het_antwoord_wisselt`).
+(eerste … laatste) komt uit het zaad van de kaart (`FeesttafelBeurt.kaart_zaad`:
+`hash(ft_kaart + stap) % 100003 + dag·17 + nr·7`), de genoemde fouten gaan per kant voor.  Per
+groep en kaart — ook groep-4 kaart 1 sinds die naar 4 tafels vraagt — staat het antwoord over
+N 1..8 × 60 dagen op elke plek in 15–35 % van de beurten (`test_de_plek_van_het_antwoord_wisselt`).
 Het plafond van de strook gaat als `max_getal` naar de kaart; `max` op een kaart is het aantal
 cijfers van het vakje.
 - tafels: d : k (de koppen vergeten), d : (k + 2), een tafel meer/minder → 20 dieren: 10, 5, 8.
@@ -93,14 +100,20 @@ dieren?" (🥳) · "Tel de stoelen mee" (🧁) · "Het feest kan beginnen!" (✨
 `🥳 Zet de feesttafel klaar`.  **Geen 🪑 in `fonts/tekens.txt`**: het feest is 🥳, de traktatie
 🧁 (beide al in de lettertypen); `Ui.mist_tekens` = [] voor elke zin (getest).
 
-**Bewaren.**  `spel.feesttafel.stand = {gast, dag, N, band, stap: v1|v2|tel|af, pog, missers,
-gezet, ster}` (JSON-floats worden ints).  Herladen midden in het tellen gaat verder vanaf wat
-er staat.
+**Bewaren.**  `spel.feesttafel.stand = {gast, dag, N, band, nr, stap: v1|v2|tel|af, pog,
+missers, gezet, kruk, ster}` (JSON-floats worden ints), `spel.feesttafel.beurt_nr`.  Het bestand
+wordt geschreven bij het begin van het tellen, bij `stop()` en aan het eind — niet per tafel en
+kruk (review: tot 62 schrijfbeurten in 8 s).  Een beurt in `tel` (beide antwoorden goed) komt
+ook na een nieuwe dag, een andere N of groep terug en eindigt met haar ster; een ander dier op
+de spelbalk neemt de beurt over zoals hij staat (een goed antwoord wordt niet opnieuw gevraagd).
 
 ## 6. Beslissingen (de eigenaar kan ze terugdraaien)
 
-- **Eerst "erbij per tafel", dan "stoelen bij t"** (groep 4): het onderzoek vraagt beide; de
-  stap k is de opstap naar de regel, geen hulp na een misser.  Alternatief: alleen de tweede.
+- **Eerst "stoelen bij 4 tafels", dan "stoelen bij t"** (groep 4; fix-ronde 2026-12-13): de
+  rij die na het bord komt is de opstap naar de regel (8 + k).  Eerder vroeg kaart 1 "erbij per
+  tafel?" (k = 2 of 4): af te lezen als het verschil van de getallen op het bord, en antwoord 2
+  kon boven `min 1` nooit derde of laatste op de strook staan (52 % op plek 2).  Groep 3 (alleen
+  de vloer) houdt "erbij per tafel".  Alternatief: "erbij" met `min 0` (dan staat 0 als keuze).
 - **Lange tafels (k = 4) naast vierkante** in groep 4/5: zonder dat is het hele spel de tafel
   van 2; zo telt ook 4·t + 2 (tafel van 4) mee.  Terugzetten: `k := 2` in `maak`.
 - **Groep 5 vraagt 20 of 30 tafels met de regel voor 10 op het bord**, zodat het verdubbelen

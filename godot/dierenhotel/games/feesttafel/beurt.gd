@@ -20,14 +20,22 @@ class_name FeesttafelBeurt
 ##   groep 3 (vloer, `Proef.groep3()`): vierkant, t = 4 … 6:
 ##            "erbij per tafel?" 2, dan "stoelen bij 5 tafels?" 12
 ##   groep 4: vierkant of lang, t = 5 … 12:
-##            "erbij per tafel?" 2 (afleiders 4 = één tafel, 1, 3), dan
-##            "stoelen bij 7 tafels?" 16 (afleiders 14 = de koppen vergeten,
-##            28 = elke tafel al zijn stoelen, 18 = de koppen dubbel)
+##            "stoelen bij 4 tafels?" 10 (de volgende rij van het bord: 8 + 2;
+##            afleiders 8 = de koppen vergeten, 16 = elke tafel al zijn
+##            stoelen, 12 = de koppen dubbel), dan "stoelen bij 7 tafels?" 16
+##            (afleiders 14, 28, 18).  Fix-ronde 2026-12-13: de eerste vraag
+##            was "erbij per tafel?" (2 of 4, af te lezen als het verschil op
+##            het bord, en antwoord 2 kon op de strook nooit derde of laatste).
 ##   groep 5: het bord zegt ook "10 tafels: 22 stoelen" (de regel voor 10):
 ##            "stoelen bij 20 tafels?" 42 (afleiders 44 = het dubbele van 22,
 ##            40 = de koppen vergeten, 80 = elke tafel al zijn stoelen), dan
 ##            omgekeerd "tafels voor 20 dieren?" 9 (afleiders 10 = 20 : 2,
-##            5 = 20 : 4, 8)
+##            5 = 20 : 4, 8).  Nooit t = 10: dan stond het antwoord op het
+##            bordje ("10 tafels: 22 stoelen" bij "tafels voor 22 dieren?").
+##
+## Een dag heeft meer dan één beurt: `nr` (de beurten die al af zijn, in de
+## spellade `beurt_nr`) zit in het zaad, zodat een tweede beurt op één dag een
+## andere is; een open vraag houdt haar eigen nr (R2).
 
 const ZAAD := 71809
 
@@ -54,6 +62,8 @@ const TAAK := "Zet de feesttafel klaar"               ## 4 woorden
 const RIJ: Array[int] = [1, 2, 3]
 ## Groep 5: de regel voor tien tafels staat op het bord.
 const BASIS := 10
+## Groep 4, de eerste vraag: de rij die na het bord komt (1, 2, 3 → 4).
+const VOLGENDE := 4
 
 ## Alle zinnen die een kind te zien krijgt (met de grootste getallen ingevuld).
 static func zinnen() -> Array[String]:
@@ -68,28 +78,35 @@ static func vragen() -> Array[String]:
 static func stoelen(t: int, k: int) -> int:
 	return k * t + 2 if t > 0 else 0
 
-## De beurt van vandaag voor `n_gasten` gasten in groep `band` (3, 4, 5).
+## De beurt `nr` van vandaag voor `n_gasten` gasten in groep `band` (3, 4, 5).
 ## Sleutels: band, k, vorm ("vierkant" | "lang"), rij (stoelen bij 1, 2, 3
 ## tafels), t (de tafels waar het feest aan zit), stoelen (k·t + 2), basis,
 ## basis_stoelen, ver, ver_stoelen (groep 5), dieren (groep 5: = stoelen),
 ## vragen (twee: {soort, goed, liever, min, max, zin}).
-static func maak(n_gasten: int, band: int, dag: int) -> Dictionary:
+static func maak(n_gasten: int, band: int, dag: int, nr: int = 0) -> Dictionary:
 	var n := clampi(n_gasten, 1, 8)
 	var g := clampi(band, 3, 5)
-	var rnd := Sommen.Prng.new(ZAAD + dag * 37 + n_gasten * 11 + band)
+	var rnd := Sommen.Prng.new(ZAAD + dag * 37 + n_gasten * 11 + band + maxi(nr, 0) * 7919)
 	var k := 2 if g == 3 else (4 if _tot(rnd, 2) == 1 else 2)
 	var t: int
 	if g == 3:
 		t = clampi(n + 3 + _tot(rnd, 2), 4, 6)
 	else:
 		t = clampi(n + 3 + _tot(rnd, 3), 5, 12)
+	if g >= 5 and t == BASIS:
+		# the sign "10 tafels: 22 stoelen" would answer "tafels voor 22 dieren?"
+		t = BASIS - 1 if posmod(dag + nr, 2) == 0 else BASIS + 1
 	var b := {"band": g, "k": k, "vorm": "lang" if k == 4 else "vierkant",
 		"rij": [stoelen(1, k), stoelen(2, k), stoelen(3, k)],
 		"t": t, "stoelen": stoelen(t, k), "basis": 0, "basis_stoelen": 0,
 		"ver": 0, "ver_stoelen": 0, "dieren": 0}
 	var vragen: Array = []
-	if g <= 4:
+	if g <= 3:
 		vragen.append(_vraag("erbij", k, liever_erbij(k), T_ERBIJ))
+		vragen.append(_vraag("stoelen", stoelen(t, k), liever_stoelen(t, k), T_STOEL % t))
+	elif g == 4:
+		vragen.append(_vraag("volgende", stoelen(VOLGENDE, k), liever_stoelen(VOLGENDE, k),
+			T_STOEL % VOLGENDE))
 		vragen.append(_vraag("stoelen", stoelen(t, k), liever_stoelen(t, k), T_STOEL % t))
 	else:
 		var ver := 30 if (k == 2 and _tot(rnd, 2) == 1) else 20
@@ -102,6 +119,11 @@ static func maak(n_gasten: int, band: int, dag: int) -> Dictionary:
 		vragen.append(_vraag("tafels", t, liever_tafels(t, k), T_TAFELS % stoelen(t, k)))
 	b["vragen"] = vragen
 	return b
+
+## The seed of a card's strip: the card (`ft_kaart` + step), the turn's own day
+## and number — the same turn keeps its four numbers, the next one draws anew.
+static func kaart_zaad(sleutel: String, dag: int, nr: int) -> int:
+	return (hash(sleutel) % 100003) + dag * 17 + maxi(nr, 0) * 7
 
 static func _vraag(soort: String, goed: int, liever: Array, zin: String) -> Dictionary:
 	# the strip (`Afleiders.vier`) never goes above `max`: room for the slips
