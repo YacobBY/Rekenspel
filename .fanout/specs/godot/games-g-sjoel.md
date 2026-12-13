@@ -28,16 +28,20 @@ geen ander spel: sterren telt patronen, voerkar k·N, hier tellen dingen elk iet
 2. **Groot beeld** (`kind: "eigen"`, `SjoelBord`): de bak van boven, de vier vakjes met hun getal
    erboven, de schijven per vakje in kolommen van vijf (zo telt een kind in één oogopslag), de
    teruggegleden schijven los op de bak.  Groep 5: onderaan het **bordje 20** met één rijtje van
-   vier schijven erop (een uit elk vakje) — de regel staat er, en bij het begin van de beurt zegt
-   het wolkje `🪵 Een rijtje is 20 punten` het één keer (2,4 s).
+   vier schijven erop (een uit elk vakje, op elke schijf de waarde 2 3 4 1), en op de bak is ÉÉN
+   rijtje met goud omlijnd: de onderste schijf van elk vakje (review 2026-12-13: de regel zonder
+   lezen; er liggen altijd minstens twee rijtjes, dus het omlijnde verraadt niets).  Het wolkje
+   `🪵 Een rijtje is 20 punten` blijft staan zolang kaart 1 open is, ook na een misser.
+   Het model in de kamer (`sjoel_bak`) toont ELKE schijf, klein, in kolommen van vijf.
 3. **Kaart 1** (rekenbalk of zwevend bij de bak, `goed: n`, strook van vier):
    - groep 4 `vak`: **`🪵 Hoeveel punten in het vak van 4?`** (of van 3; the gate named by its VALUE, not its place — the gates stand 2·3·4·1) → c × v.
    - groep 5 `rijtjes`: **`🪵 Hoeveel punten voor de rijtjes?`** → 20 × s.
    - groep 3 (vloer, alleen `groep3()`): meteen kaart 2.
-4. Goed → pas DAN: groep 4: boven elk vakje komt zijn puntental (`getal_tag`); groep 5: de s
-   rijtjes schuiven naar het bordje, het bordje toont 20 × s, de rest blijft in de vakjes.
+4. Goed → pas DAN: groep 4: onder elk vakje komt zijn puntental; groep 5: de s
+   rijtjes schuiven naar het bordje, het bordje toont 20 × s, de rest blijft in de vakjes en
+   onder elk vakje staan de punten van wat er over is (review 2026-12-13).
 5. **Kaart 2** `samen`: **`🪵 Hoeveel punten samen?`**, groep 3/4 met de som eronder
-   (`10 + 12 + 16 + 4 =`), groep 5 zonder (de 120 staat op het bordje, de rest in de vakjes).
+   (`10 + 12 + 16 + 4 =`), groep 5 zonder (de 120 staat op het bordje, de rest onder de vakjes).
 6. **Fout** (elke kaart): `Ui.misser` (dier sip, `🔄 Nog een keer`, strook even dicht, het dutje
    telt mee), `missers + 1`; dezelfde vraag, dezelfde vier getallen in dezelfde volgorde.  Geen
    schijf beweegt, geen getal verschijnt, het bordje blijft leeg.
@@ -52,15 +56,18 @@ Poortjes `WAARDEN = [2, 3, 4, 1]`; schijven in de vakjes **S = k·N + r**; elk v
 |---|---|---|---|
 | 3 (vloer) | 3 + N/3, ≤ 3 per vakje, totaal ≤ 20 | `samen` | N 3: 0 / 2 / 1 / 1 → 6 + 4 + 1 = **11** |
 | 4 | 2·N + 4 … 6, elk vakje ≥ 1, vraagvakje 3 … 9 | `vak`, `samen` (≤ 100) | N 6: 5 / 4 / 4 / 4 → vakje 3: 4 × 3 = **12**; 10 + 12 + 16 + 4 = **42** |
-| 5 | 3·N + 3 … 6 (minstens 4·s + 2), s = 2 … 6 rijtjes, ≥ 2 over | `rijtjes`, `samen` (≤ 150) | N 8: 6 / 6 / 9 / 7 → 6 rijtjes = **120**; 120 + 12 + 1 = **133** |
+| 5 | 3·N + 3 … 6 (minstens 4·s + 2), s = 2 … 6 rijtjes (ook bij N 1–2 tot 3), ≥ 2 over | `rijtjes`, `samen` (≤ 150) | N 8: 6 / 6 / 9 / 7 → 6 rijtjes = **120**; 120 + 12 + 1 = **133** |
 
 Onderzoeksvoorbeelden als vaste toets: 4 / 3 / 5 / 2 → zonder bonus 39, met 59; 8 / 7 / 9 / 4 → 117.
 
 **Afleiders** (`liever`, vooraan wat een kind echt doet; `Afleiders.vier` vult aan):
 - `vak`: c + v (plus in plaats van keer), c·v − v en c·v + v (een schijf mis/te veel), c (alleen geteld).
-- `samen` groep 4: ±10 (tiental mis), totaal − het kleinste deel (een vakje vergeten).
+- `samen` groep 4: ÉÉN tiental ernaast (+10 of −10, uit het zaad: nooit −10, goed en +10 samen
+  op de strook — "de middelste van drie" is geen regel), totaal ∓ de twee kleinste delen (een
+  vakje vergeten / dubbel geteld), ±1, ±2 — minstens drie per kant (`slips_optellen`).
 - `rijtjes`: 10·s (2 + 3 + 4 + 1 zonder bonus), 20·(s ± 1), 4·s (de schijven geteld).
-- `samen` groep 5: zonder bonus, maar één rijtje bonus, ±10.
+- `samen` groep 5: als groep 4 over het bordje en de punten onder de vakjes, plus zonder bonus
+  en het bordje vergeten.
 - `samen` groep 3: alleen de schijven geteld, ±1.
 
 **Plek van het goede antwoord** (blinde check 2026-12-11): elke `goed: n`-kaart geeft

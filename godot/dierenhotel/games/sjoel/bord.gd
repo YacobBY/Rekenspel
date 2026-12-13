@@ -7,10 +7,14 @@ extends Control
 ## discs that slid back lying loose on the board in front — they count nothing.
 ##
 ## Groep 5: under the gates the plate "20" with ONE row on it (a disc of each
-## gate): the rule, shown.  After the first right answer (`zet_rijtjes`) the s
-## complete rows lie on the plate with their points, the gates keep the rest.
-## Groep 4: after the first right answer every gate shows its points
-## (`zet_punten`).  At the end the score (`juich`).  A miss changes nothing.
+## gate, each disc carrying its gate's value 2 3 4 1), and on the board ONE row
+## outlined in gold across the bottom of the four gates: the rule, shown
+## without words (review 2026-12-13; at least two rows lie in every gate, so
+## the outlined one gives nothing away).  After the first right answer
+## (`zet_rijtjes`) the s complete rows lie on the plate with their points, the
+## gates keep the rest.  After the first right answer every gate shows its
+## points (`zet_punten`; groep 5: the points of what is left).  At the end the
+## score (`juich`).  A miss changes nothing.
 ##
 ## Not a button: a tap goes through it.  `Hits` puts it down (`kind: "eigen"`),
 ## its size it asks the game at every placement (`meet`).
@@ -61,7 +65,8 @@ func zet(beurt: Dictionary) -> void:
 			size = m
 	queue_redraw()
 
-## Groep 4, after card 1: the points of every gate under it.
+## After card 1: the points of every gate under it (groep 5: of the discs
+## left in it after the rows moved to the plate).
 func zet_punten(aan: bool) -> void:
 	_punten_aan = aan
 	queue_redraw()
@@ -87,6 +92,20 @@ func in_vakken() -> Array:
 
 func punten_zichtbaar() -> bool:
 	return _punten_aan
+
+## The numbers under the gates now ([] while they are hidden).
+func pillen() -> Array:
+	var uit: Array = []
+	if not _punten_aan:
+		return uit
+	var nu := in_vakken()
+	for i in nu.size():
+		uit.append(int(nu[i]) * int(SjoelBeurt.WAARDEN[i]))
+	return uit
+
+## Groep 5 before the rows moved: one row outlined across the four gates.
+func voorbeeld_rij() -> bool:
+	return _bonus and not _rijtjes_op_bord and _score < 0
 
 func rijtjes_op_bordje() -> int:
 	return _rijtjes if _rijtjes_op_bord else (1 if _bonus else 0)
@@ -168,18 +187,15 @@ func _draw() -> void:
 		var r := minf(vak.size.x / 4.6, vak.size.y / 10.6)
 		var c := int(nu[i])
 		for k in c:
-			@warning_ignore("integer_division")
-			var kol := k / 5
-			var rij := k % 5
-			var mx := vak.get_center().x + (float(kol) - 0.5) * r * 2.25
-			var my := vak.end.y - r * 1.2 - float(rij) * r * 2.05
-			_schijf(Vector2(mx, my), r)
+			_schijf(_schijf_plek(vak, r, k), r)
 		if _punten_aan:
 			var pr: Rect2 = d["punten"]
 			var pil := Rect2(vak.position.x + vak.size.x * 0.08, pr.position.y + pr.size.y * 0.1,
 				vak.size.x * 0.84, pr.size.y * 0.8)
 			draw_rect(pil, KL_PUNT)
-			_tekst(str(int(_vakken[i]) * int(SjoelBeurt.WAARDEN[i])), pil, pil.size.y * 0.8)
+			_tekst(str(int(nu[i]) * int(SjoelBeurt.WAARDEN[i])), pil, pil.size.y * 0.8)
+	if voorbeeld_rij():
+		_teken_voorbeeld(vk, bw, wand)
 	# the discs that slid back: loose on the board, in a row
 	var baan: Rect2 = d["baan"]
 	var rb := minf(baan.size.y * 0.22, bw * 0.16)
@@ -195,7 +211,32 @@ func _draw() -> void:
 		draw_circle(mid, rr * 0.8, KL_BORDJE)
 		_tekst(str(_score), Rect2(mid.x - rr, mid.y - rr, rr * 2.0, rr * 2.0), rr * 0.8)
 
-## The plate of groep 5: rows of four discs (one per gate value) and its points.
+## Disc `k` of a gate: columns of five, bottom up (from the board's side).
+static func _schijf_plek(vak: Rect2, r: float, k: int) -> Vector2:
+	@warning_ignore("integer_division")
+	var kol := k / 5
+	var rij := k % 5
+	return Vector2(vak.get_center().x + (float(kol) - 0.5) * r * 2.25,
+		vak.end.y - r * 1.2 - float(rij) * r * 2.05)
+
+## Groep 5, before card 1: the bottom disc of every gate ringed in gold and
+## joined by one gold band — "a row" is one disc from EACH gate.
+func _teken_voorbeeld(vk: Rect2, bw: float, wand: float) -> void:
+	var dikte := maxf(2.0, bw * 0.05)
+	var punten: Array[Vector2] = []
+	var straal := 0.0
+	for i in 4:
+		var vak := Rect2(vk.position.x + bw * i + wand, vk.position.y, bw - 2.0 * wand, vk.size.y)
+		var r := minf(vak.size.x / 4.6, vak.size.y / 10.6)
+		straal = r
+		punten.append(_schijf_plek(vak, r, 0))
+	draw_line(punten[0], punten[punten.size() - 1], Color(KL_GOUD, 0.55), straal * 0.7)
+	for m in punten:
+		draw_arc(m, straal * 1.3, 0.0, TAU, 24, KL_GOUD, dikte, true)
+		_schijf(m, straal)
+
+## The plate of groep 5: rows of four discs (one per gate value, the value on
+## each disc) and its points.
 func _teken_bordje(r: Rect2, bw: float) -> void:
 	var pl := Rect2(r.position.x + r.size.x * 0.04, r.position.y + r.size.y * 0.08,
 		r.size.x * 0.92, r.size.y * 0.84)
@@ -207,7 +248,10 @@ func _teken_bordje(r: Rect2, bw: float) -> void:
 	r_s = minf(r_s, links.size.y * 0.2)
 	for j in rijen:
 		for i in 4:
-			_schijf(Vector2(links.position.x + links.size.x * (0.16 + 0.22 * i),
-				links.position.y + links.size.y * 0.5 + (float(j) - float(rijen - 1) * 0.5) * r_s * 2.3), r_s)
+			var m := Vector2(links.position.x + links.size.x * (0.16 + 0.22 * i),
+				links.position.y + links.size.y * 0.5 + (float(j) - float(rijen - 1) * 0.5) * r_s * 2.3)
+			_schijf(m, r_s)
+			_tekst(str(SjoelBeurt.WAARDEN[i]), Rect2(m.x - r_s, m.y - r_s, r_s * 2.0, r_s * 2.0),
+				r_s * 1.25, KL_PUNT)
 	var rechts := Rect2(pl.position.x + links.size.x, pl.position.y, pl.size.x - links.size.x, pl.size.y)
 	_tekst(str(SjoelBeurt.RIJTJE * rijen), rechts, minf(rechts.size.y * 0.55, rechts.size.x * 0.4))

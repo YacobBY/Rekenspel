@@ -5,8 +5,10 @@ extends RefCounted
 ## open board towards the player (large z).  Registered as `sjoel_bak`.
 ##
 ## params:
-##   vakken  [c, c, c, c]: discs lying in the gates (at most three shown per
-##           gate, the large view shows them all); missing: none.
+##   vakken  [c, c, c, c]: discs lying in the gates, EVERY one (0 … 10 per
+##           gate), small, in two columns of five as on the large view — the
+##           room's board and the large one never tell two numbers (review
+##           2026-12-13: at most three were shown); missing: none.
 ##   terug   discs lying loose on the board in front of the gates.
 ## Footprint: x −9 … 9, z −20 … 20 (the claim in tmp/golf3/plekken.md).
 
@@ -26,16 +28,19 @@ static func bak(p := {}) -> Array:
 	# the side rails
 	ArtVorm.bx(v, -9, 3, -20, 1, 2, 40, RAND)
 	ArtVorm.bx(v, 8, 3, -20, 1, 2, 40, RAND)
-	# the back rail and the gates: four boxes of 4, walls between them
+	# the back rail and the gates: four boxes of 4 wide, deep enough for two
+	# columns of five discs, walls between them
 	ArtVorm.bx(v, -9, 3, -20, 18, 3, 1, RAND)
 	for i in 5:
-		ArtVorm.bx(v, -9 + i * 4, 3, -19, 1, 2, 6, HOUT_D)
+		ArtVorm.bx(v, -9 + i * 4, 3, -19, 1, 2, 11, HOUT_D)
 	# the bar with the gate openings across the board
-	ArtVorm.bx(v, -8, 4, -13, 16, 1, 1, HOUT_D)
+	ArtVorm.bx(v, -8, 4, -8, 16, 1, 1, HOUT_D)
 	var vakken: Array = p.get("vakken", [])
 	for i in mini(4, vakken.size()):
-		for k in mini(3, int(vakken[i])):
-			ArtVorm.bx(v, -8 + i * 4 + 1, 3, -18 + k * 2, 2, 1, 2, SCHIJF)
+		for k in clampi(int(vakken[i]), 0, 10):
+			@warning_ignore("integer_division")
+			var kol := k / 5
+			ArtVorm.bx(v, -8 + i * 4 + kol * 2, 3, -18 + (k % 5) * 2, 1, 1, 1, SCHIJF)
 	for k in mini(3, int(p.get("terug", 0))):
 		ArtVorm.bx(v, -5 + k * 4, 3, -4 + (k % 2) * 3, 2, 1, 2, SCHIJF)
 	return v

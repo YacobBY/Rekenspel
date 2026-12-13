@@ -9,8 +9,10 @@ extends MiniGame
 ##   * groep 4: the points of one gate (7 discs in the gate of 4 → 28), then — the
 ##     points of every gate now shown — all of them together (≤ 100);
 ##   * groep 5: the plate "20" shows the rule (a disc in every gate is a row of
-##     20); how many points the complete rows make, then — the rows moved onto
-##     the plate — the whole score (≤ 150);
+##     20: its four discs carry 2 3 4 1, and on the board ONE row is outlined
+##     across the bottom of the four gates); how many points the complete rows
+##     make, then — the rows moved onto the plate, the points of what is left
+##     under every gate — the whole score (≤ 150);
 ##   * groep 3 (floor only): the score of a few discs, the sum under the card.
 ## Wrong: the animal is disappointed, the SAME question stays (`Ui.misser`,
 ## done by the strip) — no help, nothing moves.  Right on the last card: the
@@ -46,7 +48,6 @@ const BORD_HOOG_DEEL := 0.92
 const BORD_MIN := 150.0
 const BORD_MAX := 520.0
 const TUSSEN_S := 0.9        ## between the first right answer and the second card
-const REGEL_S := 2.4         ## the rule bubble of groep 5 stays this long
 const AF_S := 2.4
 const LEEG_S := 1.8
 const BLIJF_S := 1.5
@@ -215,17 +216,14 @@ func _begin() -> void:
 	_t0 = Time.get_ticks_msec()
 	_bord_neer()
 	_onthul()
-	# groep 5: the rule, said once at the start of the turn (the plate shows it)
+	# groep 5: the rule, said while the rows card is open (the plate and the
+	# outlined row show it too) — also after a miss; it goes with the right answer
 	if int(B["band"]) >= 5 and _nr() == 0:
 		ctx.ui.wolk({"id": REGEL_ID, "kamer": KAMER, "op": "aan",
 			"x": BAK_X, "z": BAK_Z, "hoog": 14.0, "icoon": Beurt.ICOON,
 			"tekst": Beurt.T_REGEL, "prio": 11})
 	_kaart_neer()
 	_houd_bij_de_bak()
-	if int(B["band"]) >= 5:
-		if not await na(REGEL_S):
-			return
-		ctx.ui.wolk_weg(REGEL_ID)
 
 func _houd_bij_de_bak() -> void:
 	while actief and not S.is_empty():
@@ -249,7 +247,8 @@ func _onthul() -> void:
 	if bord == null:
 		return
 	var verder := _nr() > 0 or _stap() == "af"
-	bord.zet_punten(verder and int(B["band"]) == 4)
+	# the points per gate (groep 5: of what is left after the rows)
+	bord.zet_punten(verder and int(B["band"]) >= 4)
 	bord.zet_rijtjes(verder and int(B["band"]) >= 5)
 	if _stap() == "af":
 		bord.juich(int(B["totaal"]))
@@ -305,6 +304,7 @@ func _antwoord(n, k) -> void:
 	if k != null:
 		k.klaar()
 		k.zet(str(int(kaart["goed"])))
+	ctx.ui.wolk_weg(REGEL_ID)
 	if _nr() + 1 < (B["kaarten"] as Array).size():
 		S["kaart"] = _nr() + 1
 		_bewaar()

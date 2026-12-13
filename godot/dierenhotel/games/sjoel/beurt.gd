@@ -17,9 +17,11 @@ extends RefCounted
 ##                    `samen` de vier vakjes samen, de som staat eronder
 ##                            ("4 + 9 + 28 + 2 =" → 43), totaal ≤ 100
 ##   groep 5          S = 3·N + (3 … 6), de rijtjesbonus: één schijf in elk
-##                    vakje = 20 punten (één keer VOORGEDAAN op het bordje)
-##                    `rijtjes` s volle rijtjes → 20 × s (4 rijtjes → 80)
-##                    `samen`   20 × s + wat er over is (80 + 37 = 117), ≤ 150
+##                    vakje = 20 punten (VOORGEDAAN: het bordje toont één rijtje
+##                    met de waarden 2 3 4 1, op de bak is één rijtje omlijnd)
+##                    `rijtjes` s volle rijtjes (2 … 6) → 20 × s (4 rijtjes → 80)
+##                    `samen`   20 × s + de punten die er over zijn, die na kaart 1
+##                              onder elk vakje staan (80 + 10 + 15 + 12 = 117), ≤ 150
 ## Een fout antwoord: geen hulp, dezelfde vraag blijft (`Ui.misser`).
 
 const ZAAD := 61733
@@ -88,13 +90,34 @@ static func _strooi(rng: RandomNumberGenerator, vakken: Array, over: Array, aant
 			rest -= 1
 
 ## Distractors: positive, not the answer, no doubles, in the given order
-## (`Afleiders.vier` takes the first ones, the slips a child really makes).
-static func _schoon(goed: int, lijst: Array) -> Array:
+## (`Afleiders.vier` takes the first ones, the slips a child really makes);
+## `mijd` stays off the list.
+static func _schoon(goed: int, lijst: Array, mijd: Array = []) -> Array:
 	var uit: Array = []
 	for l in lijst:
-		if int(l) > 0 and int(l) != goed and not uit.has(int(l)):
+		if int(l) > 0 and int(l) != goed and not uit.has(int(l)) and not mijd.has(int(l)):
 			uit.append(int(l))
 	return uit
+
+## The slips of adding up a row of points (`delen`, the numbers in view):
+## one ten off — ONE side only, `tien` +10 or −10 from the seed, so the strip
+## never holds goed − 10, goed and goed + 10 together (the middle one of three
+## with the same last digit is no rule to learn, review 2026-12-13) — a part
+## forgotten or counted twice, one off.  At least three on each side of the
+## answer, so `spreid` never needs the ±10 neighbours.
+static func slips_optellen(goed: int, delen: Array, tien: int, extra: Array = []) -> Array:
+	var los: Array = []
+	for p in delen:
+		if int(p) > 0 and not los.has(int(p)):
+			los.append(int(p))
+	los.sort()
+	var lijst: Array = [goed + tien]
+	for i in mini(2, los.size()):
+		lijst.append(goed - int(los[i]))
+		lijst.append(goed + int(los[i]))
+	lijst.append_array(extra)
+	lijst.append_array([goed - 1, goed + 1, goed - 2, goed + 2])
+	return _schoon(goed, lijst, [goed - tien])
 
 ## The sum line of `samen` in groep 3/4: the points per gate, empty gates left out.
 static func som_samen(vakken: Array) -> String:
@@ -152,16 +175,15 @@ static func maak(n: int, band: int, dag: int, nr := 0, zaad := ZAAD) -> Dictiona
 		kaarten.append({"soort": "vak", "regel": T_VAK % v, "som": "",
 			"goed": goed_vak, "liever": _schoon(goed_vak, [c + v, goed_vak + v, goed_vak - v, c])})
 		var goed := score(vakken, false)
-		var kleinste := 1 << 30
-		for p in punten(vakken):
-			if int(p) > 0:
-				kleinste = mini(kleinste, int(p))
+		var tien := 10 if rng.randi_range(0, 1) == 0 else -10
 		kaarten.append({"soort": "samen", "regel": T_SAMEN, "som": som_samen(vakken),
-			"goed": goed, "liever": _schoon(goed, [goed - 10, goed + 10, goed - kleinste])})
+			"goed": goed, "liever": slips_optellen(goed, punten(vakken), tien)})
 	else:
 		var aantal := 3 * n + rng.randi_range(3, 6)
+		# s_max at least 3 (review 2026-12-13): at N = 1 and 2 the discs allowed
+		# only 2 rows, so card 1 was 40 every turn — a number to learn by heart
 		@warning_ignore("integer_division")
-		var s_max := clampi((aantal - 2) / 4, 2, 6)
+		var s_max := clampi((aantal - 2) / 4, 3, 6)
 		@warning_ignore("integer_division")
 		var s_min := clampi(n / 2, 2, s_max)
 		s = rng.randi_range(s_min, s_max)
@@ -179,9 +201,14 @@ static func maak(n: int, band: int, dag: int, nr := 0, zaad := ZAAD) -> Dictiona
 			"goed": goed_r, "liever": _schoon(goed_r, [10 * s, RIJTJE * (s + 1), RIJTJE * (s - 1), 4 * s])})
 		var goed := score(vakken, true)
 		var naief := score(vakken, false)              # no bonus: every disc at face value
-		var een := RIJTJE + naief - 10                  # only one row got the bonus
+		# after card 1 the board shows the plate (20 × s) and the points of what
+		# is left in each gate (review 2026-12-13): card 2 adds what is in view
+		var rest: Array = []
+		for i in WAARDEN.size():
+			rest.append((int(vakken[i]) - s) * int(WAARDEN[i]))
+		var tien5 := 10 if rng.randi_range(0, 1) == 0 else -10
 		kaarten.append({"soort": "samen", "regel": T_SAMEN, "som": "",
-			"goed": goed, "liever": _schoon(goed, [naief, een, goed + 10, goed - 10])})
+			"goed": goed, "liever": slips_optellen(goed, rest, tien5, [naief, goed - goed_r])})
 	return {"band": band, "n": n, "dag": dag, "nr": nr, "zaad": zaad,
 		"vakken": vakken, "terug": terug, "rijtjes": s, "vraag_vak": vraag_vak,
 		"kaarten": kaarten, "totaal": int(kaarten[kaarten.size() - 1]["goed"])}
