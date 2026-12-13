@@ -90,10 +90,16 @@ func definitie() -> Dictionary:
 
 # ------------------------------------------------------------ start / stop
 
+## The tray on the table during a turn: a heap, never a countable grid (review
+## 2026-12-13: a dozen, then five, said "7 gone" beside a sign of 85).
+const HOOP_VOL := {"hoop": 2}
+const HOOP_OVER := {"hoop": 1, "kruimels": true}
+const HOOP_TERUG := {"hoop": 2, "kruimels": true}
+
 func start(_c: SpelCtx) -> void:
 	if not Art.heeft_model(MODEL):
 		Art.registreer_model(MODEL, Callable(SnoeperModellen, "plaat"))
-	_zet_plaat({"koekjes": 12})
+	_zet_plaat(HOOP_VOL)
 	_plek_vast = {}
 	var kies := _kandidaten()
 	if kies.is_empty():
@@ -132,6 +138,9 @@ func start(_c: SpelCtx) -> void:
 	d["stand"] = S
 	ctx.speelt(_gast_id())
 	B = _beurt_uit(S)
+	# the nibbler is part of the turn (a reload names the same one)
+	if str(S.get("dader", "")).is_empty():
+		S["dader"] = _kies_dader()
 	_kaart = null
 	_kaart_stap = ""
 	_t0 = Time.get_ticks_msec()
@@ -196,6 +205,7 @@ static func _normaliseer(st: Dictionary) -> Dictionary:
 	for k in ["dag", "N", "band", "nr", "missers", "ster"]:
 		st[k] = int(st.get(k, 0))
 	st["gast"] = str(st.get("gast", ""))
+	st["dader"] = str(st.get("dader", ""))
 	var stap := str(st.get("stap", "donker"))
 	st["stap"] = stap if stap in ["plaat", "donker", "weg", "af"] else "donker"
 	return st
@@ -266,13 +276,13 @@ func _volgende() -> void:
 	match _stap():
 		"plaat":
 			_view_neer("vol", false)
-			_zet_plaat({"koekjes": 12})
+			_zet_plaat(HOOP_VOL)
 			_kaart_voor("plaat")
 		"donker":
 			_licht_uit()
 		"weg":
 			_view_neer("over", true)
-			_zet_plaat({"koekjes": 5, "kruimels": true})
+			_zet_plaat(HOOP_OVER)
 			_kaart_voor("weg")
 	_meld()
 
@@ -294,6 +304,9 @@ func _kaart_voor(id: String) -> void:
 		"keuze_titel": "hoeveel koekjes",
 		"goed": int(st["goed"]), "min": int(st["min"]), "max_getal": int(st["max_getal"]),
 		"liever": st["liever"], "zaad": int(st["zaad"]),
+		# the place of the right answer comes from the seed (review 2026-12-13:
+		# the weg card never had it last, the plaat card never first)
+		"spreid": true,
 		"on_ok": func(n, k) -> void: _antwoord(id, n, k),
 	})
 
@@ -373,25 +386,29 @@ func _klaar() -> void:
 	if S.is_empty() or _stap() != "af":
 		return
 	_view_neer("terug", true)
-	_zet_plaat({"koekjes": 12, "kruimels": true})
+	_zet_plaat(HOOP_TERUG)
 	ctx.snd.plop(2)
 	ctx.ui.getal_tag(PLAAT_ID, int(B["weg"]), {"id": TAG_ID, "kamer": KAMER, "y": TAG_HOOG,
 		"titel": "koekjes weg"})
 	var dader := _dader()
 	var naam := str(ctx.state.gast_van(dader).get("naam", "Boef"))
 	var wd = World.dier(dader)
-	var wx: float = wd.x if wd != null else GAST_X
-	var wz: float = wd.z if wd != null else GAST_Z
+	# only a nibbler in the kitchen and free nibbles in view; else the bubble
+	# hangs at the tray
+	var hier: bool = wd != null and wd.kamer == KAMER and _vrij(wd, dader)
+	var wx: float = wd.x if hier else PLAAT_X
+	var wz: float = wd.z if hier else PLAAT_Z
 	ctx.ui.wolk({"id": WOLK_ID, "kamer": KAMER, "x": wx, "z": wz, "hoog": 26.0,
 		"tekst": Beurt.T_DADER % naam, "prio": 10})
 	ctx.snd.knabbel()
-	for i in 4:
-		ctx.wereld.pose(dader, "hap1" if i % 2 == 0 else "hap2", 6)
-		if not await na(0.22):
-			return
-	var d = World.dier(dader)
-	if d != null and str(d.staat) == "pose":
-		ctx.wereld.mood(dader, "blij")
+	if hier:
+		for i in 4:
+			ctx.wereld.pose(dader, "hap1" if i % 2 == 0 else "hap2", 6)
+			if not await na(0.22):
+				return
+		var d = World.dier(dader)
+		if d != null and str(d.staat) == "pose":
+			ctx.wereld.mood(dader, "blij")
 	_meld()
 	if not await na(AF_S):
 		return
@@ -399,21 +416,35 @@ func _klaar() -> void:
 		return
 	ctx.sluit()
 
-## Who nibbled: another guest in the kitchen who is free (fixed by the turn),
-## else the animal of the turn himself.
-func _dader() -> String:
+## Who nibbled: chosen when the turn begins and kept in the turn (review
+## 2026-12-13: it was picked at the answer, so a reload named another animal) —
+## a free guest in the kitchen, else another guest with a bed, else nobody
+## (then the animal of the turn himself).
+func _kies_dader() -> String:
 	var wie: Array[String] = []
 	for d in World.dieren(KAMER):
 		var id := str(d.id)
-		if id == _gast_id() or World.slaapt(id) or not str(d.reis_doel).is_empty():
-			continue
-		if d.opdracht != null or not d.route.is_empty():
-			continue
-		wie.append(id)
+		if id != _gast_id() and _vrij(d, id):
+			wie.append(id)
 	if wie.is_empty():
-		return _gast_id()
+		for g in _kandidaten():
+			var id := str(g.get("id", ""))
+			if id != _gast_id() and not id.is_empty():
+				wie.append(id)
+	if wie.is_empty():
+		return ""
 	wie.sort()
 	return wie[posmod(int(B.get("zaad", 0)), wie.size())]
+
+func _vrij(d, id: String) -> bool:
+	return not World.slaapt(id) and str(d.reis_doel).is_empty() and d.opdracht == null \
+		and d.route.is_empty()
+
+func _dader() -> String:
+	var vast := str(S.get("dader", ""))
+	if not vast.is_empty() and vast != _gast_id() and not ctx.state.gast_van(vast).is_empty():
+		return vast
+	return _gast_id()
 
 # ------------------------------------------------------------------ tekenen
 

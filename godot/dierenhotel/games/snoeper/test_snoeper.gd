@@ -53,11 +53,12 @@ func test_vaste_beurten_per_band() -> void:
 	# groep 5, N 4, dag 2: 6 × 9 = 54, dan 54 − __ = 29 → 25.
 	gelijk([b5["rijen"], b5["breed"], b5["totaal"], b5["weg"], b5["over"]], [6, 9, 54, 25, 29], "groep 5: 6 × 9 = 54, 54 − 29 = 25")
 	gelijk(b5["stappen"][0]["som"], "6 × 9 = __", "groep 5: eerst de plaat")
-	gelijk(Beurt.keuzes(b5["stappen"][0]), [15, 48, 54, 63], "groep 5: opgeteld, een rij minder, goed, een rij meer")
-	gelijk(Beurt.keuzes(b5["stappen"][1]), [24, 25, 29, 35], "groep 5: de tweede kaart")
+	# (review 2026-12-13: `spreid`, the place from the seed — here the answer is last)
+	gelijk(Beurt.keuzes(b5["stappen"][0]), [15, 45, 48, 54], "groep 5: opgeteld, een rij minder, een kolom minder, goed")
+	gelijk(Beurt.keuzes(b5["stappen"][1]), [22, 23, 24, 25], "groep 5: de tweede kaart (+1 vergeten, verkeerd om gecompenseerd)")
 	# groep 3 (vloer), N 5, dag 2: 15 − __ = 8 → 7, de gaten blijven.
 	gelijk([b3["totaal"], b3["weg"], b3["over"]], [15, 7, 8], "groep 3: 15 − 8 = 7")
-	gelijk(Beurt.keuzes(b3["stappen"][0]), [7, 8, 13, 17], "groep 3: de strook")
+	gelijk(Beurt.keuzes(b3["stappen"][0]), [6, 7, 13, 17], "groep 3: de strook")
 	gelijk((b5["stappen"] as Array).size(), 2, "groep 5: twee kaarten")
 	gelijk(b5["rijen"], 6, "groep 5, N 4: zes rijen")
 	gelijk((b3["stappen"] as Array).size(), 1, "groep 3: één kaart")
@@ -126,9 +127,11 @@ func test_precies_een_goed_antwoord_en_echte_slips() -> void:
 					var gesorteerd := k.duplicate()
 					gesorteerd.sort()
 					gelijk(k, gesorteerd, wat + ": van klein naar groot")
-					for s in stap["liever"]:
-						if int(s) >= 1 and int(s) <= 99:
-							waar(k.has(int(s)), wat + ": de slip %d staat op de strook" % int(s))
+					# `spreid` takes the slips per side: every wrong number is a named
+					# one (never a ±10 neighbour fetched to fill a side)
+					for g in k:
+						if g != int(stap["goed"]):
+							waar((stap["liever"] as Array).has(g), wat + ": %d is een genoemde slip %s" % [g, str(stap["liever"])])
 					waar(Beurt.keur(stap, int(stap["goed"])), wat + ": keur het goede")
 
 # ------------------------------------------------------------------ de zinnen
@@ -151,29 +154,61 @@ func test_elke_zin_past() -> void:
 				for g in Beurt.keuzes(stap):
 					gelijk(Ui.mist_tekens("%s %d" % [Beurt.KOEKJE, g]).size(), 0, "knop %d" % g)
 
+## Review 2026-12-13 (the place on the strip): over N 1..8 × 60 days the right
+## number stands on each of the four places in 15–35 % of the cards (`spreid`:
+## the weg card never had it last, the plaat card never first); the strip never
+## holds weg − 10, weg and weg + 10 together; a ten-pair does not always have the
+## answer as the lower one; and where three share the answer's last digit the
+## answer is not mostly the middle one.
 func test_geen_plek_of_patroon_om_te_onthouden() -> void:
-	# The right number lands on more than one place of the strip, and it is not
-	# always the lower of two numbers with the same ones (weg and weg ± 10).
 	for band in [4, 5]:
 		for idx in (2 if band == 5 else 1):
-			var plekken := {}
+			var plek := [0, 0, 0, 0]
+			var totaal := 0
 			var lager := 0
 			var paren := 0
+			var beide := 0
+			var trio := 0
+			var midden := 0
+			var genoemd := 0
 			for n in range(1, 9):
 				for dag in range(1, 61):
-					var stap: Dictionary = Beurt.maak(n, band, dag)["stappen"][idx]
+					var b := Beurt.maak(n, band, dag)
+					var stap: Dictionary = b["stappen"][idx]
 					var k := Beurt.keuzes(stap)
 					var goed := int(stap["goed"])
-					plekken[k.find(goed)] = true
+					plek[k.find(goed)] += 1
+					totaal += 1
 					for g in k:
-						if g != goed and g % 10 == goed % 10 and absi(g - goed) == 10:
+						if g != goed and absi(g - goed) == 10:
 							paren += 1
 							if goed < g:
 								lager += 1
+					if k.has(goed - 10) and k.has(goed + 10):
+						beide += 1
+					var zelfde: Array = k.filter(func(v): return int(v) % 10 == goed % 10)
+					if zelfde.size() >= 3:
+						trio += 1
+						if goed != zelfde.min() and goed != zelfde.max():
+							midden += 1
+					var echt: Array = Beurt.slips_min(int(b["totaal"]), int(b["over"])) if str(stap["id"]) == "weg" \
+						else Beurt.slips_keer(int(b["rijen"]), int(b["breed"]))
+					for g in k:
+						if echt.has(g):
+							genoemd += 1
+							break
 			var wat := "groep %d stap %d" % [band, idx]
-			waar(plekken.size() >= 3, wat + ": het goede getal staat op %d plekken" % plekken.size())
-			if paren > 0:
+			print("  snoeper %s: plek %s, tienparen %d (goed lager %d), ±10 samen %d, trio %d (midden %d), echte slip %d" % [
+				wat, str(plek), paren, lager, beide, trio, midden, genoemd])
+			for i in 4:
+				var deel: float = 100.0 * int(plek[i]) / totaal
+				waar(deel >= 15.0 and deel <= 35.0, "%s: plek %d heeft %.1f %% (%s)" % [wat, i + 1, deel, str(plek)])
+			gelijk(beide, 0, wat + ": nooit goed − 10, goed en goed + 10 samen")
+			if paren >= totaal * 0.05:
 				waar(lager < paren and lager > 0, wat + ": niet altijd de lagere van een tienpaar (%d van %d)" % [lager, paren])
+			waar(midden <= totaal * 0.05 or float(midden) / trio <= 0.55,
+				"%s: drie met hetzelfde eindcijfer — het middelste is %d van %d keer goed" % [wat, midden, trio])
+			waar(genoemd >= totaal * 0.6, "%s: een echte vergissing staat op de meeste stroken (%d van %d)" % [wat, genoemd, totaal])
 
 # ================================================================== fase 2: het spel
 
@@ -343,6 +378,58 @@ func test_de_definitie_in_de_keuken() -> void:
 	gelijk(str(d["taak"]["tekst"]), Beurt.T_TAAK, "het takenbriefje")
 	var m := Art.model(Spel.MODEL, {"koekjes": 12})
 	waar(m is Array and (m as Array).size() > 0, "het model van de bakplaat")
+
+## Review 2026-12-13: the tray on the kitchen table never tells a number of its
+## own — during the whole turn it carries a heap (no countable grid of cookies),
+## a big one before the lights go out, a smaller one with crumbs after.
+func test_de_bakplaat_op_tafel_telt_niet_mee() -> void:
+	for p in [Spel.HOOP_VOL, Spel.HOOP_OVER, Spel.HOOP_TERUG]:
+		waar(not (p as Dictionary).has("koekjes"), "geen aantal koekjes in %s" % str(p))
+		waar(SnoeperModellen.plaat(p).size() > SnoeperModellen.plaat({"koekjes": 0}).size(),
+			"de hoop ligt erop: %s" % str(p))
+	waar(SnoeperModellen.plaat(Spel.HOOP_VOL).size() > SnoeperModellen.plaat(Spel.HOOP_OVER).size(),
+		"na het licht is de hoop kleiner")
+	for band in [4, 5]:
+		_op()
+		_wereld(5 if band == 4 else 7, band, 2, band == 5)
+		waar(Games.start(SPEL), "groep %d: het spel start" % band)
+		var b := _beurt()
+		var stappen: Array = ["plaat", "weg"] if band >= 5 else ["weg"]
+		for stap in stappen:
+			waar(await _tot(stap), "groep %d: %s" % [band, stap])
+			var params: Dictionary = World.decor_plek(PLAAT, KAMER).get("params", {})
+			waar(int(params.get("hoop", 0)) > 0 and not params.has("koekjes"),
+				"groep %d %s: een hoop op tafel, geen telbaar aantal (%s)" % [band, stap, str(params)])
+			_druk("Kn%d" % _goed_van(stap))
+		await _wacht(Spel.TERUG_S + 0.2)
+		var na: Dictionary = World.decor_plek(PLAAT, KAMER).get("params", {})
+		gelijk(na, Spel.HOOP_TERUG, "groep %d: na het goede antwoord de volle hoop met kruimels" % band)
+		waar(int(b["weg"]) > 0, "groep %d: er was iets weg" % band)
+		_af()
+
+## Review 2026-12-13: the nibbler belongs to the turn — chosen when it begins,
+## kept in the save, the same after a reload, and never the animal of the turn
+## while another guest has a bed.
+func test_de_snoeper_hoort_bij_de_beurt() -> void:
+	_op()
+	_wereld(4, 4, 2)
+	waar(Games.start(SPEL), "het spel start")
+	waar(await _tot("weg"), "de vraag")
+	var dader := str(_stand().get("dader", ""))
+	waar(not dader.is_empty(), "een snoeper gekozen")
+	waar(dader != str(_stand().get("gast", "")), "niet het dier van de beurt zelf")
+	Games.stop()
+	State.s = JSON.parse_string(JSON.stringify(State.s))
+	waar(Games.start(SPEL), "weer open")
+	waar(await _tot("weg"), "dezelfde vraag")
+	gelijk(str(_stand().get("dader", "")), dader, "na herladen dezelfde snoeper")
+	_druk("Kn%d" % _goed_van("weg"))
+	await _wacht(Spel.TERUG_S + 0.2)
+	var wolk := Hits.spot(Spel.WOLK_ID)
+	var naam := str(State.gast_van(dader).get("naam", ""))
+	var zin := Proef._wat_er_staat(wolk.knoop as Control) if wolk != null and is_instance_valid(wolk.knoop) else ""
+	waar(zin.contains(naam), "de wolk noemt %s (%s)" % [naam, zin])
+	_af()
 
 ## A whole turn per band, with one miss: nothing moves on a miss, the star
 ## and the eaten cookies only after the right answer.

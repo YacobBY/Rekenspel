@@ -77,6 +77,33 @@ static func slips_min(t: int, over: int, tien_op := true) -> Array:
 			uit.append(int(v))
 	return uit
 
+## The strip of the weg card (`spreid`, review 2026-12-13): the slips of
+## `slips_min` first, then one off (±1, ±2, ±3), so there are at least three on
+## each side of the answer and `spreid` never has to fetch the ±10 neighbours;
+## and never weg − 10 AND weg + 10 (`_een_tiental`).
+static func liever_min(t: int, over: int, tien_op := true) -> Array:
+	var weg := t - over
+	var lijst := slips_min(t, over, tien_op)
+	lijst.append_array([weg - 1, weg + 1, weg - 2, weg + 2, weg - 3, weg + 3])
+	return _een_tiental(weg, lijst)
+
+## Positive, not the answer, no doubles — and at most ONE of goed − 10 and
+## goed + 10 (the first one named wins): with both, the answer is the middle of
+## three numbers with the same last digit, a rule to learn instead of a sum.
+static func _een_tiental(goed: int, lijst: Array) -> Array:
+	var uit: Array = []
+	var tien := 0
+	for x in lijst:
+		var v := int(x)
+		if v <= 0 or v == goed or uit.has(v):
+			continue
+		if absi(v - goed) == 10:
+			if tien != 0 and tien != v - goed:
+				continue
+			tien = v - goed
+		uit.append(v)
+	return uit
+
 ## Which two of the four row/column slips a turn names (`draai` 0 … 5).
 const PAREN := [[0, 3], [1, 2], [0, 1], [2, 3], [0, 2], [1, 3]]
 
@@ -92,6 +119,21 @@ static func slips_keer(a: int, b: int, draai := 0) -> Array:
 		if int(v) != a * b and not uit.has(int(v)) and int(v) > 0:
 			uit.append(int(v))
 	return uit
+
+## The strip of the plaat card (`spreid`): the pair of `slips_keer` first, then
+## the other two row/column slips and a + b — two above and two or three below,
+## so the answer can stand on every place with real slips around it.
+static func liever_keer(a: int, b: int, draai := 0) -> Array:
+	var buren := [(a - 1) * b, (a + 1) * b, a * (b - 1), a * (b + 1)]
+	var paar: Array = PAREN[posmod(draai, PAREN.size())]
+	var lijst: Array = [buren[int(paar[0])], buren[int(paar[1])]]
+	for i in buren.size():
+		if not paar.has(i):
+			lijst.append(buren[i])
+	lijst.append(a + b)
+	# one or two miscounted (a square tray has only two row/column slips)
+	lijst.append_array([a * b - 1, a * b + 1, a * b - 2, a * b + 2])
+	return _een_tiental(a * b, lijst)
 
 ## One step (one card): `{id, regel, som, goed, liever, min, max_getal, zaad}`.
 ## `regel` is the sentence WITHOUT the pictogram, `som` the sum line with the
@@ -151,20 +193,21 @@ static func maak(n: int, band: int, dag: int, nr := 0) -> Dictionary:
 				break
 		weg = int(mogelijk[rng.randi_range(0, mogelijk.size() - 1)])
 		stappen.append(_stap("plaat", T_PLAAT, "%d %s %d = __" % [rijen, KEER, breed], t,
-			slips_keer(rijen, breed, rng.randi_range(0, PAREN.size() - 1)), zaad + 1, 99))
+			liever_keer(rijen, breed, rng.randi_range(0, PAREN.size() - 1)), zaad + 1, 99))
 	var over := t - weg
 	stappen.append(_stap("weg", T_WEG, "%d %s __ = %d" % [t, MIN, over], weg,
-		slips_min(t, over, rng.randi_range(0, 1) == 0), zaad, 99))
+		liever_min(t, over, rng.randi_range(0, 1) == 0), zaad, 99))
 	return {"band": b, "n": nn, "dag": dag, "nr": nr, "totaal": t, "rijen": rijen,
 		"breed": breed, "weg": weg, "over": over, "gaten": b <= 3, "zaad": zaad,
 		"stappen": stappen}
 
 ## The four numbers the strip of a step shows (the same call `Ui` makes for a
-## `goed: n` card; `mijd`/a new seed only after a nap, see `UiDutje`).
+## `goed: n` card with `spreid`: the place of the answer comes from the seed,
+## review 2026-12-13; `mijd`/a new seed only after a nap, see `UiDutje`).
 static func keuzes(stap: Dictionary) -> Array[int]:
 	return Afleiders.vier(int(stap["goed"]), int(stap["zaad"]),
 		{"min": stap.get("min", 0), "max": stap.get("max_getal", 99),
-			"liever": stap.get("liever", [])})
+			"liever": stap.get("liever", []), "spreid": true})
 
 ## How the leftover block lies: full rows of ten (a gap after five) and the
 ## loose ones.  53 → {5, 3}.

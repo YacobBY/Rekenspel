@@ -31,7 +31,9 @@ vallen niet na te tellen.  Groep 5 doet er een stap voor: de plaat als rijen (ee
    (98, 88) en zet de plaat neer.  **Groot** in beeld (`SnoeperPlaat`, `kind: "eigen"`, geen
    knop): de bakplaat met ELK koekje — groep 4: rijen van tien (een spleet na vijf), de laatste
    rij half, en een **bordje met T** op de plaat; groep 5: a rijen van b, GEEN bordje; groep 3:
-   rijen van vijf, bordje T.
+   rijen van vijf, bordje T.  De bakplaat OP TAFEL (`snoeper_plaat`) draagt tijdens de beurt een
+   **hoop** koekjes zonder telbaar koekje (groot; na het licht klein met kruimels) — het grote
+   beeld telt, de kamer vertelt geen eigen getal (review 2026-12-13: eerst 12, dan 5 zei "7 weg").
 2. **Groep 5 eerst:** kaart `🍪 Hoeveel koekjes liggen op de plaat?`, somregel `6 × 9 = __`,
    strook van vier.  Pas na goed komt het bordje 54 op de plaat.
 3. **Licht uit** (`🌙 Licht uit!`, het scherm 2 s donker, `knabbel` ×3, geen tijdsdruk: het kind
@@ -45,8 +47,10 @@ vallen niet na te tellen.  Groep 5 doet er een stap voor: de plaat als rijen (ee
    zoals ze waren.
 6. **Goed:** de hele som blijft op de kaart (`70 − 19 = 51`), `ctx.state.tel(missers == 0, ms)`
    (één keer per beurt), ster (`ctx.taak_klaar`).
-   **Pas dan:** de dader stapt naar voren met kruimels (`😋 Boef heeft gesnoept!`, een gast uit
-   de keuken of het dier van de beurt zelf), de weg-koekjes komen terug in rijen van tien naast
+   **Pas dan:** de dader stapt naar voren met kruimels (`😋 Boef heeft gesnoept!`; gekozen bij het
+   begin van de beurt en bewaard in de stand: een vrije gast in de keuken, anders een andere gast
+   met een bed, alleen zonder andere gast het dier van de beurt zelf; staat hij niet vrij in de
+   keuken, dan hangt het wolkje bij de plaat), de weg-koekjes komen terug in rijen van tien naast
    het blok (`getal_tag` 47 erop), en na 2,4 s sluit het spel zichzelf.
 
 **R1** (de opening niet meegeteld; lopen, licht uit/aan, dader en sluiten gaan vanzelf):
@@ -63,9 +67,9 @@ stap 1 (groep 5) begint de beurt bij stap 2 (licht uit speelt dan opnieuw, dezel
 
 | groep | T | weg | voorbeeld (N, dag) |
 |---|---|---|---|
-| 3 (vloer) | 2·N + 4…6, ≤ 20 | 2 … 9, gaten blijven | N 5, dag 2: `15 − __ = 8` → **7**; strook 7 / 8 / 13 / 17 |
+| 3 (vloer) | 2·N + 4…6, ≤ 20 | 2 … 9, gaten blijven | N 5, dag 2: `15 − __ = 8` → **7**; strook 6 / 7 / 13 / 17 |
 | 4 | 7·N + 35…44 (42 … 100, eenheden ≤ 6) | 12 … 49, over het tiental | N 6, dag 2: `85 − __ = 38` → **47**; 38 / 47 / 53 / 57 |
-| 5 | a = N+2 (5…9) rijen van b = 6…9 | 11 … 49, over het tiental | N 4, dag 2: `6 × 9 = __` → **54** (15 / 48 / 54 / 63), dan `54 − __ = 29` → **25** (24 / 25 / 29 / 35) |
+| 5 | a = N+2 (5…9) rijen van b = 6…9 | 11 … 49, over het tiental | N 4, dag 2: `6 × 9 = __` → **54** (15 / 45 / 48 / 54), dan `54 − __ = 29` → **25** (22 / 23 / 24 / 25) |
 
 - **Over het tiental:** de eenheden van `weg` zijn groter dan die van T (85 − 38: 5 < 8).  Een T
   met eenheden 9 (7 × 7 = 49) kan dat niet: groep 4 kiest alleen T met eenheden ≤ 6, groep 5
@@ -74,8 +78,12 @@ stap 1 (groep 5) begint de beurt bij stap 2 (licht uit speelt dan opnieuw, dezel
   kleiner-van-groter per cijfer (85 − 38 → 53), een tiental verkeerd (het tiental niet
   afgehaald 57, of er één te veel af: per beurt uit het zaad, zodat "de lagere van twee met
   dezelfde eenheden" geen regel is om te leren), en **wat over is** in plaats van wat weg is (38).
-  Keersom: twee van (a−1)·b, (a+1)·b, a·(b−1), a·(b+1) (het paar uit het zaad) en a + b.  Het
-  goede getal staat zo op verschillende plekken van de strook (getest over 8 N × 60 dagen).
+  Keersom: twee van (a−1)·b, (a+1)·b, a·(b−1), a·(b+1) (het paar uit het zaad), de andere twee
+  en a + b.  Daarna ±1, ±2 (±3): minstens drie per kant.  **`spreid: true`** (review 2026-12-13):
+  de plek van het goede getal komt uit het zaad (eerste … laatste elk 15–35 %, getest over 8 N ×
+  60 dagen; daarvoor stond het op de weg-kaart nooit achteraan en op de keerkaart nooit vooraan),
+  en hooguit één van weg − 10 en weg + 10 staat op de strook (`liever_min`, `liever_keer`,
+  `_een_tiental`): "de middelste van drie met dezelfde eenheden" is geen regel.
 - Gekozen en verworpen: één kaart met beide stappen in het hoofd (groep 5) — verworpen, info moet
   blijven staan (research §7.6); een eigen strook met `keuzes` — verworpen, `goed: n` + `liever`
   + een vast `zaad` doet hetzelfde en krijgt de misser en het dutje centraal.  De research-muis

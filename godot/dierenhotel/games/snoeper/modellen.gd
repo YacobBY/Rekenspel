@@ -5,9 +5,13 @@ extends RefCounted
 ## table top (`y` 11 of its decor entry) and covers the table's own plate.
 ##
 ## params:
-##   koekjes  how many cookies lie on it (0 … 12, the model shows at most a
-##            dozen: the large view `SnoeperPlaat` shows the real number);
-##   kruimels true: crumbs where cookies were (after the lights came back).
+##   hoop     1 or 2: during a turn the tray carries a HEAP (2 big, 1 small)
+##            with no single cookie to count — the large view `SnoeperPlaat`
+##            shows the real number; a countable dozen here told another story
+##            (12, then 5: "7 gone", review 2026-12-13);
+##   koekjes  without `hoop`: how many cookies lie on it (0 … 12), for the tray
+##            outside a turn;
+##   kruimels true: crumbs on the free part of the tray.
 
 const PLAAT := Color("#B8C2CC")
 const PLAAT_D := Color("#8C97A3")
@@ -24,6 +28,10 @@ static func plaat(p := {}) -> Array:
 	ArtVorm.bx(v, -7, 1, 5, 15, 1, 1, PLAAT_D)
 	ArtVorm.bx(v, -7, 1, -4, 1, 1, 9, PLAAT_D)
 	ArtVorm.bx(v, 7, 1, -4, 1, 1, 9, PLAAT_D)
+	var hoop := int(p.get("hoop", 0))
+	if hoop > 0:
+		_hoop(v, hoop, bool(p.get("kruimels", false)))
+		return v
 	var n := clampi(int(p.get("koekjes", 12)), 0, 12)
 	var i := 0
 	for rz in 3:
@@ -37,3 +45,24 @@ static func plaat(p := {}) -> Array:
 				ArtVorm.bx(v, x, 1, z + 1, 1, 1, 1, KRUIMEL)
 			i += 1
 	return v
+
+## A heap of cookies lying over each other: stepped layers, the colours mixed
+## so no single cookie stands out to be counted.  `grootte` 2 covers most of the
+## tray, 1 is a small heap in the back corner; crumbs on the rest.
+static func _hoop(v: Array, grootte: int, kruimels: bool) -> void:
+	var lagen: Array = [[-5, 5, -3, 3], [-4, 4, -2, 2], [-2, 2, -1, 1]] if grootte >= 2 \
+		else [[-5, -1, -3, 0], [-4, -2, -2, -1]]
+	for y in lagen.size():
+		var l: Array = lagen[y]
+		for x in range(int(l[0]), int(l[1]) + 1):
+			for z in range(int(l[2]), int(l[3]) + 1):
+				var kl := KOEK_D if posmod(x * 2 + z * 3 + y, 5) == 0 else KOEK
+				ArtVorm.bx(v, x, 1 + y, z, 1, 1, 1, kl)
+	if not kruimels:
+		return
+	var onder: Array = lagen[0]
+	for k in [Vector2i(6, -4), Vector2i(4, 4), Vector2i(-6, 4), Vector2i(2, 3), Vector2i(5, 1),
+			Vector2i(-3, 3), Vector2i(1, -4), Vector2i(6, 2)]:
+		if k.x >= int(onder[0]) and k.x <= int(onder[1]) and k.y >= int(onder[2]) and k.y <= int(onder[3]):
+			continue
+		ArtVorm.bx(v, k.x, 1, k.y, 1, 1, 1, KRUIMEL)
