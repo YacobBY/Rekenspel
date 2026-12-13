@@ -204,7 +204,7 @@ func test_meng_is_vast() -> void:
 ## Never both tens (2026-12-13): with `goed − 10` AND `goed + 10` on the strip
 ## the answer is the middle one of three with the same last digit.  Over many
 ## seeds and answers — with and without named slips (after a nap there are
-## none), with a game that names both, and with `mijd` — never both; and from 20
+## none), and with `mijd` — never both (a game that names BOTH tens itself keeps them: foto, oogst); and from 20
 ## on, one of them is still there (the forgotten ten stays a slip).
 func test_nooit_allebei_de_tientallen() -> void:
 	var met_tien := 0
@@ -221,7 +221,10 @@ func test_nooit_allebei_de_tientallen() -> void:
 			for o in gevallen:
 				var s := Afleiders.vier(goed, zaad * 17 + 5, o)
 				var wat := "goed %d, zaad %d, %s: %s" % [goed, zaad, str(o), str(s)]
-				waar(not (s.has(goed - 10) and s.has(goed + 10)), "nooit beide tientallen (%s)" % wat)
+				var beide_genoemd: bool = (o.get("liever", []) as Array).has(goed - 10) \
+						and (o.get("liever", []) as Array).has(goed + 10)
+				if not beide_genoemd:
+					waar(not (s.has(goed - 10) and s.has(goed + 10)), "nooit beide tientallen (%s)" % wat)
 				gelijk(s.size(), 4, "vier knoppen (%s)" % wat)
 				if (o as Dictionary).size() == 2:
 					beurten += 1

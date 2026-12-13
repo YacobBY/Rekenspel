@@ -312,7 +312,8 @@ func _kaart_neer() -> void:
 			o["goed"] = goed()
 			o["liever"] = B["liever"]
 			o["min"] = 1
-			o["max"] = Beurt.GRENS
+			o["max_getal"] = Beurt.GRENS
+			o["max"] = str(Beurt.GRENS).length()
 			# the strip's seed is the turn's own day and number: an open
 			# question keeps its four numbers across a new day
 			o["zaad"] = (hash(KAART_ID) % 100003) + int(S["dag"]) * 17 + int(S["nr"]) * 29

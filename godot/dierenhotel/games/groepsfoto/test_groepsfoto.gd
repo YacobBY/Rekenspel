@@ -35,7 +35,7 @@ func _vier_van(goed: int, liever: Array, laag := 1, zaad := 17) -> Array[int]:
 	return Afleiders.vier(goed, zaad, {"min": laag, "max": 99, "liever": liever, "spreid": true})
 
 func _strook_van(b: Dictionary, tweede := false) -> Array[int]:
-	var zaad := Beurt.kaart_zaad(int(b["dag"]), int(b["nr"])) + (1 if tweede else 0)
+	var zaad := Beurt.kaart_zaad(int(b["dag"]), int(b["nr"]), int(b["n"])) + (1 if tweede else 0)
 	if tweede:
 		return _vier_van(int(b["goed2"]), b["liever2"], 0, zaad)
 	return _vier_van(int(b["goed"]), b["liever"], int(b["min"]), zaad)

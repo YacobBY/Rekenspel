@@ -274,7 +274,8 @@ func _kaart_neer() -> void:
 		o["goed"] = int(v["goed"])
 		o["liever"] = v["liever"]
 		o["min"] = int(v["min"])
-		o["max"] = int(v["max"])
+		o["max_getal"] = int(v["max"])
+		o["max"] = str(int(v["max"])).length()
 		o["zaad"] = zaad(int(S["dag"]), _vraag(), int(S["nr"]))
 		# de plek van het goede antwoord komt uit het zaad (eerste … laatste),
 		# niet uit de vorm van de slips: anders wint wie altijd knop 3 tikt

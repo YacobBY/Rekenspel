@@ -148,10 +148,13 @@ static func _gespreid(goed: int, zaad: int, o: Dictionary) -> Array[int]:
 	# game did not name, else the seed picks; its side takes its next number.
 	var min10 := goed - 10
 	var plus10 := goed + 10
-	if laag_deel.has(min10) and hoog_deel.has(plus10):
-		var genoemd: Array = o.get("liever", [])
-		var min_genoemd := genoemd.has(min10)
-		var plus_genoemd := genoemd.has(plus10)
+	var genoemd: Array = o.get("liever", [])
+	var min_genoemd := genoemd.has(min10)
+	var plus_genoemd := genoemd.has(plus10)
+	# a game that names BOTH tens as its own slips (foto, oogst) keeps them:
+	# there the tens are the real mistakes, and dropping one puts a neighbour
+	# with another last digit beside the answer (a worse tell, measured)
+	if laag_deel.has(min10) and hoog_deel.has(plus10) and not (min_genoemd and plus_genoemd):
 		var weg_laag: bool = plus_genoemd if min_genoemd != plus_genoemd else (((h >> 8) & 1) == 0)
 		if weg_laag and onder.size() <= n_onder:
 			weg_laag = false

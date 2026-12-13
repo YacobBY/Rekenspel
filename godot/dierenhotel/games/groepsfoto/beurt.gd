@@ -74,8 +74,11 @@ static func soort(band: int, nr: int) -> String:
 
 ## The seed of a card's strip (`Ui._getal_keuzes`): the turn's own day and
 ## number, so an open question keeps its four numbers across a new day (R2).
-static func kaart_zaad(dag: int, nr: int) -> int:
-	return (hash("gf_som") % 100003) + dag * 17 + maxi(nr, 0) * 7
+## `n` (the turn's own guest count) joins the seed so the eight hotel sizes
+## of one day do not all share one place for the answer (kern review: the
+## rest card's fourth place fell to 9 %).
+static func kaart_zaad(dag: int, nr: int, n := 0) -> int:
+	return (hash("gf_som") % 100003) + dag * 17 + maxi(nr, 0) * 7 + maxi(n, 0) * 131
 
 ## The smallest row length for `n` guests: a fuller hotel, longer rows.
 static func q_min(n: int, band: int) -> int:

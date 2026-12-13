@@ -234,7 +234,7 @@ func _toon() -> void:
 	_beeld_neer()
 	if _kaart != null:
 		return
-	var zaad := Beurt.kaart_zaad(int(S["dag"]), int(S["nr"]))
+	var zaad := Beurt.kaart_zaad(int(S["dag"]), int(S["nr"]), int(S["N"]))
 	match _stap():
 		"vraag":
 			if str(B["soort"]) == "niet":
