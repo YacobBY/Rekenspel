@@ -969,6 +969,8 @@ func somkaart(obj: Variant, som: String, o: Dictionary) -> Kaart:
 		"max": kaart.max_cijfers, "keuzes": keuzes, "vak": vak,
 		"on_weg": func(_s) -> void:
 			_kaarten.erase(id)
+			# unanswered, its answer time goes with it (the denktijd)
+			_denk_kaart_weg(id)
 			# The bar lets go of the card the moment it goes, and the world
 			# takes back what it gave.  This is the line whose absence made
 			# `0ba9e63` fail: a card that closed left the bar grown forever.
@@ -981,7 +983,10 @@ func somkaart(obj: Variant, som: String, o: Dictionary) -> Kaart:
 	# `_balk_stil` keeps that removal from dropping the bar to zero and back up
 	# again inside one call: the world is told once, at the end.
 	_balk_stil += 1
+	# the same card drawn again keeps the time its question has gathered
+	_denk_vervangt = id
 	Hits.maak(spot)
+	_denk_vervangt = ""
 	_kaarten[id] = kaart
 	if not _balk_volgorde.has(id):
 		_balk_volgorde.append(id)
@@ -1315,26 +1320,43 @@ func dutje_voor_test() -> void:
 	_dutje_kaarten.clear()
 	dutje.voor_test()
 	# ... and no answer time of an earlier test counts in this one
-	denktijd_neem()
+	_denk_wis()
 
 # -------------------------------------------------------------- de denktijd
 
 ## The adaptive signal measures thinking, not the length of a turn (ANALYSIS.md
 ## §4c, world.md §3.9): a voerkar turn with its cart rides took far over 7 s, so
-## band 5 was out of reach in a long game.  Every tap on a maths strip
-## (`kaart_rekent`), right or wrong, is timed from the moment the strip opened
-## (`OPEN_META`, the dutje's clock — it opens again after a miss and after a
-## nap) or from this card's previous timed tap, whichever is later, and summed
-## per turn (the running game and `Games.beurt()`).  `State.tel` takes the
-## mean (`denktijd_neem`) and falls back to its own `ms` without one.
+## band 5 was out of reach in a long game.
+##
+## Per CARD (review kern F2/F3, 2026-12-13): every tap on its maths strip
+## (`kaart_rekent`) is timed from the moment the strip opened (`OPEN_META`, the
+## dutje's clock — it opens again after a miss pause and after a nap, so neither
+## counts) or from this card's previous timed tap, whichever is later, and the
+## taps ADD UP until the right answer (`denk_goed`, called by `Reken.goed` once
+## per tap).  So a miss only ever makes a card slower, never faster — the old
+## mean over taps let three quick guesses look like quick thinking.  The card's
+## time then counts once for the turn; a card that goes without a right answer
+## (⬅ Terug, walking away) takes its time with it: nothing of it counts later.
+##
+## A turn is the running game and `Games.beurt()`.  Outside a game every sum is
+## its own turn, the very tap that answered it (`Reken.nr()`): the hotel calls
+## `tel` on that tap, and a time it did not take then never counts in a later
+## sum.  `State.tel` takes the mean over the turn's cards (`denktijd_neem`) and
+## falls back to its own `ms` without one.
 const DENK_META := "denk_s"        ## on a card: when its last answer tap was timed
-const DENK_MAX_MS := 20000         ## one answer counts at most this long (the signal's clamp)
-var _denk_ms := 0                  ## summed answer times of this turn, ms
-var _denk_n := 0                   ## ... and how many answers
+const DENK_MAX_MS := 20000         ## one card counts at most this long (the signal's clamp)
+var _denk_open := {}               ## card id -> {ms, beurt}: its taps so far, not yet right
+var _denk_laatst := {}             ## the last timed tap: {id, ms (the card's total), nr}
+var _denk_vervangt := ""           ## the card `somkaart` is replacing right now (keeps its time)
+var _denk_ms := 0                  ## summed card times of this turn, ms
+var _denk_n := 0                   ## ... and how many cards
 var _denk_beurt := ""              ## the turn they belong to (`_denk_sleutel`)
 
 func _denk_sleutel() -> String:
-	return "%s#%d" % [Games.actief(), Games.beurt()]
+	var spel := Games.actief()
+	if spel.is_empty():
+		return "#tik%d" % Reken.nr()
+	return "%s#%d" % [spel, Games.beurt()]
 
 ## One answer tap on the strip of card `k` (from `roep`, before the answer runs).
 func _denk_meet(k: Kaart) -> void:
@@ -1346,18 +1368,52 @@ func _denk_meet(k: Kaart) -> void:
 	var nu := dutje.nu()
 	var van := maxf(open, float(k.get_meta(DENK_META, -1.0)))
 	k.set_meta(DENK_META, nu)
+	# a card left open from an earlier game start starts again at zero
+	var beurt := "%s#%d" % [Games.actief(), Games.beurt()]
+	var p: Dictionary = _denk_open.get(k.id, {})
+	if str(p.get("beurt", "")) != beurt:
+		p = {"ms": 0, "beurt": beurt}
+	p["ms"] = int(p["ms"]) + clampi(int(round((nu - van) * 1000.0)), 0, DENK_MAX_MS)
+	_denk_open[k.id] = p
+	_denk_laatst = {"id": k.id, "ms": int(p["ms"]), "nr": Reken.nr()}
+
+## A right answer (`Reken.goed`, once per tap): the card of the last timed tap
+## is answered — its summed time counts for the turn.  Only when that tap IS
+## this interaction: a right drop or coin after a wrong strip tap does not
+## answer the strip.
+func denk_goed() -> void:
+	if _denk_laatst.is_empty():
+		return
+	if int(_denk_laatst["nr"]) != Reken.nr():
+		_denk_laatst = {}
+		return
+	_denk_tel_op()
+
+func _denk_tel_op() -> void:
 	var sleutel := _denk_sleutel()
 	if sleutel != _denk_beurt:
-		# another turn began since the last answer: its times do not count here
+		# another turn began since the last card: its times do not count here
 		_denk_beurt = sleutel
 		_denk_ms = 0
 		_denk_n = 0
-	_denk_ms += clampi(int(round((nu - van) * 1000.0)), 0, DENK_MAX_MS)
+	_denk_ms += mini(int(_denk_laatst["ms"]), DENK_MAX_MS)
 	_denk_n += 1
+	_denk_open.erase(str(_denk_laatst["id"]))
+	_denk_laatst = {}
 
-## The mean answer time in ms of this turn's maths strips, or -1 when none was
-## timed in this turn.  It empties the sum: the next turn starts at zero.
+## A card went (`somkaart`'s `on_weg`): unanswered, its time goes with it.  Not
+## when `somkaart` rebuilds the same card (the same question, drawn again).
+func _denk_kaart_weg(id: String) -> void:
+	if id != _denk_vervangt:
+		_denk_open.erase(id)
+
+## The mean card time in ms of this turn, or -1 when no card of this turn was
+## answered.  It empties the sum: the next turn starts at zero.  A game that
+## calls `tel` on the answering tap before it says "right" (`reken_goed`) still
+## gets that card: the tap of this very interaction counts first.
 func denktijd_neem() -> int:
+	if not _denk_laatst.is_empty() and int(_denk_laatst["nr"]) == Reken.nr():
+		_denk_tel_op()
 	var uit := -1
 	if _denk_n > 0 and _denk_beurt == _denk_sleutel():
 		uit = int(round(float(_denk_ms) / float(_denk_n)))
@@ -1366,9 +1422,23 @@ func denktijd_neem() -> int:
 	_denk_beurt = ""
 	return uit
 
-## How many answers this turn has timed so far (tests, probes).
+## How many answered cards this turn has timed so far (tests, probes).
 func denktijd_aantal() -> int:
 	return _denk_n if _denk_beurt == _denk_sleutel() else 0
+
+## The time card `id` has gathered so far without a right answer, in ms; -1
+## when it has none (tests, probes).
+func denktijd_open(id: String) -> int:
+	return int((_denk_open.get(id, {}) as Dictionary).get("ms", -1))
+
+## Everything forgotten (the runner, before every test).
+func _denk_wis() -> void:
+	_denk_open.clear()
+	_denk_laatst = {}
+	_denk_vervangt = ""
+	_denk_ms = 0
+	_denk_n = 0
+	_denk_beurt = ""
 
 
 func _strook_slot(kaart: Kaart, aan: bool) -> void:

@@ -102,3 +102,101 @@ func test_krappe_grenzen_en_mijd() -> void:
 	# … and let in when there is no room without them.
 	var s3 := Afleiders.vier(2, 5, {"min": 0, "max": 4, "spreid": true, "mijd": [0, 1, 3, 4]})
 	gelijk(s3.size(), 4, "krappe grenzen: toch vier knoppen (%s)" % str(s3))
+
+# ------------------------------------------- review kern F6/F7 (2026-12-13)
+
+## The seed a card really gets (`Ui._getal_keuzes`): `hash(id) % 100003 + dag · 17`.
+func _echt_zaad(id: String, dag: int) -> int:
+	return (hash(id) % 100003) + dag * 17
+
+## Card shapes as the spreid games pass them, per N: [id, goed(N), liever(N)].
+func _vormen() -> Array:
+	return [
+		["wip_som", func(n: int) -> int: return 6 * n + 3,
+			func(n: int) -> Array: return [6 * n, 6 * n + 13, 6 * (n + 1) + 3]],
+		["sjoel_kaart0", func(n: int) -> int: return 7 * n,
+			func(n: int) -> Array: return [7 * n + 7, 7 * n - 7, 7 * n + 10]],
+		["taart_som", func(n: int) -> int: return 4 * n + 12,
+			func(n: int) -> Array: return [2 * n + 6, 4 * n + 2, 8 * n + 24]],
+		["kegels_som", func(n: int) -> int: return 10 * n + 5,
+			func(_n: int) -> Array: return []],
+		["eendjes_som", func(n: int) -> int: return 3 * n + 1,
+			func(n: int) -> Array: return [3 * n, 3 * n + 2]],
+	]
+
+## The place of the right answer for N 1..8 × dag 1..60 with the real seed:
+## every place gets 10–45 % (BRIEF theme 4), per card shape.
+func test_echt_zaad_elke_plek_tien_tot_45_procent() -> void:
+	for vorm in _vormen():
+		var id: String = vorm[0]
+		var tel := [0, 0, 0, 0]
+		for n in range(1, 9):
+			var goed: int = (vorm[1] as Callable).call(n)
+			var liever: Array = (vorm[2] as Callable).call(n)
+			for dag in range(1, 61):
+				var s := Afleiders.vier(goed, _echt_zaad(id, dag),
+					{"liever": liever, "max": 999, "spreid": true})
+				tel[s.find(goed)] += 1
+		for plek in 4:
+			waar(tel[plek] >= 48 and tel[plek] <= 216,
+				"%s: plek %d in 10–45 %% van 480 beurten (%s)" % [id, plek + 1, str(tel)])
+
+## F7: not only the counts — the ORDER over consecutive days.  With the raw
+## seed the place walked a staircase (3 3 2 2 1 1 0 0 …) or stood still for
+## days: the step from one day to the day k later took one or two values.
+## Now, for every lag k = 1..4, each step (0, +1, +2, +3 places, mod 4) occurs
+## in 10–45 % of the day pairs.
+func test_echt_zaad_de_reeks_over_de_dagen_loopt_geen_vaste_cyclus() -> void:
+	for vorm in _vormen():
+		var id: String = vorm[0]
+		for k in range(1, 5):
+			var stap := [0, 0, 0, 0]
+			var paren := 0
+			for n in range(1, 9):
+				var goed: int = (vorm[1] as Callable).call(n)
+				var liever: Array = (vorm[2] as Callable).call(n)
+				var reeks: Array[int] = []
+				for dag in range(1, 61):
+					var s := Afleiders.vier(goed, _echt_zaad(id, dag),
+						{"liever": liever, "max": 999, "spreid": true})
+					reeks.append(s.find(goed))
+				for d in range(0, reeks.size() - k):
+					stap[(reeks[d + k] - reeks[d] + 4) % 4] += 1
+					paren += 1
+			for v in 4:
+				var deel := float(stap[v]) / float(paren)
+				waar(deel >= 0.10 and deel <= 0.45,
+					"%s, %d dag(en) later: stap +%d in %d %% van de paren (%s)" % [
+						id, k, v, int(round(deel * 100.0)), str(stap)])
+
+## F6: where `min`..`max` holds fewer than four numbers no strip can have four;
+## then (and wherever the answer has no three wrong ones near it) `spreid`
+## gives exactly the old strip — never a shorter one.
+func test_krappe_grenzen_nooit_korter_dan_de_oude_strook() -> void:
+	for laag in [0, 1, 5]:
+		for breed in range(0, 7):
+			var hoog: int = laag + breed
+			for goed in range(laag, hoog + 1):
+				for zaad in 12:
+					var oud := Afleiders.vier(goed, zaad, {"min": laag, "max": hoog})
+					var s := Afleiders.vier(goed, zaad, {"min": laag, "max": hoog, "spreid": true})
+					var wat := "goed %d in %d..%d, zaad %d" % [goed, laag, hoog, zaad]
+					gelijk(s.size(), mini(4, breed + 1), "%s: zoveel knoppen als er passen (%s)" % [wat, str(s)])
+					gelijk(s.size(), oud.size(), "%s: even lang als de oude strook" % wat)
+					if breed < 3:
+						gelijk(s, oud, "%s: max − min < 3 → de oude strook" % wat)
+					gelijk(s.count(goed), 1, "%s: het goede antwoord één keer" % wat)
+	# an answer above `max` (a card's digits cap it): the old way counts down
+	# through the range, so it still has four numbers
+	for zaad in 12:
+		var s2 := Afleiders.vier(120, zaad, {"max": 99, "spreid": true})
+		gelijk(s2, Afleiders.vier(120, zaad, {"max": 99}), "goed boven max: de oude strook (%s)" % str(s2))
+		gelijk(s2.size(), 4, "goed boven max: vier knoppen")
+
+## The mix is plain integer arithmetic: fixed values, the same on every platform.
+func test_meng_is_vast() -> void:
+	gelijk(Afleiders._meng(0), 0, "fmix32(0) = 0")
+	gelijk(Afleiders._meng(1), 0x514E28B7, "fmix32(1)")
+	gelijk(Afleiders._meng(0xFFFFFFFF), 0x81F16F39, "fmix32(0xFFFFFFFF)")
+	gelijk(Afleiders._meng(-1), Afleiders._meng(0xFFFFFFFF), "negatief = de lage 32 bits")
+	gelijk(Afleiders._maal32(0xFFFFFFFF, 0xFFFFFFFF), 1, "(2³² − 1)² mod 2³² = 1")

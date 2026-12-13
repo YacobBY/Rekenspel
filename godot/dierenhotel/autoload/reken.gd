@@ -176,12 +176,19 @@ func goed(bron: String = "") -> void:
 			_beurt["goed"] = int(_beurt["goed"]) + 1
 		# ... and the animal that got tired of guessing perks up (`UiDutje`)
 		Ui.dutje.goed()
+		# ... and the card of this tap is answered: its thinking time counts
+		Ui.denk_goed()
 	if _moment and _budget > 0:
 		_zet_moment(false)
 	_herzie()
 	_bewaar()
 	_meld("goed=" + bron if not bron.is_empty() else "goed")
 	veranderd.emit()
+
+## The number of the child's interaction now (each counted tap or drop raises
+## it): `Ui`'s denktijd knows by it which tap a right answer belongs to.
+func nr() -> int:
+	return _nr
 
 ## False during a rekenmoment.
 func vrij() -> bool:

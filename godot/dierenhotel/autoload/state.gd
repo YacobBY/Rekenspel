@@ -134,7 +134,7 @@ static func met_lidwoord(g: Dictionary) -> String:
 func standaard() -> Dictionary:
 	return {
 		"dag": 1, "ronde": "ochtend", "munten": 0, "sterren": 0,
-		"band": 3, "kunnen": 3, "signaal": [],
+		"band": 3, "kunnen": 3, "sprong": 0, "signaal": [],
 		"gasten": [], "wachtlijst": [], "famIdx": 0,
 		"meubels": [], "meubelNr": 0, "taken": [], "brieven": [],
 		"scoops": 20, "levering": 4, "snoeppot": 0,
@@ -431,7 +431,7 @@ func _rekening_vorm_klopt(v) -> bool:
 
 const RONDEN := ["ochtend", "vrij", "avond"]
 
-const INT_VELDEN := ["dag", "munten", "sterren", "band", "kunnen", "famIdx",
+const INT_VELDEN := ["dag", "munten", "sterren", "band", "kunnen", "sprong", "famIdx",
 	"meubelNr", "scoops", "levering", "snoeppot"]
 const GAST_INT := ["scoops", "mins", "nachten", "geslapen", "prijs", "dagIn", "betaald",
 	"aai"]
@@ -1016,16 +1016,23 @@ const BAND_MIN := 4
 ## (`Proef.groep3()`), and every test gets BAND_MIN back after it.
 var vloer := BAND_MIN
 
-## `band = max(BAND_MIN, min(bandVanN(N), kunnen + 1))` — right or wrong never
-## buys stars or access, only the size of the next sum.  Until 2026-11-15 the
-## floor was 3.
+## `band = max(BAND_MIN, min(5, max(min(bandVanN(N), kunnen + 1), sprong)))` —
+## right or wrong never buys stars or access, only the size of the next sum.
+## Until 2026-11-15 the floor was 3.  `sprong` (2026-12-13, review geheel.md §3,
+## owner "maak het af"): a child who plays band 4 well and quickly reaches
+## band 5 without seven guests (`_herbereken`).  With `sprong` 0 — or 1, one
+## good window on the way — this is exactly the old `max(BAND_MIN,
+## min(bandVanN(N), kunnen + 1))`: `bandVanN` is never above 5 and the band
+## never below 3.
 func band() -> int:
-	return maxi(vloer, mini(Sommen.band_van_n(n_gasten()), int(s["kunnen"]) + 1))
+	var gewoon := mini(Sommen.band_van_n(n_gasten()), int(s["kunnen"]) + 1)
+	return maxi(vloer, mini(5, maxi(gewoon, int(s.get("sprong", 0)))))
 
 ## `State.tel(goed, ms)` — the adaptive signal (world.md §3.9).  The time is the
-## child's thinking time: the mean answer time of this turn's maths strips as
-## `Ui` timed it (`Ui.denktijd_neem`, 2026-12-11) when there was one, else `ms`
-## — the whole turn, for a game whose maths is graded manipulatives only.
+## child's thinking time: per answered card of this turn the time to its RIGHT
+## answer, pauses and naps left out, the mean over those cards, as `Ui` timed it
+## (`Ui.denktijd_neem`, 2026-12-11/13) when there was one, else `ms` — the whole
+## turn, for a game whose maths is graded manipulatives only.
 func tel(goed: bool, ms: int) -> void:
 	var denk := Ui.denktijd_neem()
 	var sig: Array = s["signaal"]
@@ -1044,22 +1051,47 @@ func herbereken() -> int:
 	_herbereken()
 	return int(s["band"])
 
+## `sprong`: 0 none, `SPRONG_HALF` one good window on band 4 seen, 5 band 5.
+const SPRONG_HALF := 1
+const SPRONG_BAND := 5
+
+## A window = the signal with at least six items.  Good ("vlot"): at least 80 %
+## right the first time AND the mean time of those right answers under 7000 ms —
+## the time of a missed turn never counts (review kern F3, 2026-12-13: quick
+## wrong guesses pulled the mean down, so eight slow right turns plus two quick
+## wrong ones promoted where the eight alone did not).
+##   * vlot and `kunnen < 5`: `kunnen + 1`, the buffer cleared (as always);
+##   * vlot, `kunnen` already 5 and band 4 (N holds it there): `sprong` 0 → 1,
+##     the next good window in a row 1 → 5 = band 5 (geheel.md §3), cleared;
+##   * under 50 % right: `kunnen − 1` (not below 3) and `sprong` back to 0,
+##     cleared — a child is never kept in band 5 by speed;
+##   * a whole window (`SIGNAAL_MAX`) that was not vlot after one good one: the
+##     two were not in a row, `sprong` back to 0.
 func _herbereken() -> void:
 	var sig: Array = s["signaal"]
 	if sig.size() >= 6:
-		var acc := 0.0
+		var goed := 0
 		var tijd := 0.0
 		for item in sig:
-			acc += float(item["g"])
-			tijd += float(item["t"])
-		acc /= sig.size()
-		tijd /= sig.size()
-		if acc >= 0.8 and tijd < 7000.0 and int(s["kunnen"]) < 5:
-			s["kunnen"] = int(s["kunnen"]) + 1
+			if int(item["g"]) == 1:
+				goed += 1
+				tijd += float(item["t"])
+		var acc := float(goed) / sig.size()
+		var vlot := goed > 0 and acc >= 0.8 and tijd / goed < 7000.0
+		var kunnen := int(s["kunnen"])
+		var sprong := int(s.get("sprong", 0))
+		if vlot and kunnen < 5:
+			s["kunnen"] = kunnen + 1
 			sig.clear()
-		elif acc < 0.5 and int(s["kunnen"]) > 3:
-			s["kunnen"] = int(s["kunnen"]) - 1
+		elif vlot and sprong < SPRONG_BAND and band() == 4:
+			s["sprong"] = SPRONG_BAND if sprong == SPRONG_HALF else SPRONG_HALF
 			sig.clear()
+		elif acc < 0.5 and (kunnen > 3 or sprong != 0):
+			s["kunnen"] = maxi(3, kunnen - 1)
+			s["sprong"] = 0
+			sig.clear()
+		elif sprong == SPRONG_HALF and not vlot and sig.size() >= SIGNAAL_MAX:
+			s["sprong"] = 0
 	var b := band()
 	if b != s["band"]:
 		s["band"] = b

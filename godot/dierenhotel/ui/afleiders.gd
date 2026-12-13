@@ -74,14 +74,23 @@ static func vier(goed: int, zaad: int, o: Dictionary = {}) -> Array[int]:
 ## `mijd` as in `vier`: left out while the strip can be filled without them.
 ## A game opts in per card; a card that does not ask for it gets the strip it
 ## always got.
+##
+## The seed is MIXED first (`_meng`, review kern F7, 2026-12-13): `Ui` seeds a
+## card with `hash(id) % 100003 + dag · 17`, so from one day to the next the
+## seed moves by a fixed step, and the third draw of the LCG is linear in its
+## seed — the place walked a staircase over the days (3 3 2 2 1 1 0 0 …) or
+## stood still for five days in a row: even in count, learnable in order.
+## Where `min`/`max` leave no room on one side the place is not free: an
+## answer AT `min` is always first (inherent to a sorted strip).  And where the
+## range does not hold three wrong numbers near the answer (`max − min < 3`, or
+## an answer outside `min`..`max`) this is the old `vier` exactly (F6).
 static func _gespreid(goed: int, zaad: int, o: Dictionary) -> Array[int]:
 	var laag: int = int(o.get("min", 0))
 	var hoog: int = int(o.get("max", 99))
 	var mijd: Array = o.get("mijd", [])
-	var rnd := Sommen.Lcg31.new(zaad * 31 + goed * 7 + 1)
-	rnd.volgende()
-	rnd.volgende()
-	var plek: int = mini(AANTAL - 1, int(rnd.volgende() * float(AANTAL)))
+	var h := _meng(zaad * 31 + goed * 7 + 1)
+	var plek: int = h % AANTAL
+	var rnd := Sommen.Lcg31.new(_meng(h + 0x9E3779B9) & 0x7FFFFFFF)
 	var buren: Array[int] = BUREN.duplicate()
 	for i in range(buren.size() - 1, 0, -1):
 		var j: int = mini(i, int(rnd.volgende() * float(i + 1)))
@@ -116,6 +125,12 @@ static func _gespreid(goed: int, zaad: int, o: Dictionary) -> Array[int]:
 				boven.append(v)
 		if onder.size() + boven.size() >= AANTAL - 1:
 			break
+	if onder.size() + boven.size() < AANTAL - 1:
+		# no three wrong numbers near the answer: the old way, which counts on
+		# through the whole range (and is never shorter)
+		var oud := o.duplicate()
+		oud.erase("spreid")
+		return vier(goed, zaad, oud)
 	var n_onder: int = mini(plek, onder.size())
 	var n_boven: int = mini(AANTAL - 1 - n_onder, boven.size())
 	n_onder = mini(AANTAL - 1 - n_boven, onder.size())
@@ -126,3 +141,21 @@ static func _gespreid(goed: int, zaad: int, o: Dictionary) -> Array[int]:
 		uit.append(boven[i])
 	uit.sort()
 	return uit
+
+## A 32-bit integer mix (murmur3's `fmix32`): a step of one in `x` changes
+## every bit of the result, so seeds that walk by a fixed step give places that
+## do not.  Pure integer arithmetic, the same on every platform.
+static func _meng(x: int) -> int:
+	x = x & 0xFFFFFFFF
+	x ^= x >> 16
+	x = _maal32(x, 0x85EBCA6B)
+	x ^= x >> 13
+	x = _maal32(x, 0xC2B2AE35)
+	x ^= x >> 16
+	return x
+
+## `a · b` modulo 2³², without a 64-bit overflow: b in two 16-bit halves.
+static func _maal32(a: int, b: int) -> int:
+	var laag := a * (b & 0xFFFF)
+	var hoog := ((a * (b >> 16)) & 0xFFFF) << 16
+	return (laag + hoog) & 0xFFFFFFFF

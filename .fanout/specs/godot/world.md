@@ -1369,21 +1369,34 @@ the round name and the buttons `📋 Prikbord` and `🌙 Avond`.
 
 * `bandVanN(N)`: `N ≤ 3 → 3`, `N ≤ 6 → 4`, else `5`.
 * Adaptive signal: `State.tel(goed, ms)` pushes `{g: 0|1, t: clamp(t, 0, 20000)}`, keeping
-  the last **10**. With ≥ 6 items: accuracy ≥ 0.8 **and** mean time < 7000 ms **and**
-  `kunnen < 5` → `kunnen++` and the buffer is cleared; accuracy < 0.5 and `kunnen > 3` →
-  `kunnen--` and cleared. `kunnen` starts at 3.
-* The time `t` is **thinking time** (2026-12-11, ANALYSIS.md §4c): `Ui` times every tap on
-  a maths strip (`Ui.kaart_rekent`), right or wrong, from the moment the strip opened
-  (`Ui.OPEN_META`, the dutje's clock: it opens again after a miss pause and after a nap) or
-  from that card's previous timed tap, whichever is later, each answer clamped to 20000 ms,
-  and sums them per turn (the running game and `Games.beurt()`, its start count; a new start drops the
-  sum of the old turn). `State.tel` takes `t` = the mean answer time of the turn
-  (`Ui.denktijd_neem()`, which also empties the sum); when no strip was timed in the turn
-  (a game whose maths is graded manipulatives only: the clock, coins, a drag) `t = ms`, the
-  turn's own time as before. Signature and call sites of `tel` are unchanged; so are the
-  thresholds. Before, `t` was always `ms`, the whole turn (the voerkar's cart rides
-  included), so band 5 was nearly unreachable in a long game.
-* Final band: `band = max(3, min(bandVanN(N), kunnen + 1))`.
+  the last **10**. With ≥ 6 items a window is *vlot* when accuracy ≥ 0.8 **and** the mean
+  time of the items with `g = 1` < 7000 ms (2026-12-13, review kern F3: before, the mean
+  over all items, so quick wrong guesses pulled it down). Vlot and `kunnen < 5` →
+  `kunnen++` and the buffer is cleared; accuracy < 0.5 → `kunnen--` (not below 3),
+  `sprong = 0` and cleared. `kunnen` starts at 3.
+* `sprong` (2026-12-13, save field, default 0; review geheel.md §3): vlot while `kunnen` is
+  already 5 and the band is 4 (N holds it there) → `sprong` 0 → 1 (one good window) and
+  cleared; the next vlot window → 1 → 5 and cleared. A full window (10 items) that is not
+  vlot while `sprong = 1` → 0 (the two were not in a row). Under 50 % right → 0.
+* The time `t` is **thinking time** (2026-12-11, ANALYSIS.md §4c; per card 2026-12-13,
+  review kern F2/F3): `Ui` times every tap on a maths strip (`Ui.kaart_rekent`) from the
+  moment the strip opened (`Ui.OPEN_META`, the dutje's clock: it opens again after a miss
+  pause and after a nap, so neither counts) or from that card's previous timed tap,
+  whichever is later, and ADDS a card's taps up until its right answer (`Reken.goed` →
+  `Ui.denk_goed`, only for the tap of that same interaction, `Reken.nr()`): a miss makes a
+  card slower, never faster. The card's time (≤ 20000 ms) then counts once for the turn —
+  the running game and `Games.beurt()` (a new start drops the old turn's cards); outside a
+  game the turn is the answering tap itself, on which the hotel calls `tel`. A card that
+  goes without a right answer takes its time with it. `State.tel` takes `t` = the mean
+  over the turn's cards (`Ui.denktijd_neem()`, which also empties it; a game that calls
+  `tel` on the answering tap before `reken_goed` still gets that card); when no card was
+  answered in the turn (a game whose maths is graded manipulatives only: the clock, coins,
+  a drag) `t = ms`, the turn's own time as before. Signature and call sites of `tel` are
+  unchanged. Before 2026-12-11, `t` was always `ms`, the whole turn (the voerkar's cart
+  rides included), so band 5 was nearly unreachable in a long game.
+* Final band: `band = max(vloer, min(5, max(min(bandVanN(N), kunnen + 1), sprong)))`
+  (`vloer` = 4 since 2026-11-15); with `sprong` 0 (or 1) exactly the old
+  `max(vloer, min(bandVanN(N), kunnen + 1))`.
   Right/wrong **never** buys stars or access — only the size of the next sum.
 * `sommen.deel(N, band, dag)` → `{T, k, r, band}` with `T = k·N + r`, `0 ≤ r < k`.
   Band 3 returns exactly the frozen `koekjesSom` with `T ≤ 20`
