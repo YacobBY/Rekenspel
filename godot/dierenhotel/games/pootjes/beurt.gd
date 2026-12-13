@@ -18,8 +18,9 @@ extends RefCounted
 ##                    `4 + 4 + 2 + 2 =` (T ≤ 18)
 ##   groep 4          alle gasten + 1–5 eendjes: `6 × 4 + 3 × 2 =` (T ≤ 44)
 ##   groep 5          alle gasten + 2–6 eendjes, dan een tweede kaart: hoeveel
-##                    doosjes van 6 of 8 (naar boven afronden: 30 in doosjes
-##                    van 8 → 4) of de prijs `28 × €3 =` (≤ €100, hele euro's)
+##                    doosjes voor alle laarsjes, 6 of 8 per doosje (naar boven
+##                    afronden: 30 in doosjes van 8 → 4) of de prijs `28 × €3 =`
+##                    (≤ €100, hele euro's) — vóór de laarsjes uitgedeeld worden
 ## Een fout antwoord: geen hulp, dezelfde vraag blijft (`Ui.misser`).
 
 const ZAAD := 40417
@@ -33,7 +34,10 @@ const T_TAAK := "Laarsjes voor alle poten"      ## the task card (≤ 6 words)
 const T_LEEG := "nog geen gasten"               ## the bubble when nobody has a bed yet
 ## The card sentences WITHOUT the pictogram (the card puts it in front).
 const T_VRAAG := "Hoeveel laarsjes voor alle poten?"          ## 👢 + 5 woorden, 35 tekens
-const T_DOOS := "Hoeveel doosjes van %d zijn nodig?"          ## 📦 + 6 woorden, 36 tekens
+## "Hoeveel doosjes van 8 zijn nodig?" had two readings (three FULL boxes, or
+## boxes for every boot — review golf3); "for all the boots" asks the rounding
+## up, like card 1 asks "for all the legs".
+const T_DOOS := "Hoeveel doosjes voor alle laarsjes?"         ## 📦 + 5 woorden, 37 tekens
 const T_PRIJS := "Wat kosten alle laarsjes samen?"            ## 💶 + 5 woorden, 33 tekens
 ## Line 2 of the box card: the numbers of the question (HOTEL.md §9).
 const T_DOOS_SOM := "%d laarsjes, %d per doosje"
@@ -71,14 +75,21 @@ static func _rng(band: int, n: int, dag: int, ganzen: int, zaad: int) -> RandomN
 ## ducks) stand at the rack; `goed` = 4·vier + 2·twee.  `kaart2` is empty
 ## below groep 5, else `{soort: "doos"|"prijs", per, goed, som, regel, liever,
 ## min, max}`.  The same arguments give the same turn (a reload asks the same
-## question).  `ganzen` < 0: the geese of the default guest pool.
-static func maak(n: int, band: int, dag: int, ganzen := -1, zaad := ZAAD) -> Dictionary:
+## question).  `ganzen` < 0: the geese of the default guest pool.  `nr` = the
+## turns finished before this one (`beurt_nr`): the ducks step on by one per
+## turn from the day's own count, so a second turn on one day never asks the
+## sum just answered (review golf3: every turn of a day asked the same sum).
+static func maak(n: int, band: int, dag: int, ganzen := -1, zaad := ZAAD, nr := 0) -> Dictionary:
 	var b := clampi(band, 3, 5)
 	var nn := clampi(n, 1, 8)
 	var g := ganzen_in_pool(nn) if ganzen < 0 else clampi(ganzen, 0, nn)
 	var rng := _rng(b, nn, dag, g, zaad)
 	var bereik: Array = EENDEN[b]
-	var e := rng.randi_range(int(bereik[0]), int(bereik[1]))
+	var lo := int(bereik[0])
+	var span := int(bereik[1]) - lo + 1
+	# `randi_range(0, span - 1) + lo` draws what `randi_range(lo, hi)` drew, so
+	# turn 0 of every day is the turn it always was
+	var e := lo + posmod(rng.randi_range(0, span - 1) + maxi(nr, 0), span)
 	var vier := nn - g
 	if b <= 3:
 		vier = mini(vier, VIER_MAX_G3)
@@ -89,7 +100,8 @@ static func maak(n: int, band: int, dag: int, ganzen := -1, zaad := ZAAD) -> Dic
 		"som": som(vier, twee, b), "liever": liever(vier, twee),
 		"min": 2, "max": 4 * (vier + twee) + 10, "kaart2": {}}
 	if b >= 5:
-		o["kaart2"] = kaart2(t, dag, rng)
+		# box and price take turns over the day's turns as over the days
+		o["kaart2"] = kaart2(t, dag + maxi(nr, 0), rng)
 	return o
 
 ## Line 2 of the first card: the numbers of the sum in their order.  Groep 4
@@ -157,7 +169,7 @@ static func doos_kaart(t: int, per: int) -> Dictionary:
 		if int(v) > 0 and int(v) != goed and not lv.has(int(v)):
 			lv.append(int(v))
 	return {"soort": "doos", "per": per, "t": t, "goed": goed,
-		"regel": T_DOOS % per, "icoon": ICOON_DOOS,
+		"regel": T_DOOS, "icoon": ICOON_DOOS,
 		"som": T_DOOS_SOM % [t, per], "liever": lv, "min": 1, "max": goed + 10}
 
 static func prijs_kaart(t: int, prijs: int) -> Dictionary:
@@ -193,8 +205,7 @@ static func zin2(beurt: Dictionary) -> String:
 static func zinnen() -> Array[String]:
 	var uit: Array[String] = ["%s %s" % [ICOON, T_KNOP], "%s %s" % [ICOON, T_TAAK],
 		"%s %s" % [ICOON, T_VRAAG], "%s %s" % [ICOON_GELD, T_PRIJS]]
-	for p in DOZEN:
-		uit.append("%s %s" % [ICOON_DOOS, T_DOOS % int(p)])
+	uit.append("%s %s" % [ICOON_DOOS, T_DOOS])
 	return uit
 
 ## True when `antwoord` answers card 1 (`kaart` 1) or card 2 (`kaart` 2).

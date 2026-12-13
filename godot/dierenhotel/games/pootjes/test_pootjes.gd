@@ -79,7 +79,7 @@ func test_de_voorbeelden_uit_het_ontwerp() -> void:
 	var d := Beurt.doos_kaart(30, 8)
 	gelijk(int(d["goed"]), 4, "30 laarsjes in doosjes van 8: 4 doosjes")
 	gelijk(str(d["som"]), "30 laarsjes, 8 per doosje", "regel 2 van de doosjes")
-	gelijk(str(d["regel"]), "Hoeveel doosjes van 8 zijn nodig?", "de doosvraag")
+	gelijk(str(d["regel"]), "Hoeveel doosjes voor alle laarsjes?", "de doosvraag (één lezing: alle laarsjes)")
 	waar(d["liever"].has(3), "3 (de rest vergeten) is een afleider")
 	gelijk(int(Beurt.doos_kaart(28, 6)["goed"]), 5, "28 in doosjes van 6: 5")
 	gelijk(int(Beurt.doos_kaart(24, 6)["goed"]), 4, "24 in doosjes van 6: precies 4")
@@ -441,6 +441,10 @@ func ctx_er(id: String, plek: Vector2) -> bool:
 	var d = World.dier(id)
 	return d != null and d.kamer == KAMER and Vector2(d.x, d.z).distance_to(plek) <= 3.0
 
+## Groep 5: card 2 comes BEFORE the boots are handed out, and its own number
+## stands in the world — an open sample box with its 6 or 8 boots, or one boot
+## with its price — never the answer (review golf3: the boots were on already
+## and 8 / €3 were only text).  A miss on card 2 survives ⬅ Terug.
 func test_groep5_twee_kaarten() -> void:
 	alleen_spellen([SPEL])
 	for dag in [2, 3]:
@@ -452,20 +456,49 @@ func test_groep5_twee_kaarten() -> void:
 		var b := _beurt()
 		var k2: Dictionary = b["kaart2"]
 		gelijk(str(k2["soort"]), "doos" if dag % 2 == 0 else "prijs", "dag %d: de tweede kaart" % dag)
+		waar(World.decor_plek(Spel.VOORBEELD_ID, KAMER).is_empty(), "dag %d: nog geen voorbeeld bij kaart 1" % dag)
 		_druk_getal(int(b["goed"]))
 		gelijk(str(_stand()["stap"]), "kaart2", "dag %d: na kaart 1 de tweede kaart" % dag)
 		gelijk(int(State.s["sterren"]), sterren, "dag %d: nog geen ster na kaart 1" % dag)
 		await _wacht(0.9)
 		gelijk(_kaart_tekst("Kolom/Regel"), Beurt.zin2(b), "dag %d: de tweede vraag" % dag)
-		_druk(_fout_getal(int(k2["goed"])))
-		gelijk(str(_stand()["stap"]), "kaart2", "dag %d: een misser op kaart 2" % dag)
-		waar(World.decor_plek(Spel.DOOS_ID, KAMER).is_empty(), "dag %d: geen doosjes na een misser" % dag)
-		await _wacht(Ui.MIS_PAUZE + 0.25)
+		for ronde in ["kaart 2", "na ⬅ Terug"]:
+			var wat := "dag %d, %s" % [dag, ronde]
+			gelijk(_laarzen(), 0, "%s: de laarsjes staan nog in het rek" % wat)
+			waar(Hits.spot(TAG) != null, "%s: het getal van kaart 1 op het rek" % wat)
+			var vb := World.decor_plek(Spel.VOORBEELD_ID, KAMER)
+			waar(not vb.is_empty(), "%s: het getal van kaart 2 staat in de wereld" % wat)
+			if str(k2["soort"]) == "doos":
+				gelijk(str(vb.get("model", "")), Spel.DOOS_MODEL, "%s: een open doosje" % wat)
+				gelijk(int((vb.get("params", {}) as Dictionary).get("per", 0)), int(k2["per"]),
+					"%s: met %d laarsjes erin, niet het antwoord" % [wat, int(k2["per"])])
+			else:
+				var prijs := Hits.spot(Spel.PRIJS_ID)
+				waar(prijs != null, "%s: het prijsje bij het laarsje" % wat)
+				if prijs != null:
+					gelijk(Proef._wat_er_staat(prijs.knoop as Control).split(" ")[0], "€%d" % int(k2["per"]),
+						"%s: de prijs van één laarsje" % wat)
+			waar(World.decor_plek(Spel.DOOS_ID, KAMER).is_empty(), "%s: nog geen stapel doosjes" % wat)
+			if ronde == "kaart 2":
+				_druk(_fout_getal(int(k2["goed"])))
+				gelijk(str(_stand()["stap"]), "kaart2", "%s: een misser op kaart 2" % wat)
+				gelijk(_laarzen(), 0, "%s: een misser deelt niets uit" % wat)
+				await _wacht(Ui.MIS_PAUZE + 0.25)
+				Games.stop()
+				waar(Games.start(SPEL), "%s: het spel start weer" % wat)
+				await _wacht(0.3)
+				gelijk(str(_stand()["stap"]), "kaart2", "%s: de tweede vraag staat nog open" % wat)
+				gelijk(_kaart_tekst("Kolom/Regel"), Beurt.zin2(b), "%s: dezelfde tweede vraag" % wat)
 		_druk_getal(int(k2["goed"]))
 		gelijk(str(_stand()["stap"]), "af", "dag %d: af" % dag)
 		gelijk(int(State.s["sterren"]), sterren + 1, "dag %d: de ster" % dag)
+		await _wacht(0.2)
+		gelijk(_laarzen(), 7, "dag %d: pas nu laarsjes voor elk dier" % dag)
 		gelijk(World.decor_plek(Spel.DOOS_ID, KAMER).is_empty(), dag % 2 == 1,
 			"dag %d: doosjes alleen bij de doosvraag" % dag)
+		if dag % 2 == 0:
+			gelijk(int((World.decor_plek(Spel.DOOS_ID, KAMER).get("params", {}) as Dictionary).get("n", 0)),
+				int(k2["goed"]), "dag %d: de doosjes komen, zoveel als het antwoord" % dag)
 		_af()
 
 ## R1 with the real Rekenwacht: per band a small and a large N, with a miss.
@@ -567,3 +600,103 @@ func test_op_vier_schermen() -> void:
 			waar(not a.get_global_rect().grow(-1.0).intersects(s.get_global_rect().grow(-1.0)),
 				"%s: kaart en strook overlappen niet" % str(maat))
 		_af()
+	# groep 5, the price card: the boot with its price tag stays in view, apart
+	# from the card and its strip (review golf3: card 2's number in the world)
+	for maat in SCHERMEN:
+		_op(Vector2(maat))
+		_wereld(7, 5, 3)
+		waar(Games.start(SPEL), "%s groep 5: het spel start" % str(maat))
+		await _wacht(0.3)
+		_druk_getal(int(_beurt()["goed"]))
+		await _wacht(0.9)
+		var kader := Rect2(Vector2.ZERO, Vector2(maat))
+		var prijs := _knoop(Spel.PRIJS_ID)
+		waar(prijs != null and prijs.visible, "%s groep 5: het prijsje staat er" % str(maat))
+		for id in [KAART, STROOK, Spel.PRIJS_ID]:
+			var k := _knoop(id)
+			waar(k != null, "%s groep 5: %s staat er" % [str(maat), id])
+			if k != null:
+				waar(kader.grow(1.0).encloses(k.get_global_rect()),
+					"%s groep 5: %s binnen het kader (%s)" % [str(maat), id, str(k.get_global_rect())])
+				if id != Spel.PRIJS_ID and prijs != null:
+					waar(not k.get_global_rect().grow(-1.0).intersects(prijs.get_global_rect().grow(-1.0)),
+						"%s groep 5: %s ligt niet over het prijsje" % [str(maat), id])
+		_af()
+
+## Review golf3 (2b): every turn of one day asked the SAME sum, right after its
+## answer stood on the rack.  The turn number is in the generator: two turns in
+## a row on one day are two different sums (a resumed one stays the same).
+func test_een_tweede_beurt_op_een_dag_is_een_andere_som() -> void:
+	for band in [3, 4, 5]:
+		for n in range(1, 9):
+			for dag in 30:
+				for nr in 3:
+					var a := Beurt.maak(n, band, dag, -1, Beurt.ZAAD, nr)
+					var c := Beurt.maak(n, band, dag, -1, Beurt.ZAAD, nr + 1)
+					waar(int(a["goed"]) != int(c["goed"]),
+						"groep %d N %d dag %d: beurt %d en %d verschillen (%d)" % [band, n, dag, nr, nr + 1, int(a["goed"])])
+					gelijk(Beurt.maak(n, band, dag, -1, Beurt.ZAAD, nr), a, "dezelfde beurt, dezelfde som")
+	gelijk(Beurt.maak(6, 4, 2, 1, Beurt.ZAAD, 0), Beurt.maak(6, 4, 2, 1), "beurt 0 is de beurt van altijd")
+	alleen_spellen([SPEL])
+	_op()
+	_wereld(6, 4, 2)
+	waar(Games.start(SPEL), "het spel start")
+	await _wacht(0.3)
+	var eerst := _beurt()
+	_druk_getal(int(eerst["goed"]))
+	gelijk(str(_stand()["stap"]), "af", "de eerste beurt is af")
+	Games.stop()
+	waar(Games.start(SPEL), "dezelfde dag nog een keer")
+	await _wacht(0.3)
+	var dan := _beurt()
+	waar(int(dan["goed"]) != int(eerst["goed"]),
+		"de tweede beurt vraagt een andere som (%s, %s)" % [eerst["som"], dan["som"]])
+	gelijk(int(_stand()["nr"]), 1, "met het beurtnummer")
+	_af()
+
+## Review golf3 (1): the card came only when EVERY guest stood at the rack —
+## with guests upstairs that is half a minute of waiting.  Real walking (no
+## reduced motion), the guests in their beds on floor 1: the card stands within
+## five seconds, whoever is still on his way walks on.
+func test_de_kaart_komt_ook_als_niet_iedereen_er_al_is() -> void:
+	alleen_spellen([SPEL])
+	_op()
+	_wereld(4, 4, 2)
+	# an earlier test may have left these animals at the rack: back to their rooms
+	World.sync([])
+	World.sync(State.s["gasten"])
+	for g in State.s["gasten"]:
+		var d = World.dier(str(g["id"]))
+		waar(d != null and str(d.kamer) == str(g["kamer"]), "%s begint in %s" % [g["id"], g["kamer"]])
+	Ui.zet_rust_modus(false)
+	waar(Games.start(SPEL), "het spel start")
+	await _wacht(Spel.KAART_NA_S + 0.8)
+	waar(_knoop(KAART) != null, "de kaart staat er binnen %.1f s" % (Spel.KAART_NA_S + 0.8))
+	gelijk(_kaart_tekst("Kolom/Regel"), Beurt.zin(_beurt()), "de vraag")
+	gelijk(_laarzen(), 0, "nog geen laarsjes")
+	_af()
+
+## Review golf3 (4): the animal on the game bar did nothing — a resumed stand
+## kept its animal.  Now he takes the same question over.
+func test_het_dier_op_de_balk_neemt_de_vraag_over() -> void:
+	alleen_spellen([SPEL])
+	_op()
+	var gasten := _wereld(5, 4, 2)
+	waar(Games.start(SPEL), "het spel start")
+	await _wacht(0.3)
+	var b := _beurt()
+	var wie := str(_stand()["gast"])
+	var ander := ""
+	for g in gasten:
+		if str(g["id"]) != wie:
+			ander = str(g["id"])
+			break
+	Games.stop()
+	State.s["speler"] = ander
+	waar(Games.start(SPEL), "het spel start met het andere dier")
+	await _wacht(0.3)
+	gelijk(str(_stand()["gast"]), ander, "het gekozen dier is het dier van de beurt")
+	gelijk(Games.speler(), ander, "en de spelbalk toont het")
+	gelijk(_beurt(), b, "dezelfde som")
+	State.s.erase("speler")
+	_af()

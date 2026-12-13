@@ -6,9 +6,12 @@ extends RefCounted
 ##   pootjes_eend   a small yellow visiting duck, two orange feet; params
 ##                  `laarsjes` (a red boot on each foot);
 ##   pootjes_laars  boots on the ground round an animal's feet: params `n`
-##                  (2 or 4), laid where the feet of a standing animal are;
+##                  (2 or 4), laid where the feet of a standing animal are; `n`
+##                  1 is ONE boot (groep 5's price card: the boot with its price);
 ##   pootjes_doos   a stack of boot boxes (groep 5, after a right answer):
-##                  params `n` (1 … 10).
+##                  params `n` (1 … 10); or, with params `per` (6 or 8), ONE
+##                  open box with its `per` boots in it — the sample of the box
+##                  card, before the answer.
 
 const HOUT := Color("#B98A5A")
 const HOUT_D := Color("#8E6640")
@@ -84,6 +87,9 @@ static func eend(p := {}) -> Array:
 static func laars(p := {}) -> Array:
 	var n := int(p.get("n", 4))
 	var v: Array = []
+	if n == 1:
+		_laars(v, -1, 0, -1)
+		return v
 	if n <= 2:
 		_laars(v, -3, 0, -1)
 		_laars(v, 1, 0, -1)
@@ -94,8 +100,11 @@ static func laars(p := {}) -> Array:
 	_laars(v, 2, 0, 2)
 	return v
 
-## A stack of boot boxes, two wide.
+## A stack of boot boxes, two wide — or one open sample box (`per`).
 static func doos(p := {}) -> Array:
+	var per := int(p.get("per", 0))
+	if per > 0:
+		return _open_doos(clampi(per, 2, 12))
 	var n := clampi(int(p.get("n", 1)), 1, 12)
 	var v: Array = []
 	for i in n:
@@ -104,4 +113,26 @@ static func doos(p := {}) -> Array:
 		var x := -5 if i % 2 == 0 else 0
 		ArtVorm.bx(v, x, laag * 3, -2, 5, 3, 4, KARTON if (i + laag) % 2 == 0 else KARTON_D)
 		ArtVorm.bx(v, x + 2, laag * 3 + 1, 2, 1, 1, 1, LAARS)
+	return v
+
+## One open box, its `per` boots standing in two rows: what fits in a box is
+## there to count (the box card's number lives in the world, review golf3).
+static func _open_doos(per: int) -> Array:
+	var v: Array = []
+	@warning_ignore("integer_division")
+	var rij := (per + 1) / 2
+	var breed := rij * 3 + 1
+	@warning_ignore("integer_division")
+	var x0 := -breed / 2
+	# the bottom and four low walls
+	ArtVorm.bx(v, x0, 0, -4, breed, 1, 8, KARTON_D)
+	ArtVorm.bx(v, x0, 1, -4, breed, 2, 1, KARTON)
+	ArtVorm.bx(v, x0, 1, 3, breed, 2, 1, KARTON)
+	ArtVorm.bx(v, x0, 1, -3, 1, 2, 6, KARTON)
+	ArtVorm.bx(v, x0 + breed - 1, 1, -3, 1, 2, 6, KARTON)
+	# the boots, `rij` in the back row and the rest in front
+	for i in per:
+		var x := x0 + 1 + (i % rij) * 3
+		var z := -3 if i < rij else 0
+		_laars(v, x, 1, z)
 	return v

@@ -30,6 +30,9 @@ som van twee producten over de hele groep.  `tobbe`/`voerkar` delen of vermenigv
    dan de ganzen, dan de **bezoekende eendjes** (kleine gele eendjes die door het hek komen
    waggelen).  Elk dier staat in de staande pose: alle poten zichtbaar en echt (een gans en een
    eend tonen twee voeten).  Groep 4 en 5: geen pootlabels (regel 2 noemt v en w al).
+   De kaart komt als de hele rij staat, of uiterlijk `KAART_NA_S` = 4 s na de start; wie dan nog
+   onderweg is (de gasten van boven komen met de lift) loopt door naar zijn plek (review golf3: met
+   gasten boven duurde het een halve minuut voor er een som kwam).  De rij ligt vast per start.
 2. Eén kaart bij het rek: **`👢 Hoeveel laarsjes voor alle poten?`** (6 woorden, 35 tekens), regel
    2 de som in de volgorde van de rij: **`6 × 4 + 3 × 2 =`** (groep 3: `4 + 4 + 2 + 2 =`), `goed: T`
    met `liever` (de klassieke vergissingen hieronder), strook van vier onder de kaart.
@@ -40,12 +43,18 @@ som van twee producten over de hele groep.  `tobbe`/`voerkar` delen of vermenigv
 4. **Goed:** ✓, `ja`; dan pas vliegen de laarsjes per dier uit het rek op de poten (een `plop` per
    dier), het getal T als tag op het rek, en de dieren springen door de plassen.  Groep 4:
    `ctx.state.tel(missers == 0, ms)`, `ctx.taak_klaar`, sluiten.
-5. **Groep 5, kaart 2** (na een goed antwoord op kaart 1, de laarsjes staan dan al aan):
-   - even dag — **`📦 Hoeveel doosjes van 8 zijn nodig?`**, regel 2 `30 laarsjes, 8 per doosje`,
-     goed = 30 : 8 naar boven = **4** (een doosje met een paar erin is ook een doosje);
-   - oneven dag — **`💶 Wat kosten alle laarsjes samen?`**, regel 2 **`28 × €3 =`** → €84 (de prijs
-     €3, of €2 als €3 boven €100 komt; komt ook €2 erboven, dan doosjes).
-   Goed → de doosjes worden gestapeld / de munten rinkelen (`munt`), dan tel, ster, sluiten.
+5. **Groep 5, kaart 2** — na een goed antwoord op kaart 1 en VÓÓR de laarsjes uitgedeeld worden
+   (review golf3: kaart 2 kwam toen iedereen ze al aanhad, 8 en €3 stonden alleen als tekst): T als
+   tag op het rek, en het getal van kaart 2 in de wereld, naast het rek (`pj_voorbeeld`):
+   - even dag (+ nr) — een **open doosje met zijn 6 of 8 laarsjes** erin, kaart
+     **`📦 Hoeveel doosjes voor alle laarsjes?`**, regel 2 `30 laarsjes, 8 per doosje`, goed = 30 : 8
+     naar boven = **4** ("van 8 zijn nodig" had twee lezingen: drie VOLLE doosjes of genoeg voor
+     elk laarsje; "voor alle laarsjes" vraagt het afronden, zoals kaart 1 "voor alle poten");
+   - oneven dag (+ nr) — **één laarsje met een prijskaartje `€3`**, kaart
+     **`💶 Wat kosten alle laarsjes samen?`**, regel 2 **`28 × €3 =`** → €84 (de prijs €3, of €2
+     als €3 boven €100 komt; komt ook €2 erboven, dan doosjes).
+   Het voorbeeld toont `per`, nooit het antwoord.  Goed → de doosjes komen (de stapel, zoveel als
+   het antwoord) / de munten rinkelen (`munt`), DAN de laarsjes op de poten, tel, ster, sluiten.
 
 **R1:** groep 3/4: reken 1 (+ missers), spel 0 · groep 5: reken 2 (+ missers), spel 0 — de opening
 niet meegeteld; lopen, laarsjes aantrekken, springen en sluiten gaan vanzelf.  Bewezen met de echte
@@ -53,10 +62,14 @@ niet meegeteld; lopen, laarsjes aantrekken, springen en sluiten gaan vanzelf.  B
 
 **R2:** `ctx.data()` bewaart `stand` = {gast, groep, dag, N, band, ganzen, nr, stap
 ("som" | "kaart2" | "af"), missers, ster}; de beurt komt uit `PootjesBeurt.maak(N, band, dag,
-ganzen)` met de BEWAARDE waarden en de strook zaait op de eigen dag en `nr` van de beurt, dus ⬅ Terug,
-herladen, `Hotel.morgen()`, een andere N of groep veranderen een open vraag niet.  Vóór het goede
-antwoord: geen ster, geen vinkje, geen laarsjes, geen T-tag.  Na een goede kaart 1 in groep 5 blijft
-`stap: "kaart2"` bewaard: na herladen staat kaart 2 er (de laarsjes weer aan).
+ganzen, ZAAD, nr)` met de BEWAARDE waarden en de strook zaait op de eigen dag en `nr` van de beurt, dus
+⬅ Terug, herladen, `Hotel.morgen()`, een andere N of groep veranderen een open vraag niet.  `nr`
+(`beurt_nr`, +1 na een afgeronde beurt) zit ook in de som: de eendjes schuiven per beurt één op, dus
+een tweede beurt op één dag vraagt nooit de som die net op het rek stond (review golf3).  Vóór het
+goede antwoord: geen ster, geen vinkje, geen laarsjes, geen T-tag.  Na een goede kaart 1 in groep 5
+blijft `stap: "kaart2"` bewaard: na herladen staat kaart 2 er (T op het rek, het voorbeeld ernaast,
+de laarsjes nog in het rek).  Het dier op de spelbalk neemt een lopende vraag over (de vraag blijft).
+De `[probe]`-regels noemen het antwoord pas als de beurt af is.
 
 ## 3. De som (`beurt.gd`)
 
@@ -106,7 +119,7 @@ van de fixer: zo laten.)  (4) Laarsjes, geen strikjes: 👢 staat in de fonts, �
 | ingang | `👢 Laarsjes` |
 | briefje | `👢 Laarsjes voor alle poten` |
 | kaart 1 | `👢 Hoeveel laarsjes voor alle poten?` |
-| kaart 2 | `📦 Hoeveel doosjes van 8 zijn nodig?` · `💶 Wat kosten alle laarsjes samen?` |
+| kaart 2 | `📦 Hoeveel doosjes voor alle laarsjes?` (37 tekens) · `💶 Wat kosten alle laarsjes samen?` |
 | regel 2 | `6 × 4 + 3 × 2 =` · `30 laarsjes, 8 per doosje` · `28 × €3 =` |
 | zonder gasten | `🛏 nog geen gasten` (wolkje, dan dicht) |
 
@@ -116,7 +129,8 @@ van de fixer: zo laten.)  (4) Laarsjes, geen strikjes: 👢 staat in de fonts, �
 
 `games/pootjes/beurt.gd` (`PootjesBeurt`, de som), `spel.tscn` + `spel.gd` (het spel), `modellen.gd`
 (`PootjesModellen`: `pootjes_rek`, `pootjes_eend`, `pootjes_laars` — laarsjes rond de poten van een
-staand dier, 4 of 2 —, `pootjes_doos`), `test_pootjes.gd` (14 tests).
+staand dier, 4 of 2, of één laarsje met `n: 1` —, `pootjes_doos` — een stapel, of met `per` één open
+doosje met zijn laarsjes), `test_pootjes.gd` (18 tests).
 
 ## 6. Open
 
@@ -125,3 +139,5 @@ staand dier, 4 of 2 —, `pootjes_doos`), `test_pootjes.gd` (14 tests).
 - Een open vraag (misser) blijft dezelfde als er een gast vertrekt; de rij toont dan de gasten die er
   nog zijn, dus de poten op het scherm kunnen een dier afwijken van de som tot de vraag goed is.
 - Geen groot beeld (`kind: "eigen"`): de rij dieren in de tuin IS de som (zoals `voerkar`).
+- Een gast die in bed SLAAPT wordt voor de beurt nog steeds gewekt en naar het rek gestuurd (hij
+  telt mee in de som); met `KAART_NA_S` wacht de kaart niet meer op hem.

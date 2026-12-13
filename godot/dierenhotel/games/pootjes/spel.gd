@@ -8,12 +8,14 @@ extends MiniGame
 ## have four, a goose and a duck two.  One card at the rack:
 ## `👢 Hoeveel laarsjes voor alle poten?` over `6 × 4 + 3 × 2 =` (groep 3
 ## counts on: `4 + 4 + 2 =`), a strip of four numbers (`goed: n`, the classic
-## slips as `liever`).  Groep 5 then asks a second card: how many boxes of 6
-## or 8 (round UP) or the price `28 × €3 =`.
+## slips as `liever`).  Groep 5 then asks a second card BEFORE the boots are
+## handed out: how many boxes for all the boots (6 or 8 per box, round UP; an
+## open sample box with its 6 or 8 boots stands by the rack) or the price
+## `28 × €3 =` (one boot with its price tag by the rack).
 ##
-## Commit first, then watch: only AFTER a right answer the boots leave the rack
-## and land round every animal's feet, the number goes on the rack and the
-## animals jump in the puddles.  A miss hands out NOTHING (that would show how
+## Commit first, then watch: only AFTER the last right answer the boots leave
+## the rack and land round every animal's feet, the number goes on the rack and
+## the animals jump in the puddles.  A miss hands out NOTHING (that would show how
 ## many are short): the animal of the turn is disappointed (`Ui.misser`, done
 ## centrally by the strip) and the same question stays, no help.
 ## R1: one maths tap per card, no other tap — walking, boots, boxes and
@@ -37,6 +39,8 @@ const LEEG_ID := "pj_leeg"
 const EEND_ID := "pj_eend_%d"
 const LAARS_ID := "pj_laars_%d"
 const DOOS_ID := "pj_doos"
+const VOORBEELD_ID := "pj_voorbeeld"     ## groep 5: the sample box, or the boot with its price
+const PRIJS_ID := "pj_prijs"            ## the price tag on that boot
 const TAAK := "pootjes"
 
 ## The rack on the free lawn right of the hopscotch path (`plekken.md`); the
@@ -60,6 +64,12 @@ const LAARS_S := 0.18        ## one animal gets its boots
 const SPRING_S := 1.4
 const AF_S := 2.2
 const BLIJF_S := 1.5
+## The card comes when the whole row stands at the rack, or this long after the
+## start at the latest: the guests upstairs come down through the lift, and a
+## maths game may not keep a child waiting half a minute for its sum (review
+## golf3).  Whoever is still on his way keeps walking to his place.
+const KAART_NA_S := 4.0
+const PRIJS_HOOG := 7.0
 
 ## The turn (`ctx.data()["stand"]`): {gast, groep, dag, N, band, ganzen, nr,
 ## stap "som" | "kaart2" | "af", missers, ster}.  Numbers come back as floats
@@ -71,6 +81,9 @@ var _kaart = null
 var _kaart_stap := ""
 var _t0 := 0
 var _gaat: Dictionary = {}
+## The row at the rack, frozen once per start: an animal's index is its place
+## AND its boots, so a guest leaving mid-turn may not shift the others.
+var _rij: Array = []
 
 # ------------------------------------------------------------- aanmelding
 
@@ -120,20 +133,30 @@ func start(_c: SpelCtx) -> void:
 			return
 		var wil := ctx.voorkeur(kies)
 		S = _nieuwe_stand(kies, wil, band, dag, int(d.get("beurt_nr", 0)))
+	else:
+		# the animal on the game bar takes the SAME question over (R2): the whole
+		# group plays, he becomes the animal of the turn (review golf3: the
+		# switch did nothing)
+		var wil := ctx.voorkeur(kies)
+		if not wil.is_empty() and (S["groep"] as Array).has(wil):
+			S["gast"] = wil
 	d["stand"] = S
 	B = _beurt_uit(S)
 	_kaart = null
 	_kaart_stap = ""
 	_gaat.clear()
+	_rij = []
+	_rij = rij()
 	_t0 = Time.get_ticks_msec()
 	if not _gast_id().is_empty() and World.dier(_gast_id()) != null:
 		ctx.speelt(_gast_id())
 	State.bewaar()
 	_zet_eenden(false)
-	if _stap() != "som":
-		_zet_laarzen()
+	if _stap() == "kaart2":
+		_zet_kaart2_wereld()
+	# no answer in the probe line while a question is open (review golf3)
 	print("[probe] spel=start id=", ctx.id, " kamer=", ctx.kamer, " N=", int(S["N"]),
-		" goed=", int(B["goed"]), " stap=", _stap())
+		" stap=", _stap())
 	_begin()
 
 func stop() -> void:
@@ -147,6 +170,7 @@ func stop() -> void:
 	_kaart = null
 	_kaart_stap = ""
 	_gaat.clear()
+	_rij = []
 
 ## Who comes to the rack: every guest with a bed, in check-in order.
 func _kandidaten() -> Array:
@@ -193,9 +217,11 @@ static func _normaliseer(st: Dictionary) -> Dictionary:
 	st["stap"] = stap if stap in ["som", "kaart2", "af"] else "som"
 	return st
 
+## The turn's own N, band, day, geese AND number: a second turn on one day is
+## another sum, a resumed one the same (R2).
 static func _beurt_uit(st: Dictionary) -> Dictionary:
 	return Beurt.maak(int(st.get("N", 1)), int(st.get("band", 4)), int(st.get("dag", 1)),
-		int(st.get("ganzen", 0)))
+		int(st.get("ganzen", 0)), Beurt.ZAAD, int(st.get("nr", 0)))
 
 ## A saved question that was answered wrong at least once: it may not be
 ## swapped for a fresh or an easier one (R2).
@@ -215,8 +241,10 @@ func _bewaar() -> void:
 		State.bewaar()
 
 ## The animals at the rack, in row order: the four-legged first (groep 3: at
-## most `Beurt.VIER_MAX_G3`), then the geese.
+## most `Beurt.VIER_MAX_G3`), then the geese.  Frozen per start (`_rij`).
 func rij() -> Array:
+	if not _rij.is_empty() or S.is_empty():
+		return _rij
 	var vier: Array = []
 	var twee: Array = []
 	for id in S.get("groep", []):
@@ -234,12 +262,14 @@ func _plek(i: int) -> Vector2:
 
 # ------------------------------------------------------------ de rij
 
-## Everybody to the rack first, then the card.
+## Everybody to the rack first, then the card — at the latest `KAART_NA_S`
+## after the start; who is still on his way walks on to his place.
 func _begin() -> void:
 	var wie := rij()
 	for i in wie.size():
 		_stuur(str(wie[i]), i)
-	while not _allemaal_er():
+	var tot := Time.get_ticks_msec() + int(KAART_NA_S * 1000.0)
+	while not _allemaal_er() and Time.get_ticks_msec() < tot:
 		if not await na(SpelCtx.WACHT_TIK):
 			return
 		if S.is_empty():
@@ -348,10 +378,11 @@ func _op_som(n, k) -> void:
 	if B["kaart2"].is_empty():
 		S["stap"] = "af"
 		_klaar()
-	else:
-		S["stap"] = "kaart2"
-		_bewaar()
-	_trek_aan()
+		_trek_aan()
+		return
+	S["stap"] = "kaart2"
+	_bewaar()
+	_naar_kaart2()
 
 func _op_kaart2(n, k) -> void:
 	if n == null or S.is_empty() or B.is_empty() or _stap() != "kaart2":
@@ -366,12 +397,14 @@ func _op_kaart2(n, k) -> void:
 	S["stap"] = "af"
 	_klaar()
 	if str(B["kaart2"]["soort"]) == "doos":
+		# the boxes arrive (the open sample goes), then the boots come out
+		ctx.wereld.decor_weg(KAMER, VOORBEELD_ID)
 		ctx.wereld.decor(KAMER, {"id": DOOS_ID, "model": DOOS_MODEL, "x": DOOS_X,
 			"z": DOOS_Z, "params": {"n": int(B["kaart2"]["goed"])}})
 		ctx.snd.plop(1)
 	else:
 		ctx.snd.munt()
-	_sluit_straks()
+	_trek_aan()
 
 ## A miss: the strip already showed the disappointed animal (`Ui.misser`); the
 ## game keeps its count for the adaptive signal and hands out nothing.
@@ -394,9 +427,38 @@ func _klaar() -> void:
 
 # ------------------------------------------------------------ na het goede antwoord
 
-## Only after the right answer: the boots leave the rack and land round every
-## animal's feet, one animal at a time, then the number on the rack and a jump
-## in the puddles.  Groep 4 closes after that; groep 5 asks its second card.
+## Groep 5 after a right first card: its number goes on the rack and the second
+## card's own number comes into the world — the open sample box with its 6 or
+## 8 boots, or one boot with its price — but the boots stay on the rack: they
+## leave only after the second answer (review golf3: card 2 came after the
+## boots were on, its numbers only as text).
+func _naar_kaart2() -> void:
+	_zet_kaart2_wereld()
+	if not await na(0.6):
+		return
+	if S.is_empty() or _stap() != "kaart2":
+		return
+	_kaart_neer()
+
+## What card 2 needs in the world (also when a turn resumes on card 2).
+func _zet_kaart2_wereld() -> void:
+	ctx.ui.getal_tag(REK_ID, int(B["goed"]), {"id": TAG_ID, "kamer": KAMER, "y": TAG_HOOG,
+		"titel": "laarsjes"})
+	var k: Dictionary = B["kaart2"]
+	if k.is_empty():
+		return
+	if str(k["soort"]) == "doos":
+		ctx.wereld.decor(KAMER, {"id": VOORBEELD_ID, "model": DOOS_MODEL, "x": DOOS_X,
+			"z": DOOS_Z, "params": {"per": int(k["per"])}})
+	else:
+		ctx.wereld.decor(KAMER, {"id": VOORBEELD_ID, "model": LAARS_MODEL, "x": DOOS_X,
+			"z": DOOS_Z, "params": {"n": 1}})
+		ctx.ui.getal_tag(VOORBEELD_ID, "€%d" % int(k["per"]), {"id": PRIJS_ID, "kamer": KAMER,
+			"y": PRIJS_HOOG, "titel": "per laarsje"})
+
+## Only after the last right answer: the boots leave the rack and land round
+## every animal's feet, one animal at a time, then the number on the rack and a
+## jump in the puddles, and the game closes.
 func _trek_aan() -> void:
 	_zet_rek(true)
 	var wie := rij()
@@ -415,13 +477,6 @@ func _trek_aan() -> void:
 		ctx.wereld.spetter(KAMER, _plek(i).x, _plek(i).y, 4, Color("#8CC8F2"), true, 8.0)
 		ctx.wereld.mood(str(wie[i]), "blij")
 	ctx.snd.plons()
-	if _stap() == "kaart2":
-		if not await na(0.6):
-			return
-		if S.is_empty() or _stap() != "kaart2":
-			return
-		_kaart_neer()
-		return
 	_sluit_straks()
 
 func _sluit_straks() -> void:
@@ -437,14 +492,6 @@ func _laarzen_voor(id: String, i: int) -> void:
 	var p := _plek(i)
 	ctx.wereld.decor(KAMER, {"id": LAARS_ID % i, "model": LAARS_MODEL, "x": p.x, "z": p.y,
 		"params": {"n": Beurt.poten(str(g.get("kind", "")))}})
-
-## A resumed turn past its first card: the boots are on already.
-func _zet_laarzen() -> void:
-	_zet_rek(true)
-	var wie := rij()
-	for i in wie.size():
-		_laarzen_voor(str(wie[i]), i)
-	_zet_eenden(true)
 
 # ------------------------------------------------------------------ tekenen
 
@@ -473,6 +520,8 @@ func _meld() -> void:
 	await get_tree().process_frame
 	if not actief or S.is_empty() or B.is_empty():
 		return
+	# the answer only once the turn is done (review golf3)
 	print("[probe] pootjes stap=", _stap(), " band=", int(B["band"]), " N=", int(S["N"]),
-		" vier=", int(B["vier"]), " twee=", int(B["twee"]), " goed=", int(B["goed"]),
+		" vier=", int(B["vier"]), " twee=", int(B["twee"]),
+		(" goed=%d" % int(B["goed"])) if _stap() == "af" else "",
 		" missers=", int(S["missers"]), " ster=", int(S["ster"]))
