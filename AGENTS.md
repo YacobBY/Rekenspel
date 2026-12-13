@@ -117,7 +117,7 @@ pixel art as a backup to compare: it is whole in the code (`Art.STANDAARD = "vox
 switch to it themselves) and the branch `backup/pixelart` holds the game as it was.
 Every number lives in the world (biscuits in a bag, beds in a
 room, coins on a counter, hands on a clock). No quiz screens, no punishment, no
-reading required. Twenty-seven minigames (§6), the rooms as data (`Rooms.lijst()`,
+reading required. Forty-five minigames (§6; eighteen added 2026-12-11/13, golf3), the rooms as data (`Rooms.lijst()`,
 fifteen of them today), a day cycle with guests, wishes, check-in and a bill at
 checkout, and a wardrobe: what an animal buys in the shops it wears.
 Exported to the web (GitHub Pages, PWA).
@@ -489,6 +489,24 @@ Sounds: `ctx.snd.plop(i)`, `ja()`, `hoera()` … Particles: `World.spetter`.
 | `hekjes` | Hekjes om de aardbeien | kas (a new strawberry bed front-left, `mijd`) | perimeter and area: an a × b bed (a = N + 0..2 per day, b = 3 / 4), band 4 countable tiles `7 × 3 → 20` fences, band 5 sides as numbers under straw + "how many plants" (area) `8 × 4 → 24, 32`; a large top view beside the gardener | games-f-hekjes.md |
 | `snoeppot` | De snoeppot | receptie (on the desk) | estimating with a measure: a jar of candy beside a cup of 10 (band 4, `43 → 40`) or a bag of 100 (band 5, `317 → 300`), four answers ×2 apart, exactly one nearest; the exact count only after the right answer | games-f-snoeppot.md |
 | `post` | De post sorteren | postkamer (the shelf with four holes, the cart) | the shelf is a number line in four holes: groep 3 1–20 in fives, groep 4 a sum across the ten on the letter (`61 − 19` → which ten), groep 5 a product on the letter (`7 × 8` → 50 - 59); answers on the strip | games-e §4 |
+| `taart` | Pannenkoeken delen | keuken (the stove; `TaartBord` shows the tray large) | fractions of a quantity: band 4 half of T, then half of the rest (a quarter) `70 → 35 → 17`; band 5 a quarter `60 : 4` and what is left `60 − 15`; plates fill only after the right answer | games-g-taart.md |
+| `wip` | De wip | speelzaal | the = sign as a balance: band 4 `4 × 7 = 15 + __`; band 5 products on both sides `6 × 8 = 4 × __`; a miss wobbles, never tilts | games-g-wip.md |
+| `recept` | Het recept | bakkerij | ratio table with one empty cell (2 animals 3 eggs → 8 animals `__`); band 5 two ingredients and the limiting one | games-g-recept.md |
+| `bouwplan` | Het bouwplan | speelzaal (a building site; `BouwplanBord`) | band 4 towers as equal rows + a rest `5 × 7 + 4`; band 5 hidden cubes in a block `3 × 4 × 5`; the castle grows after the right answer | games-g-bouwplan.md |
+| `sjoel` | De sjoelbak | speelzaal | count × value per gate (2·3·4·1), total ≤ 100; band 5 the set bonus, totals ≈ 150 | games-g-sjoel.md |
+| `kegels` | De kegelbaan | gang | fallen × value with tafels 6–9 `7 × 8`; band 5 two throws added and the inverse `63 : 9` | games-g-kegels.md |
+| `boeking` | Het boekingsbord | gang | calendar: arrival + nights inside a month `16 + 5`, weekday after more than a week; band 5 across the month end | games-g-boeking.md |
+| `pootjes` | Laarsjes voor alle poten | tuin | mixed groups of legs `6 × 4 + 3 × 2`; band 5 boots in boxes of 6/8 (round up) | games-g-pootjes.md |
+| `snoeper` | Wie heeft er gesnoept? | keuken | subtraction across the ten `80 − 53`; band 5 two steps (tray as rows, then the rest) | games-g-snoeper.md |
+| `poortjes` | De poortjes | tuin | operations as gates: which gate makes the target (`× 7` among `+ 7, × 6, × 7, − 2`), the missing number; band 5 a chain of two gates | games-g-poortjes.md |
+| `machine` | De gekke wasmachine | wasserij | function machine: two examples stay visible (3 → 21, 5 → 35), what comes out of the third; band 5 two-step rules | games-g-machine.md |
+| `nota` | Stip en de nota | postkamer | checking: tap the wrong bill line (1 in 4 "👍 Alles klopt"), repair the amount; band 5 also the total | games-g-nota.md |
+| `trommel` | De koekjestrommel | bakkerij | how many days a tin lasts `72 : 8`; band 5 with a rest, two cards | games-g-trommel.md |
+| `groepsfoto` | De groepsfoto | dakterras | equal rows for a photo (deeltafels); band 5 the row count that does not work, or the rest beside the photo | games-g-groepsfoto.md |
+| `eendjes` | Eendjes vissen | zwembad | adding 3–4 numbers with handy pairs `27 + 13 + 40`; band 5 a golden duck doubles one, totals ≈ 200 | games-g-eendjes.md |
+| `ranja` | De ranjakraan | zwembad | natural measures: a jug = 5 cups, how many jugs (round up); band 5 litres and millilitres | games-g-ranja.md |
+| `route` | De bezorgroute | postkamer | arrow cards on tiles: where does the cart end up, how many steps for a repeated piece `3 × (2 + 1)` | games-g-route.md |
+| `feesttafel` | Tafels aan elkaar | dakterras | growing pattern: t tables seat `2 × t + 2`; band 5 the inverse and the rule | games-g-feesttafel.md |
 
 Each has `test_<id>.gd` next to it (200–1000 lines, run headless with shells
 at four viewports). Owner's rules for zwembad are verbatim in games-b §1.
@@ -501,7 +519,7 @@ Per-game maths lives in the classes `Sommen.Zwembad`, `.Wekker`, `.Hinkel`,
 `.Was`, `.Kraam`, `.Sleutels`, `.Tobbe`, `.Bedden`, `.Meubels`, `.Voerkar`.
 The newer games keep theirs in their own `games/<id>/beurt.gd` (pure and static,
 reading at most `Sommen.Prng`): `_winkel`, `foto`, `spiegel`, `koekjes`, `band`,
-`sterren`, `post`, and the four of 2026-11-19 `pakje`, `film`, `hekjes`, `snoeppot`
+`sterren`, `post`, the four of 2026-11-19 `pakje`, `film`, `hekjes`, `snoeppot`, and the eighteen of golf3 (2026-12, table above)
 (their own-choice cards — animals, times, the ×2 ladder — pass `dutje_keuzes`, so
 after a nap they too show new wrong choices).
 
