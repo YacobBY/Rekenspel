@@ -1413,6 +1413,25 @@ band): beste blinde plek band 4 115/240 (laagste), band 5 112/240 (middelste) �
 regel 1 was 50–67 %.
 Een stand zonder `strook` (ouder bewaard spel) en band 3 houden de oude strook
 (`sprong_keuzes`): R2, een open vraag komt onveranderd terug.
+**Notitie (fix-ronde 2026-12-13, verify-w2: de goede maat was "de enige oneven
+knop" zodra de afstand op 5 eindigde, 100 %; "even/oneven, anders de laagste"
+61–70 %).**  Regel 2 kiest nu eerst een goede maat die op de plek kan staan die
+`sprong_plek(zaad)` vraagt (`PLEKKEN` [0, 1, 2, 2, 1, 2]: laag, midden, hoog —
+midden en hoog vaker, want afstand 10 past alleen 2 en afstand 15 alleen 3, die
+staan altijd laag), en daarvoor mag ook 10 als het drie sprongen of meer zijn
+(30, 40, 50).  De twee foute maten zijn het paar met de laagste kosten: de plek
+eerst, dan de even/oneven-mix van `SOORT` (één of twee foute van de andere
+soort; twee alleen bij een even afstand met een oneven goede maat, 30 → 3,
+anders werd "de enige oneven/even" weer een regel), dan bij één van elke soort
+of de gelijke soort onder of boven de goede staat (om en om), dan de tafel-slip
+van het doel, 2 en 10, een buur.  Gemeten over N 1…8 × dag 1…60
+(`test_regel_2_niet_te_raden`): plekken band 4 37/43/20 %, band 5 22/43/35 %;
+"de enige oneven/even, anders de beste plek" 16/15 %; de regel van de review
+46 % (band 4) / 32 % (band 5); "de enige weglaten, de laagste van de rest"
+59/39 %; "tik k als hij er staat" ≤ 65 %.  Band 4 kan niet lager: bij afstand 10
+en 15 (43 % van de groep-4-beurten uit het bevroren `Sommen.Hinkel`) is de goede
+maat de kleinste van zijn soort.  Dat vraagt een beslissing van de eigenaar over
+de afstanden van band 4 (zie hieronder).
 **Beslissing eigenaar (FROZEN):** de sprongmaten van band 5 in
 `Sommen.Hinkel.BAND[5]` (2…10, de afstanden 10–50 overheersen) — de audit stelt
 6–9/15/20/25 voor; de strook kiest nu al 6–9 waar de afstand dat toelaat.

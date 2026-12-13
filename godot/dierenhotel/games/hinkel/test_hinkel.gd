@@ -13,6 +13,7 @@ extends Proef
 const KADERS := [Vector2(990, 637), Vector2(734, 788), Vector2(326, 558),
 	Vector2(558, 289)]
 const KADER := Vector2(990, 637)
+const Raad := preload("res://tests/strookraad.gd")
 
 ## The three verified rows of games-b.md §3.4: N, band, day -> s, doel, k, n.
 const BANDEN := [
@@ -1346,7 +1347,8 @@ func test_de_sprongmaat_is_een_echte_vraag() -> void:
 ## time, no "tap 3/4/6/7/8/9 when it is there" more than 60 %, the right size
 ## varies, groep 5
 ## hops 6–9 more often than groep 4, and the slip "the target is in the table
-## of k" stands on the strip whenever the target allows it.
+## of k" stands on the strip nearly whenever the target allows it (fix-ronde
+## 2026-12-13: ≥ 85 %; the even/odd mix of `_sprong_slips` goes first now).
 func test_regel_2_precies_een_maat_past() -> void:
 	var S: Script = load("res://games/hinkel/spel.gd")
 	var zes_negen := {4: 0, 5: 0}
@@ -1405,8 +1407,9 @@ func test_regel_2_precies_een_maat_past() -> void:
 		print("[hinkel regel 2] band %d: plek laag/mid/hoog %s, goed %s, getoond %s, tafelslip %d/%d"
 			% [band, str(plek), str(goed_tel), str(getoond), tafel_er, tafel_kan])
 		# rule 1 was 50–67 % blind; one place stays above a third (measured
-		# 2026-12-11: band 4 lowest 115/240, band 5 middle 112/240) because a
-		# distance of 10 only fits 2, and 3 or 4 seldom have two slips below them
+		# 2026-12-13, thirty days: band 4 middle 102/240, band 5 middle 101/240)
+		# because a distance of 10 only fits 2 and one of 15 only 3; the sixty
+		# days of `test_regel_2_niet_te_raden` hold every place to 10 … 45 %
 		for p in 3:
 			waar(plek[p] * 100 <= totaal * 50, "band %d: blind plek %d is %d/%d goed" % [band, p, plek[p], totaal])
 		for k in getoond.keys():
@@ -1416,10 +1419,82 @@ func test_regel_2_precies_een_maat_past() -> void:
 			waar(ok * 100 <= int(getoond[k]) * 60 or int(getoond[k]) < 10,
 				"band %d: 'tik %d als hij er staat' is %d/%d goed" % [band, int(k), ok, int(getoond[k])])
 		waar(goed_tel.size() >= 4, "band %d: minstens vier verschillende goede maten (%s)" % [band, str(goed_tel)])
-		waar(tafel_er * 100 >= tafel_kan * 90, "band %d: de tafel-slip staat erop waar hij kan (%d/%d)"
+		waar(tafel_er * 100 >= tafel_kan * 85, "band %d: de tafel-slip staat erop waar hij kan (%d/%d)"
 			% [band, tafel_er, tafel_kan])
 	waar(zes_negen[5] > zes_negen[4], "groep 5 springt vaker 6–9 (%d) dan groep 4 (%d)"
 		% [zes_negen[5], zes_negen[4]])
+
+## Fix-ronde 2026-12-13 (verify-w2, hinkel): the right size was "the only odd
+## button" whenever the distance ended in 5 (100 %), and "parity, else the
+## lowest" was right 61–70 % of the time.  Over N = 1..8 × sixty days, per band,
+## the strip exactly as the card shows it (`sprong_strook`, the turn's seed):
+##   - every place (lowest, middle, highest) holds the right size 10 … 45 %;
+##   - "the only odd (or even) one, else the best place": ≤ 35 %;
+##   - the reviewer's rule "a distance ending in 5: the only odd size; ending
+##     in 0: the only even size; else the lowest": ≤ 35 % in groep 5, ≤ 50 %
+##     in groep 4 — there it can never go below the lowest place, because a
+##     distance of 10 only fits 2 and one of 15 only 3 (the frozen
+##     `Sommen.Hinkel` gives those to 43 % of the groep-4 turns);
+##   - "leave out the odd one out, tap the lower of the other two": ≤ 45 % in
+##     groep 5, ≤ 60 % in groep 4 (the same 43 %: there the right size is the
+##     smallest of its kind);
+##   - "tap k when it is there", 2 and 10 included: ≤ 65 %.
+func test_regel_2_niet_te_raden() -> void:
+	var S: Script = load("res://games/hinkel/spel.gd")
+	for band in [4, 5]:
+		var rijen: Array = []
+		var reviewer := 0
+		var getoond := {}
+		var goed_tel := {}
+		for n in range(1, 9):
+			for dag in range(1, 61):
+				var b := Sommen.Hinkel.beurt(n, band, dag)
+				var s := int(b["s"])
+				var doel := int(b["doel"])
+				var afst := absi(doel - s)
+				var zaad: int = s + dag + int(b["band"])
+				var strook: Array = S.sprong_strook(s, doel, band, zaad)
+				var goed: int = S.sprong_een(s, doel, band, zaad)
+				rijen.append([strook, goed])
+				var keus := int(strook[0])
+				var soort: Array = []
+				for k in strook:
+					if int(k) % 2 == afst % 2:
+						soort.append(int(k))
+				if soort.size() == 1:
+					keus = int(soort[0])
+				if keus == goed:
+					reviewer += 1
+				for k in strook:
+					getoond[int(k)] = int(getoond.get(int(k), 0)) + 1
+				goed_tel[goed] = int(goed_tel.get(goed, 0)) + 1
+		var plek := Raad.plekken(rijen)
+		for p in 3:
+			var deel := float(plek[p]) / float(rijen.size())
+			waar(deel >= 0.10 and deel <= 0.45, "band %d: plek %d heeft %.0f %% (%s)" % [band, p, deel * 100.0,
+				str(plek)])
+		var los: Dictionary = Raad.raak(rijen, Raad.alleen_in_pariteit)
+		waar(float(los["deel"]) <= 0.35, "band %d: 'de enige oneven/even' %.0f %% (%d van %d)" % [band,
+			float(los["deel"]) * 100.0, int(los["raak"]), int(los["toepas"])])
+		var grens := 0.35 if band == 5 else 0.50
+		var deel_r := float(reviewer) / float(rijen.size())
+		waar(deel_r <= grens, "band %d: 'eindigt op 5: de enige oneven, anders de laagste' %.0f %%" % [band,
+			deel_r * 100.0])
+		var tegen: Dictionary = Raad.raak(rijen, func(st: Array) -> int:
+			var weg := Raad.alleen_in_pariteit(st)
+			if weg < 0:
+				return -1
+			var rest: Array = st.duplicate()
+			rest.erase(weg)
+			return int(rest[0]))
+		waar(float(tegen["deel"]) <= (0.45 if band == 5 else 0.60),
+			"band %d: 'de enige weglaten, de laagste van de rest' %.0f %%" % [band, float(tegen["deel"]) * 100.0])
+		for k in getoond.keys():
+			var ok := int(goed_tel.get(k, 0))
+			waar(ok * 100 <= int(getoond[k]) * 65 or int(getoond[k]) < 10,
+				"band %d: 'tik %d als hij er staat' is %d/%d goed" % [band, int(k), ok, int(getoond[k])])
+		print("[hinkel raad] band %d: plek %s, enige %.0f %%, reviewer %.0f %%, weglaten %.0f %%" % [band,
+			str(plek), float(los["deel"]) * 100.0, deel_r * 100.0, float(tegen["deel"]) * 100.0])
 
 ## Concrete strips of rule 2, one forward and one backward per band (the
 ## numbers of `Sommen.Hinkel.beurt`, frozen).

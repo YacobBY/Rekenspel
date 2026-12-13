@@ -152,7 +152,80 @@ static func opzet(n: int, band: int, dag: int, nr: int = 0, regel: int = REGEL) 
 		# rule 1 never went past 6 rounds; rule 2 goes to 10, so k + 1 must fit
 		o["rondjes"] = {"goed": k, "min": 1, "max": 9 if regel <= 1 else 12,
 			"liever": [k - 1, k + 1, r]}
+		if regel >= 2:
+			# fix-ronde 2026-12-13 (verify-w2: with k − 1 and k + 1 the answer
+			# was the middle of three in a row on 17–30 of 30 days): the three
+			# wrong numbers of `strook_rond`, from the turn's own seed — the
+			# slips: the rest instead of the rounds (r), the circle's size (N),
+			# dividing by one animal more or fewer (P div (N ± 1))
+			var p := k * kring + r
+			@warning_ignore("integer_division")
+			var meer := p / (kring + 1)
+			@warning_ignore("integer_division")
+			var minder := p / maxi(1, kring - 1)
+			var zaad := ZAAD + 11 + dag * 7919 + kring * 131 + maxi(nr, 0) * 104729
+			o["rondjes"]["liever"] = strook_rond(k, 1, 1, 12, Sommen.Prng.new(zaad),
+				[meer, r, kring], [minder, kring, r], [r, meer, minder])
 	return o
+
+## Three wrong numbers for a strip that only the sum can answer (fix-ronde
+## 2026-12-13; the same helper as `koekjes/beurt.gd`).  The turn's seed (`rnd`)
+## picks:
+##   - mostly a RUN of four with step `stap` — the tens from 20 on (the
+##     forgotten or the extra ten), else the neighbours — with the right one on
+##     place 0 … 3 of the run: only the sum says which; every last digit (step
+##     10) or even/odd (step 1) comes up as often as the others;
+##   - one turn in three, when the game names a slip next to the answer
+##     (`naast`), two PAIRS: the answer with its neighbour in the run, the slip
+##     with its own (the side from the seed) — the real mistake is on the
+##     strip, and still two numbers end on each digit.
+## A run member outside `laag` … `hoog` gives its place to a slip of that side
+## (`onder`, `boven`), or else the run moves.  Three different numbers, never
+## the right one: the strip shows exactly these.
+static func strook_rond(goed: int, stap: int, laag: int, hoog: int, rnd: Sommen.Prng,
+		onder: Array, boven: Array, naast: Array) -> Array:
+	var plek := _tot(rnd, 4)
+	var paar := rnd.volgende() < 1.0 / 3.0
+	var kant := 1 if rnd.volgende() < 0.5 else -1
+	var kant_s := 1 if rnd.volgende() < 0.5 else -1
+	var geldig := func(v: int, al: Array) -> bool:
+		return v >= laag and v <= hoog and v != goed and not al.has(v)
+	if paar and not naast.is_empty():
+		var slip := int(naast[_tot(rnd, naast.size())])
+		var twee: Array = []
+		for v in [goed + kant * stap, slip, slip + kant_s * stap]:
+			if geldig.call(int(v), twee):
+				twee.append(int(v))
+		if twee.size() == 3:
+			return twee
+	var uit: Array = []
+	for i in 4:
+		if i == plek:
+			continue
+		var v := goed + (i - plek) * stap
+		if not geldig.call(v, uit):
+			for x in (onder if v < goed else boven):
+				if (int(x) < goed) == (v < goed) and geldig.call(int(x), uit):
+					v = int(x)
+					break
+		if geldig.call(v, uit):
+			uit.append(v)
+	if uit.size() == 3:
+		return uit
+	# no room for the run here: the nearest place where it fits
+	for d in [1, -1, 2, -2, 3, -3]:
+		var q: int = plek + int(d)
+		if q < 0 or q > 3 or goed - q * stap < laag or goed + (3 - q) * stap > hoog:
+			continue
+		uit.clear()
+		for i in 4:
+			if i != q:
+				uit.append(goed + (i - q) * stap)
+		return uit
+	return uit
+
+static func _tot(rnd: Sommen.Prng, n: int) -> int:
+	return mini(int(floor(rnd.volgende() * n)), n - 1)
 
 ## The seat `stappen` places after `van`, clockwise, in a circle of `n`.
 static func plek_na(van: int, stappen: int, n: int) -> int:

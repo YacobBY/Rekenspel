@@ -20,6 +20,7 @@ const RUST_BANK := "rust_kk_bank"
 const BORD := "kk_bord"
 const Beurt := preload("res://games/koekjes/beurt.gd")
 const Spel := preload("res://games/koekjes/spel.gd")
+const Raad := preload("res://tests/strookraad.gd")
 
 const SCHERMEN := [Vector2i(1024, 768), Vector2i(768, 1024), Vector2i(360, 740),
 	Vector2i(740, 360)]
@@ -292,6 +293,7 @@ func test_groep3_telt_tot_twintig() -> void:
 func test_groep4_alle_tafels_en_verdubbelen_over_het_tiental() -> void:
 	var soorten := {}
 	var tafels := {}
+	var buurtafel := [0]
 	_elke(4, func(n: int, b: Dictionary) -> void:
 		soorten[b["soort"]] = true
 		waar(["plaat", "recept"].has(b["soort"]), "groep 4 soort " + str(b["soort"]))
@@ -301,14 +303,23 @@ func test_groep4_alle_tafels_en_verdubbelen_over_het_tiental() -> void:
 			waar(int(b["kolommen"]) >= 2 and int(b["kolommen"]) <= 10, "een tafel van 2 … 10")
 			waar(int(b["goed"]) <= 80, "hooguit 8 × 10")
 			tafels[int(b["kolommen"])] = true
-			waar((b["liever"] as Array).has(int(b["rijen"]) + int(b["kolommen"])), "+ in plaats van ×")
+			# fix-ronde 2026-12-13 (`Beurt.strook_rond`): a ten next to it from
+			# 20 on, else a neighbour; one turn in three the neighbour table too
+			var g := int(b["goed"])
+			var stap := 10 if g >= 20 else 1
+			waar((b["liever"] as Array).has(g - stap) or (b["liever"] as Array).has(g + stap),
+				"een buur van het antwoord is een keuze (%s)" % str(b["liever"]))
+			if (b["liever"] as Array).has(g - int(b["kolommen"])) or (b["liever"] as Array).has(g + int(b["kolommen"])):
+				buurtafel[0] += 1
 		else:
 			var e := int(b["totaal"])
 			waar(e >= 15 and e <= 39, "een recept van 15 … 39 koekjes (%d)" % e)
 			waar(e % 10 >= 5, "de eenheden gaan bij het verdubbelen over de tien (%d)" % e)
 			gelijk(int(b["goed"]), 2 * e, "dubbel recept")
-			waar((b["liever"] as Array).has(2 * e - 10), "de vergeten tien is een keuze"))
+			waar((b["liever"] as Array).has(2 * e - 10) or (b["liever"] as Array).has(2 * e + 10),
+				"de vergeten of de extra tien is een keuze"))
 	waar(soorten.has("plaat") and soorten.has("recept"), "beide soorten komen voor")
+	waar(buurtafel[0] >= 3, "de buurtafel staat op een deel van de stroken (%d)" % buurtafel[0])
 	for k in [2, 3, 4, 5, 6, 7, 8, 9, 10]:
 		waar(tafels.has(k), "de tafel van %d komt voor" % k)
 
@@ -318,6 +329,7 @@ func test_groep4_alle_tafels_en_verdubbelen_over_het_tiental() -> void:
 func test_groep5_tafels_zes_tot_negen_en_delen_met_rest() -> void:
 	var soorten := {}
 	var stap2 := {}
+	var vergeten := [0]
 	_elke(5, func(n: int, b: Dictionary) -> void:
 		soorten[b["soort"]] = true
 		waar(["tafel", "verdeel"].has(b["soort"]), "groep 5 soort " + str(b["soort"]))
@@ -333,7 +345,8 @@ func test_groep5_tafels_zes_tot_negen_en_delen_met_rest() -> void:
 				stap2[n] = true
 				waar(r + 1 <= 8, "de halve rij past op de plaat (%s)" % str(b["som"]))
 				gelijk(str(b["som"]), "%d × %d + %d =" % [r, k, los], "de tweede stap staat in de som")
-				waar((b["liever"] as Array).has(r * k), "de losse koekjes vergeten is een keuze")
+				if (b["liever"] as Array).has(r * k):
+					vergeten[0] += 1
 			else:
 				gelijk(str(b["som"]), "%d × %d =" % [r, k], "de tafelsom")
 		else:
@@ -346,12 +359,15 @@ func test_groep5_tafels_zes_tot_negen_en_delen_met_rest() -> void:
 			gelijk(str(b["regel2"]), Beurt.T_REST, "de rest is voor de kok"))
 	waar(soorten.has("tafel") and soorten.has("verdeel"), "beide soorten komen voor")
 	waar(not stap2.is_empty(), "de tweede stap komt voor")
+	waar(vergeten[0] >= 1, "de losse koekjes vergeten staat op een deel van de stroken")
 
 ## The audit sweep (2026-12-11): N = 2, 5 and 8 over 30 days in groep 5 —
 ## the level (no product below 30, nothing easier than groep 4's floor),
 ## variety (many different questions per hotel), exactly one right answer on
-## the strip, and the slips: from an answer of 20 on, at least two of the three
-## wrong numbers end on the same digit as the right one.
+## the strip, and the slips: from an answer of 20 on, at least one of the three
+## wrong numbers ends on the same digit as the right one (fix-ronde 2026-12-13:
+## two always stood on either side of it, so it was the middle one of three;
+## `test_de_strook_is_niet_te_raden` counts the last digit over sixty days).
 func test_groep5_dertig_dagen_niveau_variatie_en_slips() -> void:
 	for n in [2, 5, 8]:
 		var sommen := {}
@@ -379,7 +395,7 @@ func test_groep5_dertig_dagen_niveau_variatie_en_slips() -> void:
 				if int(l) % 10 == goed % 10:
 					zelfde += 1
 			if goed >= 20:
-				waar(zelfde >= 2, "%s: twee slips op hetzelfde cijfer (%s)" % [wat, str(liever)])
+				waar(zelfde >= 1, "%s: een slip op hetzelfde cijfer (%s)" % [wat, str(liever)])
 			var vier := Afleiders.vier(goed, 7 + dag, {"min": 1, "max": 99, "liever": liever})
 			gelijk(vier.size(), 4, "%s: vier getallen" % wat)
 			gelijk(vier.count(goed), 1, "%s: precies één goed antwoord" % wat)
@@ -402,10 +418,47 @@ func test_groep5_regel_1_blijft_voor_oude_standen() -> void:
 			gelijk(str(oud), str(Beurt.maak(n, 5, dag, 1)), "regel 1 is ook vast per dag")
 			if oud["soort"] == "tafel" and int(oud["goed"]) < 30:
 				oud_klein += 1
-			for band in [3, 4]:
-				gelijk(str(Beurt.maak(n, band, dag, 1)), str(Beurt.maak(n, band, dag)),
-					"groep %d is in beide regels gelijk" % band)
+			gelijk(str(Beurt.maak(n, 3, dag, 1)), str(Beurt.maak(n, 3, dag)),
+				"groep 3 is in beide regels gelijk")
+			# groep 4: the same sum; rule 2 only gives its strip other slips
+			var v4 := Beurt.maak(n, 4, dag, 1)
+			var n4 := Beurt.maak(n, 4, dag)
+			for sleutel in ["soort", "som", "goed", "rijen", "kolommen", "totaal"]:
+				gelijk(str(n4[sleutel]), str(v4[sleutel]), "groep 4, %s: in beide regels gelijk" % sleutel)
 	waar(oud_klein > 0, "regel 1 had kleine tafels (3 × 3, 4 × 3): de oude standen bestaan echt")
+
+## Fix-ronde 2026-12-13 (verify-w2, koekjes): groep 5's table card had its
+## answer in the middle of three numbers with the same last digit (47 of 47),
+## the sharing card in the middle of three in a row, groep 4's cards always on
+## the third button.  Over N = 1..8 × sixty days, per band and per kind of card,
+## the strip exactly as the card asks `Ui` for it (`min` 1, 99, the turn's own
+## seed): every place 10 … 45 %, "the middle of three with the same last
+## digit", "the middle of three in a row", "the only odd/even one" and "ten
+## below the largest" each ≤ 35 % (with the best blind place where it says
+## nothing), and only the last digit ≤ 50 % from 20 on.
+func test_de_strook_is_niet_te_raden() -> void:
+	var regels := {"middelste van drie op hetzelfde cijfer": Raad.midden_van_drie_cijfers,
+		"middelste van drie op een rij": Raad.midden_van_drie_op_rij,
+		"de enige even/oneven": Raad.alleen_in_pariteit,
+		"tien onder het grootste": Raad.tien_onder_het_grootste}
+	for band in [4, 5]:
+		var per := {}
+		for n in range(1, 9):
+			for dag in range(1, 61):
+				var b := Beurt.maak(n, band, dag)
+				var goed := int(b["goed"])
+				var zaad := (hash(KAART) % 100003) + dag * 17
+				var strook := Afleiders.vier(goed, zaad, {"min": 1, "max": 99, "liever": b["liever"]})
+				gelijk(strook.count(goed), 1, "groep %d N %d dag %d: één goed antwoord" % [band, n, dag])
+				var soort := str(b["soort"])
+				if not per.has(soort):
+					per[soort] = []
+				(per[soort] as Array).append([strook, goed])
+		for soort in per:
+			var k := Raad.keur(per[soort], "groep %d %s" % [band, soort], regels)
+			for m in k["fouten"]:
+				fout(m)
+			print("[koekjes raad] ", k["log"])
 
 ## R2: a groep-5 question saved before rule 2 (no `versie` in the stand) with a
 ## miss comes back UNCHANGED — its old sum, its four numbers; the next turn is

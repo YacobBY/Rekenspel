@@ -47,8 +47,9 @@ const ZAAD := 51329
 
 ## The number rule of a NEW turn; stored in the turn (`regel`), so an older
 ## open question keeps its own rule (R2).  1: band 5 `Q × 4`, Q 6 … 10 on 6 × 8;
-## 2 (2026-12-11): band 5 `4 × Q`, Q lo … 12 on 6 × 10.  Bands 3 and 4 are the
-## same under both.
+## 2 (2026-12-11): band 5 `4 × Q`, Q lo … 12 on 6 × 10.  Band 3 is the same
+## under both; band 4 has the same sum, and under rule 2 (fix-ronde
+## 2026-12-13) bands 4 and 5 get the strip of `_strook`.
 const REGEL := 2
 ## Band 5, rule 2: the most dots in a quarter (3 × 5 cells: three stay free,
 ## so the last dot to place still has two wrong marks).
@@ -190,6 +191,8 @@ static func opzet(n: int, band: int, dag: int, regel: int = REGEL) -> Dictionary
 			else:
 				o["som"] = "%d × 4 =" % q
 				o["liever"] = [3 * q, q + 4, 2 * q]
+	if regel >= 2 and b >= 4:
+		_strook(o, Sommen.Prng.new(ZAAD + 3 + dag * 7919 + gasten * 131 + b * 17))
 	# every mark in its own place: the right one, the slips, then any free cell
 	var bezet := {}
 	for c in stip:
@@ -222,6 +225,90 @@ static func opzet(n: int, band: int, dag: int, regel: int = REGEL) -> Dictionary
 	o["stip"] = stip
 	o["doel"] = doel
 	return o
+
+## Rule 2, bands 4 and 5 (fix-ronde 2026-12-13, verify-w2: the answer was
+## always the third of four buttons and ten below the largest): the three
+## wrong numbers of `strook_rond`, from the turn's own seed, with the slips of
+## the mask — one side only (`2L` → L), the double of one more or one less
+## (2L ± 2), a quarter forgotten or one too many (3Q, 5Q), the top half only
+## (2Q), a dot more or less per quarter (4Q ± 4).
+static func _strook(o: Dictionary, rnd: Sommen.Prng) -> void:
+	var goed := int(o["goed"])
+	var onder: Array = []
+	var boven: Array = []
+	var naast: Array = []
+	if int(o["band"]) == 4:
+		@warning_ignore("integer_division")
+		onder = [goed / 2, goed - 2]
+		boven = [goed + 2]
+		naast = [goed - 2, goed + 2]
+	else:
+		@warning_ignore("integer_division")
+		var q := goed / 4
+		onder = [3 * q, 2 * q, goed - 4]
+		boven = [5 * q, goed + 4]
+		naast = [goed - 4, goed + 4]
+	o["liever"] = strook_rond(goed, 10, 1, MAX5, rnd, onder, boven, naast)
+	o["max_getal"] = MAX5
+
+## Three wrong numbers for a strip that only the sum can answer (fix-ronde
+## 2026-12-13; the same helper as `koekjes/beurt.gd`).  The turn's seed (`rnd`)
+## picks:
+##   - mostly a RUN of four with step `stap` — the tens from 20 on (the
+##     forgotten or the extra ten), else the neighbours — with the right one on
+##     place 0 … 3 of the run: only the sum says which; every last digit (step
+##     10) or even/odd (step 1) comes up as often as the others;
+##   - one turn in three, when the game names a slip next to the answer
+##     (`naast`), two PAIRS: the answer with its neighbour in the run, the slip
+##     with its own (the side from the seed) — the real mistake is on the
+##     strip, and still two numbers end on each digit.
+## A run member outside `laag` … `hoog` gives its place to a slip of that side
+## (`onder`, `boven`), or else the run moves.  Three different numbers, never
+## the right one: the strip shows exactly these.
+static func strook_rond(goed: int, stap: int, laag: int, hoog: int, rnd: Sommen.Prng,
+		onder: Array, boven: Array, naast: Array) -> Array:
+	var plek := _tot(rnd, 4)
+	var paar := rnd.volgende() < 1.0 / 3.0
+	var kant := 1 if rnd.volgende() < 0.5 else -1
+	var kant_s := 1 if rnd.volgende() < 0.5 else -1
+	var geldig := func(v: int, al: Array) -> bool:
+		return v >= laag and v <= hoog and v != goed and not al.has(v)
+	if paar and not naast.is_empty():
+		var slip := int(naast[_tot(rnd, naast.size())])
+		var twee: Array = []
+		for v in [goed + kant * stap, slip, slip + kant_s * stap]:
+			if geldig.call(int(v), twee):
+				twee.append(int(v))
+		if twee.size() == 3:
+			return twee
+	var uit: Array = []
+	for i in 4:
+		if i == plek:
+			continue
+		var v := goed + (i - plek) * stap
+		if not geldig.call(v, uit):
+			for x in (onder if v < goed else boven):
+				if (int(x) < goed) == (v < goed) and geldig.call(int(x), uit):
+					v = int(x)
+					break
+		if geldig.call(v, uit):
+			uit.append(v)
+	if uit.size() == 3:
+		return uit
+	# no room for the run here: the nearest place where it fits
+	for d in [1, -1, 2, -2, 3, -3]:
+		var q: int = plek + int(d)
+		if q < 0 or q > 3 or goed - q * stap < laag or goed + (3 - q) * stap > hoog:
+			continue
+		uit.clear()
+		for i in 4:
+			if i != q:
+				uit.append(goed + (i - q) * stap)
+		return uit
+	return uit
+
+static func _tot(rnd: Sommen.Prng, n: int) -> int:
+	return mini(int(floor(rnd.volgende() * n)), n - 1)
 
 ## The mirror of a cell over the fold line down the middle.
 static func spiegel_v(c: Array, k: int) -> Array:

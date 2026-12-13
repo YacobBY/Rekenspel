@@ -82,14 +82,30 @@ static func maak(n_gasten: int, band: int, dag: int) -> Dictionary:
 	var a := lo + _tot(rnd, A_MAX - lo + 1)
 	var b_lo := B5_MIN if g >= 5 else B_MIN
 	var b := b_lo + _tot(rnd, mini(B_MAX, a - 1) - b_lo + 1)
-	return bak_van(a, b, g)
+	return bak_van(a, b, g, dag)
 
-## De bak met vaste zijden (een nieuwe beurt bewaart a en b in zijn stand).
-static func bak_van(a: int, b: int, band: int) -> Dictionary:
+## De bak met vaste zijden (een nieuwe beurt bewaart a en b in zijn stand, en
+## zijn dag).  Groep 4 en 5 (fix-ronde 2026-12-13, verify-w2: het goede getal
+## stond bijna altijd derde van vier, tussen t − 10 en t + 10): de drie foute
+## getallen van `strook_rond`, met het zaad van de bak en de dag — de bekende
+## fouten erbij: a + b (alleen lengte en breedte), de hoeken dubbel of eraf
+## (t ± 4), een kant mis (t ± 2); bij de plantjes de omtrek, een rij te weinig of
+## te veel (t ± b, t ± a).  Onder 20 hekjes in stappen van twee: een hek om een
+## bak is altijd even.
+static func bak_van(a: int, b: int, band: int, dag: int = 0) -> Dictionary:
 	var g := clampi(band, 3, 5)
+	var t := omtrek(a, b)
+	var hek: Array = liever_hek(a, b)
+	var plant: Array = liever_plant(a, b)
+	if g >= 4:
+		var rnd := Sommen.Prng.new(ZAAD + 5 + dag * 131 + a * 17 + b * 7 + g)
+		hek = strook_rond(t, 10 if t >= 20 else 2, 1, 99, rnd, [a + b, t - 4, t - 2],
+			[t + 4, t + 2, a * b], [t - 2, t + 2, t - 4, t + 4])
+		var p := a * b
+		plant = strook_rond(p, 10 if p >= 20 else 1, 1, 99, rnd, [t, p - b, p - a],
+			[t, p + b, p + a], [p - b, p + b])
 	return {"band": g, "a": a, "b": b, "stro": g >= 5, "tweede": g >= 5,
-		"omtrek": omtrek(a, b), "opp": a * b,
-		"liever_hek": liever_hek(a, b), "liever_plant": liever_plant(a, b)}
+		"omtrek": t, "opp": a * b, "liever_hek": hek, "liever_plant": plant}
 
 ## De regel tot 2026-12-11 (a = N + 0 … 2, b = 3 of 4), met zijn eigen
 ## afleiders: alleen nog voor een beurt die zonder `a`/`b` in de opslag staat,
@@ -141,6 +157,61 @@ static func _liever(goed: int, kandidaten: Array) -> Array:
 		if extra != goed and not uit.has(extra):
 			uit.append(extra)
 		extra += 1
+	return uit
+
+## Drie foute getallen voor een strook die alleen de som beantwoordt (fix-ronde
+## 2026-12-13; dezelfde hulp als in `koekjes/beurt.gd`).  Het zaad van de beurt (`rnd`) kiest:
+##   - meestal een RIJ van vier met stap `stap` — vanaf 20 de tientallen (de
+##     vergeten of de extra tien), daaronder de buren — met het goede antwoord
+##     op plek 0 … 3 van de rij: alleen de som zegt welke; elk eindcijfer (stap
+##     10) of even/oneven (stap 1) komt even vaak voor;
+##   - een beurt op drie, als het spel een slip naast het antwoord noemt
+##     (`naast`), twee PAREN: het antwoord met zijn buur in de rij, de slip met
+##     de zijne (kant uit het zaad) — de echte vergissing staat erop, en toch
+##     eindigen er steeds twee op elk cijfer.
+## Valt een getal van de rij buiten `laag` … `hoog`, dan neemt een slip van die
+## kant (`onder`, `boven`) zijn plaats in, en anders schuift de rij.  Drie
+## verschillende getallen, nooit het goede: de strook toont ze precies zo.
+static func strook_rond(goed: int, stap: int, laag: int, hoog: int, rnd: Sommen.Prng,
+		onder: Array, boven: Array, naast: Array) -> Array:
+	var plek := _tot(rnd, 4)
+	var paar := rnd.volgende() < 1.0 / 3.0
+	var kant := 1 if rnd.volgende() < 0.5 else -1
+	var kant_s := 1 if rnd.volgende() < 0.5 else -1
+	var geldig := func(v: int, al: Array) -> bool:
+		return v >= laag and v <= hoog and v != goed and not al.has(v)
+	if paar and not naast.is_empty():
+		var slip := int(naast[_tot(rnd, naast.size())])
+		var twee: Array = []
+		for v in [goed + kant * stap, slip, slip + kant_s * stap]:
+			if geldig.call(int(v), twee):
+				twee.append(int(v))
+		if twee.size() == 3:
+			return twee
+	var uit: Array = []
+	for i in 4:
+		if i == plek:
+			continue
+		var v := goed + (i - plek) * stap
+		if not geldig.call(v, uit):
+			for x in (onder if v < goed else boven):
+				if (int(x) < goed) == (v < goed) and geldig.call(int(x), uit):
+					v = int(x)
+					break
+		if geldig.call(v, uit):
+			uit.append(v)
+	if uit.size() == 3:
+		return uit
+	# geen plek voor de rij hier: de dichtstbijzijnde plek waar hij past
+	for d in [1, -1, 2, -2, 3, -3]:
+		var q: int = plek + int(d)
+		if q < 0 or q > 3 or goed - q * stap < laag or goed + (3 - q) * stap > hoog:
+			continue
+		uit.clear()
+		for i in 4:
+			if i != q:
+				uit.append(goed + (i - q) * stap)
+		return uit
 	return uit
 
 static func _tot(rnd: Sommen.Prng, n: int) -> int:

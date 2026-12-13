@@ -274,7 +274,7 @@ func _nieuwe_stand(tuinier: String, n: int, band: int, dag: int) -> Dictionary:
 ## under, the same bed and the same four choices (R2).
 static func bak_van_stand(st: Dictionary) -> Dictionary:
 	if int(st.get("a", 0)) > 0 and int(st.get("b", 0)) > 0:
-		return Beurt.bak_van(int(st["a"]), int(st["b"]), int(st["band"]))
+		return Beurt.bak_van(int(st["a"]), int(st["b"]), int(st["band"]), int(st.get("dag", 0)))
 	return Beurt.maak_oud(int(st["N"]), int(st["band"]), int(st["dag"]))
 
 ## A turn that came through the save is JSON: every number a float.

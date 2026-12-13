@@ -83,10 +83,14 @@ het goede dier vallen weg, tot er drie zijn; `Beurt.afleiders`): de houder als t
 (r − 1), de andere kant op (r terug = N − r), het aantal rondjes als plek (k — rondjes en rest
 verwisseld; zo is "de rondjes vergeten" uitgewerkt), één te ver (r + 1), de houder zelf (de rest
 vergeten), dan r ± 2, r ± 3.  De volgorde op de strook schudt met het zaad van de beurt.
-Tweede kaart groep 5: `goed` k, `liever` [k − 1, k + 1, r] (r = de rest in plaats van het
-quotiënt), `min` 1, `max` 12 (regel 1: 9), zaad van de beurt zelf (`hash + dag·17 + nr·7`).
-Het antwoord k is < 20, dus de eenhedenregel van de audit (§0.1) geldt hier niet; `liever` zet
-k + 1 (één rondje te veel), k − 1 en r (rest i.p.v. quotiënt) voorop.
+Tweede kaart groep 5: `goed` k, `min` 1, `max` 12 (regel 1: 9), zaad van de beurt zelf
+(`hash + dag·17 + nr·7`).  `liever` (regel 1: [k − 1, k + 1, r]) komt sinds de fix-ronde van
+2026-12-13 uit `Beurt.strook_rond` (verify-w2: met k − 1 én k + 1 stond het antwoord bijna altijd
+in het midden van drie op een rij): met het zaad van de beurt meestal een RIJ van vier
+opeenvolgende getallen met k op plek 0 … 3, één beurt op drie twee PAREN — k met k ± 1 en een
+slip met zijn buur: de rest i.p.v. de rondjes (r), delen door één dier meer of minder
+(P div (N ± 1)).  Getoetst over N 1..8 × 60 dagen (`test_de_rondjes_zijn_niet_te_raden`): elke
+plek 10–45 %, "het middelste van drie op een rij" en "de enige even/oneven" ≤ 35 %.
 
 ## 4. Rekenen gaat voor
 

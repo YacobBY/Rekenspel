@@ -81,9 +81,17 @@ kolommen wat elk dier krijgt: de tafelsom is iets om te tellen.
 | 5 | `tafel` (regel 2, 2026-12-11) | R rijen × k, k ∈ {6, 7, 8, 9}, R = clamp(max(N + 0..2, ⌈30 / k⌉ + 0..1), 2, 8): geen product onder de 30; op de helft van de beurten een tweede stap: r = 1..k−1 losse koekjes in een halve rij erbij (R ≤ 7) | `6 × 7 =`, `5 × 8 + 6 =` (30 … 72); afleiders: een rij meer/minder (R·k ± k) of de losse koekjes vergeten (R·k), en goed − 10, goed + 10 (boven 89: − 20) | "🍪 Hoeveel koekjes op de plaat?" |
 | 5 | `verdeel` (N ≥ 2) | T = k·N + r koekjes in rijen van tien, k 4..9, r 0..N−1; zonder rest alleen als T ≥ 30 (anders r = N − 1) | `42 : 5 =`, `9 : 2 =`, antwoord k | "🍪 Hoeveel koekjes per dier?" + regel 2 "▸ De rest is voor de kok" |
 
-Afleiders (`_liever`): ±1, ±k, N + k, de rest r — altijd > 0 en nooit het antwoord; bij de
-groep-5-tafel (`_liever_tiental`, antwoord ≥ 30) eindigen minstens twee van de drie op hetzelfde
-cijfer als het goede antwoord (wie alleen de eenheden uitrekent, kan niet raden).  Een plaat
+Afleiders (`_liever`, groep 3 en regel 1): ±1, ±k, N + k, de rest r — altijd > 0 en nooit het
+antwoord.  **Regel 2, groep 4 en 5** (fix-ronde 2026-12-13, verify-w2: het antwoord was altijd
+het middelste van drie getallen met hetzelfde eindcijfer, 47 van de 47, en bij delen het
+middelste van drie op een rij): `Beurt.strook_rond` met het zaad van de beurt — meestal een RIJ
+van vier (vanaf 20 tientallen: goed ± 10, ± 20, …; daaronder ± 1) met het antwoord op plek
+0 … 3; één beurt op drie twee PAREN: het antwoord met een tien (of één) ernaast en een echte
+slip met de zijne (een rij te weinig of te veel R·k ± k, de losse koekjes vergeten R·k, het
+dubbele van één meer of minder 2e ± 2, bij delen de rest r of het aantal dieren N).  Getoetst
+over N 1..8 × 60 dagen per soort (`test_de_strook_is_niet_te_raden`): elke plek 10–45 %, "het
+middelste van drie op hetzelfde cijfer", "het middelste van drie op een rij", "de enige
+even/oneven" en "tien onder het grootste" ≤ 35 %, alleen de eenheden (vanaf 20) ≤ 50 %.  Een plaat
 houdt hooguit 10 kolommen en 8 rijen (`BANK_W` 46, `BANK_D` 38), dus rijen van 11 of 12
 passen niet.  Een "2 × N × k" met twee platen paste op geen tafel en verviel.
 **Regel 1** (groep 5 tot 2026-12-11: k ∈ {3, 4, 6, 7, 8, 9} met R als groep 4, dus ook

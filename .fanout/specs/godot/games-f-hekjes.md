@@ -94,11 +94,18 @@ onveranderd terugkomt (R2).  Groep 3 houdt de oude strook.
 | 5 | a × b, b 4..6, onder stro, zijden als getal | omtrek | 8 × 4 → **24**, 8 × 5 → **26** | 24: 12, 14, 34; 26: 13, 16, 36 |
 | 5 | (zelfde bak, hek staat) | oppervlakte | 8 × 4 → **32**, 9 × 6 → **54** | 32: 24 (de omtrek), 22, 42; 54: 30, 44, 64 |
 
-Afleiders: altijd > 0, nooit het antwoord, geen dubbele, drie.  **Vanaf 20** (audit §0.1) zijn
-het a + b (omtrek) of de omtrek (oppervlakte) plus het tiental vergeten / één te veel (t ∓ 10),
-zodat minstens twee van de drie op hetzelfde cijfer eindigen als het antwoord; daaronder de
-oude rij (+4, a·b, −4, ±2 · a + b, ± een rij).  Bij een samenvallende waarde (7 × 3: a + b =
-t − 10 = 10) schuift de volgende kandidaat door.
+Afleiders: altijd > 0, nooit het antwoord, geen dubbele, drie.  De voorbeelden in de tabel zijn
+die van groep 3 en van regel `maak_oud`; **groep 4 en 5** (fix-ronde 2026-12-13, verify-w2: het
+antwoord stond bijna altijd derde van vier, tussen t − 10 en t + 10) nemen ze uit
+`Beurt.strook_rond`, met het zaad van de bak en de dag (`bak_van(a, b, band, dag)`): meestal een
+RIJ van vier — vanaf 20 tientallen (t − 10, t + 10, …), daaronder stappen van twee (een hek om
+een bak is altijd even) — met het antwoord op plek 0 … 3; één beurt op drie twee PAREN: het
+antwoord met een tien ernaast en een bekende fout (t ± 2, t ± 4; bij de plantjes een rij te
+weinig of te veel, t ± b) met de zijne.  Past de rij niet (onder 1), dan neemt een bekende fout
+van die kant (a + b, t − 4; de omtrek) de plaats in.  Getoetst over N 1..8 × 60 dagen
+(`test_de_strook_is_niet_te_raden`): elke plek 10–45 %, "het middelste van drie op hetzelfde
+cijfer", "tien onder het grootste", "de enige even/oneven" en "het middelste van drie op een
+rij" ≤ 35 %, alleen de eenheden ≤ 50 %.
 
 ## 5. Kindtekst, letterlijk (`beurt.gd`)
 

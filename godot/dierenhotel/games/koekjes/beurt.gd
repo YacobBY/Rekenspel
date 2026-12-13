@@ -93,15 +93,19 @@ const VERSIE := 2
 static func maak(n_gasten: int, band: int, dag: int, versie := VERSIE) -> Dictionary:
 	var n := clampi(n_gasten, 1, 8)
 	var rnd := Sommen.Prng.new(ZAAD + dag * 31 + n_gasten * 7 + band)
+	var b := {}
 	match clampi(band, 3, 5):
 		3:
 			return _groep3(n, rnd)
 		4:
-			return _groep4(n, rnd)
+			b = _groep4(n, rnd)
 		_:
 			if versie < 2:
 				return _groep5_v1(n, rnd)
-			return _groep5(n, rnd)
+			b = _groep5(n, rnd)
+	if versie >= 2:
+		_strook(b, Sommen.Prng.new(ZAAD + 7 + dag * 131 + n_gasten * 17 + band))
+	return b
 
 static func _groep3(n: int, rnd: Sommen.Prng) -> Dictionary:
 	# één gast: één rij is geen optelsom; meer dan vijf rijen is een te lange
@@ -219,6 +223,96 @@ static func _groep5_v1(n: int, rnd: Sommen.Prng) -> Dictionary:
 	return _beurt("tafel", T_PLAAT, "%d × %d =" % [rijen, k], goed,
 		_liever(goed, [goed + k, goed - k, rijen + k]),
 		{"rijen": rijen, "kolommen": k})
+
+## Regel 2, groep 4 en 5 (fix-ronde 2026-12-13, verify-w2: het goede antwoord
+## was altijd het middelste van drie getallen met hetzelfde eindcijfer, 47 van
+## de 47, en bij het delen het middelste van drie op een rij): drie foute
+## getallen uit `strook_rond`, met het zaad van de beurt.  Regel 1 (een oude
+## stand) en groep 3 houden hun eigen `liever`.
+static func _strook(b: Dictionary, rnd: Sommen.Prng) -> void:
+	var goed := int(b["goed"])
+	var k := int(b["kolommen"])
+	var onder: Array = []
+	var boven: Array = []
+	var naast: Array = []
+	match str(b["soort"]):
+		"plaat":
+			# een rij te weinig of te veel, + in plaats van ×
+			onder = [goed - k, int(b["rijen"]) + k]
+			boven = [goed + k, int(b["rijen"]) + k]
+			naast = [goed - k, goed + k]
+		"recept":
+			# niet verdubbeld, het dubbele van één minder of meer
+			onder = [int(b["totaal"]), goed - 2]
+			boven = [goed + 2]
+			naast = [goed - 2, goed + 2]
+		"tafel":
+			# de losse koekjes vergeten, een rij te weinig of te veel
+			var vol := goed - int(b["erbij"])
+			onder = [vol, goed - k]
+			boven = [goed + k]
+			naast = [vol, goed + k] if int(b["erbij"]) > 0 else [goed - k, goed + k]
+		"verdeel":
+			# de rest in plaats van het antwoord, het aantal dieren
+			onder = [int(b["rest"]), int(b["rijen"])]
+			boven = [int(b["rest"]), int(b["rijen"])]
+			naast = [int(b["rest"]), int(b["rijen"])]
+	b["liever"] = strook_rond(goed, 10 if goed >= 20 else 1, 1, 99, rnd, onder, boven, naast)
+
+## Drie foute getallen voor een strook die alleen de som beantwoordt (fix-ronde
+## 2026-12-13).  Het zaad van de beurt (`rnd`) kiest:
+##   - meestal een RIJ van vier met stap `stap` — vanaf 20 de tientallen (de
+##     vergeten of de extra tien), daaronder de buren — met het goede antwoord
+##     op plek 0 … 3 van de rij: alleen de som zegt welke; elk eindcijfer (stap
+##     10) of even/oneven (stap 1) komt even vaak voor;
+##   - een beurt op drie, als het spel een slip naast het antwoord noemt
+##     (`naast`), twee PAREN: het antwoord met zijn buur in de rij, de slip met
+##     de zijne (kant uit het zaad) — de echte vergissing staat erop, en toch
+##     eindigen er steeds twee op elk cijfer.
+## Valt een getal van de rij buiten `laag` … `hoog`, dan neemt een slip van die
+## kant (`onder`, `boven`) zijn plaats in, en anders schuift de rij.  Drie
+## verschillende getallen, nooit het goede: de strook toont ze precies zo.
+static func strook_rond(goed: int, stap: int, laag: int, hoog: int, rnd: Sommen.Prng,
+		onder: Array, boven: Array, naast: Array) -> Array:
+	var plek := _tot(rnd, 4)
+	var paar := rnd.volgende() < 1.0 / 3.0
+	var kant := 1 if rnd.volgende() < 0.5 else -1
+	var kant_s := 1 if rnd.volgende() < 0.5 else -1
+	var geldig := func(v: int, al: Array) -> bool:
+		return v >= laag and v <= hoog and v != goed and not al.has(v)
+	if paar and not naast.is_empty():
+		var slip := int(naast[_tot(rnd, naast.size())])
+		var twee: Array = []
+		for v in [goed + kant * stap, slip, slip + kant_s * stap]:
+			if geldig.call(int(v), twee):
+				twee.append(int(v))
+		if twee.size() == 3:
+			return twee
+	var uit: Array = []
+	for i in 4:
+		if i == plek:
+			continue
+		var v := goed + (i - plek) * stap
+		if not geldig.call(v, uit):
+			for x in (onder if v < goed else boven):
+				if (int(x) < goed) == (v < goed) and geldig.call(int(x), uit):
+					v = int(x)
+					break
+		if geldig.call(v, uit):
+			uit.append(v)
+	if uit.size() == 3:
+		return uit
+	# geen plek voor de rij hier: de dichtstbijzijnde plek waar hij past
+	for d in [1, -1, 2, -2, 3, -3]:
+		var q: int = plek + int(d)
+		if q < 0 or q > 3 or goed - q * stap < laag or goed + (3 - q) * stap > hoog:
+			continue
+		uit.clear()
+		for i in 4:
+			if i != q:
+				uit.append(goed + (i - q) * stap)
+		return uit
+	return uit
 
 static func _beurt(soort: String, regel: String, som: String, goed: int,
 		liever: Array, extra: Dictionary) -> Dictionary:

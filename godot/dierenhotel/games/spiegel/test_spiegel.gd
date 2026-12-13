@@ -16,6 +16,7 @@ const RUST := "rust_sp_ezel"
 const Beurt := preload("res://games/spiegel/beurt.gd")
 const Modellen := preload("res://games/spiegel/modellen.gd")
 const Spel := preload("res://games/spiegel/spel.gd")
+const Raad := preload("res://tests/strookraad.gd")
 
 const SCHERMEN := [Vector2i(1024, 768), Vector2i(768, 1024), Vector2i(360, 740),
 	Vector2i(740, 360)]
@@ -249,7 +250,8 @@ func test_de_getallen_per_band() -> void:
 						gelijk(str(o["som"]), "%d + %d =" % [l, l], "%s: verdubbelen" % wat)
 						gelijk(int(o["goed"]), stip.size() + doel.size(), "%s: het hele masker" % wat)
 						waar(l >= 11 and l <= 18, "%s: eind groep 4, een getal van twee cijfers (%d)" % [wat, l])
-						waar((o["liever"] as Array).has(2 * l - 10), "%s: de vergeten tien" % wat)
+						waar((o["liever"] as Array).has(2 * l - 10) or (o["liever"] as Array).has(2 * l + 10),
+							"%s: een tien ernaast (vergeten of te veel)" % wat)
 						var links := 0
 						for c in stip:
 							if int(c[1]) < k / 2:
@@ -324,8 +326,12 @@ func test_hetzelfde_zaad_hetzelfde_masker() -> void:
 ## `4 × Q`, from the day — not the table of 4 every day.  N = 2, 5, 8 over 30
 ## days: the level (Q from lo … 12, the answer 24 … 48, never under band 4's
 ## smallest double 22), the variety, exactly one right answer on the real strip
-## and the slips: two of the three wrong numbers end in the answer's digit.
+## and the slips: a wrong number ends in the answer's digit (a ten too few or
+## too many), and over the days the forgotten quarter stands on the strip too
+## (fix-ronde 2026-12-13: `Beurt._strook`; the place and the last digits are
+## counted in `test_de_strook_is_niet_te_raden`).
 func test_band5_vier_kwarten_per_dag() -> void:
+	var kwart_vergeten := 0
 	for n in [2, 5, 8]:
 		var qs := {}
 		var boven_tien := 0
@@ -353,20 +359,58 @@ func test_band5_vier_kwarten_per_dag() -> void:
 				waar(v > 0 and v <= 99, "%s: %d binnen 1 … 99" % [wat, v])
 				if v != goed and v % 10 == goed % 10:
 					zelfde += 1
-			waar(zelfde >= 2, "%s: twee foute eindigen op hetzelfde cijfer (%s)" % [wat, str(strook)])
-			waar(strook.has(goed - 10) and strook.has(goed + 10), "%s: de vergeten tien en een tien te veel" % wat)
-			waar(strook.has(3 * q) or (q == 10 and strook.has(2 * q)), "%s: een kwart vergeten" % wat)
+			waar(zelfde >= 1, "%s: een fout getal eindigt op hetzelfde cijfer (%s)" % [wat, str(strook)])
+			waar(strook.has(goed - 10) or strook.has(goed + 10), "%s: de vergeten tien of een tien te veel" % wat)
+			if strook.has(3 * q) or strook.has(goed - 4) or strook.has(goed + 4):
+				kwart_vergeten += 1
 		print("[spiegel] band 5, N %d: Q over 30 dagen %s, boven 10 × 10: %d/30" % [n, str(qs.keys()), boven_tien])
 		waar(qs.size() >= 4, "N %d: minstens vier verschillende Q in 30 dagen (%s)" % [n, str(qs.keys())])
 		waar(boven_tien >= 3, "N %d: 4 × 11 of 4 × 12 komt voor (%d/30)" % [n, boven_tien])
+	waar(kwart_vergeten >= 5, "een kwart vergeten of een stip per kwart mis staat soms op de strook (%d/90)"
+		% kwart_vergeten)
 
-## Bands 3 and 4 are the same under both rules: only band 5 changed.
+## Band 3 is the same under both rules; band 4 asks the same sum on the same
+## mask, only rule 2 gives its strip other wrong numbers (fix-ronde 2026-12-13).
 func test_band3_en_4_onveranderd() -> void:
 	for band in [3, 4]:
 		for n in [2, 5, 8]:
 			for dag in range(1, 31):
-				gelijk(str(Beurt.opzet(n, band, dag, 1)), str(Beurt.opzet(n, band, dag)),
-					"band %d, N %d, dag %d: dezelfde regel" % [band, n, dag])
+				var oud := Beurt.opzet(n, band, dag, 1)
+				var nieuw := Beurt.opzet(n, band, dag)
+				if band == 3:
+					gelijk(str(nieuw), str(oud), "band 3, N %d, dag %d: dezelfde regel" % [n, dag])
+					continue
+				for sleutel in ["som", "goed", "basis", "stip", "doel", "R", "K"]:
+					gelijk(str(nieuw[sleutel]), str(oud[sleutel]),
+						"band 4, N %d, dag %d: %s in beide regels gelijk" % [n, dag, sleutel])
+
+## Fix-ronde 2026-12-13 (verify-w2, spiegel): the answer was always the third of
+## four buttons and always ten below the largest (band 4 and 5).  Over N = 1..8
+## × sixty days, per band, the strip exactly as the card asks `Ui` for it (the
+## turn's liever and ceiling, the turn's own seed): every place 10 … 45 %, "ten
+## below the largest", "the middle of three with the same last digit", "the
+## only odd/even one" and "the middle of three in a row" each ≤ 35 % (with the
+## best blind place where they say nothing), only the last digit ≤ 50 %.
+func test_de_strook_is_niet_te_raden() -> void:
+	var regels := {"tien onder het grootste": Raad.tien_onder_het_grootste,
+		"middelste van drie op hetzelfde cijfer": Raad.midden_van_drie_cijfers,
+		"de enige even/oneven": Raad.alleen_in_pariteit,
+		"middelste van drie op een rij": Raad.midden_van_drie_op_rij}
+	for band in [4, 5]:
+		var rijen: Array = []
+		for n in range(1, 9):
+			for dag in range(1, 61):
+				var o := Beurt.opzet(n, band, dag)
+				var goed := int(o["goed"])
+				var zaad := (hash(KAART) % 100003) + dag * 17
+				var strook := Afleiders.vier(goed, zaad, {"min": 0, "max": int(o.get("max_getal", 40)),
+					"liever": o["liever"]})
+				gelijk(strook.count(goed), 1, "band %d N %d dag %d: één goed antwoord" % [band, n, dag])
+				rijen.append([strook, goed])
+		var k := Raad.keur(rijen, "band %d" % band, regels)
+		for m in k["fouten"]:
+			fout(m)
+		print("[spiegel raad] ", k["log"])
 
 ## R2: a band-5 sum that was missed in an older save (stored before rule 2, so
 ## without `regel`) comes back UNCHANGED — the old `Q × 4`, the old 6 × 8

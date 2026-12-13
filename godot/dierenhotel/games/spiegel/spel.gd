@@ -280,6 +280,9 @@ func _kaart_neer() -> void:
 			o["goed"] = int(O["goed"])
 			o["liever"] = O["liever"]
 			o["max_getal"] = int(O.get("max_getal", 40))
+			# the strip's seed is the turn's own day, not today's: an open
+			# question keeps its four numbers across a new day (R2)
+			o["zaad"] = (hash(KAART_ID) % 100003) + int(S["dag"]) * 17
 			o["on_ok"] = _antwoord
 			som = str(O["som"])
 		"plak":

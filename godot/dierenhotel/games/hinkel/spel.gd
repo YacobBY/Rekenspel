@@ -812,84 +812,162 @@ static func sprong_keuzes(afst: int, band: int, zaad: int) -> Array[int]:
 
 ## RULE 2 (2026-12-11; blind tapping on rule 1 was 50–67 % right, the audit of
 ## that day): the ONE size on the strip that lands exactly on the staircase.
-## A table 3, 4, 6, 7, 8 or 9 that fits in two to ten hops; only when none fits
-## 2 or 10, and never 5 — the stones lie five apart, so 5 fits nearly every
-## distance and would give the answer away — nor a single hop, while anything
-## else fits.  Groep 5
-## (band 5) takes a size of the tables 6–9 whenever one fits; otherwise `zaad`
-## (start stone, day, band) picks one, so the same question always has the
-## same answer.
+## A table 3, 4, 6, 7, 8 or 9 that fits in two to ten hops; never 5 — the
+## stones lie five apart, so 5 fits nearly every distance and would give the
+## answer away — nor a single hop, while anything else fits.  Groep 5 (band 5)
+## takes a size of the tables 6–9 whenever one fits; otherwise `zaad` (start
+## stone, day, band) picks one, so the same question always has the same answer.
+## Fix-ronde 2026-12-13: first a size that can stand on the place `zaad` wants
+## (`sprong_plek`: lowest, middle, highest — `_sprong_slips` puts it there),
+## and for that 10 too when it takes three hops or more (30, 40, 50): with the
+## tables alone a short distance always had its right size low and "tap the
+## lowest" was right 48 % of the time in groep 4.  2 and 10 otherwise only when
+## no table in between fits (a distance of 10 only fits 2).
 static func sprong_een(s: int, doel: int, band: int, zaad: int) -> int:
 	var afst := absi(doel - s)
 	var kan: Array[int] = []
-	# 2 and 10 only when no table in between fits: 2 is always the lowest
-	# button and 10 always the highest, so their place would give them away
 	for k in range(3, MAAT_MAX):
 		if k != 5 and k != afst and sprong_past(afst, k):
 			kan.append(k)
+	var rand: Array[int] = []
+	var rand_drie: Array[int] = []                 # 2 or 10 in three hops or more
+	for k in [MAAT_MIN, MAAT_MAX]:
+		if k != afst and sprong_past(afst, k):
+			rand.append(k)
+			if afst >= 3 * k:
+				rand_drie.append(k)
+	var groot: Array[int] = []
+	if Sommen.Hinkel.band_of(band) >= 5:
+		for k in kan:
+			if k >= 6 and k <= 9:
+				groot.append(k)
+	var plek := sprong_plek(zaad)
+	for lijst in [groot, kan, rand_drie]:
+		var op_plek: Array[int] = []
+		for k in lijst:
+			if _kan_op_plek(afst, int(k), plek):
+				op_plek.append(int(k))
+		if not op_plek.is_empty():
+			return op_plek[posmod(zaad, op_plek.size())]
+	if not groot.is_empty():
+		return groot[posmod(zaad, groot.size())]
 	if kan.is_empty():
-		for k in [MAAT_MIN, MAAT_MAX]:
-			if k != afst and sprong_past(afst, k):
-				kan.append(k)
+		kan = rand
 	if kan.is_empty():
 		for k in range(MAAT_MIN, MAAT_MAX + 1):
 			if sprong_past(afst, k):
 				kan.append(k)
 	if kan.is_empty():
 		return sprong_passend(afst, band)[0]          # never an empty strip
-	if Sommen.Hinkel.band_of(band) >= 5:
-		var groot: Array[int] = []
-		for k in kan:
-			if k >= 6 and k <= 9:
-				groot.append(k)
-		if not groot.is_empty():
-			return groot[posmod(zaad, groot.size())]
 	return kan[posmod(zaad, kan.size())]
+
+## Where `zaad` wants the right size: how many of the two wrong sizes lie below
+## it (0 = it is the lowest button).  The middle and the highest place come up
+## more often than the lowest: a distance of 10 only fits 2 and a distance of
+## 15 only 3, so those always stand low — over N = 1 … 8 and sixty days every
+## place still holds the right size 10 … 45 % of the time (`test_hinkel.gd`).
+static func sprong_plek(zaad: int) -> int:
+	return int(PLEKKEN[posmod(zaad, PLEKKEN.size())])
+
+const PLEKKEN := [0, 1, 2, 2, 1, 2]
+
+## Can `goed` stand on place `plek` (0 = lowest of three) between two sizes
+## 2..10 that do not divide the distance?
+static func _kan_op_plek(afst: int, goed: int, plek: int) -> bool:
+	var onder := 0
+	var boven := 0
+	for k in range(MAAT_MIN, MAAT_MAX + 1):
+		if k != goed and afst % k != 0:
+			if k < goed:
+				onder += 1
+			else:
+				boven += 1
+	return onder >= plek and boven >= 2 - plek
 
 ## The two sizes beside it, both classic slips that do NOT divide the distance
 ## (never one that divides it in more than ten hops: that one is not wrong):
 ## first a size whose table holds the TARGET ("45 is in de tafel van 9") —
-## counting from 0 instead of from the start stone — then a neighbour of the
-## right size (one more, one less), then the nearest others.  Of those, the
-## first pair that puts the right size where `zaad` wants it (lowest, middle,
-## highest) is taken, so its place on the strip says nothing.
+## counting from 0 instead of from the start stone — then 2 and 10, then a
+## neighbour of the right size (one more, one less), then the nearest others.
+## Of all pairs the one is taken that puts the right size where `zaad` wants it
+## (`sprong_plek`, or the nearest place it can reach) AND gives the strip the
+## even/odd mix `zaad` wants (`SOORT`: how many of the two slips differ from the
+## right size in even/odd), the classic slips first — so neither the place nor
+## "the only odd one" gives it away (fix-ronde 2026-12-13: on the old pairs the
+## right size was the only odd button whenever the distance ended in 5, 100 %).
+## Both slips of the other kind only for an even distance with an odd right
+## size (30 → 3): for a distance that ends in 5 the right size is odd, and for
+## an even right size the distance is even, so there "the only odd one" or
+## "the only even one" would be a rule again.
 static func _sprong_slips(s: int, doel: int, goed: int, zaad: int) -> Array[int]:
 	var afst := absi(doel - s)
-	var mag := func(k: int) -> bool:
-		return k >= MAAT_MIN and k <= MAAT_MAX and k != goed and afst % k != 0
+	var mag: Array[int] = []
+	for k in range(MAAT_MIN, MAAT_MAX + 1):
+		if k != goed and afst % k != 0:
+			mag.append(k)
+	if mag.size() <= 2:
+		return mag
 	var tafel: Array[int] = []
-	for k in range(MAAT_MIN, MAAT_MAX + 1):
+	for k in mag:
 		@warning_ignore("integer_division")
-		if mag.call(k) and doel % k == 0 and doel / k <= MAAT_MAX:
+		if doel % k == 0 and doel / k <= MAAT_MAX:
 			tafel.append(k)
-	var orde: Array[int] = []
-	if not tafel.is_empty():
-		orde.append(tafel[posmod(zaad, tafel.size())])
-	var buren: Array[int] = [goed - 1, goed + 1]
-	if posmod(zaad, 2) == 1:
-		buren.reverse()
-	buren.append_array(tafel)
-	for k in buren:
-		if mag.call(k) and not orde.has(k):
-			orde.append(k)
-	var rest: Array[int] = []
-	for k in range(MAAT_MIN, MAAT_MAX + 1):
-		if mag.call(k) and not orde.has(k):
-			rest.append(k)
-	rest.sort_custom(func(a: int, b: int) -> bool:
-		return absi(a - goed) < absi(b - goed) or (absi(a - goed) == absi(b - goed) and a < b))
-	orde.append_array(rest)
-	if orde.size() <= 2:
-		return orde
-	var plek := posmod(zaad, 3)                  # how many wrong sizes lie below
-	for i in orde.size():
-		for j in range(i + 1, orde.size()):
-			var onder := (1 if orde[i] < goed else 0) + (1 if orde[j] < goed else 0)
-			if onder == plek:
-				var paar: Array[int] = [orde[i], orde[j]]
-				return paar
-	var eerste: Array[int] = [orde[0], orde[1]]
-	return eerste
+	var plek := sprong_plek(zaad)
+	for d in [0, 1, -1, 2, -2]:
+		if plek + d >= 0 and plek + d <= 2 and _kan_op_plek(afst, goed, plek + d):
+			plek += d
+			break
+	@warning_ignore("integer_division")
+	var soort: int = SOORT[posmod(zaad / PLEKKEN.size(), SOORT.size())]
+	if soort == 2 and (afst % 2 == 1 or goed % 2 == 0):
+		soort = 1
+	# with one slip of each kind: is the slip of the right size's kind below
+	# it or above it?  Both, in turn — else "leave out the odd one out and tap
+	# the lower of the two" would be the rule (71 % in groep 4 without this)
+	@warning_ignore("integer_division")
+	var gelijke_onder := posmod(zaad / (PLEKKEN.size() * SOORT.size()), 2) == 0
+	var beste: Array[int] = [mag[0], mag[1]]
+	var beste_kost := INF
+	for i in mag.size():
+		for j in range(i + 1, mag.size()):
+			var a := mag[i]
+			var b := mag[j]
+			var onder := (1 if a < goed else 0) + (1 if b < goed else 0)
+			var anders := (1 if a % 2 != goed % 2 else 0) + (1 if b % 2 != goed % 2 else 0)
+			var kost := 0.0
+			if onder != plek:
+				kost += 100.0
+			if anders != soort:
+				kost += 10.0
+			elif anders == 1:
+				var gelijk := a if a % 2 == goed % 2 else b
+				if (gelijk < goed) != gelijke_onder:
+					kost += 10.0
+			if not tafel.is_empty() and not (tafel.has(a) or tafel.has(b)):
+				kost += 5.0
+			kost += _slip_kost(a, goed, tafel) + _slip_kost(b, goed, tafel)
+			if kost < beste_kost:
+				beste_kost = kost
+				beste = [a, b]
+	return beste
+
+## How many of the two slips differ from the right size in even/odd, per
+## `zaad`: both (twice as often) or one — never none: a strip of three alike
+## pushed the classic slip of the target's table off the strip too often.
+const SOORT := [2, 1, 2]
+
+## How far a slip is from the classic ones: the target's table first, then 2
+## and 10 (they answer a distance of 10 and of 50, so they must be seen wrong
+## too), then a neighbour, then by distance (never more than 2: the place and
+## the even/odd mix above go first).
+static func _slip_kost(k: int, goed: int, tafel: Array[int]) -> float:
+	if tafel.has(k):
+		return 0.0
+	if k == MAAT_MIN or k == MAAT_MAX:
+		return 0.25
+	if absi(k - goed) == 1:
+		return 0.5
+	return minf(2.0, 0.25 * float(absi(k - goed)))
 
 ## Rule 2's whole strip: the one fitting size and its two slips, in counting
 ## order — three buttons, as many as rule 1 had at most.

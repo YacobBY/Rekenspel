@@ -21,6 +21,7 @@ const TAG_B := "hk_maat_b"
 const Beurt := preload("res://games/hekjes/beurt.gd")
 const Modellen := preload("res://games/hekjes/modellen.gd")
 const Spel := preload("res://games/hekjes/spel.gd")
+const Raad := preload("res://tests/strookraad.gd")
 
 const SCHERMEN := [Vector2i(1024, 768), Vector2i(768, 1024), Vector2i(360, 740),
 	Vector2i(740, 360)]
@@ -143,6 +144,15 @@ func _strook() -> Array[String]:
 		uit.append(str(k.name))
 	return uit
 
+## The four buttons the card shows for `goed` in step `stap` of a turn on `dag`
+## (`spel.gd::_kaart_neer`: min 1, max 99, the turn's own seed).
+func _vier_knoppen(goed: int, liever: Array, stap: String, dag: int) -> Array[String]:
+	var uit: Array[String] = []
+	var zaad := (hash(KAART + stap) % 100003) + dag * 17
+	for v in Afleiders.vier(goed, zaad, {"min": 1, "max": 99, "liever": liever}):
+		uit.append("Kn%d" % v)
+	return uit
+
 ## A button on the strip that is not the answer — the first known mistake
 ## (`liever`) when it is there.
 func _foute_knop(goed: int, liever: Array = []) -> String:
@@ -249,13 +259,12 @@ func _elke(band: int, fn: Callable) -> void:
 				gelijk(vier.count(goed), 1, "%s: het goede getal staat er één keer bij" % wat)
 				for l in liever:
 					waar(vier.has(int(l)), "%s: de bekende fout %s staat erbij" % [wat, str(l)])
-				# audit §0.1: from 20 on, the last digit gives nothing away
+				# audit §0.1: from 20 on, a wrong one ends on the same digit (a ten
+				# too few or too many); how often the last digit alone would do is
+				# counted in `test_de_strook_is_niet_te_raden`
 				if goed >= 20 and band >= 4:
-					var zelfde := 0
-					for l in liever:
-						if int(l) % 10 == goed % 10:
-							zelfde += 1
-					waar(zelfde >= 2, "%s: twee afleiders eindigen op %d (%s)" % [wat, goed % 10, str(liever)])
+					waar(liever.has(goed - 10) or liever.has(goed + 10),
+						"%s: een tien ernaast (%s)" % [wat, str(liever)])
 			fn.call(n, b)
 
 ## The bed of a new turn comes from the DAY (2026-12-11, audit §0.4): for a fixed
@@ -299,37 +308,88 @@ func test_groep5_nooit_makkelijker_dan_groep4() -> void:
 			waar(bool(b5["stro"]) and bool(b5["tweede"]), "groep 5, %s: stro en de oppervlakte" % wat)
 
 ## Groep 4 (end of groep 4, the floor): a × b, b 3 … 6, the tiles visible, one
-## question.  7 × 3 asks 20 with 10 (a + b) and the ten slips 30 (and 10), 24
-## (the corners twice); 9 × 5 asks 28 with 14, 18, 38.
+## question.  7 × 3 asks 20, 9 × 5 asks 28 — with a ten too few or too many
+## among the wrong ones; 4 × 3 asks 14, its wrong ones even (a fence round a
+## bed always is) and two apart from a neighbour (fix-ronde 2026-12-13,
+## `Beurt.strook_rond`: which ones comes from the bed and the day).
 func test_groep4_telt_de_hekjes_om_een_bak_van_a_bij_b() -> void:
 	_elke(4, func(_n: int, b: Dictionary) -> void:
 		waar(int(b["b"]) >= 3 and int(b["b"]) <= 6, "groep 4: drie tot zes tegels breed")
 		waar(not bool(b["stro"]) and not bool(b["tweede"]), "groep 4: de tegels te zien, één vraag"))
-	var b := Beurt.bak_van(7, 3, 4)
-	gelijk(int(b["omtrek"]), 20, "7 × 3: 20 hekjes")
-	gelijk(str(b["liever_hek"]), str([10, 30, 24]), "a + b, een tiental te veel, de hoeken dubbel")
-	b = Beurt.bak_van(9, 5, 4)
-	gelijk(int(b["omtrek"]), 28, "9 × 5: 28 hekjes")
-	gelijk(str(b["liever_hek"]), str([14, 18, 38]), "a + b, een tiental vergeten, een te veel")
-	b = Beurt.bak_van(4, 3, 4)
-	gelijk(int(b["omtrek"]), 14, "4 × 3: 14 hekjes")
-	gelijk(str(b["liever_hek"]), str([7, 18, 12]), "onder 20: a + b, de hoeken dubbel, de tegels")
+	for dag in range(1, 31):
+		var b := Beurt.bak_van(7, 3, 4, dag)
+		gelijk(int(b["omtrek"]), 20, "7 × 3: 20 hekjes")
+		var l: Array = b["liever_hek"]
+		waar(l.has(10) or l.has(30), "7 × 3, dag %d: een tien ernaast (%s)" % [dag, str(l)])
+		b = Beurt.bak_van(9, 5, 4, dag)
+		gelijk(int(b["omtrek"]), 28, "9 × 5: 28 hekjes")
+		l = b["liever_hek"]
+		waar(l.has(18) or l.has(38), "9 × 5, dag %d: een tien ernaast (%s)" % [dag, str(l)])
+		b = Beurt.bak_van(4, 3, 4, dag)
+		gelijk(int(b["omtrek"]), 14, "4 × 3: 14 hekjes")
+		l = b["liever_hek"]
+		for x in l:
+			waar(int(x) % 2 == 0 and int(x) > 0, "4 × 3, dag %d: %d hekjes kan om een bak" % [dag, int(x)])
+		waar(l.has(12) or l.has(16), "4 × 3, dag %d: twee meer of minder (%s)" % [dag, str(l)])
 
 ## Groep 5: a × b under straw, b 4 … 6, the sides as numbers, and a second
-## question: the area.  8 × 5 asks 26 hekjes (13, 16, 36) and then 40 plantjes
-## (26 — the perimeter of a moment ago —, 30, 50).
+## question: the area.  8 × 5 asks 26 hekjes and then 40 plantjes, 9 × 6 asks
+## 54 plantjes — each with a ten too few or too many among the wrong ones, and
+## over the days a row too few or too many (40 ± 5) as well.
 func test_groep5_omtrek_en_dan_oppervlakte() -> void:
 	_elke(5, func(_n: int, b: Dictionary) -> void:
 		waar(int(b["b"]) >= 4 and int(b["b"]) <= 6, "groep 5: vier tot zes tegels breed")
 		waar(bool(b["stro"]) and bool(b["tweede"]), "groep 5: stro, en een tweede vraag"))
-	var b := Beurt.bak_van(8, 5, 5)
-	gelijk(int(b["omtrek"]), 26, "8 × 5: 26 hekjes")
-	gelijk(str(b["liever_hek"]), str([13, 16, 36]), "a + b, een tiental vergeten, een te veel")
-	gelijk(int(b["opp"]), 40, "8 × 5: 40 plantjes")
-	gelijk(str(b["liever_plant"]), str([26, 30, 50]), "de omtrek, een tiental mis")
-	b = Beurt.bak_van(9, 6, 5)
-	gelijk(int(b["opp"]), 54, "9 × 6: 54 plantjes")
-	gelijk(str(b["liever_plant"]), str([30, 44, 64]), "de omtrek, een tiental mis")
+	var rij_mis := 0
+	for dag in range(1, 31):
+		var b := Beurt.bak_van(8, 5, 5, dag)
+		gelijk(int(b["omtrek"]), 26, "8 × 5: 26 hekjes")
+		var l: Array = b["liever_hek"]
+		waar(l.has(16) or l.has(36), "8 × 5, dag %d: een tien ernaast (%s)" % [dag, str(l)])
+		gelijk(int(b["opp"]), 40, "8 × 5: 40 plantjes")
+		l = b["liever_plant"]
+		waar(l.has(30) or l.has(50), "8 × 5, dag %d: plantjes, een tien ernaast (%s)" % [dag, str(l)])
+		if l.has(35) or l.has(45):
+			rij_mis += 1
+		b = Beurt.bak_van(9, 6, 5, dag)
+		gelijk(int(b["opp"]), 54, "9 × 6: 54 plantjes")
+		l = b["liever_plant"]
+		waar(l.has(44) or l.has(64), "9 × 6, dag %d: een tien ernaast (%s)" % [dag, str(l)])
+	waar(rij_mis >= 3, "een rij te weinig of te veel staat soms op de strook (%d/30)" % rij_mis)
+
+## Fix-ronde 2026-12-13 (verify-w2, hekjes): the answer stood third of four on
+## nearly every card (between t − 10 and t + 10).  Over N = 1..8 × sixty days,
+## per band and per question, the strip exactly as the card asks `Ui` for it
+## (min 1, 99, the turn's own seed): every place 10 … 45 %, "the middle of
+## three with the same last digit", "ten below the largest", "the only
+## odd/even one" and "the middle of three in a row" each ≤ 35 % (with the best
+## blind place where they say nothing), only the last digit ≤ 50 % from 20 on.
+func test_de_strook_is_niet_te_raden() -> void:
+	var regels := {"middelste van drie op hetzelfde cijfer": Raad.midden_van_drie_cijfers,
+		"tien onder het grootste": Raad.tien_onder_het_grootste,
+		"de enige even/oneven": Raad.alleen_in_pariteit,
+		"middelste van drie op een rij": Raad.midden_van_drie_op_rij}
+	for band in [4, 5]:
+		var per := {"hek": [], "plant": []}
+		for n in range(1, 9):
+			for dag in range(1, 61):
+				var b := Beurt.maak(n, band, dag)
+				for stap in ["hek", "plant"]:
+					if stap == "plant" and not bool(b["tweede"]):
+						continue
+					var goed := int(b["omtrek"]) if stap == "hek" else int(b["opp"])
+					var zaad := (hash(KAART + stap) % 100003) + dag * 17
+					var strook := Afleiders.vier(goed, zaad, {"min": 1, "max": 99,
+						"liever": b["liever_" + stap]})
+					gelijk(strook.count(goed), 1, "groep %d N %d dag %d: één goed antwoord" % [band, n, dag])
+					(per[stap] as Array).append([strook, goed])
+		for stap in per:
+			if (per[stap] as Array).is_empty():
+				continue
+			var k := Raad.keur(per[stap], "groep %d %s" % [band, stap], regels)
+			for m in k["fouten"]:
+				fout(m)
+			print("[hekjes raad] ", k["log"])
 
 ## A turn of an older save (no a/b in its stand) is rebuilt with the rule it was
 ## asked under: the old bed and the old four choices (R2).
@@ -624,10 +684,11 @@ func test_een_beurt_in_groep_4() -> void:
 	gelijk(_kaart_tekst("Kolom/Regel"), "%s %s" % [Beurt.ICOON, Beurt.T_HEK], "de vraag")
 	var keuzes := _strook()
 	gelijk(keuzes.size(), 4, "vier getallen")
-	gelijk(str(keuzes), str(["Kn10", "Kn20", "Kn24", "Kn30"]), "20 en de drie bekende fouten")
+	gelijk(str(keuzes), str(_vier_knoppen(20, b["liever_hek"], "hek", dag)), "20 en de drie van de beurt")
 	# a miss: the gardener sulks, nothing else changes, nothing helps
 	var voor := beeld(SPEL)
-	var gehoord := await _hoor(0.0, func() -> void: _druk("Kn30"))
+	var fout_knop := _foute_knop(20, b["liever_hek"])
+	var gehoord := await _hoor(0.0, func() -> void: _druk(fout_knop))
 	waar(is_sip(gast), "de tuinier is teleurgesteld")
 	waar(mis_wolk(KAART, gast), "🔄 Nog een keer")
 	waar(gehoord.has("%s_sip" % Snd.soort_van(gast)) or gehoord.has("zacht"),
@@ -683,8 +744,8 @@ func test_een_beurt_in_groep_4() -> void:
 	_af()
 
 ## Groep 5: straw over the tiles, the two sides as numbers on the bed and on
-## the plan; the fence, then the second question — the plants — with the
-## perimeter among the four; a miss there keeps the fence and asks again.
+## the plan; the fence, then the second question — the plants; a miss there
+## keeps the fence and asks again with the same four numbers.
 func test_een_beurt_in_groep_5() -> void:
 	alleen_spellen([SPEL])
 	_op()
@@ -702,21 +763,22 @@ func test_een_beurt_in_groep_5() -> void:
 	waar(_knoop(TAG_A) != null and _knoop(TAG_B) != null, "de zijden dragen hun getal")
 	if _knoop(TAG_A) != null:
 		waar(Hits.spot(TAG_A).kind == "tag", "als getallabel")
-	gelijk(str(_strook()), str(["Kn12", "Kn14", "Kn24", "Kn34"]), "24 en de drie bekende fouten")
+	gelijk(str(_strook()), str(_vier_knoppen(24, b["liever_hek"], "hek", dag)), "24 en de drie van de beurt")
 	_kies(24)
 	await _wacht_op_stap("plant", 12.0)
 	gelijk(str(_stand().get("stap", "")), "plant", "de tweede vraag")
 	gelijk(int(_stand().get("hek", 0)), 24, "het hek staat")
 	gelijk(int(_stand().get("plant", -1)), 0, "nog geen plantjes")
 	gelijk(_kaart_tekst("Kolom/Regel"), "%s %s" % [Beurt.ICOON, Beurt.T_PLANT], "hoeveel plantjes")
-	gelijk(str(_strook()), str(["Kn22", "Kn24", "Kn32", "Kn42"]), "32, de omtrek, een tiental mis")
+	var vier := _vier_knoppen(32, b["liever_plant"], "plant", dag)
+	gelijk(str(_strook()), str(vier), "32 en de drie van de beurt")
 	var gast := str(_stand().get("gast", ""))
-	_druk("Kn24")
-	waar(is_sip(gast), "de omtrek is niet de oppervlakte: de tuinier is sip")
+	_druk(_foute_knop(32, b["liever_plant"]))
+	waar(is_sip(gast), "een fout getal: de tuinier is sip")
 	gelijk(str(_stand().get("stap", "")), "plant", "dezelfde vraag")
 	gelijk(int(_stand().get("plant", -1)), 0, "er groeit niets")
 	await _wacht(Ui.MIS_PAUZE + 0.25)
-	gelijk(str(_strook()), str(["Kn22", "Kn24", "Kn32", "Kn42"]), "dezelfde vier")
+	gelijk(str(_strook()), str(vier), "dezelfde vier")
 	_kies(32)
 	await _wacht_op_stap("af", 12.0)
 	gelijk(int(_stand().get("plant", 0)), 32, "32 plantjes")

@@ -18,6 +18,7 @@ const RUST_PAKJE := "rust_pakje_pakje"
 const PAKJE := "pk_pakje"
 const Beurt := preload("res://games/pakje/beurt.gd")
 const Spel := preload("res://games/pakje/spel.gd")
+const Raad := preload("res://tests/strookraad.gd")
 const Modellen := preload("res://games/pakje/modellen.gd")
 
 const SCHERMEN := [Vector2i(1024, 768), Vector2i(768, 1024), Vector2i(360, 740),
@@ -401,7 +402,7 @@ func test_regel_2_dertig_dagen() -> void:
 						"max": int(ro["max"]), "liever": ro["liever"]})
 					gelijk(vier.size(), 4, "%s: vier getallen" % wat)
 					gelijk(vier.count(k), 1, "%s: k precies één keer" % wat)
-					waar(vier.has(k + 1), "%s: k + 1 (één rondje te veel) staat erbij" % wat)
+					waar(vier.has(k - 1) or vier.has(k + 1), "%s: een rondje te weinig of te veel staat erbij" % wat)
 		waar((tik[4] as Dictionary).size() >= 8, "N %d: band 4 wisselt (%d)" % [n, (tik[4] as Dictionary).size()])
 		waar((tik[5] as Dictionary).size() >= 6, "N %d: band 5 wisselt (%d)" % [n, (tik[5] as Dictionary).size()])
 		waar(int(laag[5]) >= int(laag[4]) and int(som[5]) > int(som[4]),
@@ -424,6 +425,36 @@ func test_regel_2_dertig_dagen() -> void:
 	waar(Beurt.rond_s(lang) * float(int(lang["k"])) <= Beurt.RONDEN_MAX_S + 0.001,
 		"%d rondjes duren samen hooguit %.1f s" % [int(lang["k"]), Beurt.RONDEN_MAX_S])
 	gelijk(Beurt.rond_s(Beurt.opzet(6, 4, 2, 0, 1)), Beurt.ROND_S, "regel 1 speelt even snel als vroeger")
+
+## Fix-ronde 2026-12-13 (verify-w2, pakje): with k − 1 and k + 1 on the strip
+## the number of rounds was nearly always the middle of three in a row.  Over
+## N = 1..8 × sixty days (groep 5, the first turn of the day), the rounds strip
+## exactly as the card asks `Ui` for it (the turn's min, max and seed): every
+## place 10 … 45 %, "the middle of three in a row" and "the only odd/even one"
+## each ≤ 35 % (with the best blind place where they say nothing).
+func test_de_rondjes_zijn_niet_te_raden() -> void:
+	var rijen: Array = []
+	var rest_erop := 0
+	for n in range(1, 9):
+		for dag in range(1, 61):
+			var o := Beurt.opzet(Beurt.kring_voor(n), 5, dag, 0)
+			var ro: Dictionary = o["rondjes"]
+			var k := int(ro["goed"])
+			var zaad := (hash(KAART) % 100003) + dag * 17
+			var strook := Afleiders.vier(k, zaad, {"min": int(ro["min"]), "max": int(ro["max"]),
+				"liever": ro["liever"]})
+			gelijk(strook.count(k), 1, "N %d dag %d: één goed antwoord (%s)" % [n, dag, str(strook)])
+			for v in ro["liever"]:
+				waar(strook.has(int(v)), "N %d dag %d: de strook toont slip %d" % [n, dag, int(v)])
+			if strook.has(int(o["r"])):
+				rest_erop += 1
+			rijen.append([strook, k])
+	var uit := Raad.keur(rijen, "groep 5 rondjes", {"middelste van drie op een rij": Raad.midden_van_drie_op_rij,
+		"de enige even/oneven": Raad.alleen_in_pariteit})
+	for m in uit["fouten"]:
+		fout(m)
+	waar(rest_erop >= 24, "de rest in plaats van de rondjes staat soms op de strook (%d/480)" % rest_erop)
+	print("[pakje raad] ", uit["log"], ", rest erop ", rest_erop, "/480")
 
 ## R2 across the change of rule: an open question an OLDER save holds (no
 ## `regel`, made by rule 1) comes back with its own numbers; only the turn
