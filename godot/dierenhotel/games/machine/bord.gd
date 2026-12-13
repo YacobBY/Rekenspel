@@ -97,10 +97,13 @@ func wiebel() -> void:
 	_tw.tween_property(self, "wiebel_t", 1.0, WIEBEL_S).from(0.0)
 	_tw.tween_callback(func() -> void: wiebel_t = 0.0)
 
+## A tween cut off (the right answer right after a miss) leaves no wobble
+## behind: the machine stands straight while it turns (review 2026-12-11).
 func _stop_tw() -> void:
 	if _tw != null:
 		_tw.kill()
 		_tw = null
+	wiebel_t = 0.0
 
 # ------------------------------------------------------------- wat er staat
 

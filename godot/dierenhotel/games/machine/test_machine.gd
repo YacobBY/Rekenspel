@@ -819,6 +819,98 @@ func test_de_dag_kiest_de_invoer() -> void:
 			for s in sommen:
 				waar(int(sommen[s]) <= 6, "groep %d N%d: %s %d keer" % [band, n, s, int(sommen[s])])
 
+## Review 2026-12-11 (1): a wrong number on the strip could stand on the
+## machine already (`5 ▸ 35` with 35 on the strip for "8 ▸ ?"; in "terug" an
+## example's input) and be struck out without working out the rule.  No wrong
+## choice is a number of the machine — also after a nap.
+func test_geen_foute_keuze_staat_op_de_machine() -> void:
+	groep3()
+	for band in [3, 4, 5]:
+		for n in range(1, 9):
+			for dag in range(1, DAGEN + 1):
+				for nr in [0, 1]:
+					var b := Beurt.maak(n, band, dag, nr)
+					var bord := Beurt.op_het_bord(b)
+					for w in 3:
+						for v in Beurt.keuzes_na_dutje(b, w):
+							if int(v) != int(b["goed"]):
+								waar(not bord.has(int(v)), "g%d N%d dag%d wissel %d: %d staat op de machine (%s)"
+									% [band, n, dag, w, int(v), str(b["voorbeelden"])])
+
+## What a child who picks by the SHAPE of the strip alone wins, on average:
+## among the numbers with a next-door number (`buur`), among the loners
+## (`eenling`), the middle / top / bottom of three in a row, the one halfway
+## between two others (`helft`), the middle of three with the same last digit
+## (`eind`), and the number farthest from the other three (`ver`).  Each falls
+## back to any of the four when its rule finds nothing.
+static func vorm_kansen(strook: Array, g: int) -> Dictionary:
+	var k := strook.duplicate()
+	k.sort()
+	var lijsten := {"buur": [], "eenling": [], "midden": [], "top": [], "bodem": [],
+		"helft": [], "eind": [], "ver": []}
+	var verst := -1
+	var ver_v := 0
+	for c in k:
+		var v := int(c)
+		(lijsten["buur" if (k.has(v - 1) or k.has(v + 1)) else "eenling"] as Array).append(v)
+		if k.has(v - 1) and k.has(v + 1):
+			(lijsten["midden"] as Array).append(v)
+		if k.has(v - 1) and k.has(v - 2):
+			(lijsten["top"] as Array).append(v)
+		if k.has(v + 1) and k.has(v + 2):
+			(lijsten["bodem"] as Array).append(v)
+		if k.has(v - 10) and k.has(v + 10):
+			(lijsten["eind"] as Array).append(v)
+		var dichtst := 1000
+		for a in k:
+			if int(a) != v:
+				dichtst = mini(dichtst, absi(int(a) - v))
+			if int(a) < v and k.has(2 * v - int(a)) and not (lijsten["helft"] as Array).has(v):
+				(lijsten["helft"] as Array).append(v)
+		if dichtst > verst:
+			verst = dichtst
+			ver_v = v
+	(lijsten["ver"] as Array).append(ver_v)
+	var uit := {}
+	for regel in lijsten.keys():
+		var pool: Array = lijsten[regel] if not (lijsten[regel] as Array).is_empty() else k
+		uit[regel] = (1.0 / float(pool.size())) if pool.has(g) else 0.0
+	return uit
+
+## BRIEF 2026-12-13 (theme 4), and review 2026-12-11 (2): after a nap with a
+## small answer nothing new was left below it, so the answer stood alone at
+## the end.  No rule on the strip's shape alone wins more than 40 % (blind
+## tapping: 25 %), on the turn's own strip and after a nap, over N 1..8 ×
+## 60 days × two turns a day.
+func test_de_vorm_van_de_strook_verraadt_niets() -> void:
+	for band in [4, 5]:
+		for w in [0, 1]:
+			var som := {}
+			var totaal := 0
+			for n in range(1, 9):
+				for dag in range(1, DAGEN + 1):
+					for nr in [0, 1]:
+						var b := Beurt.maak(n, band, dag, nr)
+						var kans := vorm_kansen(Beurt.keuzes_na_dutje(b, w), int(b["goed"]))
+						for regel in kans.keys():
+							som[regel] = float(som.get(regel, 0.0)) + float(kans[regel])
+						totaal += 1
+			print("[vorm] machine groep %d wissel %d: %s van %d" % [band, w, str(som), totaal])
+			for regel in som.keys():
+				var pct := 100.0 * float(som[regel]) / float(totaal)
+				waar(pct <= 40.0, "groep %d wissel %d: de regel \"%s\" wint %.1f %%" % [band, w, regel, pct])
+
+## Review 2026-12-11 (3): the right answer right after a miss cut the wobble
+## off half-way; the machine stood crooked while it turned.
+func test_goed_na_een_misser_staat_de_machine_recht() -> void:
+	var bord := MachineBord.new()
+	bord.zet(Beurt.maak(4, 4, 2))
+	bord.wiebel_t = 0.6
+	bord.draai_af()
+	gelijk(bord.wiebel_t, 0.0, "geen wiebel meer")
+	gelijk(bord.draai, 1.0, "de trommel draait af")
+	bord.free()
+
 ## Minor: in "twee" the two examples lie one or two apart (the step reads off).
 func test_twee_stappen_voorbeelden_dichtbij() -> void:
 	for b in _alle(5):

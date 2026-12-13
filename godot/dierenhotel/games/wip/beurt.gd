@@ -12,7 +12,8 @@ extends RefCounted
 ## Het domein is GELIJKHEID: "=" betekent "weegt even zwaar", niet "schrijf de
 ## uitkomst".  Links op de wip liggen m zandzakken van k kilo (k·m, tafels
 ## 6–9); rechts zit het dier van de beurt (W kilo) met een lege plek ernaast.
-## Hoeveel kilo moet erbij zodat de wip recht hangt?
+## Hoeveel kilo moet erbij zodat de wip recht hangt?  (Groep 5 "keer": hoeveel
+## weegt één van de blauwe zakken met het vraagteken?)
 ##   groep 3 (vloer)  2 + 2 + 2 = 4 + __  → 2      (herhaald optellen, ≤ 20, geen kg)
 ##   groep 4          4 × 7 = 19 + __     → 9      (tafels 6–9, de min over het tiental)
 ##   groep 5 "keer"   6 × 8 = 4 × __      → 12     (beide kanten een product)
@@ -29,10 +30,14 @@ const ICOON := "⚖️"
 const T_KNOP := "Wip"                         ## the entry button on the seesaw
 const T_TAAK := "Maak de wip gelijk"          ## the task card on the board
 const T_LEEG := "nog geen gasten"             ## the bubble when nobody has a bed yet
-## The card's sentence WITHOUT the pictogram (the card puts ⚖️ in front: with
-## it 7 words and 36 characters, HOTEL.md §9).  Groep 3 has no kilo yet.
-const T_VRAAG := "Hoeveel kilo maakt de wip gelijk?"
-const T_VRAAG3 := "Wat maakt de wip gelijk?"
+## The card's sentence WITHOUT the pictogram (the card puts ⚖️ in front,
+## HOTEL.md §9).  Groep 3 has no kilo yet.  Review 2026-12-11: "Hoeveel kilo
+## maakt de wip gelijk?" had two answers — the bag that goes ON (9) and the
+## whole right side (28, which is also a slip on the strip); in "keer" the
+## total of the blue bags (40) or one bag (10).  Now each says which one.
+const T_VRAAG := "Hoeveel kilo moet erbij?"               ## plus: ⚖️ + 5 words, 26 chars
+const T_VRAAG_KEER := "Hoeveel kilo weegt één blauwe zak?"  ## keer: ⚖️ + 6 words, 37 chars
+const T_VRAAG3 := "Hoeveel moet erbij?"
 const T_AF := "De wip hangt recht!"           ## the card after the right answer
 const T_STROOK := "kies een getal"            ## the strip's title
 const T_KG := "%d kg"                         ## a tag on a sandbag or the animal
@@ -43,19 +48,22 @@ const T_GAT := "__"                           ## the box in the gap of the sum l
 const MIN := 1
 const MAX := 99
 
-## The turn for N guests (1 … 8), band 3/4/5 and the day.  Deterministic: the
-## same n/band/dag always give the same turn, strip included.
-static func maak(n: int, band: int, dag: int) -> Dictionary:
+## The turn for N guests (1 … 8), band 3/4/5, the day and the turn of that day
+## (`nr`, the game's `beurt_nr`: a second turn on one day is another sum —
+## review 2026-12-11, the same sum all day was answered from memory).
+## Deterministic: the same n/band/dag/nr always give the same turn, strip
+## included.
+static func maak(n: int, band: int, dag: int, nr: int = 0) -> Dictionary:
 	var b := clampi(band, 3, 5)
 	var g := clampi(n, 1, 8)
-	var zaad := ZAAD + dag * 7919 + g * 131 + b * 17
+	var zaad := ZAAD + dag * 7919 + g * 131 + b * 17 + nr * 104729
 	var rnd := Sommen.Prng.new(zaad)
 	var t := {}
 	if b == 3:
 		t = _groep3(rnd, g)
 	elif b == 4:
 		t = _plus(rnd, clampi(g, 3, 8), 4, 29, 5)
-	elif (dag + g) % 2 == 0:
+	elif (dag + g + nr) % 2 == 0:
 		t = _keer(rnd, clampi(g + 1, 4, 9))
 		if t.is_empty():
 			t = _plus(rnd, clampi(g + 1, 4, 9), 12, 49, 8)
@@ -64,6 +72,7 @@ static func maak(n: int, band: int, dag: int) -> Dictionary:
 	t["band"] = b
 	t["n"] = g
 	t["dag"] = dag
+	t["nr"] = nr
 	t["zaad"] = zaad
 	t["min"] = MIN
 	t["max_getal"] = MAX
@@ -71,7 +80,12 @@ static func maak(n: int, band: int, dag: int) -> Dictionary:
 	t["liever"] = liever(t)
 	t["keuzes"] = keuzes(t)
 	t["icoon"] = ICOON
-	t["regel"] = T_VRAAG3 if b == 3 else T_VRAAG
+	if b == 3:
+		t["regel"] = T_VRAAG3
+	elif str(t["soort"]) == "keer":
+		t["regel"] = T_VRAAG_KEER
+	else:
+		t["regel"] = T_VRAAG
 	return t
 
 ## Groep 3 (only as the floor): m bags of k (2 … 5), the animal W, the gap at
@@ -221,7 +235,33 @@ static func tag(band: int, kilo: int) -> String:
 		return str(kilo)
 	return T_KG % kilo
 
+## The tag over the left bags: the left side of the sum, so the world says
+## what the sum says ("4 × 7 kg", groep 3 "2 + 2 + 2") — one "7 kg" over a
+## heap of four bags read as "left weighs 7" (review 2026-12-11).
+static func tag_links(t: Dictionary) -> String:
+	var m := int(t["links_aantal"])
+	var k := int(t["links_kg"])
+	if int(t.get("band", 4)) <= 3:
+		var delen := PackedStringArray()
+		for i in m:
+			delen.append(str(k))
+		return " + ".join(delen)
+	return "%d × %s" % [m, T_KG % k]
+
+## The tag on the right: the crate ("19 kg", after the right answer
+## "19 kg + 9 kg"), or the blue bags of "keer" ("4 × ? kg", then "4 × 10 kg").
+static func tag_rechts(t: Dictionary, af: bool) -> String:
+	var band := int(t.get("band", 4))
+	if str(t["soort"]) == "keer":
+		var a := int(t["rechts_aantal"])
+		var per := (T_KG % int(t["goed"])) if af else ("%s kg" % T_VRAAGTEKEN)
+		return "%d × %s" % [a, per]
+	var rechts := tag(band, int(t["rechts_kg"]))
+	if af:
+		rechts += " + " + tag(band, int(t["goed"]))
+	return rechts
+
 ## Every child sentence of the game, for the text tests.
 static func zinnen() -> Array:
-	return ["%s %s" % [ICOON, T_VRAAG], "%s %s" % [ICOON, T_VRAAG3],
+	return ["%s %s" % [ICOON, T_VRAAG], "%s %s" % [ICOON, T_VRAAG_KEER], "%s %s" % [ICOON, T_VRAAG3],
 		"%s %s" % [ICOON, T_AF], "%s %s" % [ICOON, T_TAAK], "%s %s" % [ICOON, T_KNOP]]

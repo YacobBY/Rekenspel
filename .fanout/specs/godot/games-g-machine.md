@@ -88,6 +88,11 @@ het bord, geen uitkomst.
   nooit precies midden tussen twee keuzes en zijn rang onder de vier verraadt niets
   (`test_de_plek_verraadt_het_antwoord_niet`: elke plek en elke rang 15–35 %).  Het voorbeeld
   hierboven (× 7, 8 in) geeft dus niet meer altijd [15, 63, 49]: 63 en 49 samen kan niet.
+  **Niets van de machine** (review 2026-12-11): een fout getal is nooit een getal dat al op de
+  machine staat (`op_het_bord`: de voorbeelden in en uit, en het gegeven getal) — een foute 35
+  naast het briefje `5 ▸ 35` viel weg te strepen zonder de regel te zoeken.  Getest voor elke beurt
+  en na een dutje (`test_geen_foute_keuze_staat_op_de_machine`); geen vormregel van de strook alleen
+  wint meer dan 40 % (`test_de_vorm_van_de_strook_verraadt_niets`, ook na een dutje).
 - **Strook:** de vier getallen in een vaste volgorde uit het zaad (`schud`); het goede getal staat in
   groep 4 op elke plek.  Na een dutje (`keuzes_na_dutje(b, wissel)`): het antwoord met de volgende
   drie vergissingen (oneven aantal dutjes) of de oude drie (even), in een eigen vaste volgorde.

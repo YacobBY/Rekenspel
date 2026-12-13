@@ -201,10 +201,13 @@ static func cijfer_fout(a: int, b: int) -> int:
 ## Three wrong numbers for the strip: the slips in order, each ≥ 1, under the
 ## band's ceiling, all different and never the answer; `overslaan` holds back
 ## numbers already shown (the new choices after a nap).  Topped up with
-## neighbours when the slips run out.
+## neighbours when the slips run out.  Never a number that stands on the
+## machine already (`op_het_bord`): a wrong 35 next to the slip `5 ▸ 35` could
+## be struck out without working out the rule (review 2026-12-11).
 static func afleiders(b: Dictionary, overslaan: Array = []) -> Array:
 	var goed := int(b.get("goed", 0))
 	var plafond := int(PLAFOND.get(int(b.get("band", 4)), 100))
+	var bord := op_het_bord(b)
 	var uit: Array = []
 	var kandidaten: Array = vergissingen(b)
 	for i in [10, 20, 30]:                      # the same last digit first
@@ -218,7 +221,7 @@ static func afleiders(b: Dictionary, overslaan: Array = []) -> Array:
 	var boven: Array = []
 	for v in kandidaten:
 		var g := int(v)
-		if g < 1 or g > plafond or g == goed or overslaan.has(g):
+		if g < 1 or g > plafond or g == goed or overslaan.has(g) or bord.has(g):
 			continue
 		if g < goed and not onder.has(g):
 			onder.append(g)
@@ -250,6 +253,20 @@ static func afleiders(b: Dictionary, overslaan: Array = []) -> Array:
 			break
 		if int(v) != goed and not uit.has(int(v)):
 			uit.append(int(v))
+	return uit
+
+## Every number the machine shows before the answer: both examples (in and
+## out) and the question's given number (what goes in, or in "terug" what
+## came out).
+static func op_het_bord(b: Dictionary) -> Array:
+	var uit: Array = []
+	for p in b.get("voorbeelden", []):
+		for v in p:
+			if not uit.has(int(v)):
+				uit.append(int(v))
+	var gegeven := int(b.get("uit", 0)) if str(b.get("vraag", "uit")) == "in" else int(b.get("in", 0))
+	if not uit.has(gegeven):
+		uit.append(gegeven)
 	return uit
 
 ## The four choices after `wissel` naps against guessing on this question

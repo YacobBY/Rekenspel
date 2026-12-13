@@ -3,9 +3,10 @@ extends Control
 ## The biscuit tin LARGE and straight on, while De koekjestrommel runs (the
 ## way the snoeppot brings its jar forward, `SnoeppotGlas`).  Left the open tin
 ## with EVERY biscuit of the turn in it (T, in rows of ten with a gap after
-## five) and T on its label; right the plates of the guests, each with its
-## portion of one day (p biscuits).  Nothing else: no day boxes before the
-## right answer, nothing that changes after a miss (HOTEL.md §9).
+## five — or rows of nine, see `rij`) and T on its label; right the plates of
+## the guests, each with its portion of one day (p biscuits).  Nothing else: no
+## day boxes before the right answer, nothing that changes after a miss
+## (HOTEL.md §9).
 ##
 ## After the right answer (`speel_dagen`) the days go by: per day d biscuits
 ## leave the tin, a day box with ☀ and its number appears under the tin.
@@ -38,6 +39,7 @@ const BORD := 3.4              ## a plate's diameter
 const BORD_KOL := 2            ## plates per row
 const LABEL := 1.6             ## the label over the tin
 const DAGRIJ := 1.8            ## the row of day boxes under the tin
+const KOEK_BORD := 0.36        ## a biscuit's radius on a plate
 
 var meet: Callable = Callable()
 ## Days gone by (0 … D); a float during the time-lapse.
@@ -75,12 +77,57 @@ func zet(b: Dictionary, gezien: int, dicht: bool) -> void:
 	deksel = dicht
 	queue_redraw()
 
+## Biscuits per row in the tin.  Ten with a gap after five, unless the day's
+## portion d fits that pattern: with d = 5, 10, 15 or 20 (or 2) every half row,
+## row or pair of rows is a whole number of days, so the answer could be
+## counted off the rows before the tap (review 2026-12-11).  Then rows of nine
+## without a gap: no d of this game (2 … 20, never 3, 9 or 18 there) is a
+## divisor or a multiple of nine.
+static func rij(b: Dictionary) -> int:
+	var d := int(b.get("per_dag", 0))
+	for w in [RIJ, 9, 7]:
+		if not telbaar(d, w):
+			return w
+	return RIJ
+
+## The column after which the gap falls (0: no gap).
+static func spleet_na(w: int) -> int:
+	return 5 if w == RIJ else 0
+
+## True when rows of `w` (with their gap) line up with days of `d` biscuits:
+## a row, a half row or a day would then be a whole number of the other.
+static func telbaar(d: int, w: int) -> bool:
+	if d <= 0 or w <= 0:
+		return false
+	var deel := spleet_na(w) if spleet_na(w) > 0 else w
+	return deel % d == 0 or d % deel == 0 or w % d == 0 or d % w == 0
+
+## Where the p biscuits of one plate lie, in cells from the plate's middle:
+## one in the middle, a ring up to six, from seven one in the middle and the
+## rest on a wider ring — never two on top of each other (review 2026-12-11:
+## 8 or 9 on one ring overlapped).
+static func bord_punten(p: int) -> Array:
+	var uit: Array = []
+	if p <= 1:
+		return [Vector2.ZERO] if p == 1 else uit
+	var ring := p
+	var straal := BORD * 0.24
+	if p >= 7:
+		uit.append(Vector2.ZERO)
+		ring = p - 1
+		straal = BORD * 0.29
+	for j in ring:
+		var hoek := TAU * float(j) / float(ring)
+		uit.append(Vector2(cos(hoek), sin(hoek)) * straal)
+	return uit
+
 ## The size in cells: {w, h}.
 static func cellen(b: Dictionary) -> Vector2:
 	var t := int(b.get("totaal", 10))
 	var n := int(b.get("n", 1))
-	var rijen := maxi(1, ceili(float(t) / float(RIJ)))
-	var blik_w := float(RIJ) + SPLEET + PAD * 2.0
+	var w_rij := rij(b)
+	var rijen := maxi(1, ceili(float(t) / float(w_rij)))
+	var blik_w := float(w_rij) + (SPLEET if spleet_na(w_rij) > 0 else 0.0) + PAD * 2.0
 	var blik_h := float(rijen) + LABEL + PAD * 2.0
 	var borden_r := ceili(float(n) / float(BORD_KOL))
 	var bord_w := float(BORD_KOL) * BORD + 0.4
@@ -127,11 +174,14 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), KL_ACHTER_D, false, 2.0)
 	var font := get_theme_default_font()
 	var t := int(_b["totaal"])
-	var rijen := maxi(1, ceili(float(t) / float(RIJ)))
+	var w_rij := rij(_b)
+	var na := spleet_na(w_rij)
+	var spleet := SPLEET if na > 0 else 0.0
+	var rijen := maxi(1, ceili(float(t) / float(w_rij)))
 	# --- the tin
 	var bx := o.x + PAD * cel
 	var by := o.y + PAD * cel
-	var bw := (float(RIJ) + SPLEET + PAD * 2.0) * cel
+	var bw := (float(w_rij) + spleet + PAD * 2.0) * cel
 	var bh := (float(rijen) + LABEL + PAD * 2.0) * cel
 	draw_rect(Rect2(bx, by + LABEL * cel, bw, bh - LABEL * cel), KL_BLIK)
 	draw_rect(Rect2(bx, by + LABEL * cel, bw, bh - LABEL * cel), KL_BLIK_D, false, maxf(2.0, cel * 0.15))
@@ -145,7 +195,7 @@ func _draw() -> void:
 	var tm := font.get_string_size(tekst, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
 	draw_string(font, Vector2(lr.position.x + (lr.size.x - tm.x) * 0.5, lr.position.y + lr.size.y * 0.5 + fs * 0.35),
 		tekst, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, KL_TEKST)
-	var binnen := Rect2(bx + PAD * cel, by + (LABEL + PAD) * cel, (float(RIJ) + SPLEET) * cel, float(rijen) * cel)
+	var binnen := Rect2(bx + PAD * cel, by + (LABEL + PAD) * cel, (float(w_rij) + spleet) * cel, float(rijen) * cel)
 	if deksel:
 		draw_rect(binnen.grow(cel * 0.4), KL_BLIK_D)
 		draw_rect(Rect2(binnen.get_center() - Vector2(cel, cel * 0.4), Vector2(cel * 2.0, cel * 0.8)), KL_BAND)
@@ -153,10 +203,10 @@ func _draw() -> void:
 		var n_over := over()
 		for i in n_over:
 			@warning_ignore("integer_division")
-			var rij := i / RIJ
-			var kol := i % RIJ
-			var x := binnen.position.x + (float(kol) + (SPLEET if kol >= 5 else 0.0) + 0.5) * cel
-			var y := binnen.position.y + (float(rij) + 0.5) * cel
+			var regel := i / w_rij
+			var kol := i % w_rij
+			var x := binnen.position.x + (float(kol) + (spleet if na > 0 and kol >= na else 0.0) + 0.5) * cel
+			var y := binnen.position.y + (float(regel) + 0.5) * cel
 			_koek(Vector2(x, y), cel * 0.42)
 	# --- the plates, each with its portion of one day
 	var px := bx + bw + GAT * cel
@@ -165,14 +215,12 @@ func _draw() -> void:
 	for i in n:
 		var kol := i % BORD_KOL
 		@warning_ignore("integer_division")
-		var rij := i / BORD_KOL
-		var mid := Vector2(px + (float(kol) + 0.5) * BORD * cel, by + (float(rij) + 0.5) * BORD * cel)
+		var brij := i / BORD_KOL
+		var mid := Vector2(px + (float(kol) + 0.5) * BORD * cel, by + (float(brij) + 0.5) * BORD * cel)
 		draw_circle(mid, BORD * cel * 0.46, KL_BORD_D)
 		draw_circle(mid, BORD * cel * 0.42, KL_BORD)
-		for j in p:
-			var hoek := TAU * float(j) / float(maxi(1, p))
-			var straal := 0.0 if p == 1 else BORD * cel * 0.24
-			_koek(mid + Vector2(cos(hoek), sin(hoek)) * straal, cel * 0.36)
+		for punt in bord_punten(p):
+			_koek(mid + (punt as Vector2) * cel, cel * KOEK_BORD)
 	# --- the days gone by (only after the right answer)
 	var dagen := dagen_getoond()
 	var dy := by + bh + cel * 0.2

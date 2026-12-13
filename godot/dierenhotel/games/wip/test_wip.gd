@@ -87,7 +87,64 @@ func test_vast_per_n_groep_en_dag() -> void:
 		for n in range(1, 9):
 			for dag in [1, 2, 7, 33, 60]:
 				gelijk(Beurt.maak(n, b, dag), Beurt.maak(n, b, dag), "vast b%d n%d d%d" % [b, n, dag])
+				gelijk(Beurt.maak(n, b, dag, 2), Beurt.maak(n, b, dag, 2), "vast b%d n%d d%d beurt 3" % [b, n, dag])
 	waar(Beurt.maak(4, 4, 2) != Beurt.maak(4, 4, 3), "een andere dag, een andere wip")
+
+## Review 2026-12-11 (major 2): the sum came from N, band and day only, so the
+## second turn of a day was the first one again — answered from memory, a fast
+## "first try right" for the band and a refilled free-play budget.  Now the
+## turn of the day is in the seed: the next turn is (nearly always) another sum.
+func test_een_tweede_beurt_op_een_dag_is_een_andere_som() -> void:
+	for b in [4, 5]:
+		var anders := 0
+		var totaal := 0
+		for n in range(1, 9):
+			for dag in range(1, 31):
+				var een: Dictionary = Beurt.maak(n, b, dag, 0)
+				var twee: Dictionary = Beurt.maak(n, b, dag, 1)
+				gelijk(int(twee["nr"]), 1, "het nummer staat in de beurt")
+				totaal += 1
+				if str(een["som"]) != str(twee["som"]):
+					anders += 1
+		waar(anders * 10 >= totaal * 9, "groep %d: beurt 2 is een andere som (%d van %d)" % [b, anders, totaal])
+
+## Review 2026-12-11 (major 1): one sentence for two readings.  Plus asks what
+## goes ON, keer asks for ONE blue bag; the left total is then a real slip.
+func test_de_vraag_zegt_welk_getal() -> void:
+	for b in [4, 5]:
+		for t in _alle(b):
+			if str(t["soort"]) == "keer":
+				gelijk(str(t["regel"]), Beurt.T_VRAAG_KEER, "keer: één zak " + str(t["som"]))
+			else:
+				gelijk(str(t["regel"]), Beurt.T_VRAAG, "plus: wat erbij moet " + str(t["som"]))
+	gelijk(Beurt.vraag(Beurt.maak(4, 4, 2)), "⚖️ Hoeveel kilo moet erbij?", "groep 4, letterlijk")
+	gelijk(Beurt.vraag(Beurt.maak(4, 5, 2)), "⚖️ Hoeveel kilo weegt één blauwe zak?", "groep 5 keer, letterlijk")
+	for zin in [Beurt.T_VRAAG, Beurt.T_VRAAG_KEER, Beurt.T_VRAAG3]:
+		waar(not zin.contains("gelijk"), "niet meer \"maakt de wip gelijk\": %s" % zin)
+
+## Review 2026-12-11 (major 3): one "7 kg" over a heap of four bags said "left
+## weighs 7".  The tags say each side as the sum does.
+func test_de_etiketten_zeggen_de_som() -> void:
+	gelijk(Beurt.tag_links(Beurt.maak(4, 4, 2)), "4 × 7 kg", "groep 4 links")
+	gelijk(Beurt.tag_rechts(Beurt.maak(4, 4, 2), false), "19 kg", "groep 4 rechts")
+	gelijk(Beurt.tag_rechts(Beurt.maak(4, 4, 2), true), "19 kg + 9 kg", "groep 4 rechts, goed")
+	gelijk(Beurt.tag_links(Beurt.maak(4, 5, 2)), "5 × 8 kg", "groep 5 keer links")
+	gelijk(Beurt.tag_rechts(Beurt.maak(4, 5, 2), false), "4 × ? kg", "groep 5 keer rechts")
+	gelijk(Beurt.tag_rechts(Beurt.maak(4, 5, 2), true), "4 × 10 kg", "groep 5 keer rechts, goed")
+	groep3()
+	gelijk(Beurt.tag_links(Beurt.maak(4, 3, 2)), "2 + 2 + 2 + 2", "groep 3 links: optellen")
+	gelijk(Beurt.tag_rechts(Beurt.maak(4, 3, 2), false), "7", "groep 3 rechts")
+	for b in [3, 4, 5]:
+		for t in _alle(b):
+			var links := Beurt.tag_links(t)
+			waar(links.contains(str(int(t["links_kg"]))), "het gewicht per zak: " + links)
+			if b >= 4:
+				waar(links.begins_with("%d × " % int(t["links_aantal"])), "het aantal zakken: " + links)
+			gelijk(Ui.mist_tekens(links), [], "tekens: " + links)
+			gelijk(Ui.mist_tekens(Beurt.tag_rechts(t, false)), [], "tekens: " + Beurt.tag_rechts(t, false))
+			if str(t["soort"]) == "keer":
+				waar(not Beurt.tag_rechts(t, false).contains(Beurt.T_KG % int(t["goed"])),
+					"rechts staat het antwoord niet: " + Beurt.tag_rechts(t, false))
 
 ## The scale rule: the left side grows with the hotel.
 func test_schaalregel() -> void:
@@ -204,6 +261,54 @@ func test_geen_vaste_plek_in_een_rij_van_drie() -> void:
 			waar(plek[i] * 100 <= alle.size() * 15,
 				"groep %d: rij van drie, plek %d (%s van %d)" % [b, i, str(plek), alle.size()])
 
+## What a child who picks by the SHAPE of the strip alone wins, on average:
+## among the numbers with a next-door number (`buur`), among the loners
+## (`eenling`), the middle / top / bottom of three in a row, the one halfway
+## between two others (`helft`), the middle of three with the same last digit
+## (`eind`: 19 between 9 and 29).  Each falls back to any of the four when its
+## rule finds nothing.
+static func vorm_kansen(k: Array, g: int) -> Dictionary:
+	var lijsten := {"buur": [], "eenling": [], "midden": [], "top": [], "bodem": [],
+		"helft": [], "eind": []}
+	for c in k:
+		var v := int(c)
+		(lijsten["buur" if (k.has(v - 1) or k.has(v + 1)) else "eenling"] as Array).append(v)
+		if k.has(v - 1) and k.has(v + 1):
+			(lijsten["midden"] as Array).append(v)
+		if k.has(v - 1) and k.has(v - 2):
+			(lijsten["top"] as Array).append(v)
+		if k.has(v + 1) and k.has(v + 2):
+			(lijsten["bodem"] as Array).append(v)
+		if k.has(v - 10) and k.has(v + 10):
+			(lijsten["eind"] as Array).append(v)
+		for a in k:
+			if int(a) < v and k.has(2 * v - int(a)) and not (lijsten["helft"] as Array).has(v):
+				(lijsten["helft"] as Array).append(v)
+	var uit := {}
+	for regel in lijsten.keys():
+		var pool: Array = lijsten[regel] if not (lijsten[regel] as Array).is_empty() else k
+		uit[regel] = (1.0 / float(pool.size())) if pool.has(g) else 0.0
+	return uit
+
+## BRIEF 2026-12-13 (theme 4): no rule on the strip's shape alone wins more
+## than 40 % (blind tapping: 25 %), over N 1..8 × 60 days × two turns a day.
+func test_de_vorm_van_de_strook_verraadt_niets() -> void:
+	for b in [4, 5]:
+		var som := {}
+		var totaal := 0
+		for n in range(1, 9):
+			for dag in range(1, 61):
+				for nr in [0, 1]:
+					var t: Dictionary = Beurt.maak(n, b, dag, nr)
+					var kans := vorm_kansen(_scherm_strook(t), int(t["goed"]))
+					for regel in kans.keys():
+						som[regel] = float(som.get(regel, 0.0)) + float(kans[regel])
+					totaal += 1
+		print("[vorm] wip groep %d: %s van %d" % [b, str(som), totaal])
+		for regel in som.keys():
+			var pct := 100.0 * float(som[regel]) / float(totaal)
+			waar(pct <= 40.0, "groep %d: de regel \"%s\" wint %.1f %%" % [b, regel, pct])
+
 ## Groep 3 (blind check, minor): the right answer was never the number on the
 ## right copied (`5 + 5 + 5 + 5 = 10 + __`).
 func test_groep3_antwoord_is_niet_het_dier() -> void:
@@ -227,6 +332,7 @@ func test_zinnen_volgen_de_regels() -> void:
 			waar(Ui.keur_regel("wip", Beurt.vraag(t)), "kaart " + Beurt.vraag(t))
 			gelijk(Ui.mist_tekens(str(t["som"])), [], "somregel " + str(t["som"]))
 			gelijk(Ui.mist_tekens(Beurt.tag(b, int(t["links_kg"]))), [], "etiket")
+			gelijk(Ui.mist_tekens(Beurt.tag_links(t)), [], "etiket links")
 	gelijk(Ui.mist_tekens(Beurt.T_VRAAGTEKEN), [], "het vraagteken")
 
 # ================================================================== fase 2
@@ -444,7 +550,8 @@ func test_een_beurt_per_band() -> void:
 		waar(bool(p.get("blok", false)) and int(p.get("kant", 0)) == 0, "%s: recht op de blokken" % wat)
 		waar(not bool(p.get("x", false)), "%s: nog geen zak erbij" % wat)
 		gelijk(int(p.get("l", 0)), int(b["links_aantal"]), "%s: m zakken links" % wat)
-		gelijk(_tag(TAG_L).begins_with(str(int(b["links_kg"]))), true, "%s: het etiket links (%s)" % [wat, _tag(TAG_L)])
+		waar(_tag(TAG_L).begins_with(Beurt.tag_links(b)), "%s: het etiket links zegt de som (%s)" % [wat, _tag(TAG_L)])
+		waar(_tag(TAG_R).begins_with(Beurt.tag_rechts(b, false)), "%s: het etiket rechts (%s)" % [wat, _tag(TAG_R)])
 		# a miss
 		var hoek: Array = []
 		_druk(_foute_keuze(int(b["goed"])))
@@ -592,8 +699,11 @@ func test_een_gemiste_vraag_komt_onveranderd_terug() -> void:
 	_op()
 	var gasten := _wereld(5, 4, 2)
 	var sterren := int(State.s["sterren"])
+	# the fourth turn of the day: the open question keeps its own number too
+	State.spel_data(SPEL)["beurt_nr"] = 3
 	waar(Games.start(SPEL), "het spel start")
 	var b := _beurt()
+	gelijk(b, Beurt.maak(5, 4, 2, 3), "beurt 4 van de dag")
 	var regel := _kaart_tekst("Kolom/Regel")
 	var keuzes := _strook()
 	var teksten := _strook_teksten()
@@ -635,10 +745,32 @@ func test_een_gemiste_vraag_komt_onveranderd_terug() -> void:
 	_druk("Kn%d" % int(b["goed"]))
 	gelijk(str(_stand().get("stap", "")), "af", "nu goed")
 	gelijk(int(State.s["sterren"]), sterren + 1, "pas nu de ster")
+	gelijk(int(State.spel_data(SPEL).get("beurt_nr", 0)), 4, "de volgende beurt van de dag")
 	Games.stop()
 	State.s.erase("speler")
 	waar(Games.start(SPEL), "na het goede antwoord")
 	gelijk(int(_stand().get("missers", -1)), 0, "een nieuwe beurt")
+	gelijk(int(_stand().get("nr", -1)), 4, "met het volgende nummer")
+	_af()
+
+## Review 2026-12-11 (major 2), in the game: a finished turn, then the Wip
+## again on the same day — another sum, not the one just answered.
+func test_dezelfde_dag_nog_een_keer_is_een_nieuwe_som() -> void:
+	alleen_spellen([SPEL])
+	_op()
+	_wereld(4, 4, 2)
+	waar(Games.start(SPEL), "het spel start")
+	var een := _beurt()
+	gelijk(een, Beurt.maak(4, 4, 2, 0), "beurt 1")
+	_druk("Kn%d" % int(een["goed"]))
+	gelijk(str(_stand().get("stap", "")), "af", "goed")
+	await _wacht(KLAAR_S)
+	gelijk(Games.actief(), "", "dicht")
+	waar(Games.start(SPEL), "nog een keer, dezelfde dag")
+	var twee := _beurt()
+	gelijk(int(_stand().get("nr", -1)), 1, "beurt 2 van de dag")
+	gelijk(twee, Beurt.maak(4, 4, 2, 1), "uit N, band, dag en nummer")
+	waar(str(twee["som"]) != str(een["som"]), "een andere som (%s, was %s)" % [str(twee["som"]), str(een["som"])])
 	_af()
 
 # ------------------------------------------------------------------ screens

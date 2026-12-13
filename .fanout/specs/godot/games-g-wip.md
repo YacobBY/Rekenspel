@@ -24,13 +24,18 @@ kantelt nooit tijdens het denken.
 
 1. Het dier van de beurt (een gast met een bed; het dier van de spelbalk gaat voor) loopt naar de wip
    en staat vóór de wip (62, 60), laag genoeg dat het de plank nooit bedekt; de wip draait om (48, 32), armen 20 (`ctx.wacht_op`).
-2. Op de LINKERarm liggen m zandzakken (etiket `7 kg`: elke zak), op de RECHTERarm een kist
-   (etiket `19 kg`) en een lege plek; groep 5 "keer": rechts a blauwe zakken (etiket `?`).  De wip
+2. Op de LINKERarm liggen m zandzakken (etiket `4 × 7 kg`: de linkerkant van de som), op de
+   RECHTERarm een kist (etiket `19 kg`) en een lege plek; groep 5 "keer": rechts a blauwe zakken
+   (etiket `4 × ? kg`).  Review 2026-12-11: één `7 kg` boven een hoop van vier zakken zei
+   "links weegt 7".  De wip
    staat **stil en recht** op twee speelblokken: hij kantelt NIET vóór het antwoord (een kanteling
    zou zeggen welke kant op te corrigeren).  Alles op de plank hoort bij één model (`wip_wip`,
    `params` l/r/kist/x/kant/blok), zoals de gewichten op de schalen van `weeg`.
-3. Eén kaart, `reken`: **`⚖️ Hoeveel kilo maakt de wip gelijk?`** (7 woorden, 36 tekens; groep 3
-   `⚖️ Wat maakt de wip gelijk?`), somregel `4 × 7 = 19 + __`, en een `goed: n` strook van vier
+3. Eén kaart, `reken`: **`⚖️ Hoeveel kilo moet erbij?`** (plus; groep 5 "keer": **`⚖️ Hoeveel
+   kilo weegt één blauwe zak?`**; groep 3 `⚖️ Hoeveel moet erbij?`).  Review 2026-12-11: "Hoeveel
+   kilo maakt de wip gelijk?" had twee goede lezingen (de zak erbij, 9, of de hele rechterkant,
+   28 — en 28 staat als slip op de strook); in "keer" één zak (10) of alle blauwe samen (40).
+   Somregel `4 × 7 = 19 + __`, en een `goed: n` strook van vier
    getallen (`ui/afleiders.gd`, met het EIGEN zaad van de beurt, `liever`, `spreid: true`, `min` 1, `max_getal` 99; de beurt bewaart hetzelfde als `max_getal`).
 4. **Fout:** de wip **wiebelt symmetrisch op zijn plek** (links-rechts-links even ver, terug naar
    recht — nooit een kanteling naar het antwoord), `Ui.misser` (het dier sip, de strook even dicht,
@@ -38,16 +43,17 @@ kantelt nooit tijdens het denken.
    Er komt niets op het zitje, er verschijnt geen getal.
 5. **Goed** (eerst kiezen, dan kijken): ✓ en het getal in het gat, `ja`, een groene zak ploft naast
    de kist (het etiket rechts wordt `19 kg + 9 kg`; groep 5 "keer": de `?`-zakken worden groen,
-   etiket `10 kg`), de blokken gaan weg, de plank zwaait één keer en hangt **recht**, `hup`, hartjes,
+   etiket `4 × 10 kg`), de blokken gaan weg, de plank zwaait één keer en hangt **recht**, `hup`, hartjes,
    het dier blij; `ctx.state.tel(missers == 0, ms)`, één ster
    (`ctx.taak_klaar`), na 2 s sluit het spel zichzelf.
 
 **R1:** reken 1 (+1 per misser), spel 0 — de opening niet meegeteld; lopen, zitten, wiebelen en
 sluiten gaan vanzelf.  Groep 3, 4 en 5, kleine en grote N: bewezen met de echte `Reken.beurt()`.
 
-**R2:** de beurt bewaart haar stand in `ctx.data()`: gast, n, band, dag, stap, missers, ster.  De
-som en de strook komen uit `WipBeurt.maak(n, band, dag)` met die bewaarde n/band/dag en het zaad
-van de beurt (`zaad` gaat als `o.zaad` naar de kaart, dus `Hotel.morgen()` verandert de strook
+**R2:** de beurt bewaart haar stand in `ctx.data()`: gast, n, band, dag, nr, stap, missers, ster.
+De som en de strook komen uit `WipBeurt.maak(n, band, dag, nr)` met die bewaarde n/band/dag/nr en
+het zaad van de beurt (nr = `beurt_nr`, na een AFGERONDE beurt + 1: review 2026-12-11, een tweede
+beurt op één dag was dezelfde som en werd uit het hoofd getikt) (`zaad` gaat als `o.zaad` naar de kaart, dus `Hotel.morgen()` verandert de strook
 niet).  Een vraag met een misser komt onveranderd terug na ⬅ Terug, herladen, `Hotel.morgen()`,
 een andere groep, een gast minder en de dierwissel.  Vóór het goede antwoord: geen ster, geen
 vinkje, geen zak op het zitje, geen rechte wip.
@@ -64,7 +70,7 @@ Links m zakken van k kilo (k = de tafel van de dag, 6 … 9), rechts het dier (W
 | 5 | N + 1, 4 … 9 | "plus": een groter gat 12 … 49 | `9 × 9 = 58 + __` | 23 |
 
 - **Schaalregel** (AGENTS.md §1): links = k·m met m die meegroeit met N.  Groep 5 wisselt per dag
-  (`(dag + N) % 2 == 0` → keer); heeft geen tafel 6 … 9 een passende a, dan plus.
+  en per beurt (`(dag + N + nr) % 2 == 0` → keer); heeft geen tafel 6 … 9 een passende a, dan plus.
 - **Over het tiental:** groep 4 kiest W zo dat de eenheden van W groter zijn dan die van k·m (28 − 19);
   alleen 7 × 7 = 49 kan dat niet (≥ 90 % van alle beurten kruist, getest).  Nooit een ronde W of gat.
 - **De slips** (`liever`, de klassieke fouten):
@@ -78,7 +84,9 @@ Links m zakken van k kilo (k = de tafel van de dag, 6 … 9), rechts het dier (W
   (`Afleiders.vier`); het zaad kiest de plek van het goede antwoord (1e … 4e, elk even vaak) en de
   slips worden per kant genomen, in de volgorde van `liever` (beide kanten: het totaal links en
   kleinste-van-grootste, ± 10, ± 1; geen ± 2 meer).  Getest over N 1 … 8 × 60 dagen per groep: elke
-  plek 15–35 %, en geen plek in een rij van drie wint vaker dan 15 %.
+  plek 15–35 %, en geen plek in een rij van drie wint vaker dan 15 %; geen regel op de vorm van de
+  strook alleen (een buurgetal, een eenling, het midden van drie op een rij of met hetzelfde
+  eindcijfer, halverwege twee) wint vaker dan 40 % (`test_de_vorm_van_de_strook_verraadt_niets`).
 - **Groep 3:** het goede antwoord is nooit het getal rechts (`5 + 5 + 5 + 5 = 10 + __` kan niet meer:
   overschrijven zou goed zijn).
 - **Kleine N:** groep 4 heeft m = 3 bij N 1 … 3, groep 5 m = 4 bij N 1 … 3 — bewust: minder dan drie
@@ -90,10 +98,12 @@ Links m zakken van k kilo (k = de tafel van de dag, 6 … 9), rechts het dier (W
 |---|---|
 | ingang | `⚖️ Wip` |
 | briefje | `⚖️ Maak de wip gelijk` |
-| kaart | `⚖️ Hoeveel kilo maakt de wip gelijk?` (groep 3 `⚖️ Wat maakt de wip gelijk?`) |
+| kaart, plus | `⚖️ Hoeveel kilo moet erbij?` (groep 3 `⚖️ Hoeveel moet erbij?`) |
+| kaart, keer | `⚖️ Hoeveel kilo weegt één blauwe zak?` |
 | somregel | `4 × 7 = 19 + __`, `5 × 8 = 4 × __`, `2 + 2 + 2 + 2 = 7 + __` |
 | klaar | `⚖️ De wip hangt recht!` |
-| etiket | `7 kg` (groep 3 `7`), onbekend `?` |
+| etiket links | `4 × 7 kg` (groep 3 `2 + 2 + 2 + 2`) |
+| etiket rechts | `19 kg`, na goed `19 kg + 9 kg`; keer `4 × ? kg`, na goed `4 × 10 kg` |
 | zonder gasten | `nog geen gasten` (wolkje, dan dicht) |
 
 ⚖️ staat al in de fonts (het pictogram van `weeg`); geen nieuw teken.

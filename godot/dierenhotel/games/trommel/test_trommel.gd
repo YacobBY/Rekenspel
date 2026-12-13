@@ -121,6 +121,115 @@ func test_geen_nul_op_de_reststrook() -> void:
 			for w in 3:
 				waar(not Beurt.keuzes(o, "rest", w).has(0), "N %d dag %d wissel %d: geen 0" % [n, dag, w])
 
+## What a child who picks by the SHAPE of the strip alone wins, on average:
+## among the numbers with a next-door number on the strip (`buur`), among the
+## loners (`eenling`), the middle of three in a row (`midden`), the top or the
+## bottom of three in a row, the one halfway between two others (`helft`).
+## Each falls back to any of the four when its rule finds nothing.
+static func vorm_kansen(k: Array, g: int) -> Dictionary:
+	var met: Array = []
+	var zonder: Array = []
+	var binnen: Array = []
+	var top: Array = []
+	var bodem: Array = []
+	var helft: Array = []
+	for c in k:
+		var v := int(c)
+		if k.has(v - 1) or k.has(v + 1):
+			met.append(v)
+		else:
+			zonder.append(v)
+		if k.has(v - 1) and k.has(v + 1):
+			binnen.append(v)
+		if k.has(v - 1) and k.has(v - 2):
+			top.append(v)
+		if k.has(v + 1) and k.has(v + 2):
+			bodem.append(v)
+		for a in k:
+			if int(a) < v and k.has(2 * v - int(a)) and not helft.has(v):
+				helft.append(v)
+	var uit := {}
+	for paar in [["buur", met], ["eenling", zonder], ["midden", binnen], ["top", top],
+			["bodem", bodem], ["helft", helft]]:
+		var pool: Array = paar[1] if not (paar[1] as Array).is_empty() else k
+		uit[paar[0]] = (1.0 / float(pool.size())) if pool.has(g) else 0.0
+	return uit
+
+## Review 2026-12-11 (3b): D − 1 and D + 1 were always first on the strip, so
+## "the middle of three in a row" and "the one with a neighbour" won without a
+## sum.  Over N 1..8 × 60 days × two turns a day, per card: no shape rule wins
+## more than 40 % (blind tapping: 25 %), the answer is never the middle of three
+## in a row nor halfway between two choices, and it has a next-door number on
+## the strip in 25–75 % of the strips, not always.
+func test_de_vorm_van_de_strook_verraadt_niets() -> void:
+	for band in [4, 5]:
+		for welke in (["dagen", "rest"] if band >= 5 else ["dagen"]):
+			for wissel in [0, 1]:
+				var som := {}
+				var met_buur := 0
+				var totaal := 0
+				for n in range(1, 9):
+					for dag in range(1, 61):
+						for nr in [0, 1]:
+							var o := Beurt.maak(n, band, dag, nr)
+							var k: Array = Beurt.keuzes(o, welke, wissel)
+							var g := Beurt.goed(o, welke)
+							var kans := vorm_kansen(k, g)
+							for regel in kans.keys():
+								som[regel] = float(som.get(regel, 0.0)) + float(kans[regel])
+							if k.has(g - 1) or k.has(g + 1):
+								met_buur += 1
+							waar(not (k.has(g - 1) and k.has(g + 1)),
+								"band %d %s N %d dag %d: niet het midden van drie (%s)" % [band, welke, n, dag, str(k)])
+							totaal += 1
+				var wat := "band %d %s wissel %d" % [band, welke, wissel]
+				print("[vorm] trommel %s: %s, buur op de strook %d van %d" % [wat, str(som), met_buur, totaal])
+				for regel in som.keys():
+					var pct := 100.0 * float(som[regel]) / float(totaal)
+					waar(pct <= 40.0, "%s: de regel \"%s\" wint %.1f %%" % [wat, regel, pct])
+				waar(met_buur * 4 >= totaal and met_buur * 4 <= totaal * 3,
+					"%s: een buurgetal in %d van %d" % [wat, met_buur, totaal])
+
+## Review 2026-12-11 (1): the tin laid every biscuit in rows of ten with a gap
+## after five, so with d = 5 or 10 a day was a half row or a row — the answer
+## could be counted off the rows before the tap (at N = 5 in band 4 in EVERY
+## turn).  Now no row, half row or day is a whole number of the other.
+func test_de_rijen_tellen_de_dagen_niet_voor() -> void:
+	groep3()
+	var negen := 0
+	for band in [3, 4, 5]:
+		for n in range(1, 9):
+			for dag in range(1, 61):
+				for nr in [0, 1]:
+					var o := Beurt.maak(n, band, dag, nr)
+					var d := int(o["per_dag"])
+					var w := TrommelBeeld.rij(o)
+					var wat := "groep %d N %d dag %d: %d per dag, rijen van %d" % [band, n, dag, d, w]
+					waar(not TrommelBeeld.telbaar(d, w), wat)
+					waar(w % d != 0 and d % w != 0, wat + ": een rij is geen hele dag")
+					var na := TrommelBeeld.spleet_na(w)
+					if na > 0:
+						waar(na % d != 0 and d % na != 0, wat + ": een halve rij ook niet")
+					if w != TrommelBeeld.RIJ:
+						negen += 1
+	waar(negen > 0, "soms rijen van negen (%d)" % negen)
+	var vijf := Beurt.bouw(4, 5, 2, 7, 0)
+	gelijk(TrommelBeeld.rij(vijf), 9, "70 : 10 — rijen van negen")
+	gelijk(TrommelBeeld.rij(Beurt.bouw(4, 4, 2, 9, 0)), 10, "72 : 8 — rijen van tien")
+
+## Review 2026-12-11 (7): eight or nine biscuits on one ring overlapped.  The
+## biscuits of a plate lie apart and on the plate.
+func test_koekjes_op_een_bordje_liggen_los() -> void:
+	var r := TrommelBeeld.KOEK_BORD
+	for p in range(1, Beurt.P_MAX + 1):
+		var pt: Array = TrommelBeeld.bord_punten(p)
+		gelijk(pt.size(), p, "%d koekjes op het bordje" % p)
+		for i in pt.size():
+			var a: Vector2 = pt[i]
+			waar(a.length() + r <= TrommelBeeld.BORD * 0.42, "p %d: koekje %d op het bordje" % [p, i])
+			for j in range(i + 1, pt.size()):
+				var b: Vector2 = pt[j]
+				waar(a.distance_to(b) >= 2.0 * r, "p %d: koekje %d en %d liggen los (%.2f)" % [p, i, j, a.distance_to(b)])
 
 func test_elke_strook_heeft_een_goed_antwoord() -> void:
 	groep3()
@@ -154,13 +263,17 @@ func test_elke_strook_heeft_een_goed_antwoord() -> void:
 					if band >= 4:
 						(plekken[welke] as Dictionary)[k.find(g)] = true
 					if welke == "dagen" and band >= 5:
-						een_te_veel[0] += 1 if k.has(g + 1) else 0
+						een_te_veel[0] += 1 if (k.has(g + 1) or k.has(int(o["rest"]))) else 0
 						een_te_veel[1] += 1
 	for welke in ["dagen", "rest"]:
 		for p in 4:
 			waar((plekken[welke] as Dictionary).has(p), "%s: het goede getal staat ook eens op plek %d" % [welke, p + 1])
-	waar(een_te_veel[0] * 2 >= een_te_veel[1],
-		"groep 5: meestal staat een dag te veel (de rest als dag) erbij (%d van %d)" % een_te_veel)
+	# the strip's shape may not give the answer away (`test_de_vorm_…`), so the
+	# day too many is no longer on every strip; a "rest as a day" slip (D + 1, or
+	# the rest R read as days) still is on a good part of them
+	print("[vorm] trommel groep 5: een dag te veel of de rest als dagen %d van %d" % een_te_veel)
+	waar(een_te_veel[0] * 5 >= een_te_veel[1] * 2,
+		"groep 5: vaak staat een dag te veel of de rest als dagen erbij (%d van %d)" % een_te_veel)
 
 ## After a nap: the same right number, three new wrong ones where possible,
 ## still four, still one right, the same after a "reload" (pure function).
@@ -196,7 +309,9 @@ func test_elke_zin_past() -> void:
 		waar(_zin_ok(zin), "past (≤ 8 woorden, ≤ 40 tekens, in de letters): %s" % zin)
 		waar(not zin.to_lower().contains("raad") and not zin.to_lower().contains("gok"), "nooit raden: %s" % zin)
 	waar(Ui.keur_taak(SPEL, Beurt.T_TAAK), "het briefje: %s" % Beurt.T_TAAK)
-	gelijk(Beurt.zin(Beurt.bouw(4, 4, 2, 9, 0), "dagen"), "📅 Hoeveel dagen gaat de trommel mee?", "groep 4, letterlijk")
+	gelijk(Beurt.zin(Beurt.bouw(4, 4, 2, 9, 0), "dagen"), "📅 Na hoeveel dagen is de trommel leeg?", "groep 4, letterlijk")
+	for zin in [Beurt.T_DAGEN, Beurt.T_TAAK]:
+		waar(not zin.contains("mee"), "geen \"gaat mee\" (meegaan = duren, of meekomen?): %s" % zin)
 	gelijk(Beurt.zin(Beurt.bouw(5, 6, 3, 5, 10), "dagen"), "📅 Hoeveel hele dagen kunnen ze eten?", "groep 5 kaart 1")
 	gelijk(Beurt.zin(Beurt.bouw(5, 6, 3, 5, 10), "rest"), "🍪 Hoeveel koekjes blijven er over?", "groep 5 kaart 2")
 	groep3()
@@ -366,6 +481,14 @@ func _beurt() -> Dictionary:
 func _beeld() -> TrommelBeeld:
 	return _knoop(BEELD) as TrommelBeeld
 
+## The params of the tin in the room (the voxel model on the table).
+func _blik() -> Dictionary:
+	return World.decor_plek(TROMMEL, KAMER).get("params", {})
+
+func _probe() -> String:
+	var spel := _spel()
+	return str(spel.probe_regel()) if spel != null else ""
+
 func _wacht(s: float) -> void:
 	var boom := Engine.get_main_loop() as SceneTree
 	await boom.create_timer(s).timeout
@@ -451,6 +574,9 @@ func test_een_beurt_per_band() -> void:
 			gelijk(beeld.dagen_getoond(), 0, "band %d: nog geen dag voorbij" % band)
 		var goed := int(b["dagen"])
 		gelijk(_strook(), _knopnamen(b["keuzes_dagen"]), "band %d: de vier, klein naar groot" % band)
+		waar(bool(_blik().get("open", false)), "band %d: de trommel in de kamer staat open" % band)
+		# review 2026-12-11 (2): the probe line does not tell the answer yet
+		waar(_probe().contains("dagen=? rest=?"), "band %d: de probe zegt het antwoord niet (%s)" % [band, _probe()])
 		var voor := beeld(SPEL)
 		_druk(_foute_keuze(goed))
 		gelijk(str(_stand().get("stap", "")), "dagen", "band %d: een misser, dezelfde vraag" % band)
@@ -474,6 +600,9 @@ func test_een_beurt_per_band() -> void:
 			gelijk(int(State.s["sterren"]), sterren, "band %d: nog geen ster na kaart 1" % band)
 			if beeld != null:
 				waar(beeld.deksel, "band %d: de rest blijft onder het deksel" % band)
+			# review 2026-12-11 (4): the tin in the room shuts with the large one
+			waar(not bool(_blik().get("open", true)), "band %d: ook de trommel in de kamer is dicht" % band)
+			waar(_probe().contains("dagen=%d rest=? " % goed), "band %d: de probe pas na kaart 1 de dagen (%s)" % [band, _probe()])
 			await _wacht(Spel.KAART2_S + 0.25)
 			gelijk(_kaart_tekst("Kolom/Regel"), Beurt.zin(b, "rest"), "band %d: de tweede vraag" % band)
 			gelijk(_strook(), _knopnamen(b["keuzes_rest"]), "band %d: de rest-strook" % band)
@@ -481,6 +610,7 @@ func test_een_beurt_per_band() -> void:
 			gelijk(int(_stand().get("missers", 0)), 2, "band %d: tweede misser" % band)
 			if beeld != null:
 				waar(beeld.deksel, "band %d: na een misser blijft het deksel dicht" % band)
+			waar(not bool(_blik().get("open", true)), "band %d: na een misser blijft de trommel dicht" % band)
 			waar(Hits.spot(TAG) == null, "band %d: geen getal na een misser" % band)
 			await _wacht(Ui.MIS_PAUZE + 0.25)
 			_druk("Kn%d" % int(b["rest"]))
@@ -488,6 +618,12 @@ func test_een_beurt_per_band() -> void:
 				waar(not beeld.deksel, "band %d: het deksel open" % band)
 				gelijk(beeld.over(), int(b["rest"]), "band %d: de rest in de trommel" % band)
 			waar(Hits.spot(TAG) != null, "band %d: nu het getal van de rest" % band)
+			waar(bool(_blik().get("open", false)) and not bool(_blik().get("leeg", true)),
+				"band %d: de trommel in de kamer open, met de rest" % band)
+		else:
+			waar(bool(_blik().get("open", false)) and bool(_blik().get("leeg", false)),
+				"band %d: leeg gegeten" % band)
+		waar(_probe().contains("rest=%d " % int(b["rest"])), "band %d: klaar, nu mag de probe alles (%s)" % [band, _probe()])
 		gelijk(str(_stand().get("stap", "")), "af", "band %d: klaar" % band)
 		gelijk(int(State.s["sterren"]), sterren + 1, "band %d: één ster" % band)
 		var sig: Array = State.s["signaal"]
@@ -591,6 +727,7 @@ func test_groep5_na_kaart1_komt_kaart2_terug() -> void:
 	var beeld := _beeld()
 	waar(beeld != null and beeld.deksel and beeld.dagen_getoond() == int(b["dagen"]),
 		"de dagen staan er, het deksel is dicht")
+	waar(not bool(_blik().get("open", true)), "ook de trommel in de kamer is dicht")
 	_af()
 
 # ------------------------------------------------------------------- R1

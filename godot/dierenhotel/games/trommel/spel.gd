@@ -8,13 +8,14 @@ extends MiniGame
 ## (`TrommelBeeld`) with every biscuit in it (T, its label says T) and the
 ## plates of the N guests, each with p biscuits — the portion of one day, so
 ## d = N·p a day.  The card asks how many days the tin lasts:
-##   * groep 4: `📅 Hoeveel dagen gaat de trommel mee?`  `72 : 8 = __` → 9;
+##   * groep 4: `📅 Na hoeveel dagen is de trommel leeg?`  `72 : 8 = __` → 9;
 ##   * groep 5: `📅 Hoeveel hele dagen kunnen ze eten?`  `100 : 18 = __ rest …`
 ##     → 5, then `🍪 Hoeveel koekjes blijven er over?`  `100 : 18 = 5 rest __`
 ##     → 10 (the rest stays under the lid until this card is right);
 ##   * groep 3 (floor only): `12 koekjes, elke dag 3` → 4.
 ## A strip of four own numbers: the right one and three classic slips
-## (`Beurt.slips`), small to large.  Wrong: nothing plays — no day goes by, no
+## (`Beurt.slips`), small to large; nothing in its shape points at the answer
+## (`Beurt.keuzes`).  Wrong: nothing plays — no day goes by, no
 ## biscuit leaves — the animal is disappointed and the SAME question stays
 ## (`Ui.misser`), no help.  Right: the days go by (d biscuits a day, a day box
 ## per day, the animal bites), one star for taking part, and it closes.
@@ -128,6 +129,7 @@ func start(_c: SpelCtx) -> void:
 	d["stand"] = S
 	ctx.speelt(_gast_id())
 	B = beurt_uit(S)
+	_zet_trommel(_trommel_params())
 	_kaart = null
 	_kaart_stap = ""
 	_t0 = Time.get_ticks_msec()
@@ -320,6 +322,8 @@ func _dagen_dan_rest() -> void:
 	var beeld := _beeld()
 	if beeld != null:
 		beeld.deksel = true
+	# the tin in the room closes with the large one: the rest is the next question
+	_zet_trommel(_trommel_params())
 	ctx.snd.ja()
 	_meld()
 	if not await _dagen(false):
@@ -351,7 +355,7 @@ func _dagen(sluit_daarna: bool) -> bool:
 		var d = World.dier(_gast_id())
 		if d != null and str(d.staat) == "pose":
 			ctx.wereld.mood(_gast_id(), "blij")
-	_zet_trommel({"open": true, "leeg": int(B["rest"]) == 0})
+	_zet_trommel(_trommel_params())
 	if not sluit_daarna:
 		return actief
 	if not await na(AF_S):
@@ -368,6 +372,7 @@ func _rest_open() -> void:
 		beeld.dag = float(int(B["dagen"]))
 		beeld.deksel = false
 	_klaar()
+	_zet_trommel(_trommel_params())
 	ctx.ui.getal_tag(TROMMEL_ID, int(B["rest"]), {"id": TAG_ID, "kamer": KAMER, "y": TAG_HOOG,
 		"titel": "koekjes"})
 	if not await na(AF_S):
@@ -390,6 +395,14 @@ func _klaar() -> void:
 	_meld()
 
 # ------------------------------------------------------------------ tekenen
+
+## The tin in the room as the turn stands: shut while the rest is the
+## question (groep 5, card 2 — the large view has its lid on then too), open
+## otherwise; empty once a groep-4 turn has eaten it up.
+func _trommel_params() -> Dictionary:
+	if _stap() == "rest":
+		return {"open": false}
+	return {"open": true, "leeg": _stap() == "af" and int(B.get("rest", 0)) == 0}
 
 func _zet_trommel(params: Dictionary) -> void:
 	ctx.wereld.decor(KAMER, {"id": TROMMEL_ID, "model": MODEL,
@@ -523,8 +536,18 @@ func _meld() -> void:
 	await get_tree().process_frame
 	if not actief or S.is_empty() or B.is_empty():
 		return
-	var welke := _stap() if _stap() in ["dagen", "rest"] else "dagen"
-	print("[probe] trommel stap=", _stap(), " band=", int(B["band"]), " N=", int(S["N"]),
-		" totaal=", int(B["totaal"]), " per_dag=", int(B["per_dag"]), " dagen=", int(B["dagen"]),
-		" rest=", int(B["rest"]), " keuzes=", str(B["keuzes_" + welke]),
-		" missers=", int(S["missers"]), " ster=", int(S["ster"]))
+	print(probe_regel())
+
+## The probe line for `tools/speel.js`.  The answer of a card only once that
+## card is right (review 2026-12-11): a blind play-test reads these lines.
+func probe_regel() -> String:
+	if S.is_empty() or B.is_empty():
+		return ""
+	var stap := _stap()
+	var welke := stap if stap in ["dagen", "rest"] else "dagen"
+	var dagen := "?" if stap == "dagen" else str(int(B["dagen"]))
+	var rest := str(int(B["rest"])) if stap == "af" else "?"
+	return "[probe] trommel stap=%s band=%d N=%d totaal=%d per_dag=%d dagen=%s rest=%s keuzes=%s missers=%d ster=%d" % [
+		stap, int(B["band"]), int(S["N"]), int(B["totaal"]), int(B["per_dag"]), dagen, rest,
+		str(strook() if stap in ["dagen", "rest"] else B["keuzes_" + welke]),
+		int(S["missers"]), int(S["ster"])]

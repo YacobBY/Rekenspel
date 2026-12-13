@@ -18,7 +18,7 @@ niet de rest-als-plek van `pakje`, niet de koekjesrijen (×) van `koekjes`.
   vooraan rechts (geclaimd in `tmp/golf3/plekken.md`: x 82..102, z 72..92).  Geen nieuw
   decor in `rooms.gd`: de trommel is het rustspul `rust_tr_trommel` van het spel
   (`definitie().rust`, model `trommel_trommel`), de ingang `🍪 Trommel` hangt eraan.
-- **Takenbriefje:** `🍪 Hoe lang gaat de trommel mee?` (6 woorden, bakkerij).  Unlock: N ≥ 1.
+- **Takenbriefje:** `🍪 Hoeveel dagen eten ze koekjes?` (5 woorden, bakkerij).  Unlock: N ≥ 1.
 
 ## 2. De beurt
 
@@ -26,11 +26,16 @@ niet de rest-als-plek van `pakje`, niet de koekjesrijen (×) van `koekjes`.
    **p koekjes** (zijn portie van één dag).  De trommel staat open met **alle T koekjes** in
    rijen erin en een etiket met het getal T.
 2. Het **grote beeld** (`kind: "eigen"`, geen knop): links de trommel met T koekjes (rijen
-   van tien, getal T op het etiket), rechts de N bordjes met elk p koekjes.  **Geen**
+   van tien met een spleet na vijf, getal T op het etiket), rechts de N bordjes met elk p
+   koekjes (vanaf 7 één in het midden en de rest in een ring: ze liggen los).  Review
+   2026-12-11: met d = 5, 10, 15, 20 (of 2) was elke (halve) rij een hele dag en het antwoord
+   vóór de tik af te tellen — dan **rijen van negen zonder spleet** (`TrommelBeeld.rij`: geen
+   rij, halve rij of dag is een heel aantal van de ander, getest voor elke beurt).  **Geen**
    dagvakjes vóór het antwoord (een rij van D vakjes zou het antwoord van kaart 1 tonen); ze
    komen pas in de tijdsprong, één per dag.  Alles wat het kind nodig heeft is te zien; niets
    daarvan verandert na een misser.
-3. Kaart 1 (groep 4): **`📅 Hoeveel dagen gaat de trommel mee?`** (7 woorden, 36 tekens), de
+3. Kaart 1 (groep 4): **`📅 Na hoeveel dagen is de trommel leeg?`** (8 woorden, 38 tekens;
+   "gaat mee" las een kind van zeven als "komt mee", review 2026-12-11), de
    som `72 : 8 = __`, `reken: true`, een strook van vier EIGEN keuzes (`📅 9` …).
    Groep 5: **`📅 Hoeveel hele dagen kunnen ze eten?`** met `100 : 18 = __ rest …`.
 4. **Fout:** `Ui.misser` (het dier van de beurt is sip, `🔄 Nog een keer`, de strook even
@@ -46,8 +51,9 @@ niet de rest-als-plek van `pakje`, niet de koekjesrijen (×) van `koekjes`.
    tellen; hij is de vraag van kaart 2.
 6. Kaart 2 (alleen groep 5): **`🍪 Hoeveel koekjes blijven er over?`** (6 woorden, 34 tekens),
    som `100 : 18 = 5 rest __`, eigen keuzes `🍪 10` ….  Fout: zelfde misser-regel, deksel
-   blijft dicht.  Goed: `ctx.reken_goed()`, het deksel gaat open op de R koekjes, en hun getal
-   als `getal_tag` op de trommel in de kamer.
+   blijft dicht — ook de trommel in de kamer is dicht zolang de rest de vraag is.  Goed:
+   `ctx.reken_goed()`, het deksel gaat open op de R koekjes, en hun getal als `getal_tag` op de
+   trommel in de kamer.
 7. Einde: `ctx.state.tel(missers == 0, ms)` één keer, `ctx.taak_klaar(...)` (één ster),
    na 2,2 s `ctx.sluit()` vanzelf.
 
@@ -91,6 +97,13 @@ getal, rechts de rest.  Per kant eerst de vergissingen uit de lijst (meest gemaa
 buren D ∓ 1, 2, … binnen de grenzen; een te korte kant (D = 1 heeft niets onder zich)
 verschuift de plek.  `test_plek_van_het_goede_getal_gespreid`: over N 1..8 × 60 dagen per band
 (en in groep 5 ook de restkaart) staat het goede getal op elke plek in 15–35 % van de beurten.
+**De vorm verraadt niets** (review 2026-12-11, 3b: D − 1 en D + 1 stonden er altijd, dus "het
+midden van drie op een rij" en "het getal met een buur" wonnen zonder som): per kant beslist het
+zaad of het buurgetal (g ∓ 1) vooraan staat of pas als laatste redmiddel (dan g ∓ 2 achteraan),
+en nooit twee keuzes die spiegelen om het antwoord (g − a en g + a).  Het antwoord is dus nooit
+het midden van drie op een rij of halverwege twee, en heeft in ongeveer de helft van de stroken
+een buur.  `test_de_vorm_van_de_strook_verraadt_niets`: over N 1..8 × 60 dagen × twee beurten
+wint geen vormregel meer dan 40 % (blind tikken 25 %), ook na een dutje.
 **Na een dutje** (`Beurt.keuzes(o, welke, wissel)`, wissel ≥ 1): hetzelfde goede getal en drie
 NIEUWE vergissingen waar de lijst er genoeg heeft, aangevuld met de oude (`dutje_keuzes`).
 
@@ -99,8 +112,8 @@ NIEUWE vergissingen waar de lijst er genoeg heeft, aangevuld met de oude (`dutje
 | wat | tekst |
 |---|---|
 | ingang | `🍪 Trommel` |
-| briefje | `🍪 Hoe lang gaat de trommel mee?` |
-| kaart 1, groep 3/4 | `📅 Hoeveel dagen gaat de trommel mee?` |
+| briefje | `🍪 Hoeveel dagen eten ze koekjes?` |
+| kaart 1, groep 3/4 | `📅 Na hoeveel dagen is de trommel leeg?` |
 | kaart 1, groep 5 | `📅 Hoeveel hele dagen kunnen ze eten?` |
 | kaart 2, groep 5 | `🍪 Hoeveel koekjes blijven er over?` |
 | strook | `📅 9`, `🍪 10` (titel "kies een getal") |
@@ -119,6 +132,8 @@ NIEUWE vergissingen waar de lijst er genoeg heeft, aangevuld met de oude (`dutje
   groep 5-werk; d > 20 niet.  Alternatief: alleen tafels ≤ 10 met rest (`50 : 6`).
 - **De rest blijft onder het deksel** tot kaart 2 goed is: anders toont de tijdsprong het
   antwoord van kaart 2.
+- **De probe-regel** (`[probe] trommel …`, voor `speel.js`) noemt `dagen=` pas als kaart 1 goed is
+  en `rest=` pas aan het eind (`?` daarvoor): een blinde speeltest leest die regels.
 
 ## 6. Bestanden
 

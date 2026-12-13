@@ -5,23 +5,24 @@ extends MiniGame
 ##
 ## A wooden seesaw stands in the middle of the play hall on two toy blocks, so
 ## it never leans while the child thinks (a lean would say which way to
-## correct).  Left: m sandbags of k kilo (a tag "7 kg"), right: a crate of W
-## kilo (tag "19 kg") — or, groep 5 "keer", a bags of unknown weight (tag
-## "?").  The animal of the turn walks up and stands in front of it; the card
-## asks `⚖️ Hoeveel kilo maakt de wip gelijk?` with the sum line
-## `4 × 7 = 19 + __` and a strip of four numbers (`goed: n`, the turn's OWN
-## seed, `beurt.gd`).
+## correct).  Left: m sandbags of k kilo (a tag "4 × 7 kg"), right: a crate
+## of W kilo (tag "19 kg") — or, groep 5 "keer", a blue bags of unknown weight
+## (tag "4 × ? kg").  The animal of the turn walks up and stands in front of
+## it; the card asks `⚖️ Hoeveel kilo moet erbij?` (keer: `⚖️ Hoeveel kilo
+## weegt één blauwe zak?`) with the sum line `4 × 7 = 19 + __` and a strip of
+## four numbers (`goed: n`, the turn's OWN seed, `beurt.gd`).
 ##   * Wrong: the seesaw wobbles symmetrically in place (left, right, left,
 ##     back level — never a lean toward the answer), the animal sulks
 ##     (`Ui.misser`, central for a number strip), the same question with the
 ##     same four numbers stays.  Nothing lands on the seat, no number shows.
 ##   * Right: a green bag with the chosen kilo lands beside the crate (groep 5
-##     "keer": the "?" bags turn green, their tag says "10 kg"), the blocks go,
+##     "keer": the "?" bags turn green, their tag says "4 × 10 kg"), the blocks go,
 ##     the plank swings and comes to rest LEVEL, hearts; one star for taking
 ##     part, and a moment later the game closes.
 ## R1: one maths tap, nothing else (the walk, the wobble and the close run by
-## themselves).  R2: the turn keeps its own N, band and day in `ctx.data()`,
-## so `Beurt.maak` gives back the same sum and the same strip after every exit.
+## themselves).  R2: the turn keeps its own N, band, day and number in
+## `ctx.data()`, so `Beurt.maak` gives back the same sum and the same strip
+## after every exit; the next turn of the day (`beurt_nr`) is another sum.
 
 const KAMER := "speelzaal"
 const Beurt := preload("res://games/wip/beurt.gd")
@@ -54,7 +55,7 @@ const AF_S := 2.2            ## the level seesaw is to be looked at this long
 const LEEG_S := 1.8
 const BLIJF_S := 1.5
 
-## The turn (`ctx.data()["stand"]`): gast, dag, N, band, stap, missers, ster.
+## The turn (`ctx.data()["stand"]`): gast, dag, N, band, nr, stap, missers, ster.
 var S: Dictionary = {}
 ## The turn's sum, rebuilt from `S` with `Beurt.maak`, never saved.
 var B: Dictionary = {}
@@ -119,7 +120,7 @@ func start(_c: SpelCtx) -> void:
 	if not hervat:
 		var nr := int(d.get("beurt_nr", 0))
 		g = kies[posmod(dag + n + nr, kies.size())] if wil.is_empty() else ctx.state.gast_van(wil)
-		S = _nieuwe_stand(g, n, band, dag)
+		S = _nieuwe_stand(g, n, band, dag, nr)
 	d["stand"] = S
 	ctx.speelt(_gast_id())
 	B = beurt_uit(S)
@@ -176,22 +177,23 @@ func _meld_leeg() -> void:
 	ctx.ui.wolk_weg(LEEG_ID)
 	ctx.sluit()
 
-static func _nieuwe_stand(g: Dictionary, n: int, band: int, dag: int) -> Dictionary:
-	return {"gast": str(g.get("id", "")), "dag": dag, "N": n, "band": band,
+static func _nieuwe_stand(g: Dictionary, n: int, band: int, dag: int, nr: int) -> Dictionary:
+	return {"gast": str(g.get("id", "")), "dag": dag, "N": n, "band": band, "nr": nr,
 		"stap": "som", "missers": 0, "ster": 0}
 
 ## A turn that came through the save is JSON: every number a float.
 static func _normaliseer(st: Dictionary) -> Dictionary:
-	for k in ["dag", "N", "band", "missers", "ster"]:
+	for k in ["dag", "N", "band", "nr", "missers", "ster"]:
 		st[k] = int(st.get(k, 0))
 	st["gast"] = str(st.get("gast", ""))
 	var stap := str(st.get("stap", "som"))
 	st["stap"] = stap if stap in ["som", "af"] else "som"
 	return st
 
-## The sum of a turn, from its own N, band and day.
+## The sum of a turn, from its own N, band, day and number.
 static func beurt_uit(st: Dictionary) -> Dictionary:
-	return Beurt.maak(int(st.get("N", 1)), int(st.get("band", 4)), int(st.get("dag", 1)))
+	return Beurt.maak(int(st.get("N", 1)), int(st.get("band", 4)), int(st.get("dag", 1)),
+		int(st.get("nr", 0)))
 
 ## A question that was already answered wrong: it may not be swapped (R2).
 static func open_vraag(st: Dictionary) -> bool:
@@ -299,7 +301,7 @@ func _wiebel() -> void:
 func _klaar() -> void:
 	S["stap"] = "af"
 	ctx.state.tel(int(S["missers"]) == 0, Time.get_ticks_msec() - _t0)
-	ctx.data()["beurt_nr"] = int(ctx.data().get("beurt_nr", 0)) + 1
+	ctx.data()["beurt_nr"] = maxi(int(ctx.data().get("beurt_nr", 0)), int(S["nr"])) + 1
 	if int(S["ster"]) == 0:
 		S["ster"] = 1
 		ctx.taak_klaar(TAAK)
@@ -345,28 +347,19 @@ func _zet_wip(params: Dictionary) -> void:
 	ctx.wereld.decor(KAMER, {"id": WIP_ID, "model": MODEL, "x": WIP_X, "z": WIP_Z,
 		"params": params})
 
-## The seesaw and its two tags: the left bags ("7 kg" each), the right crate
-## ("19 kg") or the right bags ("?" until the right answer, then "10 kg");
-## after the right answer the new bag shows its kilo on the right tag
-## ("19 kg + 9 kg").
+## The seesaw and its two tags: the left bags ("4 × 7 kg"), the right crate
+## ("19 kg") or the right bags ("4 × ? kg" until the right answer, then
+## "4 × 10 kg"); after the right answer the new bag shows its kilo on the
+## right tag ("19 kg + 9 kg").
 func _teken() -> void:
 	if B.is_empty():
 		return
 	_zet_wip(_params(0))
-	var band := int(B["band"])
 	var l := WipModellen.plek_links()
 	var r := WipModellen.plek_rechts()
-	ctx.ui.getal_tag({"x": WIP_X + l.x, "z": WIP_Z + l.y}, Beurt.tag(band, int(B["links_kg"])),
-		{"id": TAG_L, "kamer": KAMER, "y": TAG_HOOG, "titel": "per zak"})
-	var rechts := ""
-	var af := _stap() == "af"
-	if str(B["soort"]) == "keer":
-		rechts = Beurt.tag(band, int(B["goed"])) if af else Beurt.T_VRAAGTEKEN
-	else:
-		rechts = Beurt.tag(band, int(B["rechts_kg"]))
-		if af:
-			rechts += " + " + Beurt.tag(band, int(B["goed"]))
-	ctx.ui.getal_tag({"x": WIP_X + r.x, "z": WIP_Z + r.y}, rechts,
+	ctx.ui.getal_tag({"x": WIP_X + l.x, "z": WIP_Z + l.y}, Beurt.tag_links(B),
+		{"id": TAG_L, "kamer": KAMER, "y": TAG_HOOG, "titel": "links"})
+	ctx.ui.getal_tag({"x": WIP_X + r.x, "z": WIP_Z + r.y}, Beurt.tag_rechts(B, _stap() == "af"),
 		{"id": TAG_R, "kamer": KAMER, "y": TAG_HOOG, "titel": "rechts"})
 
 ## A probe line for `tools/speel.js` (web only).

@@ -8,7 +8,7 @@ class_name TrommelBeurt
 ## HET REKENEN IS VAN HET SPEL ZELF; `core/sommen.gd` blijft bevroren (alleen
 ## zijn generator `Sommen.Prng` wordt gelezen).  Het is DELEN ALS OPHALEN: N
 ## gasten eten elk p koekjes per dag, dus d = N·p per dag; de trommel heeft T
-## koekjes.  Hoeveel dagen gaat hij mee?
+## koekjes.  Na hoeveel dagen is hij leeg?
 ##
 ##   groep 4 (vloer)  d = N·p in 3 … 10, D 3 … 10 dagen, T = d·D ≤ 100, precies
 ##                    (vb. 4 gasten × 2 = 8 per dag, T 72: `72 : 8 = __` → 9)
@@ -24,8 +24,9 @@ class_name TrommelBeurt
 ## veel (de lege dag of de rest meegeteld), een dag te weinig, het getal per dag
 ## zelf, de trommel voor één dier (T : p), en voor de rest: een dag te vroeg
 ## gestopt (R + d), wat er voor nog een dag mist (d − R), een tiental mis
-## (R ± 10).  Klein naar groot op de strook, dus de plek van het goede getal
-## wisselt.  Een fout antwoord: geen hulp, dezelfde vraag (`Ui.misser`).
+## (R ± 10).  Klein naar groot op de strook; de plek van het goede getal en
+## of zijn buurgetal erbij staat komen uit het zaad (`keuzes`).  Een fout
+## antwoord: geen hulp, dezelfde vraag (`Ui.misser`).
 
 const ZAAD := 40417
 
@@ -34,10 +35,12 @@ const ZAAD := 40417
 const ICOON := "🍪"
 const ICOON_DAG := "📅"
 const T_KNOP := "Trommel"                        ## the entry button on the tin
-const T_TAAK := "Hoe lang gaat de trommel mee?"  ## the task card (6 words)
+const T_TAAK := "Hoeveel dagen eten ze koekjes?" ## the task card (5 words)
 const T_LEEG := "nog geen gasten"                ## the bubble when nobody has a bed yet
 ## The card sentences WITHOUT the pictogram (the card puts it in front).
-const T_DAGEN := "Hoeveel dagen gaat de trommel mee?"     ## groep 3/4, exact
+## "gaat mee" (lasts) reads as "comes along" to a child of seven (review
+## 2026-12-11): the question names what the time-lapse then shows.
+const T_DAGEN := "Na hoeveel dagen is de trommel leeg?"   ## groep 3/4, exact
 const T_HELE := "Hoeveel hele dagen kunnen ze eten?"      ## groep 5, with a rest
 const T_REST := "Hoeveel koekjes blijven er over?"        ## groep 5, card 2
 const T_STROOK := "kies een getal"               ## the strip's title (tooltip)
@@ -176,6 +179,16 @@ static func grenzen(o: Dictionary, welke: String) -> Vector2i:
 ## `wissel` = the naps against guessing on this question (`ui/dutje.gd`,
 ## "1 na dutje"): 0 is the turn's own strip; after a nap the three wrong
 ## numbers are new where the slips allow it, topped up with the old ones.
+##
+## Nothing in the SHAPE of the strip may point at the right number (review
+## 2026-12-11, 3b: with D − 1 and D + 1 always first, the answer was always the
+## one with a neighbour, and in half the turns the middle of three in a row):
+##   * its place (0 = left … 3 = right) comes from the seed, each as likely;
+##   * per side the seed decides whether the next-door number (g ∓ 1) comes
+##     first or only as a last resort, so the answer has a neighbour on the
+##     strip in about half of the turns, not in all;
+##   * never a pair that mirrors around the answer (g − a and g + a): the answer
+##     is never the middle of three in a row, nor halfway between two choices.
 static func keuzes(o: Dictionary, welke: String, wissel: int) -> Array:
 	var g := goed(o, welke)
 	var grens := grenzen(o, welke)
@@ -184,37 +197,46 @@ static func keuzes(o: Dictionary, welke: String, wissel: int) -> Array:
 		for c in keuzes(o, welke, 0):
 			if int(c) != g:
 				mijd.append(int(c))
-	var geldig: Array = []
-	for c in slips(o, welke):
-		var v := int(c)
-		if v == g or v < grens.x or v > grens.y or geldig.has(v) or mijd.has(v):
-			continue
-		geldig.append(v)
-	# The place of the right number (0 = left .. 3 = right) comes from the
-	# seed, each as likely: the strip stays sorted small to large, so the
-	# place is the count of wrong numbers below it.  Per side the slips come
-	# first (most common first), then neighbours g ∓ 1, 2, … inside the bounds.
 	var rnd := Sommen.Prng.new(int(o["zaad"]) * 31 + wissel * 7919 + (7 if welke == "rest" else 3))
 	var plek := _tussen(rnd, 0, 3)
+	var buur_onder := rnd.volgende() < 0.5
+	var buur_boven := rnd.volgende() < 0.5
+	# Per side the slips come first (most common first), then the numbers
+	# g ∓ 2, 3, … inside the bounds.
+	var wens: Array = slips(o, welke)
+	for k in range(1, 40):
+		wens.append(g - k)
+		wens.append(g + k)
 	var onder: Array = []
 	var boven: Array = []
-	for v in geldig:
+	for c in wens:
+		var v := int(c)
+		if v == g or v < grens.x or v > grens.y or mijd.has(v) or onder.has(v) or boven.has(v):
+			continue
 		if v < g:
 			onder.append(v)
 		else:
 			boven.append(v)
-	for k in range(1, 40):
-		for v in [g - k, g + k]:
-			if v < grens.x or v > grens.y or v == g or mijd.has(v) \
-					or onder.has(v) or boven.has(v):
-				continue
-			if v < g:
-				onder.append(v)
-			else:
-				boven.append(v)
+	_buur_vooraan(onder, g - 1, g - 2, buur_onder)
+	_buur_vooraan(boven, g + 1, g + 2, buur_boven)
 	# a side that is too short (g = 1 has nothing below) moves the place
 	plek = clampi(plek, maxi(0, 3 - boven.size()), mini(3, onder.size()))
-	var fout: Array = onder.slice(0, plek) + boven.slice(0, 3 - plek)
+	var fout: Array = []
+	for v in onder:
+		if fout.size() >= plek:
+			break
+		fout.append(v)
+	for v in boven:
+		if fout.size() >= 3:
+			break
+		if not fout.has(2 * g - int(v)):
+			fout.append(v)
+	for v in onder + boven:
+		# the bounds left no room without a mirrored pair: any slip
+		if fout.size() >= 3:
+			break
+		if not fout.has(v):
+			fout.append(v)
 	for c in mijd:
 		if fout.size() >= 3:
 			break
@@ -224,6 +246,21 @@ static func keuzes(o: Dictionary, welke: String, wissel: int) -> Array:
 	strook.append_array(fout)
 	strook.sort()
 	return strook
+
+## The number next door (`v` = g ∓ 1) first on its side, or last (only when the
+## side has nothing else left).  When it comes first, the one after it (`v2` =
+## g ∓ 2) goes last: no row of three that ends on the answer.
+static func _buur_vooraan(kant: Array, v: int, v2: int, eerst: bool) -> void:
+	if not kant.has(v):
+		return
+	kant.erase(v)
+	if eerst:
+		kant.push_front(v)
+		if kant.has(v2):
+			kant.erase(v2)
+			kant.push_back(v2)
+	else:
+		kant.push_back(v)
 
 ## The tin day by day: [T, T − d, …, the rest]; the time-lapse after a right
 ## answer plays exactly these numbers.
