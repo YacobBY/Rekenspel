@@ -407,7 +407,10 @@ func test_regel_2_een_maand_post() -> void:
 		print("[post] groep %d: %d brieven, tweecijferig %d, binnen %d van %d +/−, regel raakt %d, soorten %s, vakjes %s"
 			% [band, tot, twee, binnen, plusmin, raak, str(soorten), str(per_vak)])
 		for j in 4:
-			waar(per_vak[j] >= tot / 6, "groep %d: vakje %d krijgt ook post (%d)" % [band, j, per_vak[j]])
+			# every hole at least one letter in ten: across the ten the edge
+			# holes take only one sign (the forgotten ten needs a hole of its
+			# own), so they get about 2 in 10 (fixronde 2026-12-13)
+			waar(per_vak[j] * 10 >= tot, "groep %d: vakje %d krijgt ook post (%d)" % [band, j, per_vak[j]])
 		if band == 4:
 			waar(twee * 3 >= tot * 2, "groep 4: ≥ 2/3 tweecijferig tweede getal (%d/%d)" % [twee, tot])
 			waar(binnen * 5 >= tot and binnen * 3 <= tot, "groep 4: ongeveer 1 op 4 binnen het tiental (%d/%d)" % [binnen, tot])
@@ -417,23 +420,34 @@ func test_regel_2_een_maand_post() -> void:
 				waar(int(soorten.get(op, 0)) * 5 >= tot, "groep 5: genoeg%ssommen (%s)" % [op, str(soorten)])
 			waar(binnen * 5 >= plusmin and binnen * 3 <= plusmin,
 				"groep 5: ongeveer 1 op 4 plus/min binnen het honderdtal (%d/%d)" % [binnen, plusmin])
-			waar(raak * 2 < tot, "groep 5: de gokregel raakt < 1/2 (%d/%d)" % [raak, tot])
+			# the same bar as groep 4 (fixronde 2026-12-13: it was < 1/2 here, and
+			# 70 % of the plus/minus letters): also of the plus/minus letters alone
+			waar(raak * 3 < tot, "groep 5: de gokregel raakt < 1/3 (%d/%d)" % [raak, tot])
+			waar(raak * 3 < plusmin, "groep 5: ook van de plus/min-brieven < 1/3 (%d/%d)" % [raak, plusmin])
 
 ## Concrete letters of rule 2 (the examples in games-e.md §4).
 func test_regel_2_voorbeelden() -> void:
 	var b4 := Beurt.maak(4, 2, 1, 0)
-	gelijk(Beurt.plaat(b4["vakjes"][0]), "30 - 39", "groep 4, 2 gasten, dag 1: 30 - 39 tot 60 - 69")
-	gelijk(str((b4["brieven"] as Array).map(func(b): return b["tekst"])), str(["81 − 38", "27 + 29"]),
+	gelijk(Beurt.plaat(b4["vakjes"][0]), "50 - 59", "groep 4, 2 gasten, dag 1: 50 - 59 tot 80 - 89")
+	gelijk(str((b4["brieven"] as Array).map(func(b): return b["tekst"])), str(["70 − 13", "29 + 33"]),
 		"groep 4, 2 gasten, dag 1")
+	# regel 2, groep 4: the window starts on 20 - 29 at the lowest
+	for n in range(1, 9):
+		for dag in range(1, 15):
+			waar(int(Beurt.vakjes(4, Beurt.aantal(n), dag)[0]["van"]) >= 20, "groep 4 regel 2: vanaf 20 - 29")
 	var b5 := Beurt.maak(5, 5, 1, 0)
 	gelijk(Beurt.plaat(b5["vakjes"][0]), "100 - 199", "groep 5, 5 gasten, dag 1: 100 - 199 tot 400 - 499")
 	gelijk(str((b5["brieven"] as Array).map(func(b): return b["tekst"])),
-		str(["270 + 40", "8 × 50", "3 × 60", "170 + 70", "400 − 61"]), "groep 5, 5 gasten, dag 1")
+		str(["180 + 230", "340 − 150", "2 × 60", "170 + 180", "470 − 190"]), "groep 5, 5 gasten, dag 1")
 	gelijk(Beurt.waarde("6 × 40"), 240, "6 × 40 = 240")
 	gelijk(Beurt.waarde("400 − 35"), 365, "400 − 35 = 365")
 	waar(Beurt.over_de_honderd("250 + 80") and Beurt.over_de_honderd("400 − 35")
 		and not Beurt.over_de_honderd("320 + 50") and not Beurt.over_de_honderd("480 − 60"),
 		"over het honderdtal of niet")
+	# with hundreds in the second number: over the hundred is the carry of the tens
+	waar(Beurt.over_de_honderd("250 + 180") and Beurt.over_de_honderd("340 − 150")
+		and not Beurt.over_de_honderd("320 + 150") and not Beurt.over_de_honderd("480 − 160"),
+		"met honderdtallen: over het honderdtal is de overdracht van de tientallen")
 	# the old rule is still there for turns from an older save
 	gelijk(str(Beurt.maak(5, 7, 1, 0, 1)["brieven"].map(func(b): return b["tekst"])).contains(" × "), true,
 		"regel 1, groep 5: keersommen in tientallen")
@@ -1354,3 +1368,59 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+# ------------------------- raden zonder rekenen (fixronde 2026-12-13, verify golf 3)
+
+## Verify golf 3: in groep 4 "plus → the right hole, minus → the left hole"
+## sorted 46 % of the letters without adding, and in groep 5 "the first
+## number's hundred, one further for plus, one back for minus" 70 % of the
+## plus/minus letters.  The strip of the post is the shelf itself (four holes
+## in a row), so the place of the answer IS its hole.  Over N 1..8 × day 1..60
+## × two rounds, per band: every hole gets 10 … 45 % of the letters; the best
+## rule "this sign → that hole" (a hole for +, one for −, one for ×) sorts at
+## most 35 %; "the first number's hole, ±1 by the sign" and "the first
+## number's hole" each sort less than a third — of all letters and of the
+## plus/minus letters alone.
+func test_regel_2_raad_niet_op_de_kast() -> void:
+	for band in [4, 5]:
+		var tot := 0
+		var plusmin := 0
+		var per_vak := [0, 0, 0, 0]
+		var teken := {}
+		var gok := 0
+		var gok0 := 0
+		for n in range(1, 9):
+			for dag in range(1, 61):
+				for ronde in 2:
+					var o := Beurt.maak(band, n, dag, ronde)
+					var vk: Array = o["vakjes"]
+					for br in o["brieven"]:
+						var t := str(br["tekst"])
+						var j := int(br["vak"])
+						tot += 1
+						per_vak[j] += 1
+						var op := " + " if " + " in t else (" − " if " − " in t else " × ")
+						var sleutel := "%s%d" % [op, j]
+						teken[sleutel] = int(teken.get(sleutel, 0)) + 1
+						if op == " × ":
+							continue
+						plusmin += 1
+						var eerste := Beurt.vak_van(int(t.split(op)[0]), vk)
+						if eerste + (1 if op == " + " else -1) == j:
+							gok += 1
+						if eerste == j:
+							gok0 += 1
+		var beste := 0
+		for op in [" + ", " − ", " × "]:
+			var meest := 0
+			for j in 4:
+				meest = maxi(meest, int(teken.get("%s%d" % [op, j], 0)))
+			beste += meest
+		print("[post-raad] groep %d: %d brieven, vakjes %s, teken→vak %d (%.0f %%), eerste ±1 %d, eerste %d, +/− %d"
+			% [band, tot, str(per_vak), beste, 100.0 * beste / tot, gok, gok0, plusmin])
+		for j in 4:
+			var deel := float(per_vak[j]) / float(tot)
+			waar(deel >= 0.10 and deel <= 0.45, "groep %d: vakje %d krijgt %.0f %% (%s)" % [band, j, deel * 100.0, str(per_vak)])
+		waar(float(beste) / float(tot) <= 0.35, "groep %d: 'dit teken → dat vakje' sorteert %.0f %%" % [band, 100.0 * beste / tot])
+		waar(gok * 3 < plusmin, "groep %d: 'eerste getal ±1' sorteert < 1/3 van de +/−-brieven (%d/%d)" % [band, gok, plusmin])
+		waar(gok0 * 3 < plusmin, "groep %d: 'het vakje van het eerste getal' < 1/3 (%d/%d)" % [band, gok0, plusmin])

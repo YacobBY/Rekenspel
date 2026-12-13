@@ -458,11 +458,15 @@ func _kaart_neer() -> void:
 		o["goed"] = int(O["goed"])
 		o["min"] = int(O["min"])
 		o["max_getal"] = int(O["max"])
+		if int(O["max"]) > 99:
+			o["max"] = 3            # a wrong 110 fits the box too
 		o["liever"] = O.get("liever", [])
+		# rule 2: the place of the answer on the strip comes from the seed
+		o["spreid"] = bool(O.get("spreid", false))
 		o["keuze_titel"] = "hoeveel"
 		# the strip's seed is the turn's own day, not today's (`Ui._getal_keuzes`
 		# takes today): an open question keeps its four numbers across a new day
-		o["zaad"] = (hash(KAART) % 100003) + int(S["dag"]) * 17
+		o["zaad"] = Beurt.strook_zaad(O, KAART)
 		o["on_ok"] = _antwoord
 	else:
 		# the end: the sum that was answered, with its answer in it

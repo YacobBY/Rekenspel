@@ -62,8 +62,9 @@ const BLIJF_S := 1.5         ## how often the guest of the turn is kept at his s
 ## The turn.  Lives in `ctx.data()["stand"]`; every number is read back through
 ## `int()`, because JSON hands them back as floats.
 var S: Dictionary = {}
-## The table of today — purely a function of N, band and day (`Beurt.opzet`),
-## so it is recomputed at every start and never saved.
+## The table of today — purely a function of N, band, day, rule and the turn's
+## number on that day (`Beurt.opzet`), so it is recomputed at every start and
+## never saved.
 var O: Dictionary = {}
 var _kaart = null            ## Ui.Kaart
 var _kaart_stap := ""        ## the step the card on screen was built for
@@ -132,12 +133,16 @@ func start(_c: SpelCtx) -> void:
 	elif vast and g.is_empty():
 		S["gast"] = str(kies[(dag + n) % kies.size()].get("id", ""))
 	if not hervat:
+		# a finished turn of today: the next one is another table (`nr`)
+		var nr := 0
+		if not S.is_empty() and int(S["dag"]) == dag and _stap() == "af":
+			nr = int(S["nr"]) + 1
 		g = kies[(dag + n) % kies.size()] if wil.is_empty() else ctx.state.gast_van(wil)
-		S = _nieuwe_stand(g, n, band, dag)
+		S = _nieuwe_stand(g, n, band, dag, nr)
 	d["stand"] = S
 	ctx.speelt(_gast_id())
 	# rule 2 only for a NEW turn: a turn saved without `regel` keeps its table (R2)
-	O = Beurt.opzet(int(S["N"]), int(S["band"]), int(S["dag"]), int(S["regel"]))
+	O = Beurt.opzet(int(S["N"]), int(S["band"]), int(S["dag"]), int(S["regel"]), int(S["nr"]))
 	_t0 = Time.get_ticks_msec()
 	_kaart = null
 	_kaart_stap = ""
@@ -188,14 +193,14 @@ func _meld_leeg() -> void:
 	ctx.ui.wolk_weg(LEEG_ID)
 	ctx.sluit()
 
-func _nieuwe_stand(g: Dictionary, n: int, band: int, dag: int) -> Dictionary:
-	return {"gast": str(g.get("id", "")), "dag": dag, "N": n, "band": band,
+func _nieuwe_stand(g: Dictionary, n: int, band: int, dag: int, nr := 0) -> Dictionary:
+	return {"gast": str(g.get("id", "")), "dag": dag, "N": n, "band": band, "nr": nr,
 		"stap": "tel", "geplukt": 0, "pog": 0, "missers": 0, "ster": 0,
 		"regel": Beurt.REGEL}
 
 ## A turn that came through the save is JSON: every number a float.
 static func _normaliseer(st: Dictionary) -> Dictionary:
-	for k in ["dag", "N", "band", "geplukt", "pog", "missers", "ster"]:
+	for k in ["dag", "N", "band", "nr", "geplukt", "pog", "missers", "ster"]:
 		st[k] = int(st.get(k, 0))
 	st["gast"] = str(st.get("gast", ""))
 	st["regel"] = int(st.get("regel", 1))       # saved before 2026-12-11: rule 1
@@ -287,7 +292,14 @@ func _kaart_neer() -> void:
 		_kaart = null
 	_kaart_stap = stap
 	var o := {"id": KAART_ID, "kamer": KAMER, "hoog": KAART_HOOG, "icoon": Beurt.ICOON,
-		"max": 3, "dier": _gast_id(), "titel": "de pluktafel"}
+		"max": 3, "dier": _gast_id(), "titel": "de pluktafel",
+		# the strip's seed is the turn's own (`Ui._getal_keuzes` takes today):
+		# an open question keeps its four numbers across a new day (R2)
+		"zaad": strook_zaad(S)}
+	if Beurt.spreid(O):
+		# rule 2: the place of the answer comes from the seed, never a 0
+		o["spreid"] = true
+		o["min"] = 1
 	var som := ""
 	# One sentence per question: the sum line carries the structure (`7 + ? =
 	# 10`), and a card with two sentences over its strip is too tall for the
@@ -299,7 +311,7 @@ func _kaart_neer() -> void:
 			o["regel"] = Beurt.T_TEL
 			if int(O["band"]) <= 3 and int(O["vol"]) > 0:
 				o["regel2"] = Beurt.T_TEL2
-			elif int(O.get("kist", 0)) > 0:
+			elif Beurt.tientallen(O):
 				o["regel2"] = Beurt.T_KIST
 			o["goed"] = int(O["T"])
 			o["liever"] = Beurt.liever_tel(O)
@@ -483,6 +495,12 @@ func stand() -> Dictionary:
 
 func opzet() -> Dictionary:
 	return O.duplicate(true)
+
+## The seed of the answer strips of a turn: the card and the turn's own day —
+## the seed `Ui` gave before, as long as the day had not turned — and from the
+## second turn of a day (`nr`) that turn's number too.
+static func strook_zaad(st: Dictionary) -> int:
+	return (hash(KAART_ID) % 100003) + int(st.get("dag", 1)) * 17 + int(st.get("nr", 0)) * 7919
 
 ## Machine-readable lines for `tools/kiek.js` / `speel.js`, web export only.
 func _meld() -> void:

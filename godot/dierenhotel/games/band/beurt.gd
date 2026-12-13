@@ -26,10 +26,13 @@ extends RefCounted
 ##   (rule 1, before 2026-12-11: M = N clamped 2..6, band 4 never inverse, band 5
 ##   inverse on even days — still played for a turn an older save kept open, R2)
 ## Distractors come from `ui/afleiders.gd` through `goed`, `min`, `max` and
-## `liever` — the slips a child really makes: one bar off (the neighbouring
-## table, k × (M ± 1)), the tens wrong (two of them, so the last digit never
-## gives the answer away: `56` among `46`, `76`, `63`), k + M instead of k × M;
-## for the inverse one bar off (M ± 1) and the ticks of ONE bar (k).
+## `liever` — the slips a child really makes.  Rule 1: one bar off (the
+## neighbouring table, k × (M ± 1)), k + M instead of k × M; for the inverse
+## one bar off (M ± 1) and the ticks of ONE bar (k).  Rule 2 (fix round
+## 2026-12-13): the tens wrong on either side (`56` among `36`, `46`, `66` or
+## `46`, `66`, `76` — the last digit gives nothing away), for the inverse one,
+## two or three bars off; both strips `spreid`, so the answer stands on every
+## place of the strip about as often.
 ##
 ## A day has more than one turn: `nr` counts the turns finished today (the
 ## game keeps it in its save drawer), so the second turn of a day is another
@@ -223,7 +226,11 @@ static func _regel2(o: Dictionary, rnd, b: int, dag: int, nr: int) -> void:
 		o["som"] = "%d : %d =" % [k * m, k]
 		o["min"] = 1
 		o["max"] = 10
-		o["liever"] = [m + 1, m - 1, k]
+		# a bar (two, three) too few or too many; the ticks of ONE bar (k) only
+		# when that side is out of room — next to M ± 1 it made M the middle
+		# one of three (`54 : 9` → 5, 6, 7 and 9)
+		o["liever"] = [m - 1, m + 1, m - 2, m + 2, m - 3, m + 3, k]
+		o["spreid"] = true
 		return
 	var goed := k * m
 	o["soort"] = "maten" if b == 4 else "tafel"
@@ -231,23 +238,37 @@ static func _regel2(o: Dictionary, rnd, b: int, dag: int, nr: int) -> void:
 	o["vraag"] = T_MATEN % m
 	o["som"] = "%d × %d =" % [m, k]
 	o["min"] = 1
-	o["max"] = 99
-	var tien := tiental_slips(goed, _tussen(rnd, 0, 1) == 1)
-	var buur := k * (m + 1) if k * (m + 1) <= 99 else k * (m - 1)
-	o["liever"] = [tien[0], buur, tien[1], k + m]
+	# room for three tens above the answer (`9 × 10` = 90: 100, 110, 120), so
+	# the top of the strip never fills up with 91, 93 — numbers that end
+	# differently right next to the answer
+	o["max"] = maxi(99, goed + 30)
+	o["liever"] = tiental_slips(goed, k, m)
+	o["spreid"] = true
 
-## Two wrong answers with the last digit of `goed` (the tens slipped), never
-## one on each side at the same distance — then the middle one would be the
-## answer.  Inside 1..99: every `goed` in 18..90 has such a pair.
-static func tiental_slips(goed: int, op: bool) -> Array:
-	var kandidaten: Array = [[10, 20], [-10, 20], [10, -20], [-10, -20]] if op \
-		else [[-10, -20], [10, -20], [-10, 20], [10, 20]]
-	for paar in kandidaten:
-		var a: int = goed + int(paar[0])
-		var c: int = goed + int(paar[1])
-		if a >= 1 and a <= 99 and c >= 1 and c <= 99:
-			return [a, c]
-	return [goed + 10, goed - 10]
+## The slips of k × M (fix round 2026-12-13, verify golf 3): the tens wrong,
+## ten, twenty, thirty off on either side — every wrong answer has the last
+## digit of `goed`, so "the ones" give nothing away, and the strip is `spreid`
+## (`Afleiders._gespreid`): the place of the answer comes from the seed, so the
+## strip is not "the number that ends like two others just below the odd one"
+## any more (a bar too many, k × (M + 1), stood just above the answer in 99 of
+## 100 strips).  One bar off only where the tens run out of room (`90`).
+static func tiental_slips(goed: int, k: int, m: int) -> Array:
+	if goed - 20 < 1:
+		# only one ten fits below (`4 × 5` = 20): then 30 would make 10, 20, 30
+		# a row with the answer in the middle — 40 first above
+		return [goed - 10, goed + 20, goed + 10, goed + 30, k * (m - 1), k * (m + 1)]
+	return [goed - 10, goed + 10, goed - 20, goed + 20, goed - 30, goed + 30,
+		k * (m - 1), k * (m + 1)]
+
+## The seed of the answer strip (`spel.gd::_kaart_neer`): the card and the
+## turn's own day, not today's — an open question keeps its four numbers across
+## a new day (R2).  Rule 2 (`spreid`) also the turn's own N and number, so the
+## place of the answer is drawn anew for every turn, not once per day.
+static func strook_zaad(o: Dictionary, kaart: String) -> int:
+	var z := (hash(kaart) % 100003) + int(o["dag"]) * 17
+	if bool(o.get("spreid", false)):
+		z += int(o["n"]) * 131 + int(o["nr"]) * 7919
+	return z
 
 ## `m` bars of `k` ticks each.
 static func herhaal(k: int, m: int) -> Array:

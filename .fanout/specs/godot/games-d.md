@@ -438,7 +438,7 @@ schoenenkraam.  Knop `📸 Foto` (`spel_foto`), open vanaf twee gasten met een b
 | groep | prijs per dier | som | bereik |
 |---|---|---|---|
 | 3 | €2 … €5 | `€2 + €2 + €2 =` (herhaald optellen: wat onder elk vakje staat) | tot €20 |
-| 4 | €3 … €10, alle tafels (eind groep 4, 2026-11-15), 6 … 9 dubbel zo vaak (`TAFELS_4`); een hokje van twee: €6 … €9 (`TAFELS_4_TWEE`) | `3 × €7 =` | €12 … €40 |
+| 4 | €5 … €10 (fixronde 2026-12-13: geen €3 en €4 meer), 6 … 9 dubbel zo vaak (`TAFELS_4`); de tafels van 3 en 4 vraagt het aantal dieren; een hokje van twee: €6 … €9 (`TAFELS_4_TWEE`) | `3 × €7 =` | elke kaart ≥ `2 × €5` = €10, de foto €12 … €40 |
 | 5 | €12 … €19 (`PRIJZEN_5`, keer met splitsen) | `3 × €17 =` | €24 … €76 |
 
 **Notitie (2026-12-11, niveau eind groep 4 / groep 5).** Het audit mat 70 van 90 antwoorden
@@ -453,12 +453,22 @@ euro's, ≤ €100. R2: een beurt uit een oudere save houdt zijn opgeslagen `pri
 en zijn oude strook (`regel` ontbreekt = 1); alleen een nieuwe beurt (`regel: 2`) gebruikt
 de nieuwe regel.
 
-Afleiders: één dier te weinig of te veel, aantal + prijs, de prijs van één dier. Vanaf
-`regel` 2 en een bedrag van €20 of meer eerst twee **tientalslips** met hetzelfde
-eenhedencijfer (`goed ± 10`, `goed ± 20`, de vergeten overdracht `3 × 17 → 31`), dan één
-telslip (`aantal + prijs`, `(aantal − 1) × prijs` of `(aantal + 1) × prijs`, per som een
-andere); de richting van de tientallen wisselt per som, zodat het goede bedrag niet altijd
-het middelste van de drie is.
+**Fixronde 2026-12-13 (verify golf 3).**  (1) Groep 4 vroeg nog `3 × €3 = €9` (en onderweg
+`2 × €3`), onder de vloer `2 × €5`: €3 en €4 zijn uit `TAFELS_4`; nu is elke kaart van groep 4
+minstens `2 × €5` en de hele foto €12 … €40 (`test_groep4_nooit_onder_2_keer_5`, N 1..8 × hokje
+2..4 × dag 1..365 × drie foto's per dag).  (2) Een tweede foto op dezelfde dag was dezelfde foto
+(prijs en aantal uit N, groep en dag): de beurt bewaart `nr` (de hoeveelste foto van vandaag) en
+`aantal`, `prijs` en het strookzaad tellen het mee; foto 0 van een dag is wat hij altijd was.
+
+Afleiders: één dier te weinig of te veel, aantal + prijs, de prijs van één dier (`regel` 1,
+ongewijzigd voor een beurt uit een oudere save).  Vanaf `regel` 2 in groep 4 en 5 is de strook
+**`spreid`** (`Beurt.spreid`, `Afleiders._gespreid`; het verify mat het goede bedrag in meer dan 4
+van 5 kaarten op de derde knop): de plek komt uit het zaad, de foute bedragen per kant uit
+`liever` — eerst de vergeten overdracht (`3 × 17 → 31`), dan **tientalslips** met hetzelfde
+eenhedencijfer aan beide kanten (`goed ∓ 10`, `∓ 20`, `∓ 30`; bij een bedrag tot €20 eerst
+`goed + 20`, anders stonden 4, 14, 24 op een rij met 14 in het midden), de telslips als reserve.
+Gemeten (`test_raad_niet_op_de_strook`, elke kaart k = 2 … aantal, N 1..8 × dag 1..60): elke plek
+23–30 %, "het middelste van drie", "naast het vreemde eindcijfer" en "alleen de enen" ≤ 32 %.
 
 **Kindtekst, letterlijk:** knop `📸 Foto` · "📸 Wie gaan er op de foto?" · knop `📸 Klaar` ·
 "💶 Hoeveel geld gooi je erin?" · "✨ Klik! Wat een mooie foto!" · "😞 Dat klopt niet" ·

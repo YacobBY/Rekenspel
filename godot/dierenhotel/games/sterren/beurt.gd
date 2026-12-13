@@ -119,6 +119,15 @@ static func aantal(patronen: Array) -> int:
 static func cijfers(goed: int) -> int:
 	return 3 if goed >= 100 else 2
 
+## The digits of the box of a turn: rule 2 (`spreid`) also gives a two-digit
+## answer of 70 or more a box of three, so three ten-slips fit above it (`94`:
+## 104, 114 — not 95, 97 right next to it, which end differently).
+static func cijfers_van(b: Dictionary) -> int:
+	return int(b.get("cijfers", cijfers(int(b.get("goed", 0)))))
+
+static func _cijfers_spreid(goed: int) -> int:
+	return 3 if goed + 30 > 99 else 2
+
 static func _rng(band: int, n: int, beurt_nr: int, zaad: int) -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()
 	r.seed = int(zaad) * 1000003 + beurt_nr * 7919 + n * 131 + band
@@ -150,38 +159,31 @@ static func _rij_maat(rng: RandomNumberGenerator, rlo: int, rhi: int, plo: int, 
 			return Vector2i(r, per)
 	return Vector2i(rhi, phi)
 
-## Two ten-slips that share the answer's last digit (audit 2026-12-11 §0.1: the
-## ones digit alone may not give the answer away): ±10, or both on one side
-## (+10 +20 / −20 −10), so the answer is not always the middle one.
-static func _tien_paar(rng: RandomNumberGenerator, goed: int, plafond: int) -> Array:
-	var paren := [[-10, 10], [10, 20], [-20, -10]]
-	var begin := rng.randi_range(0, 2)
-	for i in 3:
-		var p: Array = paren[(begin + i) % 3]
-		var a := goed + int(p[0])
-		var b := goed + int(p[1])
-		if a >= 1 and b >= 1 and a <= plafond and b <= plafond:
-			return [a, b]
-	return [goed - 10, goed + 10]
+## The slips of r rows of `per` (regel 2, fix round 2026-12-13): the tens
+## wrong, ten, twenty, thirty off on EITHER side — every wrong answer has the
+## answer's last digit — and a row too few or too many only where the tens run
+## out of room.  The strip is `spreid`, so the answer's place comes from the
+## seed (it was "the one just below the odd one out": a row too many sat right
+## above the answer).
+static func _rij_liever(goed: int, r: int, per: int) -> Array:
+	return _tien_rond(goed, [goed - per, goed + per, goed - r, goed + r])
 
-## The first three usable numbers of `kandidaten` (1 … plafond, not the answer,
-## no doubles), in that order.
-static func _drie(goed: int, plafond: int, kandidaten: Array) -> Array:
+## Ten-slips on both sides of `goed` (−10, +10, −20, +20, −30, +30), after the
+## game's own slips `eerst`, then `reserve`; the strip (`spreid`) takes the
+## slips per side in this order.
+static func _tien_rond(goed: int, reserve: Array, eerst: Array = []) -> Array:
+	var plafond := int(pow(10, _cijfers_spreid(goed))) - 1
 	var uit: Array = []
-	for v in kandidaten:
+	var tien := [goed - 10, goed + 10, goed - 20, goed + 20, goed - 30, goed + 30]
+	if goed - 20 < 1:
+		# only one ten fits below (20): 30 would make 10, 20, 30 a row with the
+		# answer in the middle — 40 first above
+		tien = [goed - 10, goed + 20, goed + 10, goed + 30]
+	for v in eerst + tien + reserve:
 		var w := int(v)
-		if uit.size() < 3 and w >= 1 and w <= plafond and w != goed and not uit.has(w):
+		if w >= 1 and w <= plafond and w != goed and not uit.has(w):
 			uit.append(w)
 	return uit
-
-## The slips of r rows of `per` (regel 2): two ten-slips (the same last digit)
-## and one row too few or too many; a row of ten is a ten-slip itself, then a
-## star too few or too many in every row.
-static func _rij_liever(rng: RandomNumberGenerator, goed: int, r: int, per: int) -> Array:
-	var plafond := int(pow(10, cijfers(goed))) - 1
-	var paar := _tien_paar(rng, goed, plafond)
-	var rij := goed + per if rng.randi_range(0, 1) == 1 else goed - per
-	return _drie(goed, plafond, paar + [rij, 2 * goed - rij, goed - r, goed + r])
 
 ## One turn: `{band, soort, patronen, goed, regel, liever, n, beurt_nr, versie}`
 ## (`versie` = the number rule `REGEL` it was made with).  The
@@ -234,7 +236,7 @@ static func maak(band: int, n: int, beurt_nr: int, zaad := ZAAD, regel := REGEL)
 			goed = r * per
 			zin_regel = T_RIJEN % [r, per]
 			som = "%d × %d =" % [r, per]
-			liever = [goed - per, goed + per] if regel < 2 else _rij_liever(rng, goed, r, per)
+			liever = [goed - per, goed + per] if regel < 2 else _rij_liever(goed, r, per)
 		"dubbel":
 			# one constellation of t ten-frames and e loose stars, twice; the
 			# ones 5 … 9, so doubling crosses the ten (the forgotten ten is a
@@ -250,10 +252,10 @@ static func maak(band: int, n: int, beurt_nr: int, zaad := ZAAD, regel := REGEL)
 			goed = 2 * k
 			zin_regel = T_DUBBEL
 			liever = [goed - 10, goed + 10, k]
-			if regel >= 2 and goed + 10 > 99:
-				# 94 + 10 does not fit the two-digit box: the second ten-slip
-				# goes down, so two slips keep the answer's last digit
-				liever = [goed - 10, goed - 20, k]
+			if regel >= 2:
+				# the forgotten ten first, then the tens on either side; the one
+				# constellation alone (k) only where they run out of room
+				liever = _tien_rond(goed, [k])
 		"tientallen":
 			var t := rng.randi_range(1, mini(9, n + 2))
 			var e := rng.randi_range(0, 9)
@@ -279,8 +281,10 @@ static func maak(band: int, n: int, beurt_nr: int, zaad := ZAAD, regel := REGEL)
 			patronen.append(patroon(vorm_voor(e), e))
 			goed = 100 * h + 10 * t + e
 			zin_regel = T_BIJ_ELKAAR
-			var tien := 10 if rng.randi_range(0, 1) == 1 else -10
-			liever = _drie(goed, 999, [goed - 100, goed + tien, goed + 100, goed - tien])
+			# the bundle not carried (−100) first below, a block too many (+100)
+			# after two ten-frames miscounted above: with `spreid` the answer is
+			# no longer "the middle of three 100 apart" (verify golf 3: 90 of 90)
+			liever = _tien_rond(goed, [], [goed - 100, goed + 10, goed + 20, goed + 100])
 		"honderden":
 			var h := rng.randi_range(1, mini(3, maxi(1, n)))
 			var t := rng.randi_range(0, 9)
@@ -291,6 +295,9 @@ static func maak(band: int, n: int, beurt_nr: int, zaad := ZAAD, regel := REGEL)
 			goed = 100 * h + 10 * t
 			zin_regel = T_BIJ_ELKAAR
 			liever = [goed - 100, goed + 100, goed - 10]
+			if regel >= 2:
+				# as `bundels` (the answer was the 3rd button in 87 of 90)
+				liever = _tien_rond(goed, [], [goed - 100, goed + 10, goed + 20, goed + 100])
 		"rijen_van":
 			var r := 0
 			var per := 0
@@ -308,14 +315,18 @@ static func maak(band: int, n: int, beurt_nr: int, zaad := ZAAD, regel := REGEL)
 			zin_regel = T_RIJEN % [r, per]
 			som = "%d × %d =" % [r, per]
 			liever = [goed - per, goed + per, goed - r] if regel < 2 \
-				else _rij_liever(rng, goed, r, per)
+				else _rij_liever(goed, r, per)
 	var schoon: Array = []
 	for l in liever:
 		if int(l) > 0 and int(l) != goed and not schoon.has(int(l)):
 			schoon.append(int(l))
+	# regel 2, groep 4 and 5: the place of the answer on the strip comes from
+	# the seed (`Afleiders._gespreid`), the slips on both sides of it
+	var spreid := regel >= 2 and band >= 4
 	return {"band": band, "soort": s, "patronen": patronen, "goed": goed,
 		"regel": zin_regel, "som": som, "liever": schoon, "n": n, "beurt_nr": beurt_nr,
-		"versie": regel}
+		"versie": regel, "spreid": spreid,
+		"cijfers": _cijfers_spreid(goed) if spreid else cijfers(goed)}
 
 ## The sentence as the card shows it: the pictogram first.
 static func zin(beurt: Dictionary) -> String:

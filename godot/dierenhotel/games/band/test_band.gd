@@ -21,6 +21,7 @@ const RUST_TROMMEL := "rust_band_trommel"
 const TROMMEL := "bd_trommel"
 const Beurt := preload("res://games/band/beurt.gd")
 const Spel := preload("res://games/band/spel.gd")
+const Raad := preload("res://tests/raad.gd")
 
 const SCHERMEN := [Vector2i(1024, 768), Vector2i(768, 1024), Vector2i(360, 740),
 	Vector2i(740, 360)]
@@ -286,10 +287,11 @@ func test_de_getallen_per_band() -> void:
 				gelijk(Beurt.toon(o).size(), int(o["toon_maten"]), wie + " toon() geeft de getoonde maten")
 				# the four numbers on the strip: the right one among them, all
 				# inside the range, two digits at most
-				var vier := Afleiders.vier(goed, 17, {"min": o["min"], "max": o["max"], "liever": o["liever"]})
+				var vier := Afleiders.vier(goed, 17, {"min": o["min"], "max": o["max"], "liever": o["liever"],
+					"spreid": o.get("spreid", false)})
 				gelijk(vier.size(), 4, wie + " vier getallen")
 				waar(vier.has(goed), wie + " het goede getal staat erbij")
-				waar(vier.max() <= 99, wie + " hooguit twee cijfers")
+				waar(vier.max() <= maxi(99, goed + 30), wie + " hooguit twee cijfers, of drie tientallen boven het antwoord")
 				# the rhythm: never longer than 25 s (9 bars of 10, rule 2 — the
 				# card asks after KAART_NA_S anyway, the pale stave shows every
 				# bar from the start), and a tick never quicker than TIK_MIN_S
@@ -312,7 +314,9 @@ func test_de_getallen_per_band() -> void:
 					"maten":
 						gelijk(band, 4, wie + " sprongen zijn groep 4")
 						waar(k >= 2 and k <= 10, wie + " eind groep 4: alle tafels tot 10")
-						waar((o["liever"] as Array).has(k + m), wie + " + in plaats van × is een keuze")
+						var lv: Array = o["liever"]
+						waar(int(lv[0]) == goed - 10 and lv.slice(0, 3).has(goed + 10),
+							wie + " de tien verkeerd, aan beide kanten, gaat voor (%s)" % str(lv))
 						gelijk(m, Beurt.maten_van_dag(dag, 0), wie + " de maten komen uit de dag")
 						gelijk(goed, k * m, wie + " k × m")
 						waar(goed >= 18 and goed <= 100, wie + " eind groep 4: 18..100 (%d)" % goed)
@@ -1149,10 +1153,11 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 # ------------------------------- regel 2 (2026-12-11): eind groep 4, groep 5
 
 ## The strip a turn really gets (`spel.gd::_kaart_neer`: its seed is the
-## card's id and the turn's own day).
+## card's id and the turn's own day, rule 2 also its N and number; rule 2 is
+## `spreid`).
 func _vier_van(o: Dictionary) -> Array[int]:
-	var zaad := (hash(KAART) % 100003) + int(o["dag"]) * 17
-	return Afleiders.vier(int(o["goed"]), zaad, {"min": o["min"], "max": o["max"], "liever": o["liever"]})
+	return Afleiders.vier(int(o["goed"]), Beurt.strook_zaad(o, KAART), {"min": o["min"],
+		"max": o["max"], "liever": o["liever"], "spreid": o.get("spreid", false)})
 
 ## Band 4 and 5, N = 2, 5, 8 over 30 days (90 turns a band): no `2 × 2` any
 ## more — the bars come from the day (3..9, also in a hotel of two), every
@@ -1201,7 +1206,8 @@ func test_regel2_niveau_en_variatie() -> void:
 					for v in fouten:
 						if v % 10 == goed % 10:
 							eind += 1
-					if goed >= 20:
+					# two tens below the answer fit from 21 on (20 − 20 is no answer)
+					if goed > 20:
 						waar(eind >= 2, wie + ": twee foute met hetzelfde eindcijfer %s" % str(vier))
 					# no middle giveaway: not only goed - 10 and goed + 10 around it
 					var midden := fouten.has(goed - 10) and fouten.has(goed + 10) \
@@ -1252,3 +1258,29 @@ func test_een_oude_open_vraag_blijft_bij_regel_1() -> void:
 	gelijk(int(_stand().get("regel", -1)), Beurt.REGEL, "een nieuwe beurt gaat volgens regel 2")
 	gelijk(int(_spel().opzet()["m"]), Beurt.maten_van_dag(dag, 1), "met de maten van dag + nr")
 	_af()
+
+# ------------------------- raden zonder rekenen (fixronde 2026-12-13, verify golf 3)
+
+## Verify golf 3: on a × turn the answer was "the number that ends like two
+## others, just below the odd one" in 99 of 100 strips, and on an inverse
+## turn always the middle of three in a row.  Rule 2 now: the tens wrong on
+## both sides (×) or bars off on both sides (:), the strip `spreid` — over
+## N 1..8 × day 1..60 every place gets 10 … 45 % and no rule taps more than
+## 35 % (`tests/raad.gd`), per band and per kind, the strip built as the card
+## builds it.
+func test_regel2_raad_niet_op_de_strook() -> void:
+	for band in [4, 5]:
+		var keer: Array = []
+		var deel: Array = []
+		for n in range(1, 9):
+			for dag in range(1, 61):
+				var o := Beurt.opzet(n, band, dag)
+				waar(bool(o.get("spreid", false)), "band %d N %d dag %d: regel 2 is gespreid" % [band, n, dag])
+				var paar := [_vier_van(o), int(o["goed"])]
+				if str(o["soort"]) == "omgekeerd":
+					deel.append(paar)
+				else:
+					keer.append(paar)
+		Raad.keur(self, "band %d ×" % band, keer)
+		# M is one digit: its last digit is M itself, no rule
+		Raad.keur(self, "band %d :" % band, deel, false)

@@ -17,6 +17,7 @@ const RUST := "rust_og_tafel"
 const Beurt := preload("res://games/oogst/beurt.gd")
 const Modellen := preload("res://games/oogst/modellen.gd")
 const Spel := preload("res://games/oogst/spel.gd")
+const Raad := preload("res://tests/raad.gd")
 
 ## The four ticket screens (tablet both ways, phone both ways).
 const SCHERMEN := [Vector2i(1024, 768), Vector2i(768, 1024), Vector2i(360, 740),
@@ -306,12 +307,21 @@ func test_de_vier_antwoorden() -> void:
 			var n: int = [2, 5, 8][band - 3]
 			var o := Beurt.opzet(n, band, dag)
 			var m := Beurt.max_getal(o)
-			var tel := Afleiders.vier(int(o["T"]), dag, {"max": m, "liever": Beurt.liever_tel(o)})
+			var sp := Beurt.spreid(o)
+			var tel := Afleiders.vier(int(o["T"]), dag, {"max": m, "liever": Beurt.liever_tel(o),
+				"spreid": sp, "min": 1 if sp else 0})
 			gelijk(tel.size(), 4, "vier antwoorden op de telvraag")
 			waar(tel.has(int(o["T"])), "het goede staat erbij")
 			if int(o["vol"]) > 0 and int(o["los"]) != int(o["vol"]) and int(o["kist"]) == 0:
-				waar(tel.has(10 * int(o["los"]) + int(o["vol"])), "en de omgedraaide cijfers (%s)" % str(tel))
-			var bij := Afleiders.vier(int(o["nodig"]), dag, {"max": m, "liever": Beurt.liever_bij(o)})
+				var om := 10 * int(o["los"]) + int(o["vol"])
+				if sp:
+					# rule 2 (`spreid`): a slip of its own, behind the punnets off
+					waar(Beurt.liever_tel(o).has(om), "de omgedraaide cijfers zijn een slip (%s)"
+						% str(Beurt.liever_tel(o)))
+				else:
+					waar(tel.has(om), "en de omgedraaide cijfers (%s)" % str(tel))
+			var bij := Afleiders.vier(int(o["nodig"]), dag, {"max": m, "liever": Beurt.liever_bij(o),
+				"spreid": sp, "min": 1 if sp else 0})
 			waar(bij.has(int(o["nodig"])), "de aanvulvraag heeft het goede antwoord")
 			for v in tel + bij:
 				waar(v >= 0 and v <= m, "nooit buiten 0 … %d (%d)" % [m, v])
@@ -1091,7 +1101,7 @@ func test_groep_5_niveau_en_slips() -> void:
 			waar(t <= 1000 and d <= 1000, "nooit boven 1000 (%d -> %d)" % [t, d])
 			waar(nodig >= 21, "groep 5 niet makkelijker dan groep 4 (%d -> %d = %d)" % [t, d, nodig])
 			waar(int(t / 100.0) < int(d / 100.0), "over de honderd heen (%d -> %d)" % [t, d])
-			if int(o["kist"]) > 0:
+			if Beurt.tientallen(o):
 				waar(d in [200, 500, 1000], "tientallen: tot 200, 500 of 1000 (%d)" % d)
 				gelijk(t % 10, 0, "tientallen: hele bakjes (%d)" % t)
 				waar(nodig >= 100, "tientallen: minstens honderd te gaan (%d)" % nodig)
@@ -1102,7 +1112,8 @@ func test_groep_5_niveau_en_slips() -> void:
 			gelijk(m, 1000, "de strook mag tot 1000")
 			for vraag in [[t, Beurt.liever_tel(o)], [nodig, Beurt.liever_bij(o)]]:
 				var goed := int(vraag[0])
-				var vier := Afleiders.vier(goed, dag, {"max": m, "liever": vraag[1]})
+				var vier := Afleiders.vier(goed, dag, {"max": m, "liever": vraag[1], "spreid": true,
+					"min": 1})
 				gelijk(vier.size(), 4, "vier keuzes (%s)" % str(vier))
 				gelijk(vier.count(goed), 1, "precies één goed antwoord (%d in %s)" % [goed, str(vier)])
 				var uniek := {}
@@ -1170,7 +1181,10 @@ func test_oude_beurt_in_groep_5_blijft() -> void:
 	await _wacht(1.2)
 	gelijk(int(_stand().get("regel", 0)), 1, "de oude beurt blijft regel 1")
 	gelijk(_kaart_tekst("Kolom/Rij/Som"), "%d + __ = 100" % int(oud["T"]), "dezelfde oude som")
-	waar(_strook().has(int(oud["nodig"])), "het oude antwoord staat op de strook")
+	# the same four in the same order as on the day it was missed (R2): its own
+	# day seeds the strip, rule 1 has no `spreid`, the old slips
+	gelijk(_strook(), Afleiders.vier(int(oud["nodig"]), Spel.strook_zaad({"dag": 2}),
+		{"max": 100, "liever": Beurt.liever_bij(oud)}), "het oude antwoord met zijn oude strook")
 	_kies(int(oud["nodig"]))
 	await _wacht_kaart()
 	gelijk(_stand().get("stap", ""), "pluk", "het oude antwoord gaat verder")
@@ -1180,4 +1194,71 @@ func test_oude_beurt_in_groep_5_blijft() -> void:
 	Games.stop()
 	waar(Games.start(SPEL), "een nieuwe beurt")
 	gelijk(int(_stand().get("regel", 0)), Beurt.REGEL, "een nieuwe beurt volgt regel 2")
+	_af()
+
+# ------------------------- raden zonder rekenen (fixronde 2026-12-13, verify golf 3)
+
+## Verify golf 3: in a crate turn the answer of question 2 was always the 2nd
+## button (45 of 45), in a two-step turn the middle of three numbers 10 apart.
+## Rule 2 now (`Beurt.spreid`, groep 4 and 5): the place comes from the card's
+## seed, the slips lie on both sides — over N 1..8 × day 1..60, per band, kind
+## and question, every place 10 … 45 % and no rule (`tests/raad.gd`) taps the
+## answer in more than 35 % of the strips, built as the card builds them.  And
+## the goal 200 is real: 200, 500 and 1000 each in at least one crate turn in
+## five.
+func test_regel_2_raad_niet_op_de_strook() -> void:
+	var doelen := {}
+	var kisten := 0
+	for band in [4, 5]:
+		var per := {}
+		for n in range(1, 9):
+			for dag in range(1, 61):
+				var o := Beurt.opzet(n, band, dag)
+				waar(Beurt.spreid(o), "groep %d N %d dag %d: regel 2 is gespreid" % [band, n, dag])
+				var soort := "tot een tiental"
+				if Beurt.tientallen(o):
+					soort = "tientallen"
+					kisten += 1
+					doelen[int(o["D"])] = int(doelen.get(int(o["D"]), 0)) + 1
+				elif Beurt.ver(o):
+					soort = "via 100"
+				var zaad := Spel.strook_zaad({"dag": dag})
+				for vraag in [["tel", int(o["T"]), Beurt.liever_tel(o)],
+						["bij", int(o["nodig"]), Beurt.liever_bij(o)]]:
+					var sleutel := "%s %s" % [soort, vraag[0]]
+					if not per.has(sleutel):
+						per[sleutel] = []
+					(per[sleutel] as Array).append([Afleiders.vier(int(vraag[1]), zaad, {"min": 1,
+						"max": Beurt.max_getal(o), "liever": vraag[2], "spreid": true}), int(vraag[1])])
+		for k in per:
+			Raad.keur(self, "groep %d %s" % [band, k], per[k])
+	print("[oogst] doelen van de kisten-beurten: ", doelen)
+	for d in [200, 500, 1000]:
+		waar(int(doelen.get(d, 0)) * 5 >= kisten, "tot %d komt voor (%s)" % [d, str(doelen)])
+
+## A second turn on one day is another table (fixronde 2026-12-13: it was the
+## very same table, the same two sums): `nr` counts the finished turns of the
+## day, and turn 0 is the table it always was.
+func test_een_tweede_beurt_op_een_dag() -> void:
+	var anders := 0
+	var tel := 0
+	for band in [4, 5]:
+		for n in range(1, 9):
+			for dag in range(1, 31):
+				var o0 := Beurt.opzet(n, band, dag)
+				gelijk(str(Beurt.opzet(n, band, dag, Beurt.REGEL, 0)), str(o0), "nr 0 is de tafel van altijd")
+				var o1 := Beurt.opzet(n, band, dag, Beurt.REGEL, 1)
+				tel += 1
+				if int(o1["T"]) != int(o0["T"]) or int(o1["D"]) != int(o0["D"]):
+					anders += 1
+	waar(anders * 10 >= tel * 8, "de tweede beurt is meestal een andere tafel (%d van %d)" % [anders, tel])
+	_op()
+	_wereld(4, 4)
+	waar(Games.start(SPEL), "het spel start")
+	gelijk(int(_stand().get("nr", -1)), 0, "de eerste beurt van de dag")
+	Games.stop()
+	State.spel_data(SPEL)["stand"]["stap"] = "af"
+	waar(Games.start(SPEL), "nog een beurt")
+	gelijk(int(_stand().get("nr", -1)), 1, "de tweede beurt van de dag")
+	gelijk(str(_spel().opzet()), str(Beurt.opzet(4, 4, 2, Beurt.REGEL, 1)), "met de tafel van beurt 2")
 	_af()

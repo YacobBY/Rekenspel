@@ -179,12 +179,20 @@ open hield (R2, zie Bewaren).
 Groep 5 is nergens makkelijker dan groep 4: zwaardere tafels (zonder 2, 5, 10), een hogere
 ondergrens (24) en vaker omgekeerd (de helft tegen een derde).
 
-Afleiders (`liever`, de echte vergissingen), regel 2: twee keer het tiental fout (`goed ± 10`,
-`goed ± 20`, nooit `goed − 10` én `goed + 10` samen — dan stond het goede antwoord in het midden;
-`Beurt.tiental_slips`), zodat vanaf 20 twee van de drie foute keuzes het eindcijfer van het
-antwoord delen; één maat ernaast (de buurtafel `k·(M+1)`, of `k·(M−1)` boven 99); `k + M` in plaats
-van `k × M` als reserve; min 1, max 99.  Bijvoorbeeld `4 × 9`: 36 tussen 45, 46, 56.  Bij
-`omgekeerd` M ± 1 en k (max 10).  Regel 1: één maat ernaast, de tikken van één maat, `k + M`.
+Afleiders (`liever`, de echte vergissingen), regel 2 (fixronde 2026-12-13, verify golf 3: de
+buurtafel `k·(M+1)` stond altijd vlak boven het antwoord, zodat "het getal dat eindigt als twee
+andere, net onder het getal dat anders eindigt" 99 van de 100 stroken raakte; bij `omgekeerd`
+stond M altijd midden in M − 1, M, M + 1): de strook is **`spreid`** (`Afleiders._gespreid`: de
+plek van het goede antwoord komt uit het zaad, de foute per kant uit `liever`).  `M × k`: het
+tiental fout aan beide kanten, `goed ∓ 10`, `∓ 20`, `∓ 30` (`Beurt.tiental_slips`; alle foute
+keuzes delen het eindcijfer), een maat ernaast alleen als reserve; min 1, max 99 — of `goed + 30`
+(kaartvakje van drie cijfers) als het antwoord 70 of meer is, zodat er boven `9 × 10` nog 100, 110,
+120 passen en geen 91, 93.  Bijvoorbeeld `4 × 9`: 36 tussen 16, 26, 46 of 46, 56, 66.
+`omgekeerd`: één, twee of drie maten ernaast aan beide kanten (`M ∓ 1`, `∓ 2`, `∓ 3`), de tikken
+van één maat (k) als reserve; max 10.  Zaad van de strook: kaart + dag van de beurt, bij regel 2 ook
+N en nr (`Beurt.strook_zaad`).  Gemeten (`test_regel2_raad_niet_op_de_strook`, N 1..8 × dag
+1..60): elke plek 16–37 %, "het middelste van drie" ≤ 31 %, "naast het vreemde eindcijfer" ≤ 28 %,
+"alleen de enen" (bij `×`) ≤ 27 %.  Regel 1: één maat ernaast, de tikken van één maat, `k + M` (ongewijzigd).
 
 **Kindtekst, letterlijk** (`beurt.gd`): taak "Speel mee in de band" · knop "Dierenband" ·
 "Luister en kijk goed" · "Hoeveel tikken hoorde je?" · "Hoeveel tikken samen?" · "Hoeveel tikken in
@@ -212,7 +220,8 @@ liep het dier midden in het ritme weg — in de export gevonden), `test_een_lang
 `test_herladen_hervat_de_beurt`, `test_de_rustende_band`, `test_zonder_gasten`,
 `test_op_vier_schermen` (groep 4 met negen maten); regel 2: `test_regel2_niveau_en_variatie`
 (groep 4 en 5, N = 2, 5, 8 × 30 dagen: bereik, variatie, één goed antwoord, eindcijfer-slips),
-`test_regel2_de_volgende_beurt_van_de_dag`, `test_een_oude_open_vraag_blijft_bij_regel_1`.
+`test_regel2_de_volgende_beurt_van_de_dag`, `test_een_oude_open_vraag_blijft_bij_regel_1`,
+`test_regel2_raad_niet_op_de_strook` (fixronde 2026-12-13, met `tests/raad.gd`).
 
 ---
 
@@ -253,10 +262,10 @@ bloembakken, bankje, plant, kussenhoek).  In de hoek rechtsvoor (zone `sterren`,
 | 3 | `patroon` | één patroon 1..10 (dobbelsteen tot 6, daarboven een tienveld) | k | "🔭 Hoeveel sterren zie je?" |
 | 3 | `samen` (N ≥ 2) | twee sterrenbeelden, a ≤ 10, a + b ≤ 20 | a + b | "🔭 Hoeveel sterren zijn het samen?" |
 | 3 | `tot_tien` | een tienveld met k sterren en 10 − k lege vakjes | 10 − k | "🔭 Hoeveel sterren erbij tot 10?" |
-| 4 | `rijen` | r rijen van s, r 3..9 en s 3..9 met r·s ≥ 18, **los van N** (regel 2, 2026-12-11) | 18..81, bijvoorbeeld 7 rijen van 8 → 56; afleiders twee tien-slips met hetzelfde eindcijfer (46 en 66, of 66 en 76, of 36 en 46) en een rij te veel of te weinig (48) | "🔭 Hoeveel sterren in %d rijen van %d?" |
-| 4 | `dubbel` | hetzelfde sterrenbeeld twee keer: t tienvelden + e losse, t = clamp(1 + N/3 + 0..1, 1, 4), e 5..9 | 2k over het tiental, bijvoorbeeld 37 + 37 → 74; afleiders 2k ± 10, k (regel 2: past 2k + 10 niet in twee cijfers, dan 2k − 20) | "🔭 Dubbel: hoeveel sterren samen?" |
-| 5 | `bundels` | h blokken van honderd (1..6) + t tienvelden, **t 10..19 (gebundeld)** + e losse (1..9), los van N (regel 2, 2026-12-11) | 100h + 10t + e, 201..799, bijvoorbeeld 2 H + 13 T + 4 E → 334; afleiders de bundel niet doorgeschoven (234), een tienveld mis (324 of 344) en een blok te veel (434) | "🔭 Hoeveel sterren bij elkaar?" |
-| 5 | `honderden` | h blokken van honderd (1..min(3, N)) + t tienvelden | 100h + 10t, bijvoorbeeld 2 blokken en 3 tienvelden → 230 | "🔭 Hoeveel sterren bij elkaar?" |
+| 4 | `rijen` | r rijen van s, r 3..9 en s 3..9 met r·s ≥ 18, **los van N** (regel 2, 2026-12-11) | 18..81, bijvoorbeeld 7 rijen van 8 → 56; afleiders tien-slips met hetzelfde eindcijfer aan beide kanten (26, 36, 46 / 66, 76, 86), een rij te veel of te weinig (48) als reserve | "🔭 Hoeveel sterren in %d rijen van %d?" |
+| 4 | `dubbel` | hetzelfde sterrenbeeld twee keer: t tienvelden + e losse, t = clamp(1 + N/3 + 0..1, 1, 4), e 5..9 | 2k over het tiental, bijvoorbeeld 37 + 37 → 74; afleiders de vergeten tien (64) en de andere tien-slips aan beide kanten, k als reserve | "🔭 Dubbel: hoeveel sterren samen?" |
+| 5 | `bundels` | h blokken van honderd (1..6) + t tienvelden, **t 10..19 (gebundeld)** + e losse (1..9), los van N (regel 2, 2026-12-11) | 100h + 10t + e, 201..799, bijvoorbeeld 2 H + 13 T + 4 E → 334; afleiders de bundel niet doorgeschoven (234) eerst onder het antwoord, tienvelden mis (324, 314 / 344, 354) en een blok te veel (434) na twee tienvelden boven | "🔭 Hoeveel sterren bij elkaar?" |
+| 5 | `honderden` | h blokken van honderd (1..min(3, N)) + t tienvelden | 100h + 10t, bijvoorbeeld 2 blokken en 3 tienvelden → 230; afleiders als bij `bundels` (regel 2) | "🔭 Hoeveel sterren bij elkaar?" |
 | 5 | `rijen_van` | r rijen van s, r 4..10, s 6..9 (de tafels waar groep 5 op leunt), **los van N**, nooit makkelijker dan groep 4 (regel 2) | r·s, 24..90; afleiders als bij `rijen` | "🔭 Hoeveel sterren in %d rijen van %d?" |
 
 **Regel 1 en regel 2** (2026-12-11).  Een nieuwe beurt krijgt `stand.versie = Beurt.REGEL` (2) en
@@ -268,7 +277,15 @@ losse → 10t + e, afleiders ±10, −1) en `rijen_van` r 2..min(10, N+3) × s 3
 Afleiders: structuurfouten — ±een rij, ±10, ±100, de vergeten bundel, "alleen één groep"; vanaf
 antwoord 20 dragen in groep 4 en 5 minstens twee van de drie het eindcijfer van het antwoord
 (anders wint een kind op de eenheden alleen); het antwoordvak heeft drie cijfers vanaf 100
-(`Beurt.cijfers`).
+(`Beurt.cijfers`).  **Regel 2, fixronde 2026-12-13** (verify golf 3: bij `bundels` was het goede
+antwoord altijd het middelste van drie getallen 100 uit elkaar, bij `honderden` 87 van 90 keer de
+derde knop, bij `dubbel` 79 van 90): de strook is **`spreid`** (`Afleiders._gespreid`, `B.spreid`):
+de plek van het goede antwoord komt uit het zaad, de foute per kant uit `liever` (`_tien_rond`:
+eerst de eigen slip van de soort, dan ∓10, ∓20, ∓30, dan de reserve).  Een tweecijferig antwoord
+van 70 of meer krijgt een vakje van drie cijfers (`B.cijfers`, `Beurt.cijfers_van`), zodat boven
+94 nog 104, 114 passen in plaats van 95, 97 vlak ernaast.  Gemeten
+(`test_regel_2_raad_niet_op_de_strook`, N 1..8 × dag 1..60 × drie beurten): elke plek 21–28 %,
+"het middelste van drie" ≤ 26 %, "naast het vreemde eindcijfer" ≤ 28 %, "alleen de enen" ≤ 27 %.
 
 **Kindtekst, letterlijk** (`beurt.gd`; de kaart zet `ICOON` 🔭 (was ⭐) ervoor, met het pictogram
 erbij elke zin ≤ 8 woorden en ≤ 40 tekens): "Hoeveel sterren zie je?" · "Hoeveel sterren zijn het
@@ -283,7 +300,7 @@ een stap die niet `af` is, en hetzelfde dier (een ander gekozen dier begint een 
 **Tests** (`games/sterren/test_sterren.gd`, 20): `test_patronen_kloppen`,
 `test_elke_groep_elke_beurt_is_een_kloppende_som`, `test_eind_groep_4_alle_tafels_en_dubbel_over_de_tien`,
 `test_dezelfde_dag_dezelfde_vraag`, `test_regel_2_niveau_over_dertig_dagen` (N = 2, 5, 8 × 30
-dagen), `test_een_oude_open_vraag_houdt_haar_regel` (R2 over de regelwissel),
+dagen), `test_regel_2_raad_niet_op_de_strook` (fixronde 2026-12-13), `test_een_oude_open_vraag_houdt_haar_regel` (R2 over de regelwissel),
 `test_de_definitie_op_het_dakterras`, `test_het_dakterras_is_de_top_van_de_toren`,
 `test_de_modellen_van_het_dak_bakken`, `test_de_kijker_toont_de_patronen`,
 `test_de_kijker_is_geen_knop_en_glanst`, `test_elke_zin_past`, `test_een_beurt_per_band` (met een
@@ -340,8 +357,8 @@ dezelfde vakjes.
 | groep | vakjes | op de brief | stapel van dag 1 (nagerekend) |
 |---|---|---|---|
 | 3 | 1-5 · 6-10 · 11-15 · 16-20 | een los getal 1..20 | 1 gast (2 brieven): 6, 13 |
-| 4 | vier tientallen a0-a9 … d9, a = (N + dag) mod 7 | eind groep 4, **regel 2** (2026-12-11, `Beurt.brief4`): een plus- of minsom tot 100 met de uitkomst in het venster; het tweede getal heeft twee cijfers in ≥ 2/3 van de brieven (brief i = 2, 5 eencijferig), 1 op 4 brieven blijft BINNEN het tiental ((i + dag + ronde) mod 4 = 0), nooit beide getallen ≤ 20, en over het tiental heeft de vergeten tien een eigen vakje (een plus nooit in het linker, een min nooit in het rechter vakje) | 2 gasten dag 1: "81 − 38", "27 + 29" (30 - 39 … 60 - 69); 5 gasten dag 3: "27 + 19", "60 − 41", "23 + 9", "28 + 17", "90 − 72" |
-| 5 | vier **honderdtallen** h00-h99 … , h = 1 + (N + dag) mod 6 (100 - 199 … 900 - 999) | **regel 2** (`Beurt.brief5`), om de beurt: een tafel met een nul (`6 × 40`, `3 × 200`), tientallen over het honderdtal (`250 + 80`) en terug (`400 − 35`, `430 − 60`); 1 op 4 plus/min-brieven blijft binnen het honderdtal (`320 + 50`, `480 − 60`); getallen ≤ 1000, nooit onder 0; de vergeten honderd heeft een eigen vakje | 5 gasten dag 1: "270 + 40", "8 × 50", "3 × 60", "170 + 70", "400 − 61" (100 - 199 … 400 - 499) |
+| 4 | vier tientallen a0-a9 … d9; regel 2: a = 2 + (N + dag) mod 5 (20 - 29 … 90 - 99; regel 1: a = (N + dag) mod 7) | eind groep 4, **regel 2** (2026-12-11, `Beurt.brief4`): een plus- of minsom tot 100 met de uitkomst in het venster; het tweede getal heeft twee cijfers in ≥ 2/3 van de brieven (brief i = 2, 5 eencijferig), 1 op 4 brieven blijft BINNEN het tiental ((i + dag + ronde) mod 4 = 0), plus en min om de beurt (ook binnen het tiental), nooit beide getallen ≤ 20, en over het tiental heeft de vergeten tien een eigen vakje (een plus nooit in het linker, een min nooit in het rechter vakje); het vakje wordt NA de soort getrokken (`Sommen.Prng`) uit de vakjes die de soort mag, binnen het tiental de rand die de andere soort niet mag dubbel zo vaak | 2 gasten dag 1: "70 − 13", "29 + 33" (50 - 59 … 80 - 89) |
+| 5 | vier **honderdtallen** h00-h99 … , h = 1 + (N + dag) mod 6 (100 - 199 … 900 - 999) | **regel 2** (`Beurt.brief5`), om de beurt: een tafel met een nul (`6 × 40`, `3 × 200`), een plus en een min; 3 op 4 plus/min-brieven met honderdtallen in het tweede getal (`250 + 180`, `640 − 230`), de andere tientallen (`250 + 80`) of van een honderdtal af (`400 − 35`); 1 op 4 plus/min-brieven gaat niet over een honderdtal in de tientallen (`320 + 150`, `480 − 60`); getallen ≤ 1000, nooit onder 0; de vergeten honderd heeft een eigen vakje, het vakje na de soort getrokken | 5 gasten dag 1: "180 + 230", "340 − 150", "2 × 60", "170 + 180", "470 − 190" (100 - 199 … 400 - 499) |
 
 **Regel 1 → regel 2 (2026-12-11, audit golf 3 §2 #2).**  Regel 1 (tot 2026-12-11): groep 4 elke
 brief over het tiental, 71 % met een eencijferig tweede getal — "tiental van het eerste getal,
@@ -350,9 +367,25 @@ tafelproducten ≤ 100 in tientallen-vakjes (niet moeilijker dan groep 4).  Rege
 N = 2, 5, 8 × dag 1..30 (390 brieven per groep, `test_regel_2_een_maand_post`): groep 4 300/390
 tweecijferig, 113/390 binnen het tiental, 0 met beide getallen ≤ 20, de gokregel raakt 91/390;
 groep 5 153 ×, 108 +, 129 −, 72/237 plus/min binnen het honderdtal, de gokregel ("één honderd
-verder") raakt 165/390.  De beurt bewaart `regel` (`stand.regel`); een beurt uit een oudere save
+verder") raakt 165/390 — na de fixronde van 2026-12-13 (hieronder): groep 4 286/390 tweecijferig,
+95/390 binnen het tiental, gokregel 101/390; groep 5 131 ×, 130 +, 129 −, 70/259 binnen het
+honderdtal, gokregel 61/390.  De beurt bewaart `regel` (`stand.regel`); een beurt uit een oudere save
 heeft er geen, is regel 1 en komt met zijn eigen stapel terug (R2) — alleen nieuwe beurten krijgen
 `Beurt.REGEL`.
+
+**Fixronde 2026-12-13 (verify golf 3).**  Regel 2 had nog twee gokregels: in groep 4 sorteerde
+"plus → het rechter vakje, min → het linker" 46 % van de brieven zonder te rekenen (het vakje kwam
+eerst, en in de randvakjes dwong de vergeten tien het teken af); in groep 5 sorteerde "het honderdtal
+van het eerste getal, één verder bij +" 70 % van de plus/min-brieven (het tweede getal was altijd
+< 100).  Regel 2 is daarom aangepast (nog niet uitgebracht, dus zonder nieuw regelnummer): groep 4
+het venster vanaf 20 - 29 (in 0 - 9 en 10 - 19 past geen plus met een getal boven de 20, dus kregen
+die vakjes alleen minbrieven), de soort eerst en dan het vakje, plus/min ook binnen het tiental om
+de beurt; groep 5 honderdtallen in het tweede getal.  `over_de_honderd` kijkt nu naar de
+overdracht van de tientallen (`250 + 180` ja, `320 + 150` nee).  De strook van de post is de kast
+zelf, dus de plek van het antwoord is zijn vakje.  Gemeten (`test_regel_2_raad_niet_op_de_kast`,
+N 1..8 × dag 1..60 × twee rondes): groep 4 vakjes ≈ 20/30/31/19 %, "dit teken → dat vakje" 31–33 %,
+"eerste getal ±1" ≈ 28 % van de brieven; groep 5 vakjes ≈ 22/30/28/20 %, teken → vakje 32 %,
+"eerste getal ±1" 26 % van de plus/min-brieven (was 70 %).
 
 `7 × 8` hoort in "50 - 59" en `9 × 9` in "80 - 89" (regel 1, `test_de_voorbeelden_uit_het_ontwerp`);
 `6 × 40` = 240 hoort in "200 - 299", `400 − 35` = 365 in "300 - 399" (regel 2, `test_regel_2_voorbeelden`).
@@ -372,7 +405,8 @@ en liggen de gesorteerde brieven nog in hun vakjes.  Een volle stapel van vandaa
 een andere dag, N of band → een nieuwe beurt.
 
 **Tests** (`games/post/test_post.gd`, 30; 2026-12-11 erbij: `test_regel_2_een_maand_post`,
-`test_regel_2_voorbeelden`, `test_een_oude_beurt_blijft_de_oude_regel`): `test_een_brief_per_gast_tussen_twee_en_zes`,
+`test_regel_2_voorbeelden`, `test_een_oude_beurt_blijft_de_oude_regel`; 2026-12-13
+`test_regel_2_raad_niet_op_de_kast`): `test_een_brief_per_gast_tussen_twee_en_zes`,
 `test_groep_3_vakjes_van_vijf_tot_twintig`, `test_groep_4_en_5_vier_tientallen_tot_honderd`,
 `test_elke_brief_past_in_een_vakje`, `test_de_voorbeelden_uit_het_ontwerp`,
 `test_een_tweede_ronde_is_een_nieuwe_stapel`, `test_elke_zin_past`, `test_definitie_en_scene`,

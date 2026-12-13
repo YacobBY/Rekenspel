@@ -60,12 +60,19 @@ const ICOON_LEKKER := "😋"
 ## The table of today.  `vol` full punnets, one open punnet with `los` berries,
 ## `doel` punnets that are full at the end of the turn, and `nodig` berries to
 ## pick to get there.
-static func opzet(n: int, band: int, dag: int, regel := REGEL) -> Dictionary:
+## `regel` is the number rule the turn was dealt with (a turn saved without
+## one is rule 1, R2); `nr` counts the turns finished on this day (fix round
+## 2026-12-13: a second turn on the same day was the very same table) — it
+## only changes the table from the second turn on, so every turn of an older
+## save comes back as it was.
+static func opzet(n: int, band: int, dag: int, regel := REGEL, nr := 0) -> Dictionary:
 	var b := clampi(band, 3, 5)
 	var gasten := maxi(1, n)
-	var rnd := Sommen.Prng.new(ZAAD + dag * 7919 + gasten * 131 + b * 17)
+	var rnd := Sommen.Prng.new(ZAAD + dag * 7919 + gasten * 131 + b * 17 + maxi(nr, 0) * 104729)
 	if b == 5 and regel >= 2:
-		return _opzet5(gasten, dag, rnd)
+		var o5 := _opzet5(gasten, dag, rnd)
+		o5["regel"] = regel
+		return o5
 	var vol := 0
 	var los := 0
 	match b:
@@ -88,7 +95,7 @@ static func opzet(n: int, band: int, dag: int, regel := REGEL) -> Dictionary:
 		# the sum crosses the ten and lands on a ten further on (or on 100)
 		doel = mini(10, vol + 2 + int(rnd.volgende() * 3.0))
 	return {"band": b, "vol": vol, "los": los, "T": t, "doel": doel,
-		"nodig": doel * 10 - t, "kist": 0, "D": doel * 10}
+		"nodig": doel * 10 - t, "kist": 0, "D": doel * 10, "regel": regel}
 
 ## Band 5, rule 2.  `kist` crates of a hundred on the floor beside the table,
 ## `D` the number to reach (`doel` = D / 10 for the old readers).
@@ -98,18 +105,22 @@ static func _opzet5(gasten: int, dag: int, rnd) -> Dictionary:
 	var los := 0
 	var d := 0
 	if (dag + gasten) % 2 == 1:
-		# tientallen: 110 … 890 in whole punnets, to the first of 200 / 500 /
-		# 1000 that is at least a hundred away (370 -> 500, 450 -> 1000)
-		kist = 1 + int(rnd.volgende() * 8.0)
+		# tientallen: whole punnets and crates up to 200, 500 or 1000, at least
+		# a hundred to go.  The goal first (fix round 2026-12-13, verify golf 3:
+		# "the first of 200 / 500 / 1000 a hundred away" from 110 … 890 never
+		# was 200): 200 from 10 … 90 (no crate yet, 70 -> 200), 500 from
+		# 110 … 390 (370 -> 500), 1000 from 410 … 890 (650 -> 1000)
+		d = [200, 500, 1000][mini(2, int(rnd.volgende() * 3.0))]
+		match d:
+			200: kist = 0
+			500: kist = 1 + int(rnd.volgende() * 3.0)
+			_: kist = 4 + int(rnd.volgende() * 5.0)
 		vol = 1 + int(rnd.volgende() * 9.0)
-		var t0 := 100 * kist + 10 * vol
-		for kan in [200, 500, 1000]:
-			if kan - t0 >= 100:
-				d = kan
-				break
 	else:
-		# twee stappen: 51 … 89 on the table, to 110 … 150 (via 100)
-		vol = clampi(gasten - 1 + int(rnd.volgende() * 2.0), 5, 8)
+		# twee stappen: 51 … 89 on the table, to 110 … 150 (via 100); the full
+		# punnets 5 … 8 from the draw (it was N − 1, so every hotel of up to
+		# six guests had 5: 51 … 59)
+		vol = 5 + mini(3, int(rnd.volgende() * 4.0))
 		los = 1 + int(rnd.volgende() * 9.0)
 		d = 100 + 10 * (1 + int(rnd.volgende() * 5.0))
 	var t := 100 * kist + 10 * vol + los
@@ -119,6 +130,39 @@ static func _opzet5(gasten: int, dag: int, rnd) -> Dictionary:
 ## Is this a band-5 table of rule 2 (crates, a goal past 100)?
 static func ver(o: Dictionary) -> bool:
 	return o.has("kist") and int(o["band"]) >= 5 and int(o.get("D", 100)) > 100
+
+## A table of the crates kind (rule 2): whole punnets and crates, the goal
+## 200, 500 or 1000 — also the 200 one with no crate on the floor yet.
+static func tientallen(o: Dictionary) -> bool:
+	return ver(o) and int(o.get("D", 0)) >= 200
+
+## Rule 2 in groep 4 and 5 (fix round 2026-12-13, verify golf 3: in a crate
+## turn the answer was always the 2nd button): the strips are `spreid` — the
+## place of the answer comes from the card's seed (`Afleiders._gespreid`) and
+## the slips (`liever_tel`, `liever_bij`) lie on both sides of it.
+static func spreid(o: Dictionary) -> bool:
+	return int(o.get("regel", 1)) >= 2 and int(o["band"]) >= 4
+
+## The slips of a `spreid` strip, per side in this order: the big slip below
+## (a crate too few, `groot` 100), a punnet (ten) off on either side, two
+## punnets, the big slip above, three punnets — every one with the answer's
+## last digit — then the game's own slips as a reserve.  With a crate this
+## leaves no "middle of three 100 apart" and no row of three tens with the
+## answer in the middle more often than one strip in four.
+static func _rond(goed: int, groot: int, reserve: Array) -> Array:
+	var uit: Array = []
+	if groot > 0:
+		uit.append(goed - groot)
+	if goed - 20 < 1:
+		# only one punnet fits below (`17`): 27 would make 7, 17, 27 a row with
+		# the answer in the middle — 37 first above
+		uit.append_array([goed - 10, goed + 20, goed + 10, goed + 30])
+	else:
+		uit.append_array([goed + 10, goed - 10, goed + 20, goed - 20])
+	if groot > 0:
+		uit.append(goed + groot)
+	uit.append_array([goed + 30, goed - 30])
+	return uit + reserve
 
 ## The largest number a strip of this table may show.
 static func max_getal(o: Dictionary) -> int:
@@ -132,18 +176,19 @@ static func liever_tel(o: Dictionary) -> Array:
 	var los := int(o["los"])
 	var t := int(o["T"])
 	var uit: Array = []
-	if int(o.get("kist", 0)) > 0:
-		# a crate too many or too few (same last digit), and the crates counted
-		# as tens: 370 -> 470, 270, 37 + ...; never below one crate
-		var k := int(o["kist"])
-		uit.append(t + 100)
-		uit.append(t - 100 if k > 1 else t + 10)
-		uit.append(10 * k + vol)
-		return uit
-	if ver(o):
-		# band 5 via 100: the digits turned round, and a punnet too many or too
-		# few (the same last digit as the answer, audit golf 3 §0.1)
-		return [10 * los + vol, t + 10, t - 10] if los != vol else [t + 10, t - 10, t + 20]
+	if tientallen(o):
+		# a crate too many or too few, a punnet off (the same last digit), and
+		# the crates counted as tens (370 -> 37) as a reserve
+		return _rond(t, 100, [10 * int(o["kist"]) + vol])
+	if ver(o) or spreid(o):
+		# via 100 (groep 5) or a ten further on (groep 4, rule 2): a punnet
+		# off on either side, then the digits turned round ("veertien" is
+		# four-ten) — after the tens, so it never makes the answer the middle
+		# one of three
+		var tel := [t - 10, t + 10, t - 20, t + 20]
+		if los != vol and los > 0:
+			tel.append(10 * los + vol)
+		return tel + [t - 30, t + 30, vol + los]
 	if vol > 0 and los != vol:
 		uit.append(10 * los + vol)
 	uit.append(vol + los if vol > 0 else 10 - los)
@@ -160,24 +205,21 @@ static func liever_bij(o: Dictionary) -> Array:
 	if ver(o):
 		var t := int(o["T"])
 		var naar_100 := 100 - t % 100
-		if int(o["kist"]) > 0:
-			# 370 -> 500: the hundreds borrowed twice (230), only to the next
-			# hundred (30), a ten off — all ending in 0 like the answer
-			var uit: Array = []
-			for c in [nodig + 100, naar_100, nodig + 10, nodig - 100, nodig - 10]:
-				if c > 0 and c < 1000 and c != nodig and not uit.has(c) and uit.size() < 3:
-					uit.append(c)
-			return uit
-		# 64 -> 120: only to 100 (36), the carry forgotten (66 / 46) — the same
-		# last digit as the answer (89 -> 110: 11 is both, so 41 joins)
-		var twee: Array = []
-		for c in [naar_100, nodig + 10, nodig - 10, nodig + 20]:
-			if c > 0 and c != nodig and not twee.has(c) and twee.size() < 3:
-				twee.append(c)
-		return twee
+		if tientallen(o):
+			# 370 -> 500: a hundred off (230 / 30: the hundreds borrowed twice,
+			# or only to the next hundred), a ten off — all ending in 0 like
+			# the answer; only to the next hundred as a reserve (650 -> 1000)
+			return _rond(nodig, 100, [naar_100])
+		# 64 -> 120: the carry forgotten (66 / 46) — the same last digit as the
+		# answer — and only to 100 (36) as a reserve
+		return _rond(nodig, 0, [naar_100])
 	if int(o["band"]) >= 5:
 		return [10 - los, 100 - 10 * int(o["vol"]), nodig + 10]
 	if int(o["band"]) == 4:
+		if spreid(o):
+			# rule 2: the carry forgotten on either side, then only the open
+			# punnet filled (it is one of those: 37 -> 60 gives 3) and one off
+			return _rond(nodig, 0, [10 - los, nodig + 1])
 		return [10 - los, nodig + 10, nodig - 10, nodig + 1]
 	return [los, 10, nodig + 1]
 

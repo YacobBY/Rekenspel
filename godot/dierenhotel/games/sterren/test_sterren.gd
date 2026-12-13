@@ -17,6 +17,7 @@ const TELESCOOP := "st_telescoop"
 const RUST := "rust_st_telescoop"
 const Beurt := preload("res://games/sterren/beurt.gd")
 const Spel := preload("res://games/sterren/spel.gd")
+const Raad := preload("res://tests/raad.gd")
 const Dak := preload("res://art/decor_dak.gd")
 
 const SCHERMEN := [Vector2i(1024, 768), Vector2i(768, 1024), Vector2i(360, 740),
@@ -220,15 +221,20 @@ func test_elke_groep_elke_beurt_is_een_kloppende_som() -> void:
 						waar(b["patronen"].size() <= 2, wat + ": hooguit twee sterrenbeelden")
 					for l in b["liever"]:
 						waar(int(l) > 0 and int(l) != int(b["goed"]), wat + ": afleider %d deugt" % int(l))
-					waar(b["liever"].size() >= 1 and b["liever"].size() <= 3, wat + ": één tot drie afleiders")
+					if bool(b["spreid"]):
+						# regel 2 (`spreid`): slips on both sides, the strip takes them per side
+						waar(b["liever"].size() >= 3, wat + ": genoeg afleiders voor beide kanten")
+					else:
+						waar(b["liever"].size() >= 1 and b["liever"].size() <= 3, wat + ": één tot drie afleiders")
 					if band >= 4:
 						waar(_zelfde_eind(b) >= 2, wat + ": twee afleiders met het eindcijfer van %d (%s)"
 							% [int(b["goed"]), str(b["liever"])])
 					waar(Beurt.keur(b, int(b["goed"])), wat + ": het goede antwoord keurt")
 					waar(not Beurt.keur(b, int(b["goed"]) + 1), wat + ": één te veel keurt niet")
 					# the strip of four the card will hold (`Ui._getal_keuzes`)
-					var plafond := int(pow(10, Beurt.cijfers(int(b["goed"])))) - 1
-					var vier := Afleiders.vier(int(b["goed"]), 17, {"min": 1, "max": plafond, "liever": b["liever"]})
+					var plafond := int(pow(10, Beurt.cijfers_van(b))) - 1
+					var vier := Afleiders.vier(int(b["goed"]), 17, {"min": 1, "max": plafond, "liever": b["liever"],
+						"spreid": b["spreid"]})
 					gelijk(vier.size(), 4, wat + ": vier getallen op de strook")
 					waar(vier.has(int(b["goed"])), wat + ": het goede getal staat erbij")
 					for v in vier:
@@ -353,22 +359,25 @@ func test_regel_2_niveau_over_dertig_dagen() -> void:
 						waar(_zelfde_eind(b) >= 2, wat + ": twee afleiders eindigen op %d (%s)"
 							% [posmod(goed, 10), str(lv)])
 					# the real strip of four, seeded as the card seeds it
-					var plafond := int(pow(10, Beurt.cijfers(goed))) - 1
+					var plafond := int(pow(10, Beurt.cijfers_van(b))) - 1
 					var zaad := (hash(Spel.KAART_ID) % 100003) + dag * 17
-					var vier := Afleiders.vier(goed, zaad, {"min": 1, "max": plafond, "liever": lv})
+					var vier := Afleiders.vier(goed, zaad, {"min": 1, "max": plafond, "liever": lv,
+						"spreid": true})
 					gelijk(vier.size(), 4, wat + ": vier getallen")
 					var goede := 0
 					for v in vier:
 						if Beurt.keur(b, v):
 							goede += 1
 					gelijk(goede, 1, wat + ": precies één goed antwoord (%s)" % str(vier))
-					for l in lv:
-						waar(vier.has(int(l)), wat + ": de afleider %d staat op de strook" % int(l))
+					# `spreid`: three of the turn's own slips, taken per side
+					for v in vier:
+						waar(v == goed or lv.has(v), wat + ": %d is een eigen slip van de beurt (%s)" % [v, str(lv)])
 					var eind := 0
 					for v in vier:
 						if v != goed and posmod(v, 10) == posmod(goed, 10):
 							eind += 1
-					if goed >= 20:
+					# two tens below the answer fit from 21 on (`spreid` may put it last)
+					if goed > 20:
 						waar(eind >= 2, wat + ": op de strook twee met het eindcijfer (%s)" % str(vier))
 			# variety: a hotel of the same size meets many different sums
 			waar(antwoorden.size() >= 25, "groep %d, N %d: %d verschillende sommen over 30 dagen"
@@ -979,3 +988,30 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+# ------------------------- raden zonder rekenen (fixronde 2026-12-13, verify golf 3)
+
+## Verify golf 3: in a `bundels` sky the answer was always the middle of three
+## numbers 100 apart (90 of 90), in `honderden` the 3rd button (87 of 90), in
+## `dubbel` the 3rd (79 of 90).  Rule 2 now: ten-slips (and the bundle / a
+## block off) on BOTH sides, the strip `spreid` — over N 1..8 × day 1..60 ×
+## three turns a day every place gets 10 … 45 % and no rule taps more than 35 %
+## (`tests/raad.gd`), per band and per kind, the strip as the card builds it.
+func test_regel_2_raad_niet_op_de_strook() -> void:
+	for band in [4, 5]:
+		var per := {}
+		for n in range(1, 9):
+			for dag in range(1, 61):
+				for nr in 3:
+					var b := Beurt.maak(band, n, dag + nr, Beurt.ZAAD + dag)
+					var goed := int(b["goed"])
+					waar(bool(b["spreid"]), "groep %d: regel 2 is gespreid" % band)
+					var vier := Afleiders.vier(goed, (hash(Spel.KAART_ID) % 100003) + dag * 17,
+						{"min": 1, "max": int(pow(10, Beurt.cijfers_van(b))) - 1,
+						"liever": b["liever"], "spreid": true})
+					var soort := str(b["soort"])
+					if not per.has(soort):
+						per[soort] = []
+					(per[soort] as Array).append([vier, goed])
+		for soort in per:
+			Raad.keur(self, "groep %d %s" % [band, soort], per[soort])

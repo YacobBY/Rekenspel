@@ -160,23 +160,39 @@ zonder `regel` is regel 1 en komt onveranderd terug (R2).  Per dag één van twe
 
 ```
 _opzet5(N, dag):                        (dag + N) oneven → tientallen, anders twee stappen
-  tientallen:   kist = 1 … 8 (kisten van 100 naast de tafel), vol = 1 … 9, los = 0
-                T = 100·kist + 10·vol   (110 … 890)
-                D = de eerste van 200 / 500 / 1000 met D − T ≥ 100
-                // 370 + __ = 500 (130), 120 + __ = 500 (380), 650 + __ = 1000 (350)
-  twee stappen: kist = 0, vol = clamp(N − 1 + rnd(0..1), 5, 8), los = 1 … 9
+  tientallen:   D = 200 / 500 / 1000 (het doel eerst, elk een derde; fixronde 2026-12-13 —
+                "de eerste van 200/500/1000 met D − T ≥ 100" vanaf 110 kwam nooit op 200)
+                D = 200:  kist = 0, vol = 1 … 9      T = 10 … 90    (70 + __ = 200 → 130)
+                D = 500:  kist = 1 … 3, vol = 1 … 9  T = 110 … 390  (370 + __ = 500 → 130)
+                D = 1000: kist = 4 … 8, vol = 1 … 9  T = 410 … 890  (650 + __ = 1000 → 350)
+                los = 0, T = 100·kist + 10·vol, altijd minstens 100 te gaan
+  twee stappen: kist = 0, vol = 5 … 8 (uit het zaad; was clamp(N − 1 + 0..1, 5, 8): elk hotel
+                tot zes gasten had 5), los = 1 … 9
                 D = 100 + 10·(1 … 5)    (110 … 150)
                 // 64 + __ = 120 (56: via 100), 87 + __ = 140 (53)
   nodig = D − T,  doel = D / 10,  max_getal 1000
 ```
 
-Vraag 1 bij kisten: regel2 "Een kist heeft 100 aardbeien" (`T_KIST`); liever `T + 100`,
-`T − 100` (of `T + 10` bij één kist) en `10·kist + vol` (kisten als tientallen).
-Twee stappen: liever de omgedraaide cijfers, `T ± 10`.  Vraag 2 "Hoeveel nog tot D?":
-tientallen liever `nodig + 100`, `100 − T mod 100` (alleen tot het volgende honderd),
-`nodig + 10` (`nodig − 100`, `nodig − 10` als reserve); twee stappen `100 − T` (alleen
-tot 100), `nodig ± 10` (`nodig + 20` als reserve) — telkens minstens twee foute keuzes
-met hetzelfde eenhedencijfer als het antwoord.  Plukken: één aardbei tot het open bakje
+Vraag 1 bij de tientallen-soort (ook bij 200 zonder kist): regel2 "Een kist heeft 100
+aardbeien" (`T_KIST`).  **Stroken (fixronde 2026-12-13, verify golf 3: bij kisten stond het
+antwoord van vraag 2 altijd op de tweede knop, bij twee stappen in het midden van drie getallen 10
+uit elkaar):** regel 2 in groep 4 en 5 is **`spreid`** (`Beurt.spreid`, `Afleiders._gespreid`, min 1):
+de plek van het goede antwoord komt uit het zaad van de kaart, de foute per kant uit `liever`
+(`Beurt._rond`): onder eerst een kist te weinig (`− 100`), dan een bakje mis aan beide kanten
+(`± 10`, `± 20`), boven na twee bakjes een kist te veel (`+ 100`), dan `± 30`, dan de eigen
+reserve — alle met het eenhedencijfer van het antwoord.  Vraag 1 tientallen: reserve de kisten
+als tientallen (`10·kist + vol`); twee stappen en groep 4: `T ± 10`, `± 20`, dan de omgedraaide
+cijfers (achter de bakjes, zodat het antwoord nooit het middelste van drie wordt), `vol + los`.
+Vraag 2 tientallen: `nodig ∓ 100` en `± 10/20/30`, reserve alleen tot het volgende honderd
+(`100 − T mod 100`); twee stappen en groep 4: `nodig ± 10/20/30`, reserve alleen tot 100 / alleen
+het open bakje (`10 − los`).  Het zaad van de strook is de dag van de beurt (en vanaf de tweede
+beurt van een dag `nr`, `Spel.strook_zaad`): een gemiste vraag houdt na een nieuwe dag dezelfde
+vier getallen (R2; `Ui` nam vroeger de dag van vandaag).  Gemeten
+(`test_regel_2_raad_niet_op_de_strook`, N 1..8 × dag 1..60): elke plek 19–30 %, "het middelste van
+drie" ≤ 32 %, "naast het vreemde eindcijfer" ≤ 30 %, "alleen de enen" ≤ 30 %; de doelen 200, 500
+en 1000 elk ongeveer een derde van de kisten-beurten.  **Tweede beurt op een dag:** `stand.nr`
+telt de afgemaakte beurten van vandaag en gaat mee in het zaad van `opzet` (beurt 0 is de tafel
+van altijd), zodat een kind dat twee keer plukt twee verschillende sommen krijgt.  Plukken: één aardbei tot het open bakje
 vol is, dan een bakje per stap; een volle tafel wordt een kist (`kisten(o, geplukt)`,
 het model tekent ze rechts naast de tafel, `params.k`), en vanaf een volle tafel een hele
 kist per stap zolang er nog 100 te gaan is.  *Nagerekend* in `test_groep_5_niveau_en_slips`,
@@ -282,9 +298,10 @@ nooit een ster minder.
 
 ### 2.9 Stoppen en herstellen
 
-De stand staat in `ctx.data().stand` = `{gast, dag, N, band, stap, geplukt, pog, missers,
-ster}` en wordt na elke stap bewaard; `opzet` wordt nooit bewaard maar uit N, band en
-dag herrekend.  Een start met dezelfde dag, N en band en een stap die niet `af` is gaat
+De stand staat in `ctx.data().stand` = `{gast, dag, N, band, nr, stap, geplukt, pog, missers,
+ster, regel}` en wordt na elke stap bewaard; `opzet` wordt nooit bewaard maar uit N, band,
+dag, regel en nr herrekend (`nr` ontbreekt = 0, `regel` ontbreekt = 1).  Een afgemaakte beurt
+van vandaag → `nr + 1` (fixronde 2026-12-13).  Een start met dezelfde dag, N en band en een stap die niet `af` is gaat
 verder waar het kind was (`test_herladen_hervat_de_beurt`); JSON-getallen worden eerst
 gehele getallen.  `stop()` bewaart en haalt het eigen losse decor weg; het register zet
 de rustende tafel terug.

@@ -11,14 +11,19 @@ extends RefCounted
 ##   groep 3  getallen tot 20, vakjes van vijf: 1-5 · 6-10 · 11-15 · 16-20;
 ##            op de brief staat een los getal 1..20.
 ##   groep 4  getallen tot 100, vakjes van TIEN, een venster van vier
-##            tientallen (a0-a9 … d0-d9, a uit 0..6).  Eind groep 4 (owner,
-##            2026-11-15): op de brief staat een PLUS- of MINSOM over het
-##            tiental heen ("35 + 7", "50 − 8", "27 + 15", "61 − 19") waarvan
-##            de uitkomst in het venster valt: het huisnummer uitrekenen en
-##            dan het tiental kiezen.  Wie de tien vergeet, kiest het vakje
-##            ernaast — de echte misser staat zo vanzelf op de strook.
-##   groep 5  hetzelfde venster, maar op de brief staat een KEERSOM uit de
-##            tafels (k × m, 2..10) waarvan het product in het venster valt.
+##            tientallen (a0-a9 … d0-d9).  Eind groep 4 (owner, 2026-11-15):
+##            op de brief staat een PLUS- of MINSOM tot 100 waarvan de uitkomst
+##            in het venster valt: het huisnummer uitrekenen en dan het tiental
+##            kiezen.  Wie de tien vergeet, kiest het vakje ernaast — de echte
+##            misser staat zo vanzelf op de strook.  Regel 2 (`brief4`, a uit
+##            2..6): het tweede getal meestal tweecijferig ("68 + 27"), 1 op 4
+##            brieven binnen het tiental, plus en min over alle vakjes.
+##   groep 5  regel 2 (`brief5`): vakjes van HONDERD (100 - 199 … 900 - 999),
+##            op de brief een tafel met een nul ("6 × 40"), een plus of een min
+##            met tientallen en honderdtallen ("250 + 180", "400 − 35").
+##   regel 1  (een beurt uit een oudere save): groep 4 elke brief over het
+##            tiental (`som4`, a uit 0..6), groep 5 een KEERSOM uit de tafels
+##            (k × m, 2..10) in hetzelfde venster van tientallen.
 ##
 ## Eén schaalregel (HOTEL.md §3): N = het aantal gasten geeft het aantal
 ## brieven (één per gast, 2..6) en verschuift het venster van de dag.  Een
@@ -48,6 +53,9 @@ const T_TITEL := "de postkar"
 # ------------------------------------------------------------------ getallen
 
 const VAKJES := 4
+## The seed of the draws of rule 2 (`brief4`, `brief5`: the hole, the ones, which
+## sum of a kind).  Pure: the same letter of the same day is the same letter.
+const ZAAD := 60719
 const MIN_BRIEVEN := 2
 const MAX_BRIEVEN := 6
 
@@ -60,12 +68,14 @@ const MAX_BRIEVEN := 6
 ##      three with a one-digit second number ("tens of the first number, one
 ##      hole further for plus" sorted it without adding); groep 5 products of
 ##      the tables ≤ 100 in tens holes — no harder than groep 4.
-##   2  groep 4: the second number has two digits in at least two letters of
-##      three, one letter in four stays inside its ten, never both numbers
-##      ≤ 20, and the forgotten ten has a hole of its own on the shelf;
+##   2  groep 4: holes 20 - 29 … 90 - 99, the second number has two digits in
+##      at least two letters of three, one letter in four stays inside its
+##      ten, never both numbers ≤ 20, the forgotten ten has a hole of its own
+##      on the shelf, and plus and minus spread over the holes (fix round
+##      2026-12-13: no "plus: the right hole, minus: the left one");
 ##      groep 5: holes per HUNDRED (`300 - 399`) up to 999 with `6 × 40`,
-##      `250 + 80`, `400 − 35` — one plus/minus letter in four stays inside
-##      its hundred.
+##      `250 + 180`, `250 + 80`, `400 − 35` — one plus/minus letter in four
+##      stays inside its hundred, three in four add or take off hundreds too.
 const REGEL := 2
 
 ## One letter per guest, never fewer than two or more than six.
@@ -75,6 +85,14 @@ static func aantal(n_gasten: int) -> int:
 ## The first ten of the groep 4/5 window: shifts with the day and the guests.
 static func venster(n: int, dag: int) -> int:
 	return posmod(n + dag, 7)
+
+## The first ten of the groep 4 window under rule 2: 2..6, so the four holes
+## run from 20 - 29 at the lowest to 90 - 99 at the highest — every hole has
+## sums across the ten with a plus AND with a minus (in 0 - 9 and 10 - 19 a plus
+## with a number over 20 does not fit, so those holes only got minus letters and
+## the sign told the hole).
+static func venster4(n: int, dag: int) -> int:
+	return 2 + posmod(n + dag, 5)
 
 ## The first hundred of the groep 5 window (rule 2): 1..6, so the four holes
 ## run from 100 - 199 at the lowest to 900 - 999 at the highest.
@@ -92,7 +110,7 @@ static func vakjes(band: int, n: int, dag: int, regel: int = REGEL) -> Array:
 		for j in VAKJES:
 			uit.append({"van": 100 * (h + j), "tot": 100 * (h + j) + 99})
 	else:
-		var a := venster(n, dag)
+		var a := venster4(n, dag) if band == 4 and regel >= 2 else venster(n, dag)
 		for j in VAKJES:
 			uit.append({"van": 10 * (a + j), "tot": 10 * (a + j) + 9})
 	return uit
@@ -188,38 +206,63 @@ static func som4(g: int, soort: int, zaad: int) -> String:
 	return str(g)
 
 ## Rule 2, groep 4: the sum on letter `i` (end of groep 4: + and − up to 100).
-## The house number g is spread over the forty numbers of the window as in
-## rule 1; what kind of sum makes it comes from the letter's place:
+## What kind of sum makes the house number comes from the letter's place:
 ##   * every third letter (i = 2, 5) a one-digit second number, the others two
 ##     digits ("68 + 27", "91 − 46") — so "the tens of the first number" no
 ##     longer sorts the letter;
 ##   * one letter in four (by i + day + round) stays inside its ten ("43 + 25",
 ##     "68 − 25") — so "always one hole further" is no rule either;
+##   * plus and minus in turn (by i + day + round and N), inside the ten too;
 ##   * never both numbers ≤ 20 ("5 + 5", "10 − 8" are groep 3);
 ##   * across the ten the forgotten ten has its own hole: a plus never lands in
 ##     the leftmost hole, a minus never in the rightmost.
-## When no sum fits the wish (g = 10 has no plus with a number over 20) the
-## nearest one does: the other sign first, then the other length, then inside
-## the ten, then without the hole for the slip.
+## The hole is drawn AFTER the kind (`Sommen.Prng`, seeded on the letter), from
+## the holes that kind may use, and the ones of the house number from the digits
+## it can make (a plus across the ten never ends in 9, a minus across it never in
+## 0).  Fix round 2026-12-13 (verify golf 3): the hole came first and the edge
+## holes then forced the sign, so "plus: the right hole, minus: the left one"
+## sorted 46 % of the letters without adding; now the best such rule sorts about
+## 3 in 10, and the edge holes get about 2 letters in 10 each.
+## When no sum fits the wish (a plus across the ten with two two-digit numbers
+## does not fit in 30 - 39) the nearest one does: the other length first, then
+## another hole the kind may use, then the other sign, then inside the ten,
+## then without the hole for the slip.
 static func brief4(n: int, dag: int, i: int, ronde: int) -> String:
-	var a := venster(n, dag)
-	var zaad := i * 13 + dag * 7 + n * 3 + ronde * 17
-	var g := 10 * a + posmod(zaad, 40)
-	if g == 0:
-		g = 1 + posmod(i + dag + ronde, 9)   # 0 has no sum: a number of the first hole
-	var j := floori(g / 10.0) - a
+	var a := venster4(n, dag)
 	var twee := posmod(i, 3) != 2
-	var over := posmod(i + dag + ronde, 4) != 0
-	var plus := posmod(i + dag + n + ronde, 2) == 0
-	for w in [[plus, over, twee, true], [not plus, over, twee, true],
-			[plus, over, not twee, true], [not plus, over, not twee, true],
-			[plus, not over, twee, true], [not plus, not over, twee, true],
-			[plus, over, twee, false], [not plus, over, twee, false],
-			[plus, not over, not twee, true], [not plus, not over, not twee, true]]:
-		var k := _sommen4(g, j, w[0], w[1], w[2], w[3])
-		if not k.is_empty():
-			return str(k[posmod(i * 7 + dag * 5 + n + ronde * 3, k.size())])
-	return str(g)
+	var nr := i + dag + ronde
+	var over := posmod(nr, 4) != 0
+	# plus and minus in turn, also among the letters inside the ten (nr = 4m):
+	# `n` alone would make those all plus in a hotel of 2, 4 or 6 letters
+	var plus := posmod(nr + floori(nr / 4.0) + n, 2) == 0
+	var rnd := Sommen.Prng.new(ZAAD + n * 131 + dag * 7919 + i * 104729 + ronde * 15485863)
+	var d := _trek(rnd, 9)
+	var r := _trek(rnd, 60)          # 60: an even start in three, four or five places
+	for w in [[plus, over, true], [not plus, over, true], [plus, not over, true],
+			[not plus, not over, true], [plus, over, false], [not plus, over, false]]:
+		# across the ten: the holes with room for the slip; inside it every hole,
+		# the edge the other kind may not use twice as likely
+		var mag: Array = [0, 0, 1, 2, 3] if w[0] else [3, 3, 0, 1, 2]
+		if w[1] and w[2]:
+			mag = [1, 2, 3] if w[0] else [0, 1, 2]
+		# the drawn hole first, with the other length before another hole: a sum
+		# that does not fit a low hole moves up before it turns into the other sign
+		for q in mag.size():
+			var j: int = mag[(r + q) % mag.size()]
+			# the ones: across the ten a plus ends in 0..8 and a minus in 1..9;
+			# inside it a plus ends in 1..9 and a minus in 0..8
+			var g := 10 * (a + j) + (1 if w[0] != w[1] else 0) + d
+			if g <= 0:
+				continue
+			for lengte in [twee, not twee]:
+				var k := _sommen4(g, j, w[0], w[1], lengte, w[2])
+				if not k.is_empty():
+					return str(k[_trek(rnd, k.size())])
+	return str(10 * a + 1)
+
+## A whole number in 0 … n − 1 from the shared PRNG.
+static func _trek(rnd, n: int) -> int:
+	return mini(n - 1, int(rnd.volgende() * float(n)))
 
 ## Every groep 4 sum with answer `g` (in hole `j`) of one kind; see `brief4`.
 static func _sommen4(g: int, j: int, plus: bool, over: bool, twee: bool, slip: bool) -> Array:
@@ -238,36 +281,48 @@ static func _sommen4(g: int, j: int, plus: bool, over: bool, twee: bool, slip: b
 	return uit
 
 ## Rule 2, groep 5: the sum on letter `i`, its answer in one of the four
-## hundreds of the window (the hole goes round with the letter, so a pile fills
-## several holes).  Three kinds in turn: a table with a ten (`6 × 40`, also
-## `3 × 200`), tens across the hundred (`250 + 80`) and back across it
-## (`400 − 35`, `430 − 60`).  One plus/minus letter in four stays inside its
-## hundred (`320 + 50`, `480 − 60`), so "one hundred further" is no rule; across
-## the hundred the forgotten hundred has its own hole, as in groep 4.
+## hundreds of the window.  Three kinds in turn (by i + day + round): a table
+## with a ten (`6 × 40`, also `3 × 200`), a plus and a minus.  A plus or minus
+## letter (fix round 2026-12-13, verify golf 3: with a second number below 100
+## "the first number's hundred, one further for plus" sorted 70 % of them):
+##   * three in four have a second number WITH hundreds (`250 + 180`,
+##     `640 − 230`, from the draw), the others tens (`250 + 80`) or a round
+##     hundred minus a two-digit number (`400 − 35`);
+##   * three in four cross a hundred in the tens (`250 + 180`: 5 + 8 tens), one
+##     in four does not (`320 + 150`, `480 − 160`) — so neither "one hundred
+##     further" nor "add the hundreds only" is a rule;
+##   * across the hundred the forgotten hundred has its own hole, as in groep 4:
+##     the hole is drawn after the kind, from the holes it may use.
 static func brief5(n: int, dag: int, i: int, ronde: int) -> String:
 	var h := venster5(n, dag)
-	var zaad := i * 13 + dag * 7 + n * 3 + ronde * 17
-	var j := posmod(zaad, VAKJES)
 	var soort := posmod(i + dag + ronde, 3)          # 0 keer, 1 plus, 2 min
 	var over := posmod(i + 2 * dag + ronde, 4) != 0
-	var lijst := [[soort, over, true], [posmod(soort + 1, 3), over, true],
-		[posmod(soort + 2, 3), over, true], [soort, not over, true],
-		[posmod(soort + 1, 3), not over, true], [posmod(soort + 2, 3), not over, true],
-		[soort, over, false], [posmod(soort + 1, 3), over, false], [posmod(soort + 2, 3), over, false]]
+	var rnd := Sommen.Prng.new(ZAAD + 5 + n * 131 + dag * 7919 + i * 104729 + ronde * 15485863)
+	var lang := _trek(rnd, 4) != 0
+	var kan: Array = [0, 1, 2, 3]
+	if soort != 0 and over:
+		kan = [1, 2, 3] if soort == 1 else [0, 1, 2]
+	var j: int = kan[_trek(rnd, kan.size())]
+	var ander := 3 - soort if soort != 0 else 1      # plus <-> min; keer -> plus
+	var lijst := [[soort, over, lang, true], [soort, over, not lang, true],
+		[soort, not over, lang, true], [soort, not over, not lang, true],
+		[ander, over, lang, true], [ander, over, not lang, true],
+		[ander, not over, lang, true], [ander, not over, not lang, true],
+		[soort, over, lang, false], [soort, over, not lang, false]]
 	for w in lijst:
-		var k := _sommen5(100 * (h + j), w[0], w[1], w[2], j)
+		var k := _sommen5(100 * (h + j), w[0], w[1], w[2], w[3], j)
 		if not k.is_empty():
-			return str(k[posmod(i * 7 + dag * 5 + n + ronde * 3, k.size())])
+			return str(k[_trek(rnd, k.size())])
 	return str(100 * (h + j) + 50)
 
 ## Every groep 5 sum of one kind whose answer lies in the hundred starting at
-## `laag` (hole `j`); see `brief5`.
-static func _sommen5(laag: int, soort: int, over: bool, slip: bool, j: int) -> Array:
+## `laag` (hole `j`); see `brief5`.  `lang`: a second number with hundreds.
+static func _sommen5(laag: int, soort: int, over: bool, lang: bool, slip: bool, j: int) -> Array:
 	var uit: Array = []
 	var hoog := laag + 99
 	if soort == 0:
-		# a product has no "inside the hundred": `over` is the plus and minus
-		# letters' business only
+		# a product has no "inside the hundred": `over` and `lang` are the plus
+		# and minus letters' business only
 		for k in range(2, 10):
 			for t in range(2, 10):
 				if k * t * 10 >= laag and k * t * 10 <= hoog:
@@ -278,6 +333,19 @@ static func _sommen5(laag: int, soort: int, over: bool, slip: bool, j: int) -> A
 		return uit
 	var plus := soort == 1
 	if over and slip and ((plus and j == 0) or (not plus and j == VAKJES - 1)):
+		return uit
+	if lang:
+		# tens with hundreds: 250 + 180 = 430, 640 − 230 = 410
+		for g in range(laag, hoog + 1, 10):
+			for c in range(1, 4):
+				for t in range(1, 10):
+					var y := 100 * c + 10 * t
+					var x := g - y if plus else g + y
+					if x < 110 or x > 990 or posmod(x, 100) == 0:
+						continue
+					var rest := _honderd(x) + (c if plus else -c)
+					if (rest != _honderd(g)) == over:
+						uit.append(("%d + %d" if plus else "%d − %d") % [x, y])
 		return uit
 	for g in range(laag, hoog + 1):
 		if plus:
@@ -310,14 +378,17 @@ static func _sommen5(laag: int, soort: int, over: bool, slip: bool, j: int) -> A
 static func _honderd(v: int) -> int:
 	return floori(v / 100.0)
 
-## True when the sum on a letter crosses the hundred (groep 5, for the tests).
+## True when the sum on a letter crosses a hundred in its tens and ones — the
+## hundreds of the answer are not just those of the numbers added or taken off
+## (groep 5, for the tests): `250 + 80`, `250 + 180`, `400 − 35` do,
+## `320 + 50`, `320 + 150`, `480 − 160` do not.
 static func over_de_honderd(tekst: String) -> bool:
 	if " + " in tekst:
 		var d := tekst.split(" + ")
-		return _honderd(int(d[0])) != _honderd(int(d[0]) + int(d[1]))
+		return _honderd(int(d[0])) + _honderd(int(d[1])) != _honderd(int(d[0]) + int(d[1]))
 	if " − " in tekst:
 		var d := tekst.split(" − ")
-		return _honderd(int(d[0])) != _honderd(int(d[0]) - int(d[1]))
+		return _honderd(int(d[0])) - _honderd(int(d[1])) != _honderd(int(d[0]) - int(d[1]))
 	return false
 
 ## True when the sum on a letter crosses the ten (for the tests).

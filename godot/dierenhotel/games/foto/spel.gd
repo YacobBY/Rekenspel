@@ -157,7 +157,11 @@ func start(_c: SpelCtx) -> void:
 		if VRAGEN.has(_stap()) and nog.size() < Beurt.MIN_DIEREN:
 			S["stap"] = "kies"
 	else:
-		S = _nieuwe_stand(n, band, dag)
+		# a photo of today was taken already: the next one is another photo
+		var nr := 0
+		if not S.is_empty() and int(S["dag"]) == dag and _stap() == "af":
+			nr = int(S["nr"]) + 1
+		S = _nieuwe_stand(n, band, dag, nr)
 	# back at the booth: the animals that were sent out walk back in
 	S["weg"] = 0
 	d["stand"] = S
@@ -169,11 +173,13 @@ func start(_c: SpelCtx) -> void:
 	# draws them, the size first — the price of groep 4/5 depends on it)
 	var pool := _pool(alle, int(S["N"]), int(S["dag"]))
 	if int(S["aantal"]) < Beurt.MIN_DIEREN:
-		S["aantal"] = Beurt.aantal(int(S["N"]), int(S["band"]), int(S["dag"]), pool.size())
+		S["aantal"] = Beurt.aantal(int(S["N"]), int(S["band"]), int(S["dag"]), pool.size(),
+			int(S["nr"]))
 	S["aantal"] = clampi(int(S["aantal"]), maxi(Beurt.MIN_DIEREN, _dieren().size()),
 		maxi(_dieren().size(), mini(Beurt.MAX_DIEREN, pool.size())))
 	if int(S["prijs"]) <= 0:
-		S["prijs"] = Beurt.prijs(int(S["N"]), int(S["band"]), int(S["dag"]), int(S["aantal"]))
+		S["prijs"] = Beurt.prijs(int(S["N"]), int(S["band"]), int(S["dag"]), int(S["aantal"]),
+			int(S["nr"]))
 	# the first animal goes by itself: the child chooses who joins him
 	if _stap() == "kies" and _dieren().is_empty() and not pool.is_empty():
 		_dieren().append(str(pool[0]))
@@ -249,14 +255,14 @@ func _meld_leeg() -> void:
 	ctx.sluit()
 
 ## `prijs` and `aantal` (how many go on the photo) are filled in by `start`.
-func _nieuwe_stand(n: int, band: int, dag: int) -> Dictionary:
-	return {"dag": dag, "N": n, "band": band, "stap": "kies", "dieren": [],
+func _nieuwe_stand(n: int, band: int, dag: int, nr := 0) -> Dictionary:
+	return {"dag": dag, "N": n, "band": band, "nr": nr, "stap": "kies", "dieren": [],
 		"pog": 0, "missers": 0, "weg": 0, "ster": 0, "prijs": 0, "aantal": 0,
 		"regel": Beurt.REGEL}
 
 ## A turn that came through the save is JSON: every number a float.
 static func _normaliseer(st: Dictionary) -> Dictionary:
-	for k in ["dag", "N", "band", "pog", "missers", "weg", "ster", "prijs", "aantal"]:
+	for k in ["dag", "N", "band", "nr", "pog", "missers", "weg", "ster", "prijs", "aantal"]:
 		st[k] = int(st.get(k, 0))
 	# the rule of the answer strip the turn began with (`Beurt.liever`): a turn
 	# of a save from before 2026-12-11 has none and keeps its old four amounts
@@ -298,7 +304,7 @@ func zet_aantal(k: int) -> void:
 	# no sum asked yet: the price follows the new size, as a new turn draws it
 	# (groep 4 with two animals €6 … €9, groep 5 payable in four pieces)
 	if _dieren().size() < Beurt.MIN_DIEREN and int(S.get("missers", 0)) == 0:
-		S["prijs"] = Beurt.prijs(int(S["N"]), int(S["band"]), int(S["dag"]), _aantal())
+		S["prijs"] = Beurt.prijs(int(S["N"]), int(S["band"]), int(S["dag"]), _aantal(), int(S["nr"]))
 		O["prijs"] = int(S["prijs"])
 		var sch := _scherm()
 		if sch != null:
@@ -720,9 +726,11 @@ func _kies_keuzes() -> Array:
 ## order every time this question comes back.
 func _geld_keuzes() -> Array:
 	var aantal := _dieren().size()
-	var zaad := Beurt.zaad(int(S["N"]), int(S["band"]), int(S["dag"]), aantal)
+	var zaad := Beurt.zaad(int(S["N"]), int(S["band"]), int(S["dag"]), aantal, int(S["nr"]))
+	var regel := int(S.get("regel", 1))
 	var getallen := Afleiders.vier(_goed(), zaad,
-		{"min": 1, "max": 99, "liever": Beurt.liever(aantal, _prijs(), int(S.get("regel", 1)))})
+		{"min": 1, "max": 99, "liever": Beurt.liever(aantal, _prijs(), regel),
+		"spreid": Beurt.spreid(int(S["band"]), regel)})
 	var uit: Array = []
 	for g in getallen:
 		var n: int = g
@@ -736,7 +744,8 @@ func _geld_keuzes() -> Array:
 ## short word; the same four in the same order every time it comes back.
 func _munt_keuzes() -> Array:
 	var uit: Array = []
-	var zaad := Beurt.zaad(int(S["N"]), int(S["band"]), int(S["dag"]), _dieren().size()) + 7
+	var zaad := Beurt.zaad(int(S["N"]), int(S["band"]), int(S["dag"]), _dieren().size(),
+		int(S["nr"])) + 7
 	for st in Geld.betaal_keuzes(_goed(), int(S["band"]), zaad):
 		var stapel: Array = st
 		var som := Geld.tel(stapel)

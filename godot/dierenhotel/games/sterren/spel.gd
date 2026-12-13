@@ -278,7 +278,8 @@ func _toon() -> void:
 	_kaart = ctx.ui.somkaart(TELESCOOP_ID, str(B.get("som", "")), {
 		"id": KAART_ID, "kamer": KAMER, "hoog": KAART_HOOG, "icoon": Beurt.ICOON,
 		"regel": str(B["regel"]), "goed": goed, "liever": B["liever"], "min": 1,
-		"max": Beurt.cijfers(goed), "dier": _gast_id(), "titel": "de sterren",
+		"spreid": bool(B.get("spreid", false)),
+		"max": Beurt.cijfers_van(B), "dier": _gast_id(), "titel": "de sterren",
 		# the strip's seed is the turn's own day, not today's (`Ui._getal_keuzes`
 		# takes today): an open question keeps its four numbers across a new day
 		"zaad": (hash(KAART_ID) % 100003) + int(S["dag"]) * 17,
