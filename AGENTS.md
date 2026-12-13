@@ -505,7 +505,7 @@ Sounds: `ctx.snd.plop(i)`, `ja()`, `hoera()` … Particles: `World.spetter`.
 | `groepsfoto` | De groepsfoto | dakterras | equal rows for a photo (deeltafels); band 5 the row count that does not work, or the rest beside the photo | games-g-groepsfoto.md |
 | `eendjes` | Eendjes vissen | zwembad | adding 3–4 numbers with handy pairs `27 + 13 + 40`; band 5 a golden duck doubles one, totals ≈ 200 | games-g-eendjes.md |
 | `ranja` | De ranjakraan | zwembad | natural measures: a jug = 5 cups, how many jugs (round up); band 5 litres and millilitres | games-g-ranja.md |
-| `route` | De bezorgroute | postkamer | arrow cards on tiles: where does the cart end up, how many steps for a repeated piece `3 × (2 + 1)` | games-g-route.md |
+| `route` | De bezorgroute | postkamer | arrow cards on tiles: where does the cart end up, how many steps the cart drove in total (`3 × 3`) | games-g-route.md |
 | `feesttafel` | Tafels aan elkaar | dakterras | growing pattern: t tables seat `2 × t + 2`; band 5 the inverse and the rule | games-g-feesttafel.md |
 
 Each has `test_<id>.gd` next to it (200–1000 lines, run headless with shells
