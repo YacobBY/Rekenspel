@@ -28,7 +28,10 @@ vermenigvuldigen ("voor 2: 3, voor 8: 3 + 6 = 9").  Overlap met `koekjes` (k·N 
    ÉÉN vakje is leeg (`__`, in kolom 2).  Geen "× m"-pijl erboven: de factor vinden IS de som.
 3. Kaart 1 (`goed: n`, `ui/afleiders.gd` bouwt de strook): de vraag van het ding in het lege vakje.
 4. Groep 5: na kaart 1 opent de **voorraadkast** naast het bord: E van het ene ding, S van het
-   andere (als getal op een etiket en als stapel).  Kaart 2: `🥣 Hoe vaak kunnen we bakken?`.
+   andere (als getal op een etiket en als stapel).  Kaart 2: `🧺 Hoe vaak past het recept?`, en
+   zolang die vraagt staat de kolom van het recept (b dieren) geel omlijnd op het bord: één keer
+   bakken is DIE kolom.  Tot 2026-12-13 stond er `🥣 Hoe vaak kunnen we bakken?`: twee lezingen,
+   want kaart 1 schaalde net op naar de hele groep ("voor iedereen bakken" = 23 : 12).
 5. **Fout:** het vakje blijft leeg, de kast blijft dicht, niets wordt gebakken; `Ui.misser` via de
    strook (sip, `🔄 Nog een keer`, het dutje telt mee), `missers + 1`; dezelfde vraag, dezelfde
    vier getallen in dezelfde volgorde.  **Eerst kiezen, dan kijken:** geen getal verschijnt.
@@ -45,13 +48,14 @@ Eén schaalregel: de factor m (en in groep 5 het aantal keer bakken q) groeit me
 |---|---|---|---|---|
 | 3 (vloer) | `dubbel` | b 1–3, e 2–6, m = 2 | `1 ▸ 3 · 2 ▸ __` | 6 (≤ 12) |
 | 4 | `tabel` | b 2–5, e 3–11 (e ≠ b), m 2–5, één rij | `4 ▸ 11 · 16 ▸ __` | 44 (≤ 60) |
-| 5 | `tabel2` kaart 1 | twee rijen (twee dingen, e ≠ s), leeg vakje in een van beide | `2 ▸ 4 · 6 ▸ __` | 12 (≤ 100) |
-| 5 | `tabel2` kaart 2 | kast: q keer het ene, q + d keer het andere (d 1–3), elk met een rest | `23 : 4 · 74 : 11` (🥚, 🍫) | 5 (2 … 9) |
+| 5 | `tabel2` kaart 1 | twee rijen (twee dingen, e 4–9 ≠ s 6–10, beide ≠ b), leeg vakje in een van beide | `2 ▸ 4 · 6 ▸ __` | 12 (≤ 50) |
+| 5 | `tabel2` kaart 2 | kast: q keer het ene, q + d keer het andere (d 1–3), elk met een rest | `🥚 23 : 4 · 🍫 53 : 8` | 5 (2 … 9) |
 
 De vier dingen: 🥚 eieren, 🌾 scheppen meel, 🍫 stukjes chocola, 🍓 aardbeien (alle in de fonts).
-Kaart 2: q = clamp(2 + N/2 + 0..2, 3, 9), daarna zo begrensd dat E, S ≤ 100 (de code laat dan
-q = 2 toe; in N 1–8 × 60 dagen kwam 2 niet voor).  Het recept van één keer bakken is kolom 1 van
-de tabel.
+Kaart 2: q = clamp(2 + N/2 + 0..2, 3, 9), daarna zo begrensd dat E, S ≤ 99 (twee cijfers; de code
+laat dan q = 2 toe; in N 1–8 × 60 dagen kwam 2 niet voor).  Het recept van één keer bakken is
+kolom 1 van de tabel.  De delers van kaart 2 zijn de hoeveelheden van het recept en dus ≤ 10:
+delen met rest binnen de tafels (groep 5).  Tot 2026-12-13 ging s tot 17 (`97 : 16`).
 
 **Afleiders** (`liever`, in deze volgorde; `Afleiders.vier` met `spreid: true`):
 - kaart 1: de optelslip `x + (G − b)`; groep 5 ook de ANDERE rij (`y · m`, de verkeerde regel van
@@ -74,9 +78,9 @@ groep 5 kaart 2 [129, 126, 139, 86]).
 | wat | tekst | woorden / tekens |
 |---|---|---|
 | kaart 1 | `🥚 Hoeveel eieren nodig?`, `🌾 Hoeveel scheppen meel?`, `🍫 Hoeveel stukjes chocola?`, `🍓 Hoeveel aardbeien nodig?` | ≤ 4 / ≤ 26 (één regel op 360 breed) |
-| kaart 2 | `🥣 Hoe vaak kunnen we bakken?` | 6 / 28 |
-| som (regel 2) | `2 ▸ 3 · 8 ▸ __` (zoals het bord) / `20 : 4 · 18 : 3` (rijen van het bord) | ≤ 20 tekens |
-| goed | `✨ Het recept klopt!` (kaart 1 in groep 5), `✨ We bakken voor iedereen!` (laatste kaart) | |
+| kaart 2 | `🧺 Hoe vaak past het recept?` ("hoe vaak past 4 in 23" is de taal van opdelen) | 6 / 27 |
+| som (regel 2) | `2 ▸ 3 · 8 ▸ __` (zoals het bord) / `🥚 20 : 4 · 🌾 18 : 3` (de kast gedeeld door het recept) | ≤ 20 tekens |
+| goed | `✨ Het recept klopt!` (kaart 1 in groep 5, niet getoond), `✨ We bakken voor iedereen!` (groep 3/4), `✨ Zo vaak kunnen we bakken!` (groep 5, na kaart 2) | |
 | ingang / briefje | `🥣 Recept` / `🥣 Volg het recept` | |
 | zonder gasten | `🛏 nog geen gasten` | |
 
@@ -84,8 +88,10 @@ groep 5 kaart 2 [129, 126, 139, 86]).
 
 - **R1:** groep 3/4 reken 1, groep 5 reken 2 (+1 per misser), spel 0: lopen, bord, kast, oven,
   uitdelen en sluiten gaan vanzelf.  `test_rekenaandeel` (fase 2) met de echte `Reken.beurt()`.
-- **R2:** `ctx.data()` bewaart `{gast, dag, n, band, vraag, missers, ster}`; de beurt komt uit
-  `ReceptBeurt.maak(n, band, dag)`, het zaad van de strook uit `dag` en `vraag`.  Een vraag met een
+- **R2:** `ctx.data()` bewaart `{gast, dag, n, band, nr, vraag, missers, ster, ms}`; de beurt komt uit
+  `ReceptBeurt.maak(n, band, dag, nr)`, het zaad van de strook uit `dag`, `vraag` en `nr`.  `nr` =
+  `ctx.data()["beurt_nr"]`, opgehoogd na een afgeronde beurt: een tweede beurt op één dag vraagt een
+  andere som (2026-12-13).  `ms` telt de denktijd van eerdere bezoeken mee in `state.tel`.  Een vraag met een
   misser komt onveranderd terug na ⬅ Terug, herladen, `Hotel.morgen()`, een andere N of groep.
   Vóór het goede antwoord: geen ster, geen vinkje, geen gevuld vakje, geen open kast, geen koekje.
 - **R4:** alleen `goed: n`-stroken (Ui betaalt centraal terug), dus geen `ctx.reken_goed()` en geen
@@ -101,6 +107,6 @@ vraag af en viel het vakje rechts van het scherm.  Daarom de korte som in de vor
   de bakkerij naast `koekjes` zonder nieuwe sleepmechaniek, en R1 blijft 1–2 / 0.
 - **Het lege vakje staat altijd in de kolom van de groep.**  Alternatief: ook de omgekeerde vraag
   ("voor hoeveel dieren is 12 eieren genoeg?") — dat is delen, eerder groep 5; later een soort.
-- **Groep 5 kaart 1 blijft klein** (4–16 per recept, ≤ 100): de stap omhoog is kaart 2 (het ding
+- **Groep 5 kaart 1 blijft klein** (4–10 per recept, ≤ 50): de stap omhoog is kaart 2 (het ding
   dat op is, met een rest).
 - **Geen "× m"-pijl op het bord** (voorstructuur zonder het antwoord): alleen de twee kolommen.

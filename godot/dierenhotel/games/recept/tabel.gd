@@ -10,7 +10,9 @@ extends Control
 ##
 ## params (`ReceptBeurt` + het spel): kolommen [b, G], rijen [{icoon, getallen}],
 ## leeg [rij, 1] of [] (na het goede antwoord: het getal staat er, geel),
-## kast [{icoon, heb}] of [].  Geen pijl met "× m": de factor vinden IS de som.
+## kast [{icoon, heb}] of [], recept true: de kolom van het recept (b dieren)
+## geel omlijnd — groep 5 kaart 2: één keer bakken is die kolom.
+## Geen pijl met "× m": de factor vinden IS de som.
 
 const KL_BORD := Color("#3E5E4E")
 const KL_BORD_D := Color("#2F4A3D")
@@ -114,6 +116,10 @@ func _draw() -> void:
 		else:
 			var geel := gevuld and int(p.get("gevuld_rij", -1)) == ri - 1
 			_tekst(font, str(rij[2]), vak, fs, KL_GEEL if geel else KL_KRIJT)
+	# groep 5 kaart 2: het recept (één keer bakken) is de linker getallenkolom
+	if bool(p.get("recept", false)):
+		draw_rect(Rect2(Vector2(x1, o.y), Vector2(KOL_W * cel, float(rijen.size()) * cel)).grow(-cel * 0.06),
+			KL_GEEL, false, maxf(2.0, cel * 0.08))
 	# de streep onder de kop
 	draw_line(Vector2(x0, o.y + cel), Vector2(x2 + KOL_W * cel, o.y + cel), KL_KRIJT,
 		maxf(1.5, cel * 0.07))

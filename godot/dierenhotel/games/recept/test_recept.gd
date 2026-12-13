@@ -146,7 +146,10 @@ func test_groep5_twee_rijen_en_het_ding_dat_op_is() -> void:
 		for i in 2:
 			var r: Dictionary = vr["rijen"][i]
 			gelijk(int(r["per"]), int(rijen[i]["getallen"][0]), "één keer bakken = het recept")
-			waar(int(r["heb"]) <= 100, "hooguit 100 in de kast (%d)" % int(r["heb"]))
+			waar(int(r["heb"]) <= 99, "hooguit 99 in de kast (%d)" % int(r["heb"]))
+			# review 2026-12-11: delers tot 17 (`97 : 16`) waren boven groep 5
+			waar(int(r["per"]) >= 2 and int(r["per"]) <= 10,
+				"delen binnen de tafels: het recept vraagt hooguit 10 (%s)" % str(v2["som"]))
 			kan.append(int(r["heb"]) / int(r["per"]))
 		waar(int(kan[0]) != int(kan[1]), "precies één ding is het eerst op")
 		gelijk(int(v2["goed"]), mini(int(kan[0]), int(kan[1])), "het ding dat op is beslist")
@@ -161,8 +164,8 @@ func test_groep5_concreet() -> void:
 	var b := Beurt.maak(6, 5, 3)
 	var v2: Dictionary = b["vragen"][1]
 	var r: Array = b["voorraad"]["rijen"]
-	gelijk(str(v2["som"]), "%d : %d · %d : %d" % [r[0]["heb"], r[0]["per"], r[1]["heb"], r[1]["per"]],
-		"de som noemt de voorraad en het recept")
+	gelijk(str(v2["som"]), "%s %d : %d · %s %d : %d" % [r[0]["icoon"], r[0]["heb"], r[0]["per"],
+		r[1]["icoon"], r[1]["heb"], r[1]["per"]], "de som noemt de voorraad en het recept, met pictogrammen")
 	print("  voorbeeld groep 5 (N 6, dag 3): %s ▸ %d; %s ▸ %d" % [b["vragen"][0]["som"],
 		b["vragen"][0]["goed"], v2["som"], v2["goed"]])
 
@@ -184,6 +187,23 @@ func test_zelfde_dag_zelfde_vraag() -> void:
 		for dag in range(8, 15):
 			anders = anders or str(Beurt.maak(4, band, dag)) != str(a)
 		waar(anders, "groep %d: een andere dag geeft een andere vraag" % band)
+
+## Review 2026-12-11: `maak(N, band, dag)` alone gave the same sum all day (one
+## remembered tap per replay).  The turn number of the day is in the seed.
+func test_een_tweede_beurt_op_een_dag_is_een_andere_som() -> void:
+	var anders := 0
+	var totaal := 0
+	for band in [4, 5]:
+		for n in range(1, 9):
+			for dag in range(1, 21):
+				var a := Beurt.maak(n, band, dag, 0)
+				var b := Beurt.maak(n, band, dag, 1)
+				gelijk(str(Beurt.maak(n, band, dag)), str(a), "zonder beurtnummer: beurt 0")
+				gelijk(str(Beurt.maak(n, band, dag, 1)), str(b), "zelfde nummer, zelfde beurt")
+				totaal += 1
+				if str(a["vragen"]) != str(b["vragen"]):
+					anders += 1
+	waar(anders * 10 >= totaal * 9, "de tweede beurt vraagt iets anders (%d van %d)" % [anders, totaal])
 
 ## Op de strook (vier knoppen, `Afleiders.vier`) staat precies één goed
 ## antwoord, alle vier verschillend, binnen min … max, en de slips van het
@@ -439,6 +459,12 @@ func test_een_beurt_per_band() -> void:
 			gelijk(_kaart_tekst("Kolom/Rij/Som"), _som(v), "%s kaart %d: de som" % [wat, i + 1])
 			var keuzes := _strook_namen()
 			gelijk(keuzes.size(), 4, "%s: vier getallen" % wat)
+			# review 2026-12-11: the spread test builds the strip itself; the
+			# REAL strip must be that same strip (`spreid` reaches Afleiders)
+			var verwacht: Array[String] = []
+			for x in _strook_spel(v, dag, i):
+				verwacht.append("Kn%d" % x)
+			gelijk(str(keuzes), str(verwacht), "%s kaart %d: de strook op het scherm is de gespreide" % [wat, i + 1])
 			if i == vragen.size() - 1:
 				var voor := beeld(SPEL)
 				var mis := _foute_knop(int(v["goed"]))
@@ -460,6 +486,7 @@ func test_een_beurt_per_band() -> void:
 				await _wacht(Spel.KAST_S + 0.2)
 				t = _tabel()
 				waar(t != null and not (t.p["kast"] as Array).is_empty(), "%s: de kast is open" % wat)
+				waar(t != null and bool(t.p.get("recept", false)), "%s: het recept (één keer bakken) is omlijnd" % wat)
 				if t != null:
 					gelijk(str(ReceptTabel.vakjes(t.p)[int(b["tabel"]["leeg"][0]) + 1][2]),
 						str(int(v["goed"])), "%s: het getal staat in het vakje" % wat)
@@ -467,11 +494,37 @@ func test_een_beurt_per_band() -> void:
 		gelijk(str(_stand().get("stap", "")), "af", "%s: af" % wat)
 		var later := await _hoor(Spel.BAK_S + 0.4, func() -> void: pass)
 		waar(later.has("hoera"), "%s: hoera (%s)" % [wat, str(later)])
+		gelijk(_kaart_tekst("Kolom/Regel"), "%s %s" % [Beurt.ICOON_AF, Beurt.slot_zin(b)],
+			"%s: de slotzin past bij de laatste vraag" % wat)
 		waar(_knoop(STROOK) == null, "%s: geen strook meer" % wat)
 		await _wacht(Spel.AF_S + 0.3)
 		gelijk(Games.actief(), "", "%s: het spel is vanzelf dicht" % wat)
 		waar(not World.decor_plek(RUST, KAMER).is_empty(), "%s: het rustende bord is terug" % wat)
 		_af()
+
+## Review 2026-12-11: a second turn on the same day asked the same sum.  The
+## finished turn raises `beurt_nr`; the next one is built from it.
+func test_een_tweede_beurt_op_dezelfde_dag() -> void:
+	alleen_spellen([SPEL])
+	var dag := 2
+	while str(Beurt.maak(4, 4, dag, 0)["vragen"]) == str(Beurt.maak(4, 4, dag, 1)["vragen"]):
+		dag += 1
+	_op()
+	_wereld(4, 4, dag)
+	waar(Games.start(SPEL), "het spel start")
+	var b1 := Beurt.maak(4, 4, dag, 0)
+	gelijk(str((Games._knoop as Node).beurt()), str(b1), "de eerste beurt van de dag")
+	_kies(int(b1["vragen"][0]["goed"]))
+	gelijk(str(_stand().get("stap", "")), "af", "de eerste beurt is af")
+	gelijk(int(State.spel_data(SPEL).get("beurt_nr", 0)), 1, "de beurt telt")
+	await _wacht(Spel.BAK_S + Spel.AF_S + 0.4)
+	gelijk(Games.actief(), "", "het spel is dicht")
+	waar(Games.start(SPEL), "nog een keer, dezelfde dag")
+	gelijk(int(_stand().get("nr", -1)), 1, "de tweede beurt van de dag")
+	var b2: Dictionary = (Games._knoop as Node).beurt()
+	gelijk(str(b2), str(Beurt.maak(4, 4, dag, 1)), "de beurt komt uit beurt 1")
+	waar(str(b2["vragen"]) != str(b1["vragen"]), "een andere som dan de eerste")
+	_af()
 
 ## R2: een gemiste vraag komt onveranderd terug na stoppen, herladen, een
 ## nieuwe dag, een andere groep en een gast minder; in groep 5 ook kaart 2.
@@ -487,6 +540,14 @@ func test_een_gemiste_vraag_komt_onveranderd_terug() -> void:
 		if band == 5:
 			_kies(int(b["vragen"][0]["goed"]))
 			await _wacht(Spel.KAST_S + 0.2)
+			# card 1 right, no miss yet: leaving and coming back asks card 2,
+			# the kast stays open, card 1 is not asked again (review: untested)
+			Games.stop()
+			waar(Games.start(SPEL), "groep 5: na kaart 1 weer open")
+			gelijk(int(_stand().get("vraag", 0)), 1, "groep 5: nog steeds kaart 2")
+			gelijk(_kaart_tekst("Kolom/Rij/Som"), _som(b["vragen"][1]), "groep 5: kaart 2, niet kaart 1")
+			var tk := _tabel()
+			waar(tk != null and not (tk.p["kast"] as Array).is_empty(), "groep 5: de kast blijft open")
 		var v: Dictionary = b["vragen"][(b["vragen"] as Array).size() - 1]
 		var som := _kaart_tekst("Kolom/Rij/Som")
 		gelijk(som, _som(v), "groep %d: de laatste kaart" % band)

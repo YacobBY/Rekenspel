@@ -59,6 +59,8 @@ var S: Dictionary = {}
 var B: Dictionary = {}
 var _kaart = null
 var _kaart_sleutel := ""
+## When the baker stood at the board on this visit (0: not yet); the time of
+## earlier visits is in `S["ms"]`, so ⬅ Terug does not make a slow turn fast.
 var _t0 := 0
 
 # ------------------------------------------------------------- aanmelding
@@ -121,11 +123,11 @@ func start(_c: SpelCtx) -> void:
 		hervat = false
 	if not hervat:
 		g = kies[(dag + n) % kies.size()] if wil.is_empty() else ctx.state.gast_van(wil)
-		S = _nieuwe_stand(g, n, band, dag)
+		S = _nieuwe_stand(g, n, band, dag, int(d.get("beurt_nr", 0)))
 	d["stand"] = S
 	ctx.speelt(_gast_id())
-	B = Beurt.maak(int(S["N"]), int(S["band"]), int(S["dag"]))
-	_t0 = Time.get_ticks_msec()
+	B = beurt_uit(S)
+	_t0 = 0
 	_kaart = null
 	_kaart_sleutel = ""
 	_zet_bord()
@@ -137,6 +139,8 @@ func start(_c: SpelCtx) -> void:
 func stop() -> void:
 	if ctx != null:
 		if not S.is_empty():
+			if _t0 > 0 and _stap() == "som":
+				S["ms"] = int(S.get("ms", 0)) + Time.get_ticks_msec() - _t0
 			ctx.data()["stand"] = S
 			State.bewaar()
 		World.decor_wis_eigenaar(ctx.id)
@@ -144,6 +148,7 @@ func stop() -> void:
 	B = {}
 	_kaart = null
 	_kaart_sleutel = ""
+	_t0 = 0
 
 func _kandidaten() -> Array:
 	var uit: Array = []
@@ -167,12 +172,18 @@ func _meld_leeg() -> void:
 	ctx.ui.wolk_weg(LEEG_ID)
 	ctx.sluit()
 
-func _nieuwe_stand(g: Dictionary, n: int, band: int, dag: int) -> Dictionary:
-	return {"gast": str(g.get("id", "")), "dag": dag, "N": n, "band": band,
-		"stap": "som", "vraag": 0, "missers": 0, "ster": 0}
+func _nieuwe_stand(g: Dictionary, n: int, band: int, dag: int, nr: int) -> Dictionary:
+	return {"gast": str(g.get("id", "")), "dag": dag, "N": n, "band": band, "nr": nr,
+		"stap": "som", "vraag": 0, "missers": 0, "ster": 0, "ms": 0}
+
+## The turn's numbers from its own N, band, day and turn number of the day (R2:
+## an open question keeps all four, so it comes back unchanged).
+static func beurt_uit(st: Dictionary) -> Dictionary:
+	return Beurt.maak(int(st.get("N", 1)), int(st.get("band", 4)), int(st.get("dag", 1)),
+		int(st.get("nr", 0)))
 
 static func _normaliseer(st: Dictionary) -> Dictionary:
-	for k in ["dag", "N", "band", "vraag", "missers", "ster"]:
+	for k in ["dag", "N", "band", "nr", "vraag", "missers", "ster", "ms"]:
 		st[k] = int(st.get(k, 0))
 	st["gast"] = str(st.get("gast", ""))
 	var stap := str(st.get("stap", "som"))
@@ -213,6 +224,7 @@ func _begin() -> void:
 		return
 	if not actief or S.is_empty() or B.is_empty():
 		return
+	_t0 = Time.get_ticks_msec()
 	_kaart_neer()
 	_teken()
 	_houd_bij_het_bord()
@@ -263,22 +275,23 @@ func _kaart_neer() -> void:
 		o["liever"] = v["liever"]
 		o["min"] = int(v["min"])
 		o["max"] = int(v["max"])
-		o["zaad"] = zaad(int(S["dag"]), _vraag())
+		o["zaad"] = zaad(int(S["dag"]), _vraag(), int(S["nr"]))
 		# de plek van het goede antwoord komt uit het zaad (eerste … laatste),
 		# niet uit de vorm van de slips: anders wint wie altijd knop 3 tikt
 		o["spreid"] = true
 		o["on_ok"] = _antwoord
 	else:
 		o["icoon"] = Beurt.ICOON_AF
-		o["regel"] = Beurt.T_BAKKEN
+		o["regel"] = Beurt.slot_zin(B)
 	_kaart = ctx.ui.somkaart(BORD_ID, str(v["som"]), o)
 	if _kaart != null and _stap() == "af":
 		_kaart.klaar()
 		_kaart.zet(str(int(v["goed"])))
 
-## Het zaad van de strook: de dag van de beurt en de kaart, nooit vandaag.
-static func zaad(dag: int, vraag: int) -> int:
-	return (hash(KAART_ID) % 100003) + dag * 17 + vraag * 7
+## Het zaad van de strook: de dag, de kaart en het beurtnummer van de beurt,
+## nooit vandaag.
+static func zaad(dag: int, vraag: int, nr: int = 0) -> int:
+	return (hash(KAART_ID) % 100003) + dag * 17 + vraag * 7 + nr * 101
 
 func _antwoord(n, k) -> void:
 	if n == null or S.is_empty() or B.is_empty() or _stap() != "som":
@@ -312,7 +325,9 @@ func _antwoord(n, k) -> void:
 		_kaart_neer()
 		_teken()
 		return
-	ctx.state.tel(int(S["missers"]) == 0, Time.get_ticks_msec() - _t0)
+	var ms := int(S.get("ms", 0)) + (Time.get_ticks_msec() - _t0 if _t0 > 0 else 0)
+	ctx.state.tel(int(S["missers"]) == 0, ms)
+	ctx.data()["beurt_nr"] = int(S["nr"]) + 1
 	if int(S["ster"]) == 0:
 		S["ster"] = 1
 		ctx.taak_klaar("recept", {"sterren": 1})
@@ -362,12 +377,15 @@ func _teken() -> void:
 	ctx.wereld.vuil()
 
 ## Wat het grote bord nu laat zien: het lege vakje zolang kaart 1 vraagt; het
-## getal (geel) erin na het goede antwoord; de voorraadkast pas vanaf kaart 2.
+## getal (geel) erin na het goede antwoord; de voorraadkast pas vanaf kaart 2,
+## en zolang kaart 2 vraagt de kolom van het recept geel omlijnd: één keer
+## bakken is DIE kolom (review 2026-12-11: niet de groep van kaart 1).
 func bord_params() -> Dictionary:
 	if B.is_empty():
 		return {}
 	var t: Dictionary = (B["tabel"] as Dictionary).duplicate(true)
-	var p := {"kolommen": t["kolommen"], "rijen": t["rijen"], "leeg": t["leeg"], "kast": []}
+	var p := {"kolommen": t["kolommen"], "rijen": t["rijen"], "leeg": t["leeg"], "kast": [],
+		"recept": _vraag() > 0 and _stap() == "som"}
 	if _vraag() > 0 or _stap() == "af":
 		p["gevuld"] = true
 		p["gevuld_rij"] = int((t["leeg"] as Array)[0])
