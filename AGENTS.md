@@ -461,6 +461,14 @@ Maths first (2026-10-09, §1 rule 6; the full text is
   closes when the budget runs out. A maths game is never refused (the budget
   may go below zero and is paid back by its sums).
 
+**Division sign** (owner 2026-12-14, "zoals echt schoolwerk"): data and
+`core/sommen.gd` keep `72 : 8 =`; the card's sum line, sentences and answer
+buttons SHOW it as `72 ÷ 8 =` (`UiTekst.schoolteken`, `tests/test_deelteken.gd`).
+A test that reads a rendered label compares with `UiTekst.schoolteken(data)`.
+Answer buttons in the maths bar: 30 (tablet sideways) / 28 (upright), phones
+unchanged (`UiThema.balk_maten`); on a floating card +3 on a frame ≥ 900 wide
+(`UiKeuzes.los_maat`).
+
 `ctx.ui.somkaart(obj, som, o)`: `o.regel` is MANDATORY — one plain Dutch
 sentence with a verb or question word, pictogram first, ≤ 8 words and ≤ 40
 characters (violations still draw but log a warning; `Ui.keur_regel` checks

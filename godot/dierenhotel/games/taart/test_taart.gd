@@ -275,13 +275,13 @@ func test_een_tweede_beurt_op_een_dag_is_een_andere() -> void:
 	gelijk(int(_stand().get("nr", -1)), 1, "beurt 1")
 	var b1 := Beurt.maak(4, 4, 3, 1)
 	waar(str(b1["kaarten"]) != str(b0["kaarten"]), "een andere plaat dan de eerste beurt")
-	gelijk(_kaart_tekst("Kolom/Rij/Som"), str(Beurt.kaart(b1, 0)["som"]), "de som van beurt 1 op de kaart")
+	gelijk(_kaart_tekst("Kolom/Rij/Som"), UiTekst.schoolteken(str(Beurt.kaart(b1, 0)["som"])), "de som van beurt 1 op de kaart")
 	_druk(_foute_knop(int(Beurt.kaart(b1, 0)["goed"])))
 	await _wacht(Ui.MIS_PAUZE + 0.25)
 	Games.stop()
 	waar(Games.start(SPEL), "na een misser weer open")
 	gelijk(int(_stand().get("nr", -1)), 1, "nog steeds beurt 1: een misser telt niet als af")
-	gelijk(_kaart_tekst("Kolom/Rij/Som"), str(Beurt.kaart(b1, 0)["som"]), "dezelfde som")
+	gelijk(_kaart_tekst("Kolom/Rij/Som"), UiTekst.schoolteken(str(Beurt.kaart(b1, 0)["som"])), "dezelfde som")
 	_af()
 
 ## Review 2026-12-13: the tray on the stove counts exactly what the big board
@@ -616,7 +616,7 @@ func test_een_beurt_per_soort() -> void:
 		for nr in Beurt.aantal(b):
 			var k := Beurt.kaart(b, nr)
 			gelijk(_kaart_tekst("Kolom/Regel"), Beurt.zin(str(k["regel"])), "%s: de vraag %d" % [wat, nr])
-			gelijk(_kaart_tekst("Kolom/Rij/Som"), str(k["som"]), "%s: de som %d" % [wat, nr])
+			gelijk(_kaart_tekst("Kolom/Rij/Som"), UiTekst.schoolteken(str(k["som"])), "%s: de som %d" % [wat, nr])
 			var keuzes := _strook()
 			gelijk(keuzes.size(), 4, "%s: vier getallen" % wat)
 			waar(keuzes.has("Kn%d" % int(k["goed"])), "%s: het goede getal staat erbij" % wat)
@@ -723,7 +723,7 @@ func test_een_gemiste_vraag_komt_onveranderd_terug() -> void:
 	await _naar_kaart(1)
 	var k := Beurt.kaart(b, 1)
 	var som := _kaart_tekst("Kolom/Rij/Som")
-	gelijk(som, str(k["som"]), "kaart 2 staat er")
+	gelijk(som, UiTekst.schoolteken(str(k["som"])), "kaart 2 staat er")
 	var keuzes := _strook()
 	var kok := str(_stand().get("gast", ""))
 	var ander := ""

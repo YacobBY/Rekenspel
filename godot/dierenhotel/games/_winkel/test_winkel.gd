@@ -494,7 +494,7 @@ func test_herladen_hervat_de_beurt() -> void:
 	await _wacht(0.3)
 	gelijk(str(_stand("luxe").get("waar", "")), str(st["waar"]), "hetzelfde ding")
 	gelijk(str(_stand("luxe").get("stap", "")), "half", "dezelfde stap")
-	waar(_kaart_tekst("Kolom/Rij/Som").contains(" : 2"), "de halve-prijssom staat er weer")
+	waar(_kaart_tekst("Kolom/Rij/Som").contains(" ÷ 2"), "de halve-prijssom staat er weer")
 	_af()
 
 ## The fitting room: a tap on a slot puts on the next thing of that slot the
@@ -831,7 +831,7 @@ func _knop_maat(knopen: Dictionary, kader: Control, tekst: String) -> float:
 	b.theme_type_variation = "Keuzeknop"
 	b.text = tekst
 	b.custom_minimum_size = Vector2(UiThema.HOT, UiThema.HOT)
-	b.add_theme_font_size_override("font_size", int(Ui.maten["wereld"]))
+	b.add_theme_font_size_override("font_size", UiKeuzes.los_maat(Ui.maten))
 	b.clip_text = false
 	kader.add_child(b)
 	var w := b.get_combined_minimum_size().x
@@ -1457,7 +1457,7 @@ func test_r2_oude_beurt_houdt_oude_prijzen() -> void:
 	gelijk(str(st.get("waar", "")), ding, "hetzelfde ding")
 	gelijk(str(st.get("stap", "")), "half", "dezelfde vraag")
 	var p := Beurt.prijs_van(oud, ding)
-	waar(_kaart_tekst("Kolom/Rij/Som").contains("€%d : 2" % p), "de oude prijs €%d staat op de kaart (%s)"
+	waar(_kaart_tekst("Kolom/Rij/Som").contains("€%d ÷ 2" % p), "de oude prijs €%d staat op de kaart (%s)"
 		% [p, _kaart_tekst("Kolom/Rij/Som")])
 	var s := Beurt.sommen(oud, ding, str(State.gast_van(gast).get("kind", "hond")))
 	var verwacht: Array[String] = []

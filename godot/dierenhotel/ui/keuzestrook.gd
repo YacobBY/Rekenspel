@@ -143,7 +143,7 @@ func _vul(rij: HBoxContainer, keuzes: Array, kort: bool, mt: Dictionary) -> void
 		var b := Button.new()
 		b.name = "K" + str(keuze.get("id", woord))
 		b.theme_type_variation = "Keuzeknop"
-		b.text = ("%s %s" % [icoon, woord]).strip_edges()
+		b.text = UiTekst.schoolteken(("%s %s" % [icoon, woord]).strip_edges())
 		b.tooltip_text = str(keuze.get("titel", woord))
 		if in_balk:
 			# The bar's own button size: never under the tap floor, and the
@@ -154,7 +154,7 @@ func _vul(rij: HBoxContainer, keuzes: Array, kort: bool, mt: Dictionary) -> void
 				b.add_theme_stylebox_override(toestand, stijlen[toestand])
 		else:
 			b.custom_minimum_size = Vector2(UiThema.HOT, UiThema.HOT)
-			b.add_theme_font_size_override("font_size", mt["wereld"])
+			b.add_theme_font_size_override("font_size", los_maat(mt))
 		b.clip_text = false
 		var kies: Callable = keuze.get("kies", Callable())
 		var id := str(keuze.get("id", ""))
@@ -174,6 +174,15 @@ func _vul(rij: HBoxContainer, keuzes: Array, kort: bool, mt: Dictionary) -> void
 	if op_slot:
 		# a strip rebuilt while locked stays locked
 		slot(true)
+
+## The word size on a floating card's answer button: the world's size, three
+## more where the frame is roomy (owner 2026-12-14, "de text in de antwoord
+## vakjes iets groter") — only on a wide frame (a tablet held sideways, a
+## desktop): upright at 768 a shop's money strip of four no longer fits, and a
+## phone (`wereld` under 16) keeps its cut sizes.
+static func los_maat(mt: Dictionary) -> int:
+	var w := int(mt["wereld"])
+	return w + 3 if w >= 16 and World.kader_rect().size.x >= 900.0 else w
 
 ## The id of the card this strip answers, for the rekenwacht's `bron`.
 func _kaart_id() -> String:

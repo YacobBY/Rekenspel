@@ -456,7 +456,7 @@ func test_een_beurt_per_band() -> void:
 		for i in vragen.size():
 			var v: Dictionary = vragen[i]
 			gelijk(_kaart_tekst("Kolom/Regel"), "%s %s" % [v["icoon"], v["regel"]], "%s kaart %d: de vraag" % [wat, i + 1])
-			gelijk(_kaart_tekst("Kolom/Rij/Som"), _som(v), "%s kaart %d: de som" % [wat, i + 1])
+			gelijk(_kaart_tekst("Kolom/Rij/Som"), UiTekst.schoolteken(_som(v)), "%s kaart %d: de som" % [wat, i + 1])
 			var keuzes := _strook_namen()
 			gelijk(keuzes.size(), 4, "%s: vier getallen" % wat)
 			# review 2026-12-11: the spread test builds the strip itself; the
@@ -545,12 +545,12 @@ func test_een_gemiste_vraag_komt_onveranderd_terug() -> void:
 			Games.stop()
 			waar(Games.start(SPEL), "groep 5: na kaart 1 weer open")
 			gelijk(int(_stand().get("vraag", 0)), 1, "groep 5: nog steeds kaart 2")
-			gelijk(_kaart_tekst("Kolom/Rij/Som"), _som(b["vragen"][1]), "groep 5: kaart 2, niet kaart 1")
+			gelijk(_kaart_tekst("Kolom/Rij/Som"), UiTekst.schoolteken(_som(b["vragen"][1])), "groep 5: kaart 2, niet kaart 1")
 			var tk := _tabel()
 			waar(tk != null and not (tk.p["kast"] as Array).is_empty(), "groep 5: de kast blijft open")
 		var v: Dictionary = b["vragen"][(b["vragen"] as Array).size() - 1]
 		var som := _kaart_tekst("Kolom/Rij/Som")
-		gelijk(som, _som(v), "groep %d: de laatste kaart" % band)
+		gelijk(som, UiTekst.schoolteken(_som(v)), "groep %d: de laatste kaart" % band)
 		var keuzes := _strook_namen()
 		_druk(_foute_knop(int(v["goed"])))
 		await _wacht(Ui.MIS_PAUZE + 0.25)

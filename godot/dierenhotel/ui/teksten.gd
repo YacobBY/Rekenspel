@@ -28,6 +28,15 @@ const PRIKBORD := "📋 Prikbord"
 const AVOND := "🌙 Avond"
 const VOET := "Dierenhotel Kwispelsteeg · demo · rustig aan, je mag alles zo vaak proberen als je wil"
 
+## The division sign as on a school worksheet (owner 2026-12-14: "het streepje
+## tussen de :"): `72 : 8 =` is SHOWN as `72 ÷ 8 =`.  Only on screen — the sums
+## in the saves, the beurt files and the frozen `core/sommen.gd` keep " : ", so
+## every older sum and fingerprint stays.  A clock time ("10:30") has no spaces
+## round the colon and is left alone.
+const DEELTEKEN := "÷"
+static func schoolteken(tekst: String) -> String:
+	return tekst.replace(" : ", " %s " % DEELTEKEN)
+
 # ------------------------------------------------------------ §7.2 startscherm
 const START_TERUG := "Welkom terug in het Dierenhotel! 👋"
 ## `Je was bij <n dag|dagen> — met <n gast|gasten>, <n munt|munten> en

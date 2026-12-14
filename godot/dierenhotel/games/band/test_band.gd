@@ -700,7 +700,7 @@ func test_een_beurt_in_groep_4_en_5() -> void:
 			"band %d: het dier staat na het ritme nog bij de trommel" % band)
 		gelijk(_stand().get("stap", ""), "som", "band %d: de vraag" % band)
 		gelijk(_kaart_tekst("Kolom/Regel"), "%s %s" % [Beurt.ICOON, Beurt.vraag(o)], "band %d: de zin" % band)
-		gelijk(_kaart_tekst("Kolom/Rij/Som"), str(o["som"]), "band %d: de som" % band)
+		gelijk(_kaart_tekst("Kolom/Rij/Som"), UiTekst.schoolteken(str(o["som"])), "band %d: de som" % band)
 		waar(_strook().has("Kn%d" % int(o["goed"])), "band %d: het goede getal staat erbij (%s)" % [band, str(_strook())])
 		_druk("Kn%d" % int(o["goed"]))
 		gelijk(_stand().get("stap", ""), "af", "band %d: goed" % band)

@@ -146,6 +146,9 @@ static func balk_vorm(kader: Vector2) -> String:
 ## height.  Keys: `vorm`, `hoog` (the bar itself), `zin`, `som`, `knop` and `nu`
 ## (text sizes, every one of them over the 12 px floor of HOTEL.md §9),
 ## `knop_hoog` and `knop_breed` (one answer button, never under `HOT`).
+## `knop` grew on 2026-12-14 (owner: "Maak de text in de antwoord vakjes ook iets
+## groter"): +6/+5 on a tablet; a phone keeps its size (four money buttons of 62–78
+## units barely fit there).
 ##
 ## These are deliberately far over the 14 px the global `klein` clamp allows
 ## (`maten()` above): that clamp feeds twenty-eight little chrome labels, while
@@ -164,10 +167,10 @@ static func balk_maten(kader: Vector2) -> Dictionary:
 	var m := {}
 	if kader.y >= 440.0:
 		if x >= 900.0:                     ## A — tablet and desktop
-			m = {"hoog": 160, "zin": 22, "som": 34, "knop": 24, "nu": 21,
+			m = {"hoog": 160, "zin": 22, "som": 34, "knop": 30, "nu": 21,
 				"knop_hoog": 64, "knop_breed": clampf((x - 54.0) / 4.0, 56.0, 150.0)}
 		elif x >= 520.0:                   ## B — tablet upright
-			m = {"hoog": 152, "zin": 21, "som": 32, "knop": 23, "nu": 20,
+			m = {"hoog": 152, "zin": 21, "som": 32, "knop": 28, "nu": 20,
 				"knop_hoog": 60, "knop_breed": clampf((x - 54.0) / 4.0, 56.0, 140.0)}
 		else:                              ## C — phone upright
 			m = {"hoog": 160, "zin": 20, "som": 30, "knop": 22, "nu": 19,

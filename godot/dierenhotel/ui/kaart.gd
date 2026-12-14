@@ -172,7 +172,7 @@ func _bouw(balk: bool) -> void:
 	regel_label.add_theme_font_size_override("font_size", zin_grootte)
 	regel_label.add_theme_color_override("font_color", UiThema.INKT)
 	icoon = str(_o.get("icoon", ""))
-	regel_label.text = _zin(icoon, _regel)
+	regel_label.text = UiTekst.schoolteken(_zin(icoon, _regel))
 	kolom.add_child(regel_label)
 
 	# A second SHORT sentence is allowed when another number belongs to it (a
@@ -186,7 +186,7 @@ func _bouw(balk: bool) -> void:
 	regel2_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	regel2_label.add_theme_font_size_override("font_size", zin_grootte)
 	regel2_label.add_theme_color_override("font_color", UiThema.INKT)
-	regel2_label.text = _regel2
+	regel2_label.text = UiTekst.schoolteken(_regel2)
 	regel2_label.visible = not regel2_label.text.is_empty()
 	if balk and str(_balk.get("vorm", "hoog")) == "laag" and not regel2_label.text.is_empty():
 		regel2_label.visible = false
@@ -201,7 +201,7 @@ func _bouw(balk: bool) -> void:
 
 	som_label = Label.new()
 	som_label.name = "Som"
-	som_label.text = _som
+	som_label.text = UiTekst.schoolteken(_som)
 	som_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	# In the bar the somlijn never shrinks: that shrink bought room for a
 	# keypad that no longer exists (B4).
@@ -359,10 +359,10 @@ func _zet_som_delen() -> void:
 	if wil_vak and i >= 0:
 		voor = _som.substr(0, i).strip_edges(false, true)
 		na = _som.substr(i + GAT.length()).strip_edges(true, false)
-	som_label.text = voor
+	som_label.text = UiTekst.schoolteken(voor)
 	som_label.visible = not voor.is_empty()
 	if som_na_label != null:
-		som_na_label.text = na
+		som_na_label.text = UiTekst.schoolteken(na)
 		som_na_label.visible = not na.is_empty()
 	vak_label.visible = wil_vak and (not _som.is_empty() or not _vak.is_empty())
 	_ververs_rij()
@@ -408,7 +408,7 @@ static func _zin(pictogram: String, regel: String) -> String:
 func zet_regel(regel: String) -> void:
 	_regel = regel
 	if regel_label != null:
-		regel_label.text = _zin(icoon, regel)
+		regel_label.text = UiTekst.schoolteken(_zin(icoon, regel))
 	_maat_balk = Vector2.ZERO
 
 ## Does the card carry a second line of words?  The low maths bar has room
@@ -419,7 +419,7 @@ func heeft_regel2() -> bool:
 func zet_regel2(regel: String) -> void:
 	_regel2 = regel
 	if regel2_label != null:
-		regel2_label.text = regel
+		regel2_label.text = UiTekst.schoolteken(regel)
 		regel2_label.visible = not regel.is_empty()
 		if in_balk and str(_balk.get("vorm", "hoog")) == "laag":
 			regel2_label.visible = false
