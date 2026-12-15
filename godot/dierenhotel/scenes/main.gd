@@ -91,6 +91,11 @@ func _ready() -> void:
 	World.kamer_veranderd.connect(func(_k: String) -> void: kamerbalk.ververs())
 	if OS.has_feature("web"):
 		World.kamer_veranderd.connect(func(_k: String) -> void: _meld_na_de_rit())
+		# the evening round and a new morning lay out new buttons in the room
+		# that is already in view ("🌙 Morgen ▸", the families, the bell): a
+		# probe hears them too, so `tools/speel.js` can tap `av_morgen`
+		Hotel.avond_veranderd.connect(func() -> void: _meld_knoppen())
+		Hotel.dag_veranderd.connect(func(_d: int) -> void: _meld_knoppen())
 	# V5 (PLAN.md): a bowl level can change right in the middle of the world
 	# tick, while the eat loop is still walking over the animals.  A repaint
 	# there would rebuild the hotel's buttons underneath that loop, so it goes

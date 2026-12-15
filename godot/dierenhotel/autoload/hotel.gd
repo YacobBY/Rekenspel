@@ -924,7 +924,9 @@ func antwoord1() -> void:
 		v["invoer"] = ""
 		paint_checkin()
 		Snd.ja()
-		Ui.toast("Precies! 🎉", "happy")
+		# not "Precies!": the next card asks "Genoeg?" with "⚖ precies" as one
+		# of its answers, and the toast would float over it as a hint
+		Ui.toast("Goed gerekend! 🎉", "happy")
 		State.tel(int(v["fouten1"]) == 0, Time.get_ticks_msec() - int(v["t0"]))
 	else:
 		v["fouten1"] = int(v["fouten1"]) + 1
