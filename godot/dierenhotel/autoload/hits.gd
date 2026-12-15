@@ -608,6 +608,28 @@ func plaats() -> void:
 			var alfa := Reken.DIM if dim_nu and s.geleend_door == "" else 1.0
 			if not is_equal_approx(s.knoop.modulate.a, alfa):
 				s.knoop.modulate.a = alfa
+	_plaatjes_achter_borden(lijstje)
+
+## A game's big picture (`kind: "eigen"`: the board of groei, the clock of the
+## wekker …) stands in front of the room; the name plate of a guest behind it
+## was drawn over it (2026-12-15, "Vlam" over the balloon's height meter).  A
+## plate that overlaps such a picture hides while it does.
+func _plaatjes_achter_borden(lijstje: Array) -> void:
+	var borden: Array[Rect2] = []
+	for s in lijstje:
+		if s.zichtbaar and s.kind == "eigen" and _laatste.has(s.id):
+			borden.append(_laatste[s.id]["rect"])
+	for s in lijstje:
+		if s.kind != "naam" or not s.zichtbaar or not is_instance_valid(s.knoop) \
+				or not _laatste.has(s.id):
+			continue
+		var r: Rect2 = _laatste[s.id]["rect"]
+		var weg := false
+		for b in borden:
+			if b.intersects(r):
+				weg = true
+				break
+		s.knoop.visible = not weg
 
 ## Stay put (owner, 2026-09-14: opening the board reshuffled half the buttons).
 ## A band-placed element keeps last frame's rectangle when its aim point has
