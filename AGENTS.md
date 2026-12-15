@@ -117,7 +117,7 @@ pixel art as a backup to compare: it is whole in the code (`Art.STANDAARD = "vox
 switch to it themselves) and the branch `backup/pixelart` holds the game as it was.
 Every number lives in the world (biscuits in a bag, beds in a
 room, coins on a counter, hands on a clock). No quiz screens, no punishment, no
-reading required. Forty-five minigames (§6; eighteen added 2026-12-11/13, golf3), the rooms as data (`Rooms.lijst()`,
+reading required. Forty-six minigames (§6; eighteen added 2026-12-11/13, golf3; `groei` 2026-12-15), the rooms as data (`Rooms.lijst()`,
 fifteen of them today), a day cycle with guests, wishes, check-in and a bill at
 checkout, and a wardrobe: what an animal buys in the shops it wears.
 Exported to the web (GitHub Pages, PWA).
