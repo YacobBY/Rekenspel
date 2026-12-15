@@ -266,3 +266,24 @@ func test_een_vogel_vliegt_over_en_bijen_in_de_kas() -> void:
 		kas.tik("kas", false)
 		bij = bij or _soorten(kas).has("bij")
 	waar(bij, "een bij in de kas")
+
+func test_een_gast_zegt_iets_en_zoekt_een_vriend() -> void:
+	State.nieuw_spel()
+	World.naar("gang")
+	World.zet("kl2", "gang", 20.0, 20.0, {"kind": "hond", "naam": "Boef"})
+	World.zet("kl3", "gang", 50.0, 30.0, {"kind": "poes", "naam": "Muis"})
+	World.sfeer.aan = true
+	if not World.rust():
+		for i in 8:
+			World.sfeer.tik("gang", false)
+			World.sfeer.geluiden.clear()
+			World.sfeer.geluiden.append("dier")
+			World._sfeer_geluid()
+			for k in 40:
+				World._tik()
+		for id in ["kl2", "kl3"]:
+			var d = World.dier(id)
+			waar(d != null and d.kamer == "gang", "%s blijft in de gang" % id)
+	World.sfeer_voor_test()
+	World.weg("kl2")
+	World.weg("kl3")

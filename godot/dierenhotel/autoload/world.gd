@@ -1789,6 +1789,15 @@ func _sfeer_geluid() -> void:
 				var wie: Dier = vrij[sfeer.kies(vrij.size())]
 				wie.hup = HUP_TIKKEN
 				Snd.dier_blij(str(wie.kind))
+				# now and then he goes over to a friend who stands idle too, and
+				# is happy there (only between two idle guests: nobody waiting
+				# at a counter or a game is ever moved)
+				if wie.staat == "stil" and sfeer.kies(2) == 0:
+					for ander in vrij:
+						if ander != wie and ander.staat == "stil":
+							ander.hup_wacht = 12
+							ga(wie.id, ander.x + (8.0 if wie.x > ander.x else -8.0), ander.z, "blij")
+							break
 				vuil()
 
 ## A turn is done and its star comes in (`Econ.sterren`): confetti over the
