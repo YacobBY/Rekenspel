@@ -12,7 +12,7 @@ extends Proef
 const T := "snd_wereld"
 ## The ones a child or the world tick repeats: never louder than `plop`.
 const VAAK := ["knabbel", "zwiep", "pluk", "plof", "sticker", "gewicht", "kleed_uit",
-	"vogel", "bloop"]
+	"vogel", "bloop", "snurk"]
 
 var _laag: Control = null
 
@@ -94,7 +94,7 @@ func _uitklinken() -> void:
 
 func test_dertien_geluiden_van_de_wereld() -> void:
 	var namen := Snd.wereld_namen()
-	gelijk(namen.size(), 16, "dertien geluiden van de wereld, en drie van de sfeer (2026-12-15)")
+	gelijk(namen.size(), 17, "dertien geluiden van de wereld, en vier van de sfeer (2026-12-15)")
 	gelijk(Snd.namen().size(), 18, "de tabel van de HTML blijft achttien")
 	for naam in namen:
 		waar(not Snd.namen().has(naam) and not Snd.dier_namen().has(naam),
@@ -102,7 +102,7 @@ func test_dertien_geluiden_van_de_wereld() -> void:
 		waar(not Snd.monster(naam).is_empty(), "%s levert monsters" % naam)
 		waar(not Snd.is_ruis(naam), "%s: één vaste buffer, geen verse ruis per keer" % naam)
 	for f in ["klik", "kassa", "zwiep", "knabbel", "pluk", "gewicht", "sleutel", "plof",
-			"sticker", "bubbel", "kleed", "avond", "luister", "vogel", "bloop", "sterval"]:
+			"sticker", "bubbel", "kleed", "avond", "luister", "vogel", "bloop", "sterval", "snurk"]:
 		waar(Snd.has_method(f), "Snd.%s() bestaat" % f)
 
 ## Short, soft and round: no world sound is louder than `ja`, none has a moment

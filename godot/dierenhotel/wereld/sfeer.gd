@@ -94,10 +94,23 @@ func _geluid_tik() -> void:
 		if _vogel_na > 0:
 			geluiden.append("vogel")
 		_vogel_na = _tik + 240 + _rnd.randi() % 260
+	if _tik % 210 == 105:
+		geluiden.append("snurk")        # World plays it only when a guest sleeps in view
 	if _tik >= _dier_na:
 		if _dier_na > 0:
 			geluiden.append("dier")
 		_dier_na = _tik + 600 + _rnd.randi() % 450
+
+## Outdoors in the day (the garden, the pool): where paws kick up dust.
+func buiten() -> bool:
+	return _buiten and not _nacht
+
+## A little puff of dust behind a walking guest's paws (outdoors).
+func stofje(x: float, z: float) -> void:
+	if not aan or deeltjes.size() >= MAX:
+		return
+	_maak("stofje", x + _r(-2, 2), z + _r(-2, 2), 0.6, _r(-0.08, 0.08), _r(-0.08, 0.08),
+		0.12, 12, Color("#D8C8A8"), 0.9)
 
 ## A number 0..n-1 from the sfeer's own generator (which guest says it).
 func kies(n: int) -> int:
@@ -286,6 +299,11 @@ func _stap() -> void:
 				q["x"] += q["vx"] + sin(_tik * 0.3 + f) * 0.15
 				q["z"] += q["vz"]
 				q["y"] = maxf(0.2, float(q["y"]) + float(q["vy"]))
+			"stofje":
+				q["x"] += q["vx"]
+				q["z"] += q["vz"]
+				q["y"] += q["vy"]
+				q["s"] = float(q["s"]) + 0.06
 			"ster", "wolk":
 				q["x"] += q["vx"]
 				q["z"] += q["vz"]
@@ -329,6 +347,8 @@ func alfa(q: Dictionary) -> float:
 			return 0.08 * minf(1.0, t / 60.0) * minf(1.0, (t0 - t + 1.0) / 60.0)
 		"stof":
 			return 0.7 * sin(PI * t / t0)
+		"stofje":
+			return 0.55 * t / t0
 	return minf(1.0, t / 8.0)
 
 ## Wings open or closed: the butterflies beat their wings every few ticks.

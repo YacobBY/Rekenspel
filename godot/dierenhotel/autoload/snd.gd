@@ -953,14 +953,14 @@ const WERELD_LENGTE := {
 	"klik": 0.16, "kassa": 0.70, "zwiep": 0.22, "knabbel": 0.26, "pluk": 0.20,
 	"gewicht": 0.36, "sleutel": 0.32, "plof": 0.18, "sticker": 0.24,
 	"bubbel": 0.34, "kleed_aan": 0.52, "kleed_uit": 0.22, "avond": 1.10,
-	"vogel": 0.42, "bloop": 0.16, "sterval": 0.70,
+	"vogel": 0.42, "bloop": 0.16, "sterval": 0.70, "snurk": 0.70,
 }
 ## Not twice within this many ms: a burst of taps, or the bowls chewing.
 const WERELD_MS := {
 	"klik": 200, "kassa": 300, "zwiep": 150, "knabbel": 350, "pluk": 60,
 	"gewicht": 60, "sleutel": 80, "plof": 60, "sticker": 60, "bubbel": 120,
 	"kleed_aan": 80, "kleed_uit": 80, "avond": 1000,
-	"vogel": 2000, "bloop": 600, "sterval": 3000,
+	"vogel": 2000, "bloop": 600, "sterval": 3000, "snurk": 5000,
 }
 const KASSA_MS := 120     ## a `ster` this soon after `kassa` waits for the coins ...
 const KASSA_S := 0.30     ## ... this many seconds
@@ -1036,6 +1036,10 @@ func bloop() -> void:
 ## TING-ting-ting — een vallende ster boven het dakterras
 func sterval() -> void:
 	_wereld("sterval")
+
+## KHRR-pfff — een gast snurkt zachtjes in zijn bed
+func snurk() -> void:
+	_wereld("snurk")
 
 ## `ruis(duur, f, naar, top, wacht, zaad, aan, q)` — noise through a bandpass
 ## whose centre glides exponentially from `f` to `naar` (0: it stays at `f`):
@@ -1160,6 +1164,11 @@ func _bouw_wereld(naam: String) -> PackedFloat32Array:
 			_slag(b, 3136.0, 0.20, 0.10, 0.10)
 			_slag(b, 2637.0, 0.22, 0.09, 0.24)
 			_slag(b, 2093.0, 0.28, 0.08, 0.38)
+		"snurk":
+			# breathing in through the nose (a low soft rasp), out with a little whistle
+			_ruis(b, 0.32, 420, 300, 0.30, 0.0, 81, 0.14, 2.5)
+			_noot(b, 180, 150, 0.28, "triangle", 0.10, 0.02)
+			_ruis(b, 0.20, 1300, 900, 0.12, 0.34, 82, 0.07, 3.0)
 		"avond":
 			# a lullaby of three: G, E, C going down, round held notes like a
 			# little flute (`_stem` at one pitch), the last one fading out

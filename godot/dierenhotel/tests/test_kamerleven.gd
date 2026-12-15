@@ -159,3 +159,16 @@ func test_confetti_bij_een_ster() -> void:
 	var voor := World.sfeer.deeltjes.size()
 	Econ.sterren(1)
 	gelijk(World.sfeer.deeltjes.size(), voor, "onder de testrunner geen confetti")
+
+func test_stofjes_alleen_buiten() -> void:
+	var tuin := _sf()
+	tuin.tik("tuin", false)
+	waar(tuin.buiten(), "de tuin is buiten")
+	tuin.stofje(30.0, 30.0)
+	waar(_soorten(tuin).has("stofje"), "een stofje achter de poten")
+	var gang := _sf()
+	gang.tik("gang", false)
+	waar(not gang.buiten(), "de gang niet")
+	var dak := _sf()
+	dak.tik("dakterras", false)
+	waar(not dak.buiten(), "'s nachts op het dak ook niet")

@@ -101,6 +101,7 @@ class Dier extends RefCounted:
 	var bob := 0.0
 	var zij := 0.0
 	var hup := 0                   ## ticks left of a cheer hop (`juich`), drawn only
+	var hup_wacht := 0             ## ticks before a hop starts (the welcome of a new guest)
 	var hoogte := 0.0
 	var lift := 0.0
 	var acc: Array = []
@@ -1763,6 +1764,11 @@ func _sfeer_geluid() -> void:
 			"vogel": Snd.vogel()
 			"bloop": Snd.bloop()
 			"sterval": Snd.sterval()
+			"snurk":
+				for d in dieren(_kamer_nu):
+					if d.staat == "slaap" and not verstopt(d.id):
+						Snd.snurk()
+						break
 			"dier":
 				if not Games.actief().is_empty() or not Ui.som_kaart_in_beeld().is_empty():
 					continue
@@ -1863,6 +1869,8 @@ func _fijn_tik(d: Dier) -> void:
 	match d.staat:
 		"loop":
 			_rijd(d)
+			if _tikken % 5 == d.nr % 5 and levendig() and sfeer.buiten():
+				sfeer.stofje(d.x, d.z)
 		"zwem":
 			if d.punten.is_empty():
 				_drijf(d)
@@ -1899,6 +1907,10 @@ func _fijn_tik(d: Dier) -> void:
 			_aftellen(d)
 	if d.hup > 0:
 		d.hup -= 1
+	if d.hup_wacht > 0:
+		d.hup_wacht -= 1
+		if d.hup_wacht == 0:
+			d.hup = HUP_TIKKEN
 	d.beeld = _beeld_van(d)
 	_model_bij(d)
 	vuil()
@@ -2455,7 +2467,22 @@ func _komt_af(d: Dier) -> void:
 	_eind_staat(d)
 	_ingang_dicht_op[d.kamer] = mini(int(_ingang_dicht_op.get(d.kamer, -1)), _tikken)
 	_model_bij(d)
+	_welkom(d)
 	vuil()
+
+## A new guest is inside: the guests already in the lobby give a little hop of
+## welcome, one after the other (levendig only; drawn, no order changes).
+func _welkom(nieuw: Dier) -> void:
+	if not levendig() or nieuw.kamer != _kamer_nu:
+		return
+	var k := 0
+	for d in dieren(_kamer_nu):
+		if d == nieuw or d.staat == "slaap" or d.staat == "komt" or verstopt(d.id):
+			continue
+		d.hup_wacht = 3 + 5 * k
+		k += 1
+		if k >= 3:
+			break
 
 # ------------------------------------------------------------------- reizen
 
