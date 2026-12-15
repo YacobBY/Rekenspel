@@ -30,8 +30,10 @@ const LIJN := {
 	"schoenen": "geld", "luxe": "geld", "foto": "geld", "nota": "geld",
 	# the clock, a duration and the calendar
 	"wekker": "klok", "film": "klok", "boeking": "klok",
-	# kilos, capacity with a measure, perimeter and area, length in cm and m
+	# kilos, capacity with a measure, perimeter and area, length in cm and m,
+	# a dial in kg and grams
 	"weeg": "meten", "ranja": "meten", "hekjes": "meten", "groei": "meten",
+	"weegpost": "meten",
 	# + and − across the ten
 	"bedden": "plus-min", "snoeper": "plus-min", "eendjes": "plus-min",
 	# where a number lives between its neighbours and tens
