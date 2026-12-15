@@ -70,6 +70,7 @@ var _lantaarns: Array[Vector2] = []
 var _rnd := RandomNumberGenerator.new()
 var _tik := 0
 var _buiten := false
+var _glas := false                ## the glass house: bees
 var _vogel_na := 0               ## the tick of the next bird
 var _dier_na := 0                ## the tick a guest of this room says something
 
@@ -165,6 +166,7 @@ func _lees(kamer: String) -> void:
 		return
 	_nacht = bool(r.nacht) or (avond and bool(r.erf))
 	_buiten = bool(r.erf)
+	_glas = bool(r.glas)
 	_vogel_na = 0
 	_dier_na = 0
 	_bad = r.bad
@@ -271,6 +273,19 @@ func _bron_tik() -> void:
 		geluiden.append("sterval")
 	if not _bloemen.is_empty() and _tik % 300 == 0 and _tel("vlinder") < 3:
 		_vlinder(_tik / 300)
+	if _buiten and not _nacht and not regen and _tik % 540 == 270:
+		# a bird flies over, high, from the left to the right of the screen
+		var r = Rooms.get_kamer(_kamer)
+		if r != null:
+			var z0 := _r(float(r.d) * 0.6, float(r.d) * 1.1)
+			_maak("vogel", -30.0, z0, _r(55, 75), 0.9, -0.9, 0.0,
+				int((float(r.w) + float(r.d) + 80.0) / 1.8), Color("#5A4A50"), 1.0)
+	if _glas and _tik % 200 == 60 and _tel("bij") < 2 and not _bloemen.is_empty():
+		# a bee in the glass house, busy round the plants
+		var q := _maak("bij", _bloemen[0].x, _bloemen[0].y, 12.0, 0.0, 0.0, 0.0, 420,
+			Color("#F2C230"), 0.8)
+		if not q.is_empty():
+			q["thuis"] = _bloemen[_tik % _bloemen.size()]
 
 ## A burst of gold sparkles round (x, z) at height y: a right answer.
 const FONKEL_KL := [Color("#FFD54A"), Color("#FFF1A8"), Color("#FFB84A")]
@@ -412,6 +427,16 @@ func _stap() -> void:
 				q["x"] += cos(hoek) * 0.45 + (thuis.x - float(q["x"])) * 0.01
 				q["z"] += sin(hoek) * 0.45 + (thuis.y - float(q["z"])) * 0.01
 				q["y"] = clampf(float(q["y"]) + sin(_tik * 0.3 + f) * 0.35, 5.0, 24.0)
+			"vogel":
+				q["x"] += q["vx"]
+				q["z"] += q["vz"]
+				q["y"] = float(q["y"]) + sin(_tik * 0.15 + f) * 0.2
+			"bij":
+				var thuis: Vector2 = q.get("thuis", Vector2(q["x"], q["z"]))
+				var hoek := f + _tik * 0.21 + sin(_tik * 0.13 + f) * 2.0
+				q["x"] += cos(hoek) * 0.7 + (thuis.x - float(q["x"])) * 0.03
+				q["z"] += sin(hoek) * 0.7 + (thuis.y - float(q["z"])) * 0.03
+				q["y"] = clampf(float(q["y"]) + sin(_tik * 0.5 + f) * 0.4, 6.0, 20.0)
 			"vuurvlieg":
 				var thuis: Vector2 = q.get("thuis", Vector2(q["x"], q["z"]))
 				q["x"] += sin(_tik * 0.05 + f) * 0.12 + (thuis.x - float(q["x"])) * 0.004
@@ -431,8 +456,10 @@ func alfa(q: Dictionary) -> float:
 			return sin(PI * t / t0) * 0.85
 		"vuurvlieg":
 			return 0.35 + 0.65 * maxf(0.0, sin(_tik * 0.11 + float(q["fase"])))
-		"vlinder":
+		"vlinder", "bij":
 			return minf(1.0, t / 20.0) * minf(1.0, (t0 - t + 1.0) / 20.0)
+		"vogel":
+			return 0.85
 		"ster":
 			return minf(1.0, t / 6.0)
 		"wolk":

@@ -45,6 +45,24 @@ func _draw() -> void:
 					draw_rect(Rect2(p + Vector2(-m * 0.8, -m * 1.4), Vector2(m * 0.7, m * 1.6)), kl)
 					draw_rect(Rect2(p + Vector2(m * 0.1, -m * 1.4), Vector2(m * 0.7, m * 1.6)), kl)
 				draw_rect(Rect2(p + Vector2(-m * 0.1, -m * 1.2), Vector2(maxf(1.0, m * 0.3), m * 1.6)), lijf)
+			"vogel":
+				# a far bird: a little "v" that beats its wings
+				var k := maxf(2.0, roundf(m * 0.5))
+				var op := sf.vleugel_open(q)
+				var dy := -k if op else 0.0
+				draw_rect(Rect2(p + Vector2(-2.0 * k, dy), Vector2(k, k)), kl)
+				draw_rect(Rect2(p + Vector2(-k, 0), Vector2(k, k)), kl)
+				draw_rect(Rect2(p + Vector2(0, k * 0.5), Vector2(k, k)), kl)
+				draw_rect(Rect2(p + Vector2(k, 0), Vector2(k, k)), kl)
+				draw_rect(Rect2(p + Vector2(2.0 * k, dy), Vector2(k, k)), kl)
+			"bij":
+				# yellow and black, with a white blur of wings
+				var k := maxf(2.0, roundf(m * 0.6))
+				draw_rect(Rect2(p, Vector2(k, k)), kl)
+				draw_rect(Rect2(p + Vector2(k, 0), Vector2(k, k)), Color("#3A3030", kl.a))
+				draw_rect(Rect2(p + Vector2(k * 2.0, 0), Vector2(k, k)), kl)
+				if sf.vleugel_open(q):
+					draw_rect(Rect2(p + Vector2(k, -k), Vector2(k, k)), Color(1, 1, 1, kl.a * 0.7))
 			"noot":
 				draw_rect(Rect2(p, Vector2(m * 1.2, m)), kl)
 				draw_rect(Rect2(p + Vector2(m * 0.9, -m * 2.2), Vector2(maxf(1.0, m * 0.35), m * 2.4)), kl)

@@ -252,3 +252,17 @@ func test_in_de_winter_sneeuwt_het() -> void:
 	waar(sf.regen_alfa > 0.99, "een bleke lucht")
 	sf.tik("tuin", false, false, dag + 1, true)
 	waar(not sf.sneeuwt(), "een droge winterdag: geen sneeuw")
+
+func test_een_vogel_vliegt_over_en_bijen_in_de_kas() -> void:
+	var sf := _sf()
+	var vogel := false
+	for i in 600:
+		sf.tik("tuin", false)
+		vogel = vogel or _soorten(sf).has("vogel")
+	waar(vogel, "een vogel vliegt over de tuin")
+	var kas := _sf()
+	var bij := false
+	for i in 300:
+		kas.tik("kas", false)
+		bij = bij or _soorten(kas).has("bij")
+	waar(bij, "een bij in de kas")
