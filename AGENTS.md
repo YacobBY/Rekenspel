@@ -117,7 +117,7 @@ pixel art as a backup to compare: it is whole in the code (`Art.STANDAARD = "vox
 switch to it themselves) and the branch `backup/pixelart` holds the game as it was.
 Every number lives in the world (biscuits in a bag, beds in a
 room, coins on a counter, hands on a clock). No quiz screens, no punishment, no
-reading required. Forty-eight minigames (§6; eighteen added 2026-12-11/13, golf3; `groei`, `knikkers` and `weegpost` 2026-12-15), the rooms as data (`Rooms.lijst()`,
+reading required. Forty-nine minigames (§6; eighteen added 2026-12-11/13, golf3; `groei`, `knikkers`, `weegpost` and `ballon` 2026-12-15), the rooms as data (`Rooms.lijst()`,
 fifteen of them today), a day cycle with guests, wishes, check-in and a bill at
 checkout, and a wardrobe: what an animal buys in the shops it wears.
 Exported to the web (GitHub Pages, PWA).
@@ -555,6 +555,7 @@ Sounds: `ctx.snd.plop(i)`, `ja()`, `hoera()` … Particles: `World.spetter`.
 | `groei` | De zonnebloem | kas (the pot of sunflowers in the back corner; `GroeiBord`) | length: band 4 read a measuring stick in cm (a magnifier, `47`), then how much it grew `63 − 47` (the two marks carry their numbers, no cm ticks to count); band 5 `1 m 35 cm` in cm, then how much longer than a second flower `135 − 48`, all ≤ 200 | games-g-groei.md |
 | `knikkers` | De knikkerverzameling | kamer1 (a rug beside the toy blocks in the front-left corner; `KnikkersBord`) | place value: band 4 tubes of 10 ("10" on the label, no countable marbles) + loose ones `67`, sometimes 12 loose `4 tubes + 12 → 52`, then across the ten `67 + 25`, `67 − 9`; band 5 boxes of 100 + tubes + loose with a nought `306`, then a jump of 10 or 100 across the hundred `395 + 10`, `306 − 10`, `348 ± 100`, all ≤ 1000; the marbles roll into a new box after the right answer | games-g-knikkers.md |
 | `weegpost` | De pakjesweger | postkamer (a floor parcel scale in front of the shelf's right half, its own resting prop and `mijd`; `WeegpostBord`) | weight on a round dial: band 4 whole kg on a dial to 20 kg (a number per 5, marks per kg and half kg) `13`, then two parcels together `13 + 8` or how much heavier `13 − 6`, across the ten; band 5 grams on a dial to 2000 g (a number per 500, marks per 100 and 50) `1350`, then the postage step `2000 − 1350` or `1 kg 300 g` in grams; a stamp and the post cart only after the right answer | games-g-weegpost.md |
+| `ballon` | De luchtballon | kamer2 (the window on the left wall; the guest looks out from the lane between the bed places; `BallonBord`) | the number line: positions between marks — band 4 a height meter 0–100 m (a number per 10, a mark per 5; a magnifier from ten to ten with a mark per metre unless the balloon is on a half mark) `37`, `65`, then the balloon rises or sinks by a jump in a tag with a small arrow (pointing at no height), across the ten `37 + 25`, `62 − 25`; band 5 0–1000 m (a number per 100, marks per 50, magnifier per 10) `380`, `450`, then across the hundred `380 + 150`, `720 − 250` or `1000 − 380`; the balloon floats past the window and the guests wave only after the right answer | games-g-ballon.md |
 
 Each has `test_<id>.gd` next to it (200–1000 lines, run headless with shells
 at four viewports). Owner's rules for zwembad are verbatim in games-b §1.

@@ -41,6 +41,8 @@ const LIJN := {
 	"zwembad": "getallenlijn", "post": "getallenlijn", "oogst": "getallenlijn",
 	# place value: tubes of ten and boxes of a hundred, jumps of 10 and 100
 	"knikkers": "getallenlijn",
+	# positions between the marks of a standing number line, to 100 and 1000
+	"ballon": "getallenlijn",
 	# "=" as "weighs the same"
 	"wip": "gelijkheid",
 	# a part of a whole, a recipe scaled up
