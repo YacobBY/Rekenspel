@@ -1,0 +1,264 @@
+class_name WereldSfeer
+extends RefCounted
+## Sfeer: the small life of a room that nobody has to tap (owner 2026-12-15:
+## "Misschien extra animaties en geluid om het allemaal levendig te laten
+## voelen").  Steam over the stove, smoke from the baker's oven, soap bubbles
+## over the washing machines, a glint on the pool, butterflies over flowers, a
+## leaf from a tree, notes from a music box, fireflies round the lanterns of the
+## roof terrace and now and then a falling star.
+##
+## Pure decoration, kept apart from everything a game or a test counts:
+##   * its own list (`World.deeltjes()` stays the games' particles only), its own
+##     generator (the day's wandering never moves), its own layer
+##     (`wereld/sfeer_laag.gd`, drawn over the room) — no hotspot, no tap, no state;
+##   * only the room in view lives; another room starts empty;
+##   * nothing in reduced motion (`World.rust()`), and OFF under the test runner
+##     (`World.sfeer_voor_test()`); `tests/test_kamerleven.gd` switches it on.
+##
+## The sources come from the room's own furniture by NAME (`Rooms.Kamer.decor`),
+## so a moved stove takes its steam along; the pool, the oven of the bakery and
+## the night sky are read from the room data itself.
+
+const MAX := 48                   ## never more particles than this in a room
+
+## One kind of source per piece of decor.  `y` = where it starts above the
+## floor (voxels), `elke` = one particle per that many ticks (15 ticks = 1 s).
+const DECOR := {
+	"fornuis": {"soort": "stoom", "dx": 0.0, "dz": 3.0, "y": 17.0, "elke": 6},
+	"wasmachine": {"soort": "bubbel", "dx": 0.0, "dz": 2.0, "y": 15.0, "elke": 14},
+	"boom": {"soort": "blad", "dx": 0.0, "dz": 0.0, "y": 34.0, "elke": 120},
+	"muziekdoos": {"soort": "noot", "dx": 0.0, "dz": 0.0, "y": 12.0, "elke": 34},
+}
+## Flowers: the butterflies keep near them.
+const BLOEMEN := ["bloemstruik", "zonnebloem", "rozenboog", "moesbak", "bloembak",
+	"bloemen", "kaspot", "aardbeienbakz"]
+const VLINDER_KL := [Color("#F2A0C0"), Color("#FFD26A"), Color("#9CC8F2"), Color("#C6A6F2")]
+const NOOT_KL := [Color("#E07A9A"), Color("#6AA8E0"), Color("#F0B040"), Color("#7CC490")]
+const STOOM_KL := Color("#FFFFFF")
+const ROOK_KL := Color("#B8AEA6")
+const BUBBEL_KL := Color("#CFEFFF")
+const BLAD_KL := [Color("#8DBF5A"), Color("#D9A441"), Color("#C9763E")]
+const GLANS_KL := Color("#FFFFFF")
+const VUURVLIEG_KL := Color("#FFE680")
+const STER_KL := Color("#FFF6D0")
+
+var aan := true
+var deeltjes: Array = []          ## {soort, x, z, y, vx, vz, vy, t, t0, c, s, fase}
+var versie := 0                   ## goes up whenever something moved: the layer redraws
+var _kamer := ""
+var _bronnen: Array = []          ## {soort, x, z, y, elke, fase}
+var _bloemen: Array[Vector2] = []
+var _bad: Dictionary = {}
+var _nacht := false
+var _lantaarns: Array[Vector2] = []
+var _rnd := RandomNumberGenerator.new()
+var _tik := 0
+
+## Is the room in view `kamer` alive right now?
+func leeft() -> bool:
+	return aan and not deeltjes.is_empty()
+
+## Empty: the room changed, reduced motion came on, or the runner switched it off.
+func wis() -> void:
+	if not deeltjes.is_empty():
+		deeltjes.clear()
+		versie += 1
+
+## One think tick of the room in view.
+func tik(kamer: String, rust: bool) -> void:
+	if not aan or rust:
+		wis()
+		_kamer = ""
+		return
+	if kamer != _kamer:
+		_lees(kamer)
+	_tik += 1
+	_stap()
+	if deeltjes.size() < MAX:
+		_bron_tik()
+	versie += 1
+
+## The sources of a room, read once when it comes into view.
+func _lees(kamer: String) -> void:
+	wis()
+	_kamer = kamer
+	_bronnen.clear()
+	_bloemen.clear()
+	_lantaarns.clear()
+	_bad = {}
+	_nacht = false
+	_tik = 0
+	_rnd.seed = hash(kamer) & 0x7fffffff
+	var r = Rooms.get_kamer(kamer)
+	if r == null:
+		return
+	_nacht = bool(r.nacht)
+	_bad = r.bad
+	var i := 0
+	for stuk in r.decor:
+		var n := str(stuk.get("n", ""))
+		var p := Vector2(float(stuk.get("x", 0)), float(stuk.get("z", 0)))
+		if DECOR.has(n):
+			var b: Dictionary = DECOR[n]
+			_bronnen.append({"soort": b["soort"], "x": p.x + float(b["dx"]),
+				"z": p.y + float(b["dz"]), "y": float(b["y"]), "elke": int(b["elke"]),
+				"fase": (i * 7) % int(b["elke"])})
+		if BLOEMEN.has(n):
+			_bloemen.append(p)
+		if n == "lantaarn" and _nacht:
+			_lantaarns.append(p)
+		i += 1
+	if kamer == "bakkerij":
+		# the stone oven of `koekjes` (x 17..43, z 1..20): smoke out of its chimney
+		_bronnen.append({"soort": "rook", "x": 30.0, "z": 4.0, "y": 36.0, "elke": 16, "fase": 0})
+	# a few living things start at once, so a room is alive the moment you enter
+	for k in mini(2, _bloemen.size()):
+		_vlinder(k)
+	for k in _lantaarns.size():
+		_vuurvlieg(_lantaarns[k], k)
+		_vuurvlieg(_lantaarns[k], k + 3)
+
+func _bron_tik() -> void:
+	for b in _bronnen:
+		if (_tik + int(b["fase"])) % int(b["elke"]) != 0:
+			continue
+		match str(b["soort"]):
+			"stoom":
+				_maak("stoom", b["x"] + _r(-3, 3), b["z"], b["y"], _r(-0.08, 0.08), 0.0,
+					_r(0.28, 0.4), 34, STOOM_KL, 1.4)
+			"rook":
+				_maak("rook", b["x"] + _r(-2, 2), b["z"], b["y"], _r(0.02, 0.12), 0.0,
+					_r(0.22, 0.32), 48, ROOK_KL, 1.8)
+			"bubbel":
+				_maak("bubbel", b["x"] + _r(-4, 4), b["z"] + _r(-1, 1), b["y"], 0.0, 0.0,
+					_r(0.2, 0.32), 44, BUBBEL_KL, 1.8)
+			"blad":
+				_maak("blad", b["x"] + _r(-8, 8), b["z"] + _r(-6, 6), b["y"] + _r(-4, 6),
+					_r(-0.1, 0.1), _r(-0.05, 0.15), -0.32, 110,
+					BLAD_KL[_rnd.randi() % BLAD_KL.size()], 1.3)
+			"noot":
+				_maak("noot", b["x"] + _r(-2, 2), b["z"], b["y"], _r(-0.1, 0.15), 0.0,
+					0.3, 40, NOOT_KL[_rnd.randi() % NOOT_KL.size()], 1.4)
+	if not _bad.is_empty() and _tik % 5 == 0:
+		# a glint on the water
+		_maak("glans", _r(float(_bad["x0"]) + 4, float(_bad["x1"]) - 4),
+			_r(float(_bad["z0"]) + 3, float(_bad["z1"]) - 3), 0.5, 0.0, 0.0, 0.0, 12, GLANS_KL, 1.0)
+	if _nacht and _tik % 260 == 130:
+		# a falling star over the back railing, left to right down the sky
+		_maak("ster", _r(10, 70), -40.0, _r(95, 120), 2.6, -0.9, -1.1, 22, STER_KL, 1.2)
+	if not _bloemen.is_empty() and _tik % 300 == 0 and _tel("vlinder") < 3:
+		_vlinder(_tik / 300)
+
+## A burst of gold sparkles round (x, z) at height y: a right answer.
+const FONKEL_KL := [Color("#FFD54A"), Color("#FFF1A8"), Color("#FFB84A")]
+func fonkel(x: float, z: float, y: float) -> void:
+	if not aan:
+		return
+	for i in 9:
+		var hoek := TAU * float(i) / 9.0 + _r(-0.2, 0.2)
+		_maak("fonkel", x, z, y + _r(-2, 4), cos(hoek) * 0.55, sin(hoek) * 0.55,
+			_r(0.15, 0.45), 16 + _rnd.randi() % 6, FONKEL_KL[i % FONKEL_KL.size()], 1.3)
+	versie += 1
+
+func _vlinder(k: int) -> void:
+	var p: Vector2 = _bloemen[k % _bloemen.size()]
+	var q := _maak("vlinder", p.x + _r(-6, 6), p.y + _r(-6, 6), _r(8, 16), 0.0, 0.0, 0.0,
+		600 + _rnd.randi() % 300, VLINDER_KL[k % VLINDER_KL.size()], 1.0)
+	if not q.is_empty():
+		q["thuis"] = p
+
+func _vuurvlieg(p: Vector2, k: int) -> void:
+	var q := _maak("vuurvlieg", p.x + _r(-8, 8), p.y + _r(-8, 8), _r(10, 22), 0.0, 0.0, 0.0,
+		100000, VUURVLIEG_KL, 1.0)
+	if not q.is_empty():
+		q["thuis"] = p
+		q["fase"] = float(k) * 1.7
+
+func _maak(soort: String, x: float, z: float, y: float, vx: float, vz: float, vy: float,
+		t: int, kl: Color, s: float) -> Dictionary:
+	if deeltjes.size() >= MAX:
+		return {}
+	var q := {"soort": soort, "x": x, "z": z, "y": y, "vx": vx, "vz": vz, "vy": vy,
+		"t": t, "t0": t, "c": kl, "s": s, "fase": _r(0.0, TAU)}
+	deeltjes.append(q)
+	return q
+
+func _stap() -> void:
+	for i in range(deeltjes.size() - 1, -1, -1):
+		var q: Dictionary = deeltjes[i]
+		q["t"] = int(q["t"]) - 1
+		if int(q["t"]) <= 0:
+			deeltjes.remove_at(i)
+			continue
+		var f: float = q["fase"]
+		match str(q["soort"]):
+			"stoom", "rook":
+				q["x"] += q["vx"] + sin(_tik * 0.12 + f) * 0.05
+				q["y"] += q["vy"]
+				q["s"] = minf(2.6, float(q["s"]) + 0.04)
+			"bubbel":
+				q["x"] += sin(_tik * 0.2 + f) * 0.12
+				q["y"] += q["vy"]
+			"blad":
+				q["x"] += q["vx"] + sin(_tik * 0.15 + f) * 0.35
+				q["z"] += q["vz"]
+				q["y"] = maxf(0.3, float(q["y"]) + float(q["vy"]))
+			"noot":
+				q["x"] += q["vx"] + sin(_tik * 0.25 + f) * 0.1
+				q["y"] += q["vy"]
+			"fonkel":
+				q["x"] += q["vx"]
+				q["z"] += q["vz"]
+				q["y"] += q["vy"]
+				q["vy"] = float(q["vy"]) - 0.03
+				q["vx"] = float(q["vx"]) * 0.9
+				q["vz"] = float(q["vz"]) * 0.9
+			"ster":
+				q["x"] += q["vx"]
+				q["z"] += q["vz"]
+				q["y"] += q["vy"]
+			"vlinder":
+				# flutter about home: a wandering heading, a bobbing height
+				var thuis: Vector2 = q.get("thuis", Vector2(q["x"], q["z"]))
+				var hoek := f + _tik * 0.03 + sin(_tik * 0.07 + f) * 1.4
+				q["x"] += cos(hoek) * 0.45 + (thuis.x - float(q["x"])) * 0.01
+				q["z"] += sin(hoek) * 0.45 + (thuis.y - float(q["z"])) * 0.01
+				q["y"] = clampf(float(q["y"]) + sin(_tik * 0.3 + f) * 0.35, 5.0, 24.0)
+			"vuurvlieg":
+				var thuis: Vector2 = q.get("thuis", Vector2(q["x"], q["z"]))
+				q["x"] += sin(_tik * 0.05 + f) * 0.12 + (thuis.x - float(q["x"])) * 0.004
+				q["z"] += cos(_tik * 0.04 + f * 1.3) * 0.12 + (thuis.y - float(q["z"])) * 0.004
+				q["y"] = clampf(float(q["y"]) + sin(_tik * 0.06 + f) * 0.08, 6.0, 26.0)
+
+## How visible a particle is now, 0..1.
+func alfa(q: Dictionary) -> float:
+	var t := float(q["t"])
+	var t0 := maxf(1.0, float(q["t0"]))
+	match str(q["soort"]):
+		"stoom":
+			return 0.72 * minf(1.0, t / t0 * 1.6) * minf(1.0, (t0 - t + 1.0) / 4.0)
+		"rook":
+			return 0.6 * minf(1.0, t / t0 * 1.4) * minf(1.0, (t0 - t + 1.0) / 5.0)
+		"glans":
+			return sin(PI * t / t0) * 0.85
+		"vuurvlieg":
+			return 0.35 + 0.65 * maxf(0.0, sin(_tik * 0.11 + float(q["fase"])))
+		"vlinder":
+			return minf(1.0, t / 20.0) * minf(1.0, (t0 - t + 1.0) / 20.0)
+		"ster":
+			return minf(1.0, t / 6.0)
+	return minf(1.0, t / 8.0)
+
+## Wings open or closed: the butterflies beat their wings every few ticks.
+func vleugel_open(q: Dictionary) -> bool:
+	return int(_tik + int(float(q["fase"]) * 3.0)) % 6 < 3
+
+func _tel(soort: String) -> int:
+	var n := 0
+	for q in deeltjes:
+		if q["soort"] == soort:
+			n += 1
+	return n
+
+func _r(a: float, b: float) -> float:
+	return _rnd.randf_range(a, b)

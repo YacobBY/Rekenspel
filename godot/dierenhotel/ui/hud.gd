@@ -103,9 +103,22 @@ func _knop(naam: String, tekst: String, mt: Dictionary) -> Button:
 	add_child(b)
 	return b
 
-## The five numbers of world.md §3.8, plus the round name.
+var _munten_was := -1
+var _sterren_was := -1
+
+## The five numbers of world.md §3.8, plus the round name.  A coin or a star
+## that comes IN flies to its badge and the badge pops (owner 2026-12-15,
+## "levendig"); spending, a new hotel or a reload just shows the number.
 func ververs() -> void:
 	var s: Dictionary = State.s
+	var munten := int(s.get("munten", 0))
+	var sterren := int(s.get("sterren", 0))
+	if _munten_was >= 0 and munten > _munten_was:
+		_erbij(munt_badge, "🪙")
+	if _sterren_was >= 0 and sterren > _sterren_was:
+		_erbij(ster_badge, "⭐")
+	_munten_was = munten
+	_sterren_was = sterren
 	dag_badge.text = "%s %d" % [UiTekst.DAG, int(s.get("dag", 1))]
 	munt_badge.text = "💰 %d" % int(s.get("munten", 0))
 	ster_badge.text = "⭐ %d" % int(s.get("sterren", 0))
@@ -138,3 +151,39 @@ func zet_vorm(compact: bool, telefoon: bool = false) -> void:
 ## Kept for the older call sites: the compact landscape shell.
 func zet_compact(compact: bool) -> void:
 	zet_vorm(compact, false)
+
+## One coin (or star) flies from the middle of the screen to `badge`, which
+## pops when it lands.  Only when the world is `levendig` and the badge is shown.
+const VLIEG_S := 0.55
+func _erbij(badge: Control, icoon: String) -> void:
+	if badge == null or not badge.is_inside_tree() or not badge.is_visible_in_tree() \
+			or not World.levendig():
+		return
+	var vlieg := Label.new()
+	vlieg.name = "Vlieg"
+	vlieg.text = icoon
+	vlieg.top_level = true
+	vlieg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vlieg.add_theme_font_size_override("font_size", 30)
+	badge.add_child(vlieg)
+	var van := get_viewport_rect().size * Vector2(0.5, 0.55)
+	var naar := badge.get_global_rect().get_center() - Vector2(15, 20)
+	vlieg.global_position = van
+	vlieg.scale = Vector2(1.4, 1.4)
+	var tw := vlieg.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(vlieg, "global_position", naar, VLIEG_S) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(vlieg, "scale", Vector2(0.8, 0.8), VLIEG_S)
+	tw.chain().tween_callback(func() -> void:
+		vlieg.queue_free()
+		_pop(badge))
+
+func _pop(badge: Control) -> void:
+	if not is_instance_valid(badge):
+		return
+	badge.pivot_offset = badge.size * 0.5
+	var tw := badge.create_tween()
+	tw.tween_property(badge, "scale", Vector2(1.22, 1.22), 0.09)
+	tw.tween_property(badge, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK)
+

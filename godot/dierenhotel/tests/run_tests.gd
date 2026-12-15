@@ -127,6 +127,11 @@ func _draai_bestand(pad: String) -> void:
 		var ui := root.get_node_or_null(^"Ui")
 		if ui != null and ui.has_method("dutje_voor_test"):
 			ui.call("dutje_voor_test")
+		# The sfeer of the room (`wereld/sfeer.gd`) as well: OFF, so no
+		# butterfly flies through a test about something else.
+		var wereld := root.get_node_or_null(^"World")
+		if wereld != null and wereld.has_method("sfeer_voor_test"):
+			wereld.call("sfeer_voor_test")
 		var voor := _teller.aantal
 		_teller.neem()
 		# `await` is mandatory here, also for a test without one.  A test method

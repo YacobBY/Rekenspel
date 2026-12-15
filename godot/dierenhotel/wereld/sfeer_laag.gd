@@ -1,0 +1,64 @@
+extends Node2D
+## The layer that draws `World.sfeer` (`wereld/sfeer.gd`) over the room: small
+## squares like the particles of `wereld/voor.gd`, a butterfly as two wings
+## and a body, a note as a head and a stem, a falling star with its tail.  It
+## redraws only itself, and only when the sfeer moved.
+
+var _versie := -1
+const GROOT := 2.0     ## a particle of size 1 is two voxels wide: one was lost on a tablet
+
+func _process(_delta: float) -> void:
+	var v: int = World.sfeer.versie
+	if v != _versie:
+		_versie = v
+		queue_redraw()
+
+func _draw() -> void:
+	var sf: WereldSfeer = World.sfeer
+	if not sf.aan or sf.deeltjes.is_empty():
+		return
+	var g := float(World.schaal()["g"])
+	for q in sf.deeltjes:
+		var kl: Color = q["c"]
+		kl.a = sf.alfa(q)
+		if kl.a <= 0.01:
+			continue
+		var p := World.scherm(float(q["x"]), float(q["z"]), float(q["y"]))
+		var m := maxf(3.0, roundf(float(q["s"]) * g * GROOT))
+		match str(q["soort"]):
+			"vlinder":
+				var lijf := Color("#5A4A40", kl.a)
+				if sf.vleugel_open(q):
+					draw_rect(Rect2(p + Vector2(-m * 1.5, -m), Vector2(m * 1.4, m * 1.4)), kl)
+					draw_rect(Rect2(p + Vector2(m * 0.1, -m), Vector2(m * 1.4, m * 1.4)), kl)
+				else:
+					draw_rect(Rect2(p + Vector2(-m * 0.8, -m * 1.4), Vector2(m * 0.7, m * 1.6)), kl)
+					draw_rect(Rect2(p + Vector2(m * 0.1, -m * 1.4), Vector2(m * 0.7, m * 1.6)), kl)
+				draw_rect(Rect2(p + Vector2(-m * 0.1, -m * 1.2), Vector2(maxf(1.0, m * 0.3), m * 1.6)), lijf)
+			"noot":
+				draw_rect(Rect2(p, Vector2(m * 1.2, m)), kl)
+				draw_rect(Rect2(p + Vector2(m * 0.9, -m * 2.2), Vector2(maxf(1.0, m * 0.35), m * 2.4)), kl)
+			"ster":
+				for k in 6:
+					var staart := kl
+					staart.a *= 1.0 - k / 6.0
+					var terug := Vector2(-3.5, -1.0) * float(k) * g * 1.2
+					draw_rect(Rect2(p + terug, Vector2(m, m)), staart)
+			"vuurvlieg":
+				var gloed := kl
+				gloed.a *= 0.25
+				draw_rect(Rect2(p - Vector2(m, m), Vector2(m * 3.0, m * 3.0)), gloed)
+				draw_rect(Rect2(p, Vector2(m, m)), kl)
+			"bubbel":
+				# a ring with a white glint, not a block
+				var d := maxf(1.0, roundf(m * 0.3))
+				var o := p - Vector2(m, m) * 0.5
+				draw_rect(Rect2(o + Vector2(d, 0), Vector2(m - 2 * d, d)), kl)
+				draw_rect(Rect2(o + Vector2(d, m - d), Vector2(m - 2 * d, d)), kl)
+				draw_rect(Rect2(o + Vector2(0, d), Vector2(d, m - 2 * d)), kl)
+				draw_rect(Rect2(o + Vector2(m - d, d), Vector2(d, m - 2 * d)), kl)
+				draw_rect(Rect2(o + Vector2(d * 1.5, d * 1.5), Vector2(d, d)), Color(1, 1, 1, kl.a))
+			"glans":
+				draw_rect(Rect2(p + Vector2(-m, 0), Vector2(m * 3.0, maxf(1.0, m * 0.6))), kl)
+			_:
+				draw_rect(Rect2(p - Vector2(m, m) * 0.5, Vector2(m, m)), kl)

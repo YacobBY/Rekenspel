@@ -72,6 +72,9 @@ var _bakken: Dictionary = {}       ## "kamer|slot" -> 0..4
 var _bak_kauw: Dictionary = {}     ## "kamer|slot" -> think ticks chewed on it (V5)
 var _kauwers: Dictionary = {}      ## "kamer|slot" -> the animal chewing it this tick
 var _deeltjes: Array = []          ## particles, in voxel-px around the room origin
+## The small life of the room in view (`wereld/sfeer.gd`): steam, bubbles,
+## butterflies, fireflies.  Decoration only, its own list and generator.
+var sfeer := WereldSfeer.new()
 var _tijd := 0.0
 var _tikken := 0
 var _vuil := true
@@ -97,6 +100,7 @@ class Dier extends RefCounted:
 	var staat := "stil"
 	var bob := 0.0
 	var zij := 0.0
+	var hup := 0                   ## ticks left of a cheer hop (`juich`), drawn only
 	var hoogte := 0.0
 	var lift := 0.0
 	var acc: Array = []
@@ -1727,6 +1731,43 @@ func tikken() -> int:
 func deeltjes() -> Array:
 	return _deeltjes
 
+## The small extra life (owner 2026-12-15: "extra animaties en geluid om het
+## allemaal levendig te laten voelen"): the sfeer of the room, the cheer hop,
+## the HUD's flying coin and the answer buttons' pop.  Off in reduced motion
+## and under the test runner (`sfeer_voor_test`).
+func levendig() -> bool:
+	return sfeer.aan and not rust()
+
+## A right answer (owner 2026-12-15, "levendig"): the animal of the turn makes
+## a little hop where it stands and a few gold sparkles rise round it.  Drawn
+## only — its state, its place and its order do not change, so a game that has
+## him waiting at a counter keeps him there.  Part of the sfeer: off in reduced
+## motion and under the test runner; a sleeper or a hidden guest does not hop.
+const HUP_TIKKEN := 8
+const HUP_HOOG := 3.5
+func juich(id: String) -> void:
+	var d: Dier = _dieren.get(id)
+	if d == null or not levendig() or d.kamer != _kamer_nu \
+			or d.staat == "slaap" or verstopt(id):
+		return
+	d.hup = HUP_TIKKEN
+	sfeer.fonkel(d.x, d.z, 14.0)
+	vuil()
+
+## How high the cheer hop lifts him now (voxels): one small arc.
+func hup_hoogte(d: Dier) -> float:
+	if d == null or d.hup <= 0:
+		return 0.0
+	var t := 1.0 - float(d.hup) / float(HUP_TIKKEN)
+	return sin(PI * t) * HUP_HOOG
+
+## The test runner switches the sfeer OFF before every test (a test about
+## something else must not see butterflies in its screenshots or its frame
+## counts); `tests/test_kamerleven.gd` switches it on.
+func sfeer_voor_test() -> void:
+	sfeer.aan = false
+	sfeer.wis()
+
 func _tik() -> void:
 	# the tick counter belongs to the tick, not to the frame clock: a test
 	# drives `_tik()` by hand and every phase must move with it
@@ -1742,6 +1783,7 @@ func _tik() -> void:
 	_bakjes_kauwen()
 	_deeltjes_tik()
 	_verstop_tik()
+	sfeer.tik(_kamer_nu, rust())
 
 ## world.md §2.9 — off screen: keep the route, one step per tick, straight to
 ## the target.  No poses, no particles, no drawing.
@@ -1816,6 +1858,8 @@ func _fijn_tik(d: Dier) -> void:
 		_:
 			_ademen(d)
 			_aftellen(d)
+	if d.hup > 0:
+		d.hup -= 1
 	d.beeld = _beeld_van(d)
 	_model_bij(d)
 	vuil()

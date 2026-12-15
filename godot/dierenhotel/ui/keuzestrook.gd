@@ -168,12 +168,22 @@ func _vul(rij: HBoxContainer, keuzes: Array, kort: bool, mt: Dictionary) -> void
 				Reken.laat_door("reken" if Ui.kaart_rekent(_kaart) else "spel",
 					"strook:" + _kaart_id(), b)
 				Snd.tik()
+				_druk(b)
 				Ui.roep(kies, [id, _kaart]))
 		rij.add_child(b)
 		_knopen.append(b)
 	if op_slot:
 		# a strip rebuilt while locked stays locked
 		slot(true)
+
+## A pressed answer button gives a little squash (owner 2026-12-15, "levendig").
+static func _druk(b: Button) -> void:
+	if not World.levendig() or not is_instance_valid(b) or not b.is_inside_tree():
+		return
+	b.pivot_offset = b.size * 0.5
+	var tw := b.create_tween()
+	tw.tween_property(b, "scale", Vector2(0.9, 0.9), 0.06)
+	tw.tween_property(b, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK)
 
 ## The word size on a floating card's answer button: the world's size, three
 ## more where the frame is roomy (owner 2026-12-14, "de text in de antwoord

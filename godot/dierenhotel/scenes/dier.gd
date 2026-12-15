@@ -47,7 +47,8 @@ func volg() -> void:
 		_sleutel = ""          # the plain plate and the wet one are two textures
 	var x := lerpf(d.px, d.x, f)
 	var z := lerpf(d.pz, d.z, f)
-	plaats(x + d.zij * 0.25, z - d.zij * 0.25, d.hoogte - d.bob / float(Art.HG))
+	plaats(x + d.zij * 0.25, z - d.zij * 0.25,
+		d.hoogte - d.bob / float(Art.HG) + World.hup_hoogte(d))
 	_water(d)
 	queue_redraw()
 

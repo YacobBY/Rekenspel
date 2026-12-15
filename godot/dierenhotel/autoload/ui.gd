@@ -1506,6 +1506,7 @@ func _dier_zegt(dier: String, blij: bool) -> void:
 		return
 	if blij:
 		Snd.dier_blij(str(d.kind), Snd.BLIJ_NA)
+		World.juich(dier)
 	else:
 		Snd.dier_sip(str(d.kind))
 

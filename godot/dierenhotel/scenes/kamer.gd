@@ -41,6 +41,11 @@ var _proefwereld = null            ## only with --demo / ?demo=1
 
 func _ready() -> void:
 	World.registreer_viewport(get_parent() as SubViewport, self)
+	# the small life of the room, over everything else (`wereld/sfeer.gd`)
+	var sfeer := Node2D.new()
+	sfeer.name = "Sfeer"
+	sfeer.set_script(load("res://wereld/sfeer_laag.gd"))
+	add_child(sfeer)
 	World.kader_veranderd.connect(_op_kader)
 	World.kamer_veranderd.connect(_op_kamer)
 	World.getekend.connect(_ververs)
