@@ -552,6 +552,7 @@ Sounds: `ctx.snd.plop(i)`, `ja()`, `hoera()` … Particles: `World.spetter`.
 | `ranja` | De ranjakraan | zwembad | natural measures: a jug = 5 cups, how many jugs (round up); band 5 litres and millilitres | games-g-ranja.md |
 | `route` | De bezorgroute | postkamer | arrow cards on tiles: where does the cart end up, how many steps the cart drove in total (`3 × 3`) | games-g-route.md |
 | `feesttafel` | Tafels aan elkaar | dakterras | growing pattern: t tables seat `2 × t + 2`; band 5 the inverse and the rule | games-g-feesttafel.md |
+| `groei` | De zonnebloem | kas (the pot of sunflowers in the back corner; `GroeiBord`) | length: band 4 read a measuring stick in cm (a magnifier, `47`), then how much it grew `63 − 47` (the two marks carry their numbers, no cm ticks to count); band 5 `1 m 35 cm` in cm, then how much longer than a second flower `135 − 48`, all ≤ 200 | games-g-groei.md |
 
 Each has `test_<id>.gd` next to it (200–1000 lines, run headless with shells
 at four viewports). Owner's rules for zwembad are verbatim in games-b §1.
