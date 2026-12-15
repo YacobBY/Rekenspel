@@ -172,3 +172,20 @@ func test_stofjes_alleen_buiten() -> void:
 	var dak := _sf()
 	dak.tik("dakterras", false)
 	waar(not dak.buiten(), "'s nachts op het dak ook niet")
+
+func test_de_avond_valt() -> void:
+	var sf := _sf()
+	for i in 60:
+		sf.tik("tuin", false, true)
+	waar(sf.avond_alfa > 0.99, "na drie seconden is het schemer (%.2f)" % sf.avond_alfa)
+	var s := _soorten(sf)
+	waar(s.has("vuurvlieg"), "vuurvliegjes tussen de bloemen (%s)" % str(s))
+	waar(not s.has("vlinder"), "geen vlinders meer")
+	var gehoord := false
+	for i in 900:
+		sf.tik("tuin", false, true)
+		gehoord = gehoord or sf.geluiden.has("vogel")
+	waar(not gehoord, "'s avonds zingen er geen vogels")
+	for i in 60:
+		sf.tik("tuin", false, false)
+	waar(sf.avond_alfa < 0.01, "en de ochtend haalt de schemer weg")

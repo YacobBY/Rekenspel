@@ -1739,6 +1739,12 @@ func deeltjes() -> Array:
 func levendig() -> bool:
 	return sfeer.aan and not rust()
 
+## Is the room in view a night room (the roof terrace)?  It is night there
+## already, so the evening tint stays off.
+func nacht_kamer() -> bool:
+	var r := Rooms.get_kamer(_kamer_nu)
+	return r != null and r.nacht
+
 ## A right answer (owner 2026-12-15, "levendig"): the animal of the turn makes
 ## a little hop where it stands and a few gold sparkles rise round it.  Drawn
 ## only — its state, its place and its order do not change, so a game that has
@@ -1826,9 +1832,11 @@ func _tik() -> void:
 	_bakjes_kauwen()
 	_deeltjes_tik()
 	_verstop_tik()
-	sfeer.tik(_kamer_nu, rust())
+	sfeer.tik(_kamer_nu, rust(), str(State.s.get("ronde", "")) == "avond")
 	if not sfeer.geluiden.is_empty():
 		_sfeer_geluid()
+
+const GROF_HAAST := 3.0     ## off screen, a guest a game waits for walks this much faster
 
 ## world.md §2.9 — off screen: keep the route, one step per tick, straight to
 ## the target.  No poses, no particles, no drawing.
@@ -1852,6 +1860,10 @@ func _grof_tik(d: Dier) -> void:
 		return
 	var r := Rooms.get_kamer(d.kamer)
 	var stap := d.vmax * (1.0 if r == null else r.loop)
+	if Games.verwacht_dier(d.id):
+		# a game in view waits for him (`ctx.wacht_op`): off screen he hurries
+		# (the open item of golf3: the nota's guest walked ~13 s to the post room)
+		stap *= GROF_HAAST
 	var doel: Vector2 = d.punten[0]
 	var weg := doel - Vector2(d.x, d.z)
 	if weg.length() <= stap:

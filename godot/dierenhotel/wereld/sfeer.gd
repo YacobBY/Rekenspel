@@ -43,6 +43,11 @@ const VUURVLIEG_KL := Color("#FFE680")
 const STER_KL := Color("#FFF6D0")
 
 var aan := true
+## The evening round (`State.s.ronde == "avond"`): the room dims to dusk (the
+## layer's tint, `avond_alfa`), outdoors the fireflies come out among the
+## flowers and the birds and the clouds stop.
+var avond := false
+var avond_alfa := 0.0            ## 0..1, follows `avond` over three seconds
 ## What the room says this tick (`vogel`, `bloop`, `sterval`, `dier`): `World`
 ## plays it (`Snd`) or lets a guest hop and say his happy sound.
 var geluiden: Array[String] = []
@@ -71,13 +76,16 @@ func wis() -> void:
 		versie += 1
 
 ## One think tick of the room in view.
-func tik(kamer: String, rust: bool) -> void:
+func tik(kamer: String, rust: bool, is_avond := false) -> void:
 	if not aan or rust:
 		wis()
 		_kamer = ""
+		avond_alfa = 0.0
 		return
-	if kamer != _kamer:
+	if kamer != _kamer or is_avond != avond:
+		avond = is_avond
 		_lees(kamer)
+	avond_alfa = move_toward(avond_alfa, 1.0 if avond else 0.0, 1.0 / 45.0)
 	_tik += 1
 	geluiden.clear()
 	_stap()
@@ -130,7 +138,7 @@ func _lees(kamer: String) -> void:
 	var r = Rooms.get_kamer(kamer)
 	if r == null:
 		return
-	_nacht = bool(r.nacht)
+	_nacht = bool(r.nacht) or (avond and bool(r.erf))
 	_buiten = bool(r.erf)
 	_vogel_na = 0
 	_dier_na = 0
@@ -163,6 +171,16 @@ func _lees(kamer: String) -> void:
 	if kamer == "bakkerij":
 		# the stone oven of `koekjes` (x 17..43, z 1..20): smoke out of its chimney
 		_bronnen.append({"soort": "rook", "x": 30.0, "z": 4.0, "y": 36.0, "elke": 16, "fase": 0})
+	if avond and _buiten and not bool(r.nacht):
+		# the evening garden: fireflies among the flowers instead of butterflies
+		for k in mini(4, _bloemen.size()):
+			_lantaarns.append(_bloemen[k])
+		_bloemen.clear()
+	elif avond and not _buiten:
+		# no sunlight through the window in the evening
+		for k in range(_bronnen.size() - 1, -1, -1):
+			if _bronnen[k]["soort"] == "stof":
+				_bronnen.remove_at(k)
 	# a few living things start at once, so a room is alive the moment you enter
 	for k in mini(2, _bloemen.size()):
 		_vlinder(k)

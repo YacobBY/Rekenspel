@@ -15,7 +15,12 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	var sf: WereldSfeer = World.sfeer
-	if not sf.aan or sf.deeltjes.is_empty():
+	if not sf.aan:
+		return
+	if sf.avond_alfa > 0.0 and not World.nacht_kamer():
+		# dusk: a soft blue-violet over the whole room, under the particles
+		draw_rect(get_viewport_rect(), Color(0.24, 0.2, 0.45, 0.2 * sf.avond_alfa))
+	if sf.deeltjes.is_empty():
 		return
 	var g := float(World.schaal()["g"])
 	for q in sf.deeltjes:
