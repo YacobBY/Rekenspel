@@ -624,7 +624,16 @@ after a nap they too show new wrong choices).
   for that reason.
 - Headless shell at 296×314 segfaults (pre-existing, no such device).
 
-## 9. Current state and backlog (2026-09-16; updated 2026-12-13)
+## 9. Current state and backlog (2026-09-16; updated 2026-12-15)
+
+- 2026-12-15: **levendig** (§4) and four new games on `main` — `groei`, `knikkers`,
+  `weegpost`, `ballon` (§6; built by Opus agents, reviewed, played).  Suite
+  1671 goed, 0 fout.  Playtest findings left open: on a landscape phone a bar
+  card that grows after a miss (the box shows the tapped answer) falls back to
+  a floating card elsewhere (`Ui.balk_bepaal`); on a portrait phone the
+  check-in strip sits above its question and the room uses only the top half;
+  `speel.js` seeds `nachten: 100`, so the coins-from-checkout part of the loop
+  was not played; the Prikbord sheet's "Sluiten" has no pictogram.
 
 - 2026-12-13: **golf3** is on `main` — eighteen new games (§6, specs
   `games-g-<id>.md`, source `MINIGAMES-RESEARCH.md`), level refinements of the
