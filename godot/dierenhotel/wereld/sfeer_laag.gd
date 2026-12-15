@@ -58,6 +58,18 @@ func _draw() -> void:
 				draw_rect(Rect2(o + Vector2(0, d), Vector2(d, m - 2 * d)), kl)
 				draw_rect(Rect2(o + Vector2(m - d, d), Vector2(d, m - 2 * d)), kl)
 				draw_rect(Rect2(o + Vector2(d * 1.5, d * 1.5), Vector2(d, d)), Color(1, 1, 1, kl.a))
+			"confetti":
+				# a paper strip that turns over: wide, then thin
+				var breed := m * (0.4 + 0.8 * absf(sin(float(q["t"]) * 0.35 + float(q["fase"]))))
+				draw_rect(Rect2(p - Vector2(breed, m) * 0.5, Vector2(breed, m)), kl)
+			"wolk":
+				# a flat isometric ellipse on the floor, 50 × 34 voxels
+				var punten := PackedVector2Array()
+				for k in 20:
+					var h := TAU * k / 20.0
+					punten.append(World.scherm(float(q["x"]) + cos(h) * 25.0,
+						float(q["z"]) + sin(h) * 17.0, 0.0))
+				draw_colored_polygon(punten, kl)
 			"glans":
 				draw_rect(Rect2(p + Vector2(-m, 0), Vector2(m * 3.0, maxf(1.0, m * 0.6))), kl)
 			_:

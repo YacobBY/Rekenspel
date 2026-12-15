@@ -953,12 +953,14 @@ const WERELD_LENGTE := {
 	"klik": 0.16, "kassa": 0.70, "zwiep": 0.22, "knabbel": 0.26, "pluk": 0.20,
 	"gewicht": 0.36, "sleutel": 0.32, "plof": 0.18, "sticker": 0.24,
 	"bubbel": 0.34, "kleed_aan": 0.52, "kleed_uit": 0.22, "avond": 1.10,
+	"vogel": 0.42, "bloop": 0.16, "sterval": 0.70,
 }
 ## Not twice within this many ms: a burst of taps, or the bowls chewing.
 const WERELD_MS := {
 	"klik": 200, "kassa": 300, "zwiep": 150, "knabbel": 350, "pluk": 60,
 	"gewicht": 60, "sleutel": 80, "plof": 60, "sticker": 60, "bubbel": 120,
 	"kleed_aan": 80, "kleed_uit": 80, "avond": 1000,
+	"vogel": 2000, "bloop": 600, "sterval": 3000,
 }
 const KASSA_MS := 120     ## a `ster` this soon after `kassa` waits for the coins ...
 const KASSA_S := 0.30     ## ... this many seconds
@@ -1023,6 +1025,18 @@ func kleed(aan := true) -> void:
 func avond() -> void:
 	_wereld("avond")
 
+## TJIRP-TJIRP — een vogeltje in de tuin (de sfeer van de kamer, 2026-12-15)
+func vogel() -> void:
+	_wereld("vogel")
+
+## BLOP — een zeepbel boven de wasmachine knapt
+func bloop() -> void:
+	_wereld("bloop")
+
+## TING-ting-ting — een vallende ster boven het dakterras
+func sterval() -> void:
+	_wereld("sterval")
+
 ## `ruis(duur, f, naar, top, wacht, zaad, aan, q)` — noise through a bandpass
 ## whose centre glides exponentially from `f` to `naar` (0: it stays at `f`):
 ## a swish rises, a crunch stays put.  Unlike `_papier` the noise is SEEDED with
@@ -1063,7 +1077,7 @@ func _ruis(uit: PackedFloat32Array, duur: float, f: float, naar: float, top: flo
 		if k >= 0 and k < uit.size():
 			uit[k] += y * g * top * MEESTER
 
-## The thirteen recipes.  Metal is `_slag` (a 3 ms strike and a ring) with the
+## The world's recipes (thirteen, and three of the room's sfeer since 2026-12-15).  Metal is `_slag` (a 3 ms strike and a ring) with the
 ## inharmonic partial of a small plate over it; air and cloth are `_ruis`.
 func _bouw_wereld(naam: String) -> PackedFloat32Array:
 	var b := _maak(float(WERELD_LENGTE[naam]))
@@ -1130,6 +1144,22 @@ func _bouw_wereld(naam: String) -> PackedFloat32Array:
 		"kleed_uit":
 			# swish off: the same air, falling
 			_ruis(b, 0.15, 2600, 900, 0.38, 0.0, 72, 0.06, 1.4)
+		"vogel":
+			# two quick chirps and a little trill: tjirp-tjirp-tirrr, high and soft
+			_noot(b, 2600, 3900, 0.06, "sine", 0.14, 0.0)
+			_noot(b, 2700, 4100, 0.06, "sine", 0.13, 0.09)
+			for i in 4:
+				_noot(b, 3300, 3700, 0.03, "sine", 0.09, 0.22 + 0.035 * i)
+		"bloop":
+			# one soap bubble pops: a tiny rising blop
+			_noot(b, 520, 1150, 0.07, "sine", 0.18, 0.0)
+			_noot(b, 700, 1400, 0.05, "sine", 0.10, 0.06)
+		"sterval":
+			# a falling star: a soft high glide down, and three far-away tings
+			_noot(b, 2400, 1200, 0.30, "sine", 0.10, 0.0)
+			_slag(b, 3136.0, 0.20, 0.10, 0.10)
+			_slag(b, 2637.0, 0.22, 0.09, 0.24)
+			_slag(b, 2093.0, 0.28, 0.08, 0.38)
 		"avond":
 			# a lullaby of three: G, E, C going down, round held notes like a
 			# little flute (`_stem` at one pitch), the last one fading out

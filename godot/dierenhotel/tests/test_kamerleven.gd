@@ -111,3 +111,51 @@ func test_een_goed_antwoord_geeft_een_sprongetje() -> void:
 		gelijk(int(d.hup), 0, "na een halve seconde staat hij weer")
 	World.sfeer_voor_test()
 	World.weg("kl1")
+
+func test_de_kamer_zegt_soms_iets() -> void:
+	var sf := _sf()
+	var gehoord := {}
+	for i in 1200:
+		sf.tik("tuin", false)
+		for g in sf.geluiden:
+			gehoord[g] = int(gehoord.get(g, 0)) + 1
+	waar(gehoord.has("vogel"), "een vogeltje in de tuin (%s)" % str(gehoord))
+	waar(int(gehoord.get("vogel", 0)) <= 6, "maar niet steeds: hooguit om de 16 s (%s)" % str(gehoord))
+	waar(gehoord.has("dier"), "en een gast zegt eens iets")
+	var dak := _sf()
+	var ster := false
+	var vogel := false
+	for i in 600:
+		dak.tik("dakterras", false)
+		ster = ster or dak.geluiden.has("sterval")
+		vogel = vogel or dak.geluiden.has("vogel")
+	waar(ster, "de vallende ster klinkt")
+	waar(not vogel, "'s nachts zingt er geen vogel")
+	var gang := _sf()
+	for i in 1200:
+		gang.tik("gang", false)
+		waar(not gang.geluiden.has("vogel"), "binnen geen vogel")
+
+func test_wolken_buiten_en_stof_binnen() -> void:
+	var tuin := _sf()
+	_draai(tuin, "tuin", 600)
+	waar(_soorten(tuin).has("wolk"), "een wolkschaduw over de tuin (%s)" % str(_soorten(tuin)))
+	var dak := _sf()
+	_draai(dak, "dakterras", 600)
+	waar(not _soorten(dak).has("wolk"), "'s nachts geen wolkschaduw")
+	var keuken := _sf()
+	_draai(keuken, "keuken", 200)
+	waar(_soorten(keuken).has("stof"), "stof in het licht van het keukenraam (%s)" % str(_soorten(keuken)))
+
+func test_confetti_bij_een_ster() -> void:
+	var sf := _sf()
+	sf.tik("gang", false)
+	sf.confetti(40.0, 40.0)
+	waar(int(_soorten(sf).get("confetti", 0)) >= 20, "confetti (%s)" % str(_soorten(sf)))
+	_draai(sf, "gang", 100)
+	gelijk(int(_soorten(sf).get("confetti", 0)), 0, "en na een paar seconden is het weer opgeruimd")
+	# the world: off under the runner, so a star gives no confetti there
+	World.naar("gang")
+	var voor := World.sfeer.deeltjes.size()
+	Econ.sterren(1)
+	gelijk(World.sfeer.deeltjes.size(), voor, "onder de testrunner geen confetti")

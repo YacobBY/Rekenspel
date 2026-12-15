@@ -1754,6 +1754,43 @@ func juich(id: String) -> void:
 	sfeer.fonkel(d.x, d.z, 14.0)
 	vuil()
 
+## The sounds of the room's sfeer (`wereld/sfeer.gd`): a bird, a bubble, a
+## falling star — and `dier`: a guest of this room who is awake and free (no
+## game running, no sum on the screen) hops and says his happy sound.
+func _sfeer_geluid() -> void:
+	for naam in sfeer.geluiden:
+		match naam:
+			"vogel": Snd.vogel()
+			"bloop": Snd.bloop()
+			"sterval": Snd.sterval()
+			"dier":
+				if not Games.actief().is_empty() or not Ui.som_kaart_in_beeld().is_empty():
+					continue
+				var vrij: Array = []
+				for d in dieren(_kamer_nu):
+					if d.staat != "slaap" and d.staat != "komt" and not verstopt(d.id):
+						vrij.append(d)
+				if vrij.is_empty():
+					continue
+				var wie: Dier = vrij[sfeer.kies(vrij.size())]
+				wie.hup = HUP_TIKKEN
+				Snd.dier_blij(str(wie.kind))
+				vuil()
+
+## A turn is done and its star comes in (`Econ.sterren`): confetti over the
+## animal of the turn, or over the middle of the room.  Levendig only.
+func feestje() -> void:
+	if not levendig():
+		return
+	var d: Dier = _dieren.get(Ui.dier_van_de_beurt())
+	if d != null and d.kamer == _kamer_nu and not verstopt(d.id):
+		sfeer.confetti(d.x, d.z)
+	else:
+		var r := Rooms.get_kamer(_kamer_nu)
+		if r != null:
+			sfeer.confetti(r.w * 0.5, r.d * 0.5)
+	vuil()
+
 ## How high the cheer hop lifts him now (voxels): one small arc.
 func hup_hoogte(d: Dier) -> float:
 	if d == null or d.hup <= 0:
@@ -1784,6 +1821,8 @@ func _tik() -> void:
 	_deeltjes_tik()
 	_verstop_tik()
 	sfeer.tik(_kamer_nu, rust())
+	if not sfeer.geluiden.is_empty():
+		_sfeer_geluid()
 
 ## world.md §2.9 — off screen: keep the route, one step per tick, straight to
 ## the target.  No poses, no particles, no drawing.

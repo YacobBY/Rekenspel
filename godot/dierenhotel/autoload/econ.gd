@@ -27,6 +27,8 @@ func _ready() -> void:
 func sterren(n: int = 1, _bron: String = "") -> void:
 	State.s["sterren"] = int(State.s["sterren"]) + n
 	Snd.ster()
+	if n > 0:
+		World.feestje()
 	sterren_veranderd.emit(int(State.s["sterren"]))
 	Hotel.hud()
 

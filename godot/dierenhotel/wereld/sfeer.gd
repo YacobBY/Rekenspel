@@ -43,6 +43,9 @@ const VUURVLIEG_KL := Color("#FFE680")
 const STER_KL := Color("#FFF6D0")
 
 var aan := true
+## What the room says this tick (`vogel`, `bloop`, `sterval`, `dier`): `World`
+## plays it (`Snd`) or lets a guest hop and say his happy sound.
+var geluiden: Array[String] = []
 var deeltjes: Array = []          ## {soort, x, z, y, vx, vz, vy, t, t0, c, s, fase}
 var versie := 0                   ## goes up whenever something moved: the layer redraws
 var _kamer := ""
@@ -53,6 +56,9 @@ var _nacht := false
 var _lantaarns: Array[Vector2] = []
 var _rnd := RandomNumberGenerator.new()
 var _tik := 0
+var _buiten := false
+var _vogel_na := 0               ## the tick of the next bird
+var _dier_na := 0                ## the tick a guest of this room says something
 
 ## Is the room in view `kamer` alive right now?
 func leeft() -> bool:
@@ -73,10 +79,29 @@ func tik(kamer: String, rust: bool) -> void:
 	if kamer != _kamer:
 		_lees(kamer)
 	_tik += 1
+	geluiden.clear()
 	_stap()
 	if deeltjes.size() < MAX:
 		_bron_tik()
+	_geluid_tik()
 	versie += 1
+
+## Now and then the room makes a sound of its own: a bird outdoors in the day,
+## a bubble that pops over the washing machines; and once in a long while a
+## guest of the room hops and says something (`dier`).
+func _geluid_tik() -> void:
+	if _buiten and not _nacht and _tik >= _vogel_na:
+		if _vogel_na > 0:
+			geluiden.append("vogel")
+		_vogel_na = _tik + 240 + _rnd.randi() % 260
+	if _tik >= _dier_na:
+		if _dier_na > 0:
+			geluiden.append("dier")
+		_dier_na = _tik + 600 + _rnd.randi() % 450
+
+## A number 0..n-1 from the sfeer's own generator (which guest says it).
+func kies(n: int) -> int:
+	return 0 if n <= 0 else _rnd.randi() % n
 
 ## The sources of a room, read once when it comes into view.
 func _lees(kamer: String) -> void:
@@ -93,6 +118,9 @@ func _lees(kamer: String) -> void:
 	if r == null:
 		return
 	_nacht = bool(r.nacht)
+	_buiten = bool(r.erf)
+	_vogel_na = 0
+	_dier_na = 0
 	_bad = r.bad
 	var i := 0
 	for stuk in r.decor:
@@ -108,6 +136,17 @@ func _lees(kamer: String) -> void:
 		if n == "lantaarn" and _nacht:
 			_lantaarns.append(p)
 		i += 1
+	if _buiten and not _nacht:
+		# a cloud's shadow drifts over the grass now and then
+		_bronnen.append({"soort": "wolk", "x": 0.0, "z": 0.0, "y": 0.0, "elke": 330, "fase": 200})
+	elif not _buiten and not _nacht and _bad.is_empty():
+		# dust in the light of a window
+		for stuk in r.decor:
+			if str(stuk.get("n", "")) == "raam":
+				_bronnen.append({"soort": "stof", "x": float(stuk.get("x", 0)),
+					"z": float(stuk.get("z", 0)), "y": float(stuk.get("y", 25)),
+					"elke": 40, "fase": i * 3})
+				break
 	if kamer == "bakkerij":
 		# the stone oven of `koekjes` (x 17..43, z 1..20): smoke out of its chimney
 		_bronnen.append({"soort": "rook", "x": 30.0, "z": 4.0, "y": 36.0, "elke": 16, "fase": 0})
@@ -136,6 +175,16 @@ func _bron_tik() -> void:
 				_maak("blad", b["x"] + _r(-8, 8), b["z"] + _r(-6, 6), b["y"] + _r(-4, 6),
 					_r(-0.1, 0.1), _r(-0.05, 0.15), -0.32, 110,
 					BLAD_KL[_rnd.randi() % BLAD_KL.size()], 1.3)
+			"wolk":
+				var r = Rooms.get_kamer(_kamer)
+				if r != null and _tel("wolk") == 0:
+					# from the back-left edge across the room, slowly
+					_maak("wolk", -30.0, _r(0.0, float(r.d)), 0.0, 0.18, _r(-0.03, 0.03),
+						0.0, int((float(r.w) + 60.0) / 0.18), Color("#3A4A5A"), 1.0)
+			"stof":
+				# a mote in the window light: it drifts slowly down and into the room
+				_maak("stof", b["x"] + _r(-10, 10), b["z"] + _r(4, 16), b["y"] + _r(-8, 6),
+					_r(-0.03, 0.03), _r(0.02, 0.06), -0.03, 110, Color("#FFF4D0"), 0.5)
 			"noot":
 				_maak("noot", b["x"] + _r(-2, 2), b["z"], b["y"], _r(-0.1, 0.15), 0.0,
 					0.3, 40, NOOT_KL[_rnd.randi() % NOOT_KL.size()], 1.4)
@@ -146,6 +195,7 @@ func _bron_tik() -> void:
 	if _nacht and _tik % 260 == 130:
 		# a falling star over the back railing, left to right down the sky
 		_maak("ster", _r(10, 70), -40.0, _r(95, 120), 2.6, -0.9, -1.1, 22, STER_KL, 1.2)
+		geluiden.append("sterval")
 	if not _bloemen.is_empty() and _tik % 300 == 0 and _tel("vlinder") < 3:
 		_vlinder(_tik / 300)
 
@@ -158,6 +208,23 @@ func fonkel(x: float, z: float, y: float) -> void:
 		var hoek := TAU * float(i) / 9.0 + _r(-0.2, 0.2)
 		_maak("fonkel", x, z, y + _r(-2, 4), cos(hoek) * 0.55, sin(hoek) * 0.55,
 			_r(0.15, 0.45), 16 + _rnd.randi() % 6, FONKEL_KL[i % FONKEL_KL.size()], 1.3)
+	versie += 1
+
+## Confetti over (x, z): a turn is done and a star comes in — for taking part,
+## never for being right (HOTEL.md §9).
+const CONFETTI_KL := [Color("#F27BA0"), Color("#FFD54A"), Color("#7CC4F2"),
+	Color("#8EDB8A"), Color("#C6A6F2"), Color("#FFA65A")]
+func confetti(x: float, z: float) -> void:
+	if not aan:
+		return
+	for i in 26:
+		if deeltjes.size() >= MAX + 26:
+			break
+		var q := {"soort": "confetti", "x": x + _r(-22, 22), "z": z + _r(-22, 22),
+			"y": _r(38, 62), "vx": _r(-0.12, 0.12), "vz": _r(-0.12, 0.12),
+			"vy": _r(-0.5, -0.3), "t": 55 + _rnd.randi() % 30, "t0": 85,
+			"c": CONFETTI_KL[i % CONFETTI_KL.size()], "s": 1.1, "fase": _r(0.0, TAU)}
+		deeltjes.append(q)
 	versie += 1
 
 func _vlinder(k: int) -> void:
@@ -199,6 +266,8 @@ func _stap() -> void:
 			"bubbel":
 				q["x"] += sin(_tik * 0.2 + f) * 0.12
 				q["y"] += q["vy"]
+				if int(q["t"]) == 1 and _rnd.randf() < 0.18:
+					geluiden.append("bloop")
 			"blad":
 				q["x"] += q["vx"] + sin(_tik * 0.15 + f) * 0.35
 				q["z"] += q["vz"]
@@ -213,8 +282,16 @@ func _stap() -> void:
 				q["vy"] = float(q["vy"]) - 0.03
 				q["vx"] = float(q["vx"]) * 0.9
 				q["vz"] = float(q["vz"]) * 0.9
-			"ster":
+			"confetti":
+				q["x"] += q["vx"] + sin(_tik * 0.3 + f) * 0.15
+				q["z"] += q["vz"]
+				q["y"] = maxf(0.2, float(q["y"]) + float(q["vy"]))
+			"ster", "wolk":
 				q["x"] += q["vx"]
+				q["z"] += q["vz"]
+				q["y"] += q["vy"]
+			"stof":
+				q["x"] += q["vx"] + sin(_tik * 0.05 + f) * 0.04
 				q["z"] += q["vz"]
 				q["y"] += q["vy"]
 			"vlinder":
@@ -247,6 +324,11 @@ func alfa(q: Dictionary) -> float:
 			return minf(1.0, t / 20.0) * minf(1.0, (t0 - t + 1.0) / 20.0)
 		"ster":
 			return minf(1.0, t / 6.0)
+		"wolk":
+			# a soft shadow: in and out over the first and last 60 ticks
+			return 0.08 * minf(1.0, t / 60.0) * minf(1.0, (t0 - t + 1.0) / 60.0)
+		"stof":
+			return 0.7 * sin(PI * t / t0)
 	return minf(1.0, t / 8.0)
 
 ## Wings open or closed: the butterflies beat their wings every few ticks.
