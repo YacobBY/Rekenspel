@@ -11,7 +11,7 @@ class_name KnikkersBeurt
 ## de knikkers erin zijn niet te tellen) en in groep 5 dozen van 100.
 ##
 ##   groep 4 (de vloer): kaart 1 "💎 Hoeveel knikkers zijn het?" — 6 kokers en
-##            7 los = 67; één op de vier keer een handvol los van meer dan tien
+##            7 los = 67; één op de twee keer een handvol los van meer dan tien
 ##            (4 kokers en 12 los = 52).  Kaart 2, over het tiental:
 ##            "erbij" — een vriend geeft 1 of 2 kokers en wat los (67 + 25), of
 ##            "weg" — hij geeft er een paar weg (67 − 9, soms 63 − 18).
@@ -106,8 +106,9 @@ static func _klein(b: Dictionary, n: int, g: int, rnd: Sommen.Prng) -> void:
 	@warning_ignore("integer_division")
 	var t := a / 10
 	var l := a % 10
-	# one in four: a handful of more than ten loose ones (4 tubes and 12 loose)
-	if g == 4 and _tot(rnd, 4) == 0 and l <= 5 and t >= 3:
+	# one in two (review 2026-12-15: plain tens and ones is groep 3 work): a
+	# handful of more than ten loose ones (4 tubes and 12 loose)
+	if g == 4 and _tot(rnd, 2) == 0 and l <= 5 and t >= 3:
 		t -= 1
 		l += 10
 	b["kokers"] = t
