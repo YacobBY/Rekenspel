@@ -161,7 +161,7 @@ func test_groep4_kokers_en_los() -> void:
 	gelijk(str(Beurt.liever_tel({"band": 4, "dozen": 0, "kokers": 6, "los": 7, "totaal": 67})),
 		str([76, 13, 77]), "67: omgedraaid, kokers als één, een koker te veel")
 	gelijk(str(Beurt.liever_tel({"band": 4, "dozen": 0, "kokers": 4, "los": 12, "totaal": 52})),
-		str([42, 16, 62]), "4 kokers 12 los: niet ingewisseld, 4 + 12, een koker te veel")
+		str([42, 16, 53]), "4 kokers 12 los: niet ingewisseld, 4 + 12, de buur (niet ook 62)")
 	gelijk(str(Beurt.liever_sprong({"band": 4, "soort": Beurt.WEG, "totaal": 67, "weg": 9,
 		"uitkomst": 58})), str([62, 68, 57]), "67 − 9: per kolom, lenen vergeten, de buur")
 	gelijk(str(Beurt.liever_sprong({"band": 4, "soort": Beurt.BIJ, "totaal": 67, "bij_kokers": 2,

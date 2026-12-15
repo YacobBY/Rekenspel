@@ -88,13 +88,15 @@ kaartje van het pakje (W) en niet het kaartje rechts (Q, `x` van `1 kg x g`, `2`
 dat er aan elke kant drie veelvouden van 50 zijn — anders vult de `spreid`-strook aan met 1349,
 en dan verraadt het enige ronde getal het antwoord; `test_de_grammenstrook_is_per_50`):
 - aflezen kg: de halve streepjes als kilo's geteld, terug vanaf het volgende getal, één streepje,
-  een getal mis → 13: 16, 12, 14, 18, 8.
+  een getal mis → 13: 16, 12, 8, 15, 9 — nooit een fout op w − d én w + d (review 2026-12-15:
+  12, 13, 14 zette het antwoord in een derde van de beurten in het midden van drie op een rij).
 - aflezen g: elk streepje van 50 als 100, terug vanaf het volgende getal, één streepje, honderd,
   een getal → 1350: 1700, 1150, 1300, 1400, 1250, 1450, 850, 1850.
 - samen: het tiental vergeten, de buren (niet ook een tiental te veel: 20, 30, 40 zet het antwoord
-  in het midden van drie met dezelfde eenheid) → 13 + 8: 11, 20, 22, 23.
+  in het midden van drie met dezelfde eenheid) → 13 + 8: 11, 20, 23, 24 (de buren nooit aan
+  beide kanten op dezelfde afstand: 20, 21, 22 — review 2026-12-15).
 - zwaarder: per kolom het kleinste van het grootste, erbij in plaats van eraf, de buren →
-  13 − 6: 13, 19, 8, 6.
+  13 − 6: 13, 19, 6, 9 (nooit 6 én 8).
 - tot: het lenen vergeten, een streepje, een kilo vergeten → 2000 − 1350: 750, 600, 700, 1650.
 - gram: de nul verkeerd (1030), de kilo als 1 (301), de kilo vergeten (300), de buren; bij
   `1 kg 50 g` de 50 als 500 (1500).

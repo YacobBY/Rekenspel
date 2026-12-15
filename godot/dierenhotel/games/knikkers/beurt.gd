@@ -217,7 +217,8 @@ static func _vraag(soort: String, goed: int, liever: Array, zin: String, icoon: 
 ## Card 1, the place-value slips.
 ##   groep 3/4: tubes and loose swapped (67 → 76), every tube counted as one
 ##   (6 + 7 = 13), a tube miscounted (77), a loose one miscounted; with more than
-##   ten loose the regrouping forgotten (4 tubes 12 loose → 42).
+##   ten loose the regrouping forgotten (4 tubes 12 loose → 42), and then no
+##   tube too many (42 and 62 around 52 would give the answer away).
 ##   groep 5: the nought dropped (306 → 36, 340 → 34), tubes and loose swapped
 ##   (348 → 384, 306 → 360), a box miscounted (448), a tube miscounted (338).
 static func liever_tel(b: Dictionary) -> Array:
@@ -228,7 +229,9 @@ static func liever_tel(b: Dictionary) -> Array:
 	var kand: Array = []
 	if int(b["band"]) <= 4:
 		if l >= 10:
-			kand.append_array([10 * t + l % 10, t + l, a + 10, a - 1, a + 1])
+			# the regrouping forgotten is a − 10 already: not also a + 10 (review
+			# 2026-12-15: 42, 52, 62 gave the answer away as the middle of three)
+			kand.append_array([10 * t + l % 10, t + l, a + 1, a - 1])
 		else:
 			if t != l:
 				kand.append(10 * l + t)

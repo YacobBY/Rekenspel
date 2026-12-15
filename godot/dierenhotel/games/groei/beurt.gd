@@ -212,8 +212,11 @@ static func liever_groei(h: int, g: int) -> Array:
 	var d := h - g
 	return _liever(d, [_kolom(h, g), d + 10, d - 1, d + 1, d - 10])
 
-## 1 m 35 cm in cm: the metre counted as one (1 + 35 = 36), a ten off; at
-## "1 m 8 cm" also the nought forgotten (18) or put behind (180).
+## 1 m 35 cm in cm: the metre counted as one (1 + 35 = 36), the metre
+## forgotten (35), a ten too many (145); at "1 m 8 cm" also the nought
+## forgotten (18) or put behind (180).  Never BOTH tens (review 2026-12-15):
+## 125, 135, 145 on one strip gave the answer away as the middle of three in a
+## quarter of the turns; the metre forgotten is the real slip.
 static func liever_cm(h: int) -> Array:
 	@warning_ignore("integer_division")
 	var m := h / 100
@@ -221,17 +224,20 @@ static func liever_cm(h: int) -> Array:
 	var kand: Array = [m + rest]
 	if rest < 10:
 		kand.append_array([10 * m + rest, 100 * m + 10 * rest])
-	kand.append_array([h + 10, h - 10, h + 1])
+	kand.append_array([h + 10, rest, h + 1])
 	return _liever(h, kand)
 
-## How much longer the big flower is: the borrow forgotten, the smaller digit
-## from the larger, the metre forgotten (35 − 48 → 13), a ten too few, the
-## neighbours — slips on both sides of the answer.
+## How much longer the big flower is: the borrow forgotten (+ 10), the
+## smaller digit from the larger, the metre forgotten (35 − 48 → 13), the
+## neighbours.  Not also a ten too few (review 2026-12-15): 77, 87, 97 put the
+## answer in the middle of three with one last digit in 38 % of the turns.
 static func liever_langer(h: int, k: int) -> Array:
 	var d := h - k
 	var kand: Array = [d + 10]
 	kand.append(absi(h % 100 - k) if k < 100 else _kolom(h, k))
-	kand.append_array([d - 10, _kolom(h, k), d - 1, d + 1])
+	# one named slip BELOW the answer within the first three, so a strip with
+	# the answer last still shows one of them
+	kand.append_array([d - 1, _kolom(h, k), d + 2])
 	return _liever(d, kand)
 
 ## Column by column the smaller digit from the larger: the classic slip.

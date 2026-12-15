@@ -243,8 +243,25 @@ static func liever_kilo(w: int, hoog: int) -> Array:
 	@warning_ignore("integer_division")
 	var basis := (w / 5) * 5
 	var s := w - basis
-	return _liever(w, [basis + 2 * s, basis + 5 - s, w - 1, w + 1, w + 5, w - 5, w + 2, w - 2],
-		1, hoog)
+	# the lower "number off" (w − 5) before the upper one: the half marks and
+	# the counting back often both land above w, and a strip with the answer
+	# last must still show a named slip
+	return _liever(w, zonder_spiegel(w, [basis + 2 * s, basis + 5 - s, w - 1, w + 1, w - 5, w + 5,
+		w + 2, w - 2, w - 3, w + 3, w - 4, w + 4, w + 6, w - 6], 1, hoog), 1, hoog)
+
+## The candidates without the mirror image of one taken before (review
+## 2026-12-15): on a strip of small whole kilos "12, 13, 14" put the answer in
+## the middle of three in a row in a third of the turns.  A slip at w − d keeps
+## w + d off the list (and the other way round), so the named slips of the two
+## sides never stand at the same distance; out-of-range ones do not count.
+static func zonder_spiegel(w: int, kandidaten: Array, laag: int, hoog: int) -> Array:
+	var uit: Array = []
+	for kk in kandidaten:
+		var v := int(kk)
+		if v < laag or v > hoog or v == w or uit.has(v) or uit.has(2 * w - v):
+			continue
+		uit.append(v)
+	return uit
 
 ## Reading grams: every 50-mark counted as 100 (1350 → 1700), counted back
 ## from the next number (1150), one mark off (1300, 1400), a hundred off, a
@@ -259,17 +276,20 @@ static func liever_gram(w: int, hoog: int) -> Array:
 		w - 500, w + 500, w - 150, w + 150, w - 200, w + 200], 50, hoog)
 
 ## Two parcels together across the ten: the ten carried forgotten (13 + 8 →
-## 11), the neighbours.  Not also a ten too many: 20, 30, 40 on one strip put
+## 11), the neighbours on one side of each distance (`zonder_spiegel`).
+## Not also a ten too many: 20, 30, 40 on one strip put
 ## the answer in the middle of three with the same last digit.
 static func liever_samen(w: int, q: int, hoog: int) -> Array:
 	var a := w + q
-	return _liever(a, [a - 10, a - 1, a + 1, a + 2, a - 2, a + 3], 1, hoog)
+	return _liever(a, zonder_spiegel(a, [a - 10, a - 1, a + 1, a + 2, a - 2, a + 3, a - 3, a + 4,
+		a - 4], 1, hoog), 1, hoog)
 
 ## How much heavier, across the ten: the smaller digit from the larger
 ## (13 − 6 → 13), added instead (19), the neighbours.
 static func liever_zwaarder(w: int, q: int, hoog: int) -> Array:
 	var a := w - q
-	return _liever(a, [_kolom(w, q), w + q, a + 1, a - 1, a + 2, a - 2, a + 10], 1, hoog)
+	return _liever(a, zonder_spiegel(a, [_kolom(w, q), w + q, a - 1, a + 1, a + 2, a - 2, a - 3,
+		a + 3, a + 10, a - 4], 1, hoog), 1, hoog)
 
 ## How many grams until the postage step (1 or 2 kg): the borrow forgotten
 ## (2000 − 1350 → 750), a mark off on either side, a kilo forgotten (1650),

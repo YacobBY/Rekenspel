@@ -79,10 +79,12 @@ geen groei (38 heeft alleen 19), dan wordt de bloem een cm kleiner.
   47: 57, 43, 46.
 - gegroeid: per kolom het kleinste van het grootste, het lenen vergeten, de buur →
   63 − 47: 24, 26, 15.
-- in cm: de meter als 1 (1 + 35), een tiental eromheen → 135: 36, 145, 125; bij `1 m 8 cm`:
+- in cm: de meter als 1 (1 + 35), een tiental te veel, de meter vergeten → 135: 36, 145, 35 (niet ook
+  125: 125, 135, 145 verraadt het midden — review 2026-12-15); bij `1 m 8 cm`:
   9, 18, 180.
 - langer: het lenen vergeten, de meter vergeten (35 − 48 → 13) of per kolom (boven de meter),
-  een tiental te weinig → 135 − 48: 97, 13, 77 (fouten aan beide kanten).
+  de buren → 135 − 48: 97, 13, 86 (niet ook 77: 77, 87, 97 verraadt het midden —
+  review 2026-12-15).
 **De plek van het antwoord**: elke kaart zet `spreid: true`; over N 1..8 × 60 dagen staat het
 antwoord per groep en kaart op elke plek in 10–45 % van de beurten
 (`test_de_plek_van_het_antwoord_wisselt`).  Het plafond (`max_getal`) gaat nooit boven 200.

@@ -150,10 +150,15 @@ func test_groep4_hele_kilos() -> void:
 			waar(a >= 2, "groep 4: minstens 2 kilo zwaarder")
 			gelijk(str(b["vragen"][1]["zin"]), Beurt.T_ZWAARDER, "groep 4: zwaarder?"))
 	waar(soorten.has(Beurt.SAMEN) and soorten.has(Beurt.ZWAARDER), "groep 4: samen en zwaarder komen allebei voor")
-	gelijk(str(Beurt.liever_kilo(13, 20)), str([16, 12, 14, 18, 8, 15, 11]),
-		"13: halve streepjes als kilo's, terug vanaf 15, één streepje, een getal")
-	gelijk(str(Beurt.liever_samen(13, 8, 40)), str([11, 20, 22, 23, 19, 24]), "13 + 8: het tiental vergeten, de buren")
-	gelijk(str(Beurt.liever_zwaarder(13, 6, 20)), str([13, 19, 8, 6, 9, 5, 17]), "13 − 6: per kolom, erbij, de buren")
+	gelijk(str(Beurt.liever_kilo(13, 20)), str([16, 12, 8, 15, 9, 19]),
+		"13: halve streepjes als kilo's, terug vanaf 15, een getal — nooit 12 én 14")
+	# never a slip at w − d AND one at w + d (review 2026-12-15: "12, 13, 14")
+	for w in [7, 8, 9, 11, 12, 13, 14, 16, 17, 18]:
+		var l: Array = Beurt.liever_kilo(w, 20)
+		for v in l:
+			waar(not l.has(2 * w - int(v)), "%d: niet %d én %d" % [w, int(v), 2 * w - int(v)])
+	gelijk(str(Beurt.liever_samen(13, 8, 40)), str([11, 20, 23, 24, 25]), "13 + 8: het tiental vergeten, de buren (niet 20 én 22)")
+	gelijk(str(Beurt.liever_zwaarder(13, 6, 20)), str([13, 19, 6, 9, 4, 17, 3]), "13 − 6: per kolom, erbij, de buren (niet 6 én 8)")
 
 ## Groep 5: grams on a dial to 2000 g, multiples of 50, never on a number of
 ## the dial; card 2 the postage step or a weight in kg and g.

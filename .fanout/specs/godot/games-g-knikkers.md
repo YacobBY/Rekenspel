@@ -78,7 +78,8 @@ op de zak is nooit de uitkomst).
 
 **Afleiders** (`liever`, drie, > 0, ≤ plafond, nooit het antwoord, geen dubbele):
 - tellen groep 4: kokers en los omgedraaid, elke koker als één, een koker te veel → 67: 76, 13,
-  77; met veel los het inwisselen vergeten → 4 kokers 12 los: 42, 16, 62.
+  77; met veel los het inwisselen vergeten → 4 kokers 12 los: 42, 16, 53 (niet ook 62: 42, 52, 62
+  verraadt het midden — review 2026-12-15).
 - tellen groep 5: de nul vergeten, kokers en los omgedraaid, een doos, een koker → 348: 384, 448,
   338; 306: 36, 360, 406.
 - erbij: het onthouden vergeten, de kokers als enen → 67 + 25: 82, 74, 93.

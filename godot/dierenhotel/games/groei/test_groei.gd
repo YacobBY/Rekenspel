@@ -166,10 +166,10 @@ func test_groep5_meters_en_centimeters() -> void:
 	gelijk(Beurt.maat(108), "1 m 8 cm", "108 = 1 m 8 cm")
 	gelijk(Beurt.maat(48), "48 cm", "48 cm")
 	gelijk(Beurt.maat(200), "2 m", "2 m")
-	gelijk(str(Beurt.liever_cm(135)), str([36, 145, 125]), "135: 1 + 35, een tiental eromheen")
+	gelijk(str(Beurt.liever_cm(135)), str([36, 145, 35]), "135: 1 + 35, een tiental te veel, de meter vergeten")
 	gelijk(str(Beurt.liever_cm(108)), str([9, 18, 180]), "1 m 8 cm: 9, 18 en 180")
-	gelijk(str(Beurt.liever_langer(135, 48)), str([97, 13, 77]), "135 − 48: lenen vergeten, de meter vergeten, een tiental te weinig")
-	gelijk(str(Beurt.liever_langer(135, 112)), str([33, 13, 22]), "135 − 112: een tiental eromheen, de buur")
+	gelijk(str(Beurt.liever_langer(135, 48)), str([97, 13, 86]), "135 − 48: lenen vergeten, de meter vergeten, de buur")
+	gelijk(str(Beurt.liever_langer(135, 112)), str([33, 22, 25]), "135 − 112: een tiental te veel, de buren")
 
 ## Groep 3 (only as a floor, `groep3()`): a short flower, growing within the ten.
 func test_groep3_binnen_het_tiental() -> void:
