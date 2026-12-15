@@ -75,6 +75,8 @@ var _deeltjes: Array = []          ## particles, in voxel-px around the room ori
 ## The small life of the room in view (`wereld/sfeer.gd`): steam, bubbles,
 ## butterflies, fireflies.  Decoration only, its own list and generator.
 var sfeer := WereldSfeer.new()
+## December to February on the tablet's own clock: a wet day snows.
+var _winter := int(Time.get_date_dict_from_system().get("month", 6)) in [12, 1, 2]
 var _tijd := 0.0
 var _tikken := 0
 var _vuil := true
@@ -1845,7 +1847,8 @@ func _tik() -> void:
 	_bakjes_kauwen()
 	_deeltjes_tik()
 	_verstop_tik()
-	sfeer.tik(_kamer_nu, rust(), str(State.s.get("ronde", "")) == "avond", int(State.s.get("dag", 1)))
+	sfeer.tik(_kamer_nu, rust(), str(State.s.get("ronde", "")) == "avond", int(State.s.get("dag", 1)),
+		_winter)
 	var nat := sfeer.aan and sfeer.regent()
 	if nat != Snd.regen:
 		Snd.zet_regen(nat)

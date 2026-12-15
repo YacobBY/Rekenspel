@@ -239,3 +239,16 @@ func test_de_regen_klinkt_zacht() -> void:
 	gelijk(Snd.sfeer_naam("tuin"), "regen", "met regen regent de tuin")
 	gelijk(Snd.sfeer_naam("receptie"), "tiktak", "binnen tikt de klok gewoon")
 	Snd.regen = false
+
+func test_in_de_winter_sneeuwt_het() -> void:
+	var dag := 6
+	waar(WereldSfeer.regen_dag(dag), "dag 6 is nat")
+	var sf := _sf()
+	for i in 80:
+		sf.tik("tuin", false, false, dag, true)
+	waar(sf.sneeuwt() and not sf.regent(), "sneeuw, geen regen")
+	var s := _soorten(sf)
+	waar(s.has("sneeuw") and not s.has("regen"), "vlokken (%s)" % str(s))
+	waar(sf.regen_alfa > 0.99, "een bleke lucht")
+	sf.tik("tuin", false, false, dag + 1, true)
+	waar(not sf.sneeuwt(), "een droge winterdag: geen sneeuw")

@@ -332,6 +332,28 @@ ones a game or a feature normally needs.
 | `Hotel` | day cycle, wishes, board, check-in, evening round, letters, hotel buttons | `start()`, `bel()`, `morgen()`, `avondronde()`, `taak_af(id)`, `spel_taken()`, `wens_af(gast, welke)`, `kies_kamer(kamer)` / `checkin_terug()` / `wijs_bed(kamer, bed, {loop})` (check-in steps 3–4), `komt_eraan()`, `volg(id)`, `stop_volgen()`, `hotspots()`, `naar_kamer(id)`, `lift_knop_id(kamer)` (`lift_<kamer>`), `vraag_lift(kamer)` (what the lift sign does); signal `lift_gevraagd(kamer)` (the shell opens the lift's tower sheet, `[probe] lift open kamer=`) |
 | `Reken` | the Rekenwacht ("maths guard", 2026-10-09, §1 rule 6), registered LAST: counts every tap/drop once as `reken` or `spel` where it is dispatched (Hits, answer strips, room bar, sheets, board cards, chrome, floor plan, game bar); the free budget (`BUDGET_MAX` 12, refilled only by right answers), the clock (`TIJD_MAX` 180 s of active play, `ACTIEF_S` 20 s), the rekenmoment (free taps refused, room bar + door signs dimmed to `DIM`, the big `reken_knop` "➕ Rekenen" at the foot) and the quick sum (`reken_som`: biscuits on the floor, "🍪 Hoeveel koekjes zie je?"); kept in `user://dierenhotel-reken.json`, OUTSIDE the hotels (reload, another or a new hotel reset nothing) | `tik(soort, bron)`, `goed(bron)` (Ui calls it for `goed: n` strips; games use `ctx.reken_goed()`), `vrij()`, `budget()`, `aandeel(venster)`, `beurt()` / `aandeel_beurt()` (`{reken, spel, goed}` since `Games.spel_gestart`, kept after stop), `mag(bron)`, `laat_door(soort, bron, knop, vrij_actie)` (THE gate for a game's own Button: `if not Reken.laat_door("spel", "<game>:<what>", knop): return`), `laat_door_spot(spot, drop)`, `soort_van(spot)`, `doe_rekenen()` (= the big button: top maths card on the board → guest at the desk → maths game in this room → quick sum), `snelle_som()`, `totaal()`, `probe_regel()`; signals `rekenmoment(aan)`, `veranderd`; test hooks `klok`, `verstrijk(s)`, `voor_test()`, `zet_wacht(aan)`, `lees_opnieuw()` |
 
+**Levendig** (owner 2026-12-15: "extra animaties en geluid om het allemaal
+levendig te laten voelen"; `wereld/sfeer.gd`, drawn by `wereld/sfeer_laag.gd`
+over the room, `tests/test_kamerleven.gd`): the room in view has a small life
+of its own — steam over the `fornuis`, smoke from the bakery oven, bubbles over
+a `wasmachine` (sometimes a `bloop`), a glint on the pool, butterflies at
+flowers, leaves from a `boom`, notes from a `muziekdoos`, fireflies at the night
+lanterns, a falling star (`sterval`), cloud shadows outdoors, dust in a window's
+light, a bird (`vogel`), a sleeper who snores (`snurk`), dust behind walking paws
+outdoors; the evening round tints the room to dusk; about one day in five
+(`WereldSfeer.regen_dag`, never day 1–2) it rains outdoors (sfeer loop `regen`),
+in December–February it snows instead.  Events: a right answer → the animal of
+the turn hops (`World.juich`, drawn only: `Dier.hup`, `World.hup_hoogte`) with
+gold sparkles; a star → confetti (`World.feestje`); a wish → hearts
+(`World.hartjes`); a new guest → the lobby hops in welcome; now and then a free
+guest hops and says his happy sound (never during a game or a sum); a coin or
+star flies to its HUD badge; an answer button squashes.  All of it is
+decoration: its own particle list (`World.sfeer`, not `World.deeltjes()`), its
+own generator, no state, no hotspot.  `World.levendig()` = on and not reduced
+motion; the test runner switches it OFF before every test
+(`World.sfeer_voor_test()`).  Off screen, a guest a game waits for walks
+`World.GROF_HAAST` (3×) faster.
+
 Rooms (`Rooms.lijst()`): `receptie` (desk top-right, lift top-left, back door
 to the garden right of the desk), `gang`,
 `kamer1`, `kamer2`, `keuken`, `tuin` (outdoor, zone `hinkel`; the souvenir

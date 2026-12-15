@@ -53,6 +53,9 @@ var avond_alfa := 0.0            ## 0..1, follows `avond` over three seconds
 ## and no butterflies, birds, clouds or dust; `Snd` plays the rain.
 var regen := false
 var regen_alfa := 0.0
+## Winter (December to February on the tablet's clock): a wet day snows
+## instead — slow flakes, a pale sky, no rain sound.
+var winter := false
 ## What the room says this tick (`vogel`, `bloop`, `sterval`, `dier`): `World`
 ## plays it (`Snd`) or lets a guest hop and say his happy sound.
 var geluiden: Array[String] = []
@@ -81,7 +84,7 @@ func wis() -> void:
 		versie += 1
 
 ## One think tick of the room in view.
-func tik(kamer: String, rust: bool, is_avond := false, dag := 1) -> void:
+func tik(kamer: String, rust: bool, is_avond := false, dag := 1, is_winter := false) -> void:
 	if not aan or rust:
 		wis()
 		_kamer = ""
@@ -89,12 +92,13 @@ func tik(kamer: String, rust: bool, is_avond := false, dag := 1) -> void:
 		regen_alfa = 0.0
 		return
 	var nat := regen_dag(dag)
-	if kamer != _kamer or is_avond != avond or nat != regen:
+	if kamer != _kamer or is_avond != avond or nat != regen or is_winter != winter:
 		avond = is_avond
 		regen = nat
+		winter = is_winter
 		_lees(kamer)
 	avond_alfa = move_toward(avond_alfa, 1.0 if avond else 0.0, 1.0 / 45.0)
-	regen_alfa = move_toward(regen_alfa, 1.0 if regent() else 0.0, 1.0 / 45.0)
+	regen_alfa = move_toward(regen_alfa, 1.0 if (regent() or sneeuwt()) else 0.0, 1.0 / 45.0)
 	_tik += 1
 	geluiden.clear()
 	_stap()
@@ -126,9 +130,13 @@ func buiten() -> bool:
 static func regen_dag(dag: int) -> bool:
 	return dag >= 3 and (dag * 7 + 3) % 5 == 0
 
-## Does it rain in the room in view right now?
+## Does it rain in the room in view right now?  (In winter it snows instead.)
 func regent() -> bool:
-	return regen and _buiten and not _nacht
+	return regen and not winter and _buiten and not _nacht
+
+## Does it snow in the room in view right now?
+func sneeuwt() -> bool:
+	return regen and winter and _buiten and not _nacht
 
 ## A little puff of dust behind a walking guest's paws (outdoors).
 func stofje(x: float, z: float) -> void:
@@ -176,7 +184,8 @@ func _lees(kamer: String) -> void:
 		i += 1
 	if regen and _buiten and not _nacht:
 		_bloemen.clear()            # the butterflies shelter
-		_bronnen.append({"soort": "regen", "x": 0.0, "z": 0.0, "y": 0.0, "elke": 1, "fase": 0})
+		_bronnen.append({"soort": "sneeuw" if winter else "regen", "x": 0.0, "z": 0.0, "y": 0.0,
+			"elke": 1 if not winter else 2, "fase": 0})
 	elif _buiten and not _nacht:
 		# a cloud's shadow drifts over the grass now and then
 		_bronnen.append({"soort": "wolk", "x": 0.0, "z": 0.0, "y": 0.0, "elke": 330, "fase": 200})
@@ -232,6 +241,13 @@ func _bron_tik() -> void:
 					for k in 5:
 						_maak("regen", _r(-10.0, float(rk.w) + 10.0), _r(-10.0, float(rk.d) + 10.0),
 							_r(50, 70), 0.0, 0.0, -4.5, 18, Color("#E8F2FF"), 1.0)
+			"sneeuw":
+				var rs = Rooms.get_kamer(_kamer)
+				if rs != null:
+					for k in 2:
+						_maak("sneeuw", _r(-20.0, float(rs.w) + 10.0), _r(-20.0, float(rs.d) + 10.0),
+							_r(45, 65), _r(0.05, 0.15), _r(0.0, 0.1), _r(-0.5, -0.35), 150,
+							Color("#FFFFFF"), _r(0.7, 1.1))
 			"wolk":
 				var r = Rooms.get_kamer(_kamer)
 				if r != null and _tel("wolk") == 0:
@@ -369,6 +385,13 @@ func _stap() -> void:
 					continue
 			"plas":
 				q["s"] = float(q["s"]) + 0.12
+			"sneeuw":
+				q["x"] += q["vx"] + sin(_tik * 0.08 + f) * 0.18
+				q["z"] += q["vz"]
+				if float(q["y"]) > 0.3:
+					q["y"] = maxf(0.3, float(q["y"]) + float(q["vy"]))
+				else:
+					q["t"] = mini(int(q["t"]), 20)      # landed: melt away
 			"stofje":
 				q["x"] += q["vx"]
 				q["z"] += q["vz"]
@@ -421,6 +444,8 @@ func alfa(q: Dictionary) -> float:
 			return 0.55 * t / t0
 		"regen":
 			return 0.75
+		"sneeuw":
+			return 0.9 * minf(1.0, t / 20.0)
 		"plas":
 			return 0.6 * t / t0
 	return minf(1.0, t / 8.0)

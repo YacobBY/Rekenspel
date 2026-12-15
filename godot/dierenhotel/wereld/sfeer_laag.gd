@@ -21,8 +21,10 @@ func _draw() -> void:
 		# dusk: a soft blue-violet over the whole room, under the particles
 		draw_rect(get_viewport_rect(), Color(0.24, 0.2, 0.45, 0.2 * sf.avond_alfa))
 	if sf.regen_alfa > 0.0:
-		# a grey, wet day
-		draw_rect(get_viewport_rect(), Color(0.35, 0.42, 0.5, 0.14 * sf.regen_alfa))
+		# a grey, wet day — or a pale, snowy one
+		var lucht := Color(0.85, 0.9, 1.0, 0.12) if sf.winter else Color(0.35, 0.42, 0.5, 0.14)
+		lucht.a *= sf.regen_alfa
+		draw_rect(get_viewport_rect(), lucht)
 	if sf.deeltjes.is_empty():
 		return
 	var g := float(World.schaal()["g"])
