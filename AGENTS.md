@@ -117,7 +117,7 @@ pixel art as a backup to compare: it is whole in the code (`Art.STANDAARD = "vox
 switch to it themselves) and the branch `backup/pixelart` holds the game as it was.
 Every number lives in the world (biscuits in a bag, beds in a
 room, coins on a counter, hands on a clock). No quiz screens, no punishment, no
-reading required. Forty-six minigames (§6; eighteen added 2026-12-11/13, golf3; `groei` 2026-12-15), the rooms as data (`Rooms.lijst()`,
+reading required. Forty-seven minigames (§6; eighteen added 2026-12-11/13, golf3; `groei` and `knikkers` 2026-12-15), the rooms as data (`Rooms.lijst()`,
 fifteen of them today), a day cycle with guests, wishes, check-in and a bill at
 checkout, and a wardrobe: what an animal buys in the shops it wears.
 Exported to the web (GitHub Pages, PWA).
@@ -553,6 +553,7 @@ Sounds: `ctx.snd.plop(i)`, `ja()`, `hoera()` … Particles: `World.spetter`.
 | `route` | De bezorgroute | postkamer | arrow cards on tiles: where does the cart end up, how many steps the cart drove in total (`3 × 3`) | games-g-route.md |
 | `feesttafel` | Tafels aan elkaar | dakterras | growing pattern: t tables seat `2 × t + 2`; band 5 the inverse and the rule | games-g-feesttafel.md |
 | `groei` | De zonnebloem | kas (the pot of sunflowers in the back corner; `GroeiBord`) | length: band 4 read a measuring stick in cm (a magnifier, `47`), then how much it grew `63 − 47` (the two marks carry their numbers, no cm ticks to count); band 5 `1 m 35 cm` in cm, then how much longer than a second flower `135 − 48`, all ≤ 200 | games-g-groei.md |
+| `knikkers` | De knikkerverzameling | kamer1 (a rug beside the toy blocks in the front-left corner; `KnikkersBord`) | place value: band 4 tubes of 10 ("10" on the label, no countable marbles) + loose ones `67`, sometimes 12 loose `4 tubes + 12 → 52`, then across the ten `67 + 25`, `67 − 9`; band 5 boxes of 100 + tubes + loose with a nought `306`, then a jump of 10 or 100 across the hundred `395 + 10`, `306 − 10`, `348 ± 100`, all ≤ 1000; the marbles roll into a new box after the right answer | games-g-knikkers.md |
 
 Each has `test_<id>.gd` next to it (200–1000 lines, run headless with shells
 at four viewports). Owner's rules for zwembad are verbatim in games-b §1.

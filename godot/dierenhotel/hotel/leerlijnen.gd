@@ -37,6 +37,8 @@ const LIJN := {
 	# where a number lives between its neighbours and tens
 	"sleutels": "getallenlijn", "hinkel": "getallenlijn",
 	"zwembad": "getallenlijn", "post": "getallenlijn", "oogst": "getallenlijn",
+	# place value: tubes of ten and boxes of a hundred, jumps of 10 and 100
+	"knikkers": "getallenlijn",
 	# "=" as "weighs the same"
 	"wip": "gelijkheid",
 	# a part of a whole, a recipe scaled up
