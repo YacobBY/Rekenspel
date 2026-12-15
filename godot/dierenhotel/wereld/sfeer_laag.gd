@@ -20,6 +20,9 @@ func _draw() -> void:
 	if sf.avond_alfa > 0.0 and not World.nacht_kamer():
 		# dusk: a soft blue-violet over the whole room, under the particles
 		draw_rect(get_viewport_rect(), Color(0.24, 0.2, 0.45, 0.2 * sf.avond_alfa))
+	if sf.regen_alfa > 0.0:
+		# a grey, wet day
+		draw_rect(get_viewport_rect(), Color(0.35, 0.42, 0.5, 0.14 * sf.regen_alfa))
 	if sf.deeltjes.is_empty():
 		return
 	var g := float(World.schaal()["g"])
@@ -63,6 +66,18 @@ func _draw() -> void:
 				draw_rect(Rect2(o + Vector2(0, d), Vector2(d, m - 2 * d)), kl)
 				draw_rect(Rect2(o + Vector2(m - d, d), Vector2(d, m - 2 * d)), kl)
 				draw_rect(Rect2(o + Vector2(d * 1.5, d * 1.5), Vector2(d, d)), Color(1, 1, 1, kl.a))
+			"regen":
+				# a streak, thin and long
+				draw_rect(Rect2(p, Vector2(maxf(2.0, m * 0.4), m * 3.6)), kl)
+			"plas":
+				# a little splash: a flat ring on the floor
+				var w := m * 1.6
+				draw_rect(Rect2(p + Vector2(-w * 0.5, 0), Vector2(w, maxf(1.0, m * 0.3))), kl)
+			"hart":
+				# a pixel heart: two bumps and a point, 3 × 3 blocks of m/2
+				var k := maxf(2.0, roundf(m * 0.5))
+				for v in [Vector2(0, 0), Vector2(2, 0), Vector2(0, 1), Vector2(1, 1), Vector2(2, 1), Vector2(1, 2)]:
+					draw_rect(Rect2(p + (v - Vector2(1.5, 1.5)) * k, Vector2(k, k)), kl)
 			"confetti":
 				# a paper strip that turns over: wide, then thin
 				var breed := m * (0.4 + 0.8 * absf(sin(float(q["t"]) * 0.35 + float(q["fase"]))))

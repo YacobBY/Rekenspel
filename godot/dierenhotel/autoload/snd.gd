@@ -156,8 +156,21 @@ const SFEER := {"tuin": "wind", "receptie": "tiktak", "zwembad": "water",
 const SFEER_DUUR := 4.0        ## seconds per loop; every modulation divides it
 const SFEER_TOP := 0.30        ## of MEESTER: the ceiling of any ambience sample
 
+## A rainy day outdoors (`World`, from the room's sfeer, 2026-12-15): the
+## garden and the pool sound of rain instead of their own loop.
+var regen := false
+const REGEN_KAMERS := ["tuin", "zwembad"]
+
+func zet_regen(aan: bool) -> void:
+	if aan == regen:
+		return
+	regen = aan
+	sfeer()
+
 ## Which ambience a room has; "" for a quiet room (the corridor, the bedrooms).
 func sfeer_naam(kamer: String) -> String:
+	if regen and REGEN_KAMERS.has(kamer):
+		return "regen"
 	return str(SFEER.get(kamer, ""))
 
 ## Play the ambience of `kamer`, or stop when it has none / the sound is off.
@@ -210,6 +223,12 @@ func sfeer_monster(naam: String) -> PackedFloat32Array:
 			_noot(b, 2300, 2900, 0.07, "sine", 0.06, 1.15)
 			_noot(b, 2700, 2200, 0.06, "sine", 0.05, 1.27)
 			_noot(b, 2500, 3100, 0.07, "sine", 0.06, 3.05)
+		"regen":
+			# rain: a bright steady hiss, and drops pattering on leaves and stones
+			_ruisband(b, rnd, 0.35, 0.05, 0.25)
+			for i in 40:
+				var t := rnd.randf_range(0.0, SFEER_DUUR - 0.05)
+				_noot(b, rnd.randf_range(1800, 3200), 0, 0.02, "sine", 0.04, t)
 		"tiktak":
 			# the hall clock: tick at 0 s, tock at 1 s, and again — 60 a minute
 			for i in int(SFEER_DUUR):

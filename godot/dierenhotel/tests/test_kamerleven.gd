@@ -189,3 +189,53 @@ func test_de_avond_valt() -> void:
 	for i in 60:
 		sf.tik("tuin", false, false)
 	waar(sf.avond_alfa < 0.01, "en de ochtend haalt de schemer weg")
+
+func test_hartjes_bij_een_vervulde_wens() -> void:
+	var sf := _sf()
+	sf.tik("gang", false)
+	sf.hartjes(30.0, 30.0, 16.0)
+	gelijk(int(_soorten(sf).get("hart", 0)), 4, "vier hartjes")
+	_draai(sf, "gang", 70)
+	gelijk(int(_soorten(sf).get("hart", 0)), 0, "en ze vervliegen")
+
+func test_een_regendag() -> void:
+	var natte: Array = []
+	for dag in range(1, 31):
+		if WereldSfeer.regen_dag(dag):
+			natte.append(dag)
+	waar(not natte.has(1) and not natte.has(2), "de eerste twee dagen regent het nooit (%s)" % str(natte))
+	waar(natte.size() >= 4 and natte.size() <= 8, "ongeveer een dag op de vijf (%s)" % str(natte))
+	var dag: int = natte[0]
+	var sf := _sf()
+	for i in 60:
+		sf.tik("tuin", false, false, dag)
+	waar(sf.regent(), "het regent in de tuin")
+	waar(sf.regen_alfa > 0.99, "een grijze lucht")
+	var s := _soorten(sf)
+	waar(s.has("regen"), "druppels (%s)" % str(s))
+	waar(not s.has("vlinder"), "de vlinders schuilen")
+	waar(not sf.buiten(), "en geen stofjes van natte poten")
+	var vogel := false
+	for i in 900:
+		sf.tik("tuin", false, false, dag)
+		vogel = vogel or sf.geluiden.has("vogel")
+	waar(not vogel, "geen vogels in de regen")
+	waar(sf.deeltjes.size() <= WereldSfeer.MAX, "nooit meer dan MAX")
+	sf.tik("keuken", false, false, dag)
+	waar(not sf.regent(), "binnen regent het niet")
+	sf.tik("dakterras", false, false, dag)
+	waar(not sf.regent(), "en op het nachtdak ook niet")
+
+func test_de_regen_klinkt_zacht() -> void:
+	var buf := Snd.sfeer_monster("regen")
+	var top := 0.0
+	for v in buf:
+		top = maxf(top, absf(v))
+	waar(top > 0.001, "de regen klinkt")
+	waar(top <= Snd.MEESTER * Snd.SFEER_TOP + 0.001, "en blijft onder een derde van de meester (%.4f)" % top)
+	waar(not Snd.regen, "de runner zet de regen uit")
+	gelijk(Snd.sfeer_naam("tuin"), "wind", "zonder regen waait de tuin")
+	Snd.regen = true
+	gelijk(Snd.sfeer_naam("tuin"), "regen", "met regen regent de tuin")
+	gelijk(Snd.sfeer_naam("receptie"), "tiktak", "binnen tikt de klok gewoon")
+	Snd.regen = false

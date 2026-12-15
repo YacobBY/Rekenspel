@@ -1803,6 +1803,17 @@ func feestje() -> void:
 			sfeer.confetti(r.w * 0.5, r.d * 0.5)
 	vuil()
 
+## A wish of guest `id` came true: a few pink hearts rise from him and he
+## hops.  Levendig only, and only where you see him.
+func hartjes(id: String) -> void:
+	var d: Dier = _dieren.get(id)
+	if d == null or not levendig() or d.kamer != _kamer_nu or verstopt(id) \
+			or d.staat == "slaap":
+		return
+	d.hup = HUP_TIKKEN
+	sfeer.hartjes(d.x, d.z, 16.0)
+	vuil()
+
 ## How high the cheer hop lifts him now (voxels): one small arc.
 func hup_hoogte(d: Dier) -> float:
 	if d == null or d.hup <= 0:
@@ -1816,6 +1827,8 @@ func hup_hoogte(d: Dier) -> float:
 func sfeer_voor_test() -> void:
 	sfeer.aan = false
 	sfeer.wis()
+	if Snd.regen:
+		Snd.zet_regen(false)
 
 func _tik() -> void:
 	# the tick counter belongs to the tick, not to the frame clock: a test
@@ -1832,7 +1845,10 @@ func _tik() -> void:
 	_bakjes_kauwen()
 	_deeltjes_tik()
 	_verstop_tik()
-	sfeer.tik(_kamer_nu, rust(), str(State.s.get("ronde", "")) == "avond")
+	sfeer.tik(_kamer_nu, rust(), str(State.s.get("ronde", "")) == "avond", int(State.s.get("dag", 1)))
+	var nat := sfeer.aan and sfeer.regent()
+	if nat != Snd.regen:
+		Snd.zet_regen(nat)
 	if not sfeer.geluiden.is_empty():
 		_sfeer_geluid()
 

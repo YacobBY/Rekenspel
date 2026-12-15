@@ -19,7 +19,7 @@ extends RefCounted
 ## so a moved stove takes its steam along; the pool, the oven of the bakery and
 ## the night sky are read from the room data itself.
 
-const MAX := 48                   ## never more particles than this in a room
+const MAX := 110                  ## never more particles than this in a room (rain takes ~50)
 
 ## One kind of source per piece of decor.  `y` = where it starts above the
 ## floor (voxels), `elke` = one particle per that many ticks (15 ticks = 1 s).
@@ -48,6 +48,11 @@ var aan := true
 ## flowers and the birds and the clouds stop.
 var avond := false
 var avond_alfa := 0.0            ## 0..1, follows `avond` over three seconds
+## A rainy day (`regen_dag(dag)`, about one day in five from day 3): outdoors
+## in the day it rains — drops, little splashes, a grey sky (`regen_alfa`) —
+## and no butterflies, birds, clouds or dust; `Snd` plays the rain.
+var regen := false
+var regen_alfa := 0.0
 ## What the room says this tick (`vogel`, `bloop`, `sterval`, `dier`): `World`
 ## plays it (`Snd`) or lets a guest hop and say his happy sound.
 var geluiden: Array[String] = []
@@ -76,16 +81,20 @@ func wis() -> void:
 		versie += 1
 
 ## One think tick of the room in view.
-func tik(kamer: String, rust: bool, is_avond := false) -> void:
+func tik(kamer: String, rust: bool, is_avond := false, dag := 1) -> void:
 	if not aan or rust:
 		wis()
 		_kamer = ""
 		avond_alfa = 0.0
+		regen_alfa = 0.0
 		return
-	if kamer != _kamer or is_avond != avond:
+	var nat := regen_dag(dag)
+	if kamer != _kamer or is_avond != avond or nat != regen:
 		avond = is_avond
+		regen = nat
 		_lees(kamer)
 	avond_alfa = move_toward(avond_alfa, 1.0 if avond else 0.0, 1.0 / 45.0)
+	regen_alfa = move_toward(regen_alfa, 1.0 if regent() else 0.0, 1.0 / 45.0)
 	_tik += 1
 	geluiden.clear()
 	_stap()
@@ -98,7 +107,7 @@ func tik(kamer: String, rust: bool, is_avond := false) -> void:
 ## a bubble that pops over the washing machines; and once in a long while a
 ## guest of the room hops and says something (`dier`).
 func _geluid_tik() -> void:
-	if _buiten and not _nacht and _tik >= _vogel_na:
+	if _buiten and not _nacht and not regen and _tik >= _vogel_na:
 		if _vogel_na > 0:
 			geluiden.append("vogel")
 		_vogel_na = _tik + 240 + _rnd.randi() % 260
@@ -111,7 +120,15 @@ func _geluid_tik() -> void:
 
 ## Outdoors in the day (the garden, the pool): where paws kick up dust.
 func buiten() -> bool:
-	return _buiten and not _nacht
+	return _buiten and not _nacht and not regen
+
+## Is day `dag` a rainy day?  About one in five, never the first two days.
+static func regen_dag(dag: int) -> bool:
+	return dag >= 3 and (dag * 7 + 3) % 5 == 0
+
+## Does it rain in the room in view right now?
+func regent() -> bool:
+	return regen and _buiten and not _nacht
 
 ## A little puff of dust behind a walking guest's paws (outdoors).
 func stofje(x: float, z: float) -> void:
@@ -157,7 +174,10 @@ func _lees(kamer: String) -> void:
 		if n == "lantaarn" and _nacht:
 			_lantaarns.append(p)
 		i += 1
-	if _buiten and not _nacht:
+	if regen and _buiten and not _nacht:
+		_bloemen.clear()            # the butterflies shelter
+		_bronnen.append({"soort": "regen", "x": 0.0, "z": 0.0, "y": 0.0, "elke": 1, "fase": 0})
+	elif _buiten and not _nacht:
 		# a cloud's shadow drifts over the grass now and then
 		_bronnen.append({"soort": "wolk", "x": 0.0, "z": 0.0, "y": 0.0, "elke": 330, "fase": 200})
 	elif not _buiten and not _nacht and _bad.is_empty():
@@ -206,6 +226,12 @@ func _bron_tik() -> void:
 				_maak("blad", b["x"] + _r(-8, 8), b["z"] + _r(-6, 6), b["y"] + _r(-4, 6),
 					_r(-0.1, 0.1), _r(-0.05, 0.15), -0.32, 110,
 					BLAD_KL[_rnd.randi() % BLAD_KL.size()], 1.3)
+			"regen":
+				var rk = Rooms.get_kamer(_kamer)
+				if rk != null:
+					for k in 5:
+						_maak("regen", _r(-10.0, float(rk.w) + 10.0), _r(-10.0, float(rk.d) + 10.0),
+							_r(50, 70), 0.0, 0.0, -4.5, 18, Color("#E8F2FF"), 1.0)
 			"wolk":
 				var r = Rooms.get_kamer(_kamer)
 				if r != null and _tel("wolk") == 0:
@@ -258,6 +284,19 @@ func confetti(x: float, z: float) -> void:
 		deeltjes.append(q)
 	versie += 1
 
+## Hearts rising from (x, z) at height y: a wish came true.
+func hartjes(x: float, z: float, y: float) -> void:
+	if not aan:
+		return
+	for i in 4:
+		if deeltjes.size() >= MAX + 4:
+			break
+		deeltjes.append({"soort": "hart", "x": x + _r(-5, 5), "z": z + _r(-5, 5),
+			"y": y + _r(0, 4), "vx": 0.0, "vz": 0.0, "vy": _r(0.22, 0.32),
+			"t": 34 + i * 6, "t0": 34 + i * 6, "c": Color("#F27BA0"), "s": 1.0,
+			"fase": _r(0.0, TAU)})
+	versie += 1
+
 func _vlinder(k: int) -> void:
 	var p: Vector2 = _bloemen[k % _bloemen.size()]
 	var q := _maak("vlinder", p.x + _r(-6, 6), p.y + _r(-6, 6), _r(8, 16), 0.0, 0.0, 0.0,
@@ -303,6 +342,9 @@ func _stap() -> void:
 				q["x"] += q["vx"] + sin(_tik * 0.15 + f) * 0.35
 				q["z"] += q["vz"]
 				q["y"] = maxf(0.3, float(q["y"]) + float(q["vy"]))
+			"hart":
+				q["x"] += sin(_tik * 0.18 + f) * 0.12
+				q["y"] += q["vy"]
 			"noot":
 				q["x"] += q["vx"] + sin(_tik * 0.25 + f) * 0.1
 				q["y"] += q["vy"]
@@ -317,6 +359,16 @@ func _stap() -> void:
 				q["x"] += q["vx"] + sin(_tik * 0.3 + f) * 0.15
 				q["z"] += q["vz"]
 				q["y"] = maxf(0.2, float(q["y"]) + float(q["vy"]))
+			"regen":
+				q["y"] = float(q["y"]) + float(q["vy"])
+				if float(q["y"]) <= 0.0:
+					q["t"] = 0
+					deeltjes.remove_at(i)
+					if _rnd.randf() < 0.5:
+						_maak("plas", q["x"], q["z"], 0.2, 0.0, 0.0, 0.0, 7, Color("#D8E8F8"), 0.8)
+					continue
+			"plas":
+				q["s"] = float(q["s"]) + 0.12
 			"stofje":
 				q["x"] += q["vx"]
 				q["z"] += q["vz"]
@@ -367,6 +419,10 @@ func alfa(q: Dictionary) -> float:
 			return 0.7 * sin(PI * t / t0)
 		"stofje":
 			return 0.55 * t / t0
+		"regen":
+			return 0.75
+		"plas":
+			return 0.6 * t / t0
 	return minf(1.0, t / 8.0)
 
 ## Wings open or closed: the butterflies beat their wings every few ticks.

@@ -416,6 +416,7 @@ func wens_af(gast_id: String, welke: String = "") -> bool:
 		push_warning("Hotel.wens_af(%s, 'kamer'): alleen wijs_bed() lost een bed in" % gast_id)
 		return false
 	Hits.weg("wens_" + str(g["id"]))
+	World.hartjes(str(g["id"]))        # a wish come true: hearts rise round him
 	State.bewaar()
 	render()
 	return true
