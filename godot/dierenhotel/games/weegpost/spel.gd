@@ -1,4 +1,5 @@
 extends MiniGame
+const POST := preload("res://games/post/spel.gd")
 ## De pakjesweger 📦 — de postkamer (2026-12-15; spec:
 ## .fanout/specs/godot/games-g-weegpost.md; shape copied from `groei`).
 ##
@@ -414,6 +415,15 @@ func _klaar() -> void:
 func _zet_weger() -> void:
 	ctx.wereld.decor(KAMER, {"id": WEGER_ID, "model": MODEL,
 		"x": float(WEGER_X), "z": float(WEGER_Z), "params": weger_params()})
+	# The post room keeps its furniture (playtest 2026-12-15: "the room empties"):
+	# a running game takes the other games' resting props away
+	# (`Games.start`), so the sorting shelf and the stamp counter of `post`
+	# stand here as this turn's own decor — the scale stands in front of them.
+	for stuk in POST.rust():
+		if str(stuk["model"]) in ["post_kast", "post_balie"]:
+			var o: Dictionary = (stuk as Dictionary).duplicate(true)
+			o["id"] = "wp_" + str(stuk["id"])
+			ctx.wereld.decor(KAMER, o)
 
 ## What the scale in the world shows now: the stamp and the cart only after the
 ## right answers (R2).
