@@ -290,6 +290,7 @@ func _bouw_chroom() -> void:
 	# every chrome button is a free tap for the rekenwacht (`_poort`)
 	chroom.munt_badge.pressed.connect(_poort.bind(chroom.munt_badge, _kassa))
 	chroom.brief_badge.pressed.connect(_poort.bind(chroom.brief_badge, _brievenmuur))
+	chroom.ster_badge.pressed.connect(_poort.bind(chroom.ster_badge, _plakboek))
 	chroom.geluid_knop.pressed.connect(_poort.bind(chroom.geluid_knop, _geluid))
 	chroom.prikbord_knop.pressed.connect(_poort.bind(chroom.prikbord_knop, Hotel.bord_open))
 	chroom.avond_knop.pressed.connect(_poort.bind(chroom.avond_knop, Hotel.avondronde))
@@ -423,6 +424,10 @@ func _brievenmuur() -> void:
 		regels.append(l)
 	Ui.blad_open({"titel": UiTekst.BRIEVEN_TITEL, "inhoud": regels,
 		"knoppen": [{"id": "sluit", "tekst": UiTekst.SLUITEN}]})
+
+## The sticker album behind the ⭐ badge (2026-12-17, `ui/plakboekblad.gd`).
+func _plakboek() -> void:
+	UiPlakboekBlad.open()
 
 ## The map (owner, 2026-09-24: the hotel is a tower): a floor is a row, and a
 ## tap on a room rides there (`World.naar` slides the new floor in from above
@@ -740,7 +745,7 @@ func _meld_later() -> void:
 	_meld_stand("boot")
 	print("[probe] tik=", _tikken)
 	for k in [chroom.munt_badge, chroom.brief_badge, chroom.geluid_knop,
-			chroom.prikbord_knop, chroom.avond_knop, chroom.hotels_knop]:
+			chroom.prikbord_knop, chroom.avond_knop, chroom.hotels_knop, chroom.ster_badge]:
 		print("[probe] chroomknop ", k.name, "=", k.get_global_rect())
 	await _meld_knoppen()
 	# a fresh game is under the intro: say so, and where its buttons are

@@ -242,3 +242,15 @@ static func speler_knop(icoon: String, naam: String, rail := false) -> String:
 	if rail:
 		return "%s %s\n%s" % [icoon, SPELER_WISSEL, naam]
 	return "%s %s %s" % [icoon, naam, SPELER_WISSEL]
+
+# ------------------------------------------------------------ het plakboek
+## The sticker album behind the ⭐ badge (2026-12-17, `hotel/plakboek.gd`,
+## `.fanout/specs/godot/plakboek.md`).  📒 is not in the emoji subset and 📖 is
+## the meubelboek's, so the album wears ✨ (a sticker is shiny and new).
+const PLAKBOEK_TITEL := "✨ Het plakboek"
+const PLAKBOEK_NIEUW := "✨ Nieuwe sticker!"
+const PLAKBOEK_GASTEN := "🐾 De gasten"
+const PLAKBOEK_SLUIT := "✖ Sluiten"
+## Under the title: the stickers earned of those there are (games + guests met).
+static func plakboek_telling(verdiend: int, totaal: int) -> String:
+	return "%d van %d stickers" % [verdiend, totaal]

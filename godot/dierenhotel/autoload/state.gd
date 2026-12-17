@@ -144,6 +144,9 @@ func standaard() -> Dictionary:
 		# the prikbord's day menu (2026-12-13): game id -> the day it was last
 		# played to the end (`zet_gespeeld`), and today's ranked menu
 		"gespeeld": {}, "dagmenu": null,
+		# the sticker album (2026-12-17, `hotel/plakboek.gd`): null until the
+		# first sticker, then {spel: {id: turns}, gast: {naam: kind}, nieuw: [key]}
+		"plakboek": null,
 	}
 
 func nieuw_spel() -> void:
@@ -235,6 +238,8 @@ func ontleed(tekst: String) -> Dictionary:
 	_normaliseer(uit)
 	_repareer(uit)
 	_nieuwe_gasten(uit)
+	# the album: a hotel from before it is filled from what it knows
+	Plakboek.normaliseer(uit, doc["s"].has("plakboek"))
 	if not _vorm_klopt(uit):
 		return {}
 	return uit

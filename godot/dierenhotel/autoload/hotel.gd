@@ -1222,6 +1222,8 @@ func wijs_bed(kamer_id: String, slot_id: String, o: Dictionary = {}) -> bool:
 	Hits.wis_eigenaar(CHECKIN)
 	_ci_kaart = null
 	Snd.tover()
+	# the album (`hotel/plakboek.gd`): this guest's sticker, a turn of the beds
+	Plakboek.ingecheckt(g)
 	Econ.sterren(1, "checkin")
 	taak_af("bed")
 	if str(State.s["ronde"]) == "ochtend":

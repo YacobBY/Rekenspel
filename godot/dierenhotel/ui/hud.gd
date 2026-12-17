@@ -10,7 +10,9 @@ extends HFlowContainer
 
 var dag_badge: Label
 var munt_badge: Button
-var ster_badge: Label
+## The stars, and since 2026-12-17 the door to the sticker album (`ui/plakboekblad.gd`):
+## a Button like the 💌 badge; its text stays "⭐ n".
+var ster_badge: Button
 var brief_badge: Button
 var geluid_knop: Button
 var ronde_label: Label
@@ -39,7 +41,7 @@ func bouw(mt: Dictionary) -> void:
 
 	dag_badge = _plaatje("Dag", "%s 1" % UiTekst.DAG, UiTekst.DAG_TITEL, mt)
 	munt_badge = _badge("Munt", "💰 0", UiTekst.MUNT_TITEL, mt)
-	ster_badge = _plaatje("Ster", "⭐ 0", UiTekst.STER_TITEL, mt)
+	ster_badge = _badge("Ster", "⭐ 0", UiTekst.STER_TITEL, mt)
 	brief_badge = _badge("Brieven", "💌 0", UiTekst.BRIEVEN_TITEL, mt)
 	geluid_knop = _badge("Geluid", UiTekst.GELUID_AAN, UiTekst.GELUID_TITEL, mt)
 	geluid_knop.set_meta("uitleg", UiTekst.GELUID_UITLEG)
@@ -105,6 +107,10 @@ func _knop(naam: String, tekst: String, mt: Dictionary) -> Button:
 
 var _munten_was := -1
 var _sterren_was := -1
+## The album's stickers and rims (`Plakboek.punten`) of the hotel `_plak_s`:
+## one more flies to the ⭐ badge; another hotel just takes its number.
+var _plak_was := -1
+var _plak_s = null
 
 ## The five numbers of world.md §3.8, plus the round name.  A coin or a star
 ## that comes IN flies to its badge and the badge pops (owner 2026-12-15,
@@ -119,6 +125,13 @@ func ververs() -> void:
 		_erbij(ster_badge, "⭐")
 	_munten_was = munten
 	_sterren_was = sterren
+	var plak := Plakboek.punten(s)
+	if _plak_was >= 0 and plak > _plak_was and is_same(_plak_s, s):
+		var lijst := Plakboek.nieuw(s)
+		if not lijst.is_empty():
+			_sticker_erbij(Plakboek.icoon_van(s, str(lijst.back())))
+	_plak_was = plak
+	_plak_s = s
 	dag_badge.text = "%s %d" % [UiTekst.DAG, int(s.get("dag", 1))]
 	munt_badge.text = "💰 %d" % int(s.get("munten", 0))
 	ster_badge.text = "⭐ %d" % int(s.get("sterren", 0))
@@ -178,6 +191,16 @@ func _erbij(badge: Control, icoon: String) -> void:
 	tw.chain().tween_callback(func() -> void:
 		vlieg.queue_free()
 		_pop(badge))
+
+## A sticker or a new rim of the album: its pictogram flies to the ⭐ badge a
+## moment after the star of the same turn (`Plakboek.vier`).
+const STICKER_NA_S := 0.4
+func _sticker_erbij(icoon: String) -> void:
+	if not World.levendig() or not is_inside_tree():
+		return
+	await get_tree().create_timer(STICKER_NA_S).timeout
+	if is_instance_valid(ster_badge):
+		_erbij(ster_badge, icoon)
 
 func _pop(badge: Control) -> void:
 	if not is_instance_valid(badge):

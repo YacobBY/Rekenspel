@@ -41,9 +41,12 @@ func data() -> Dictionary:
 ##
 ## Every finished turn — with or without a star — also writes today's day as
 ## the day this game was last played (`State.zet_gespeeld`): the prikbord's day
-## menu puts games never played, and then the longest unplayed, first.
+## menu puts games never played, and then the longest unplayed, first.  And it
+## counts for the game's sticker in the album (`Plakboek.beurt_klaar`).
 func taak_klaar(taak_naam: String = "", o: Dictionary = {}) -> void:
 	State.zet_gespeeld(id)
+	# the album (`hotel/plakboek.gd`): a completed turn, so its sticker or rim
+	Plakboek.beurt_klaar(id)
 	var n := int(o.get("sterren", 1))
 	if n > 0 and not State.ster_gehad(id):
 		Econ.sterren(n, id)
