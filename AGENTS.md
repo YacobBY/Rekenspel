@@ -347,7 +347,9 @@ the turn hops (`World.juich`, drawn only: `Dier.hup`, `World.hup_hoogte`) with
 gold sparkles; a star → confetti (`World.feestje`); a wish → hearts
 (`World.hartjes`); a new guest → the lobby hops in welcome; now and then a free
 guest hops and says his happy sound (never during a game or a sum); a coin or
-star flies to its HUD badge; an answer button squashes.  All of it is
+star flies to its HUD badge; an answer button squashes; the turn of the day
+shows for a moment over the room (`Ui.dagwissel`, `ui/dagwissel.gd`: a sun with
+"☀️ Dag 4" at `Hotel.morgen`, a moon with "🌙 Avond" at the evening round).  All of it is
 decoration: its own particle list (`World.sfeer`, not `World.deeltjes()`), its
 own generator, no state, no hotspot.  `World.levendig()` = on and not reduced
 motion; the test runner switches it OFF before every test

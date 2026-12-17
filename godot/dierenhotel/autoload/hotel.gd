@@ -576,6 +576,7 @@ func morgen() -> void:
 	World.zet_ding("balielamp", {"model": "lamp"})
 	State.herbereken()
 	Snd.dag()
+	Ui.dagwissel("dag", "☀️ Dag %d" % int(State.s["dag"]))
 	# a new morning is the receptie with its pulsing bell, not the board
 	# (owner, 2026-09-23); the day's news waits on the board behind its button
 	naar_kamer("receptie")
@@ -1626,6 +1627,7 @@ func avondronde() -> void:
 	State.s["ronde"] = "avond"
 	World.zet_ding("balielamp", {"model": "lampaan"})
 	Snd.avond()
+	Ui.dagwissel("avond", "🌙 Avond")
 	bord_dicht()
 	naar_kamer("receptie")
 	toon_avond()

@@ -287,3 +287,40 @@ func test_een_gast_zegt_iets_en_zoekt_een_vriend() -> void:
 	World.sfeer_voor_test()
 	World.weg("kl2")
 	World.weg("kl3")
+
+## The turn of the day (`ui/dagwissel.gd`): a sun with "☀️ Dag 4", a moon with
+## "🌙 Avond".  Decoration: it catches no finger, replaces itself, frees itself,
+## and is not there at all while the room is not `levendig`.
+func test_de_dagwissel_is_alleen_versiering() -> void:
+	var boom := Engine.get_main_loop() as SceneTree
+	var laag := Control.new()
+	laag.size = Vector2(1000, 648)
+	boom.root.add_child(laag)
+	Ui.registreer_lagen(laag, laag, laag)
+	var telt := func() -> Array:
+		var uit: Array = []
+		for kind in laag.get_children():
+			if kind is UiDagwissel and not kind.is_queued_for_deletion():
+				uit.append(kind)
+		return uit
+	Ui.dagwissel("dag", "☀️ Dag 4")
+	gelijk(telt.call().size(), 0, "onder de testloper (niet levendig) komt er niets")
+	World.sfeer.aan = true
+	if not World.rust():
+		Ui.dagwissel("dag", "☀️ Dag 4")
+		var een: Array = telt.call()
+		gelijk(een.size(), 1, "levendig: de zon komt op")
+		var d := een[0] as UiDagwissel
+		gelijk(d.mouse_filter, Control.MOUSE_FILTER_IGNORE, "zij vangt geen vinger")
+		gelijk(d.tekst, "☀️ Dag 4", "met de dag erop")
+		for zin in ["☀️ Dag 4", "🌙 Avond"]:
+			gelijk(Ui.mist_tekens(zin).size(), 0, "elk teken van '%s' staat in de fonts" % zin)
+		Ui.dagwissel("avond", "🌙 Avond")
+		var twee: Array = telt.call()
+		gelijk(twee.size(), 1, "een tweede vervangt de eerste")
+		gelijk((twee[0] as UiDagwissel).soort, "avond", "de maan nu")
+		(twee[0] as UiDagwissel)._process(UiDagwissel.DUUR + 0.1)
+		gelijk(telt.call().size(), 0, "na haar tijd ruimt zij zichzelf op")
+	World.sfeer_voor_test()
+	Ui.registreer_lagen(null, null, null)
+	laag.queue_free()

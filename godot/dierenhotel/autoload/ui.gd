@@ -673,6 +673,24 @@ func maak_knop(kind: String, o: Dictionary) -> Control:
 	knop.bouw(o, maten, _tap)
 	return knop
 
+# -------------------------------------------------------------- dagwissel
+
+## The turn of the day over the room for a moment (`ui/dagwissel.gd`): a sun
+## and "☀️ Dag 4" in the morning, a moon and "🌙 Avond" for the evening round.
+## Decoration: nothing while the room is not `World.levendig()` (the test
+## runner, reduced motion) or the shell has no toast layer.
+func dagwissel(soort: String, woorden: String) -> void:
+	if toastlaag == null or not is_instance_valid(toastlaag) or not World.levendig():
+		return
+	for kind in toastlaag.get_children():
+		if kind is UiDagwissel:
+			kind.queue_free()
+	var d := UiDagwissel.new()
+	d.name = "Dagwissel"
+	d.bouw(soort, woorden, int(maten.get("wereld", 16)) + 12)
+	toastlaag.add_child(d)
+	toastlaag.move_child(d, 0)       # under a toast, never over it
+
 # ------------------------------------------------------------------ toast
 
 ## A message, never a button (`pointer-events: none` in the HTML).
