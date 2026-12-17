@@ -1876,6 +1876,7 @@ func _verzamel_dingen(kamer: String) -> void:
 	_dieren_vak.clear()
 	_staande_vak.clear()
 	var nu := World.tikken()
+	var van_kaart := _kaart_dieren(kamer)
 	for d in World.dieren(kamer):
 		if _loopt(d):
 			_liep_op[d.id] = nu
@@ -1885,6 +1886,24 @@ func _verzamel_dingen(kamer: String) -> void:
 			_dieren_vak.append(v)
 			if not _loopt(d) and nu - int(_liep_op.get(d.id, -STIL_TIKKEN)) >= STIL_TIKKEN:
 				_staande_vak.append(v)
+			elif van_kaart.has(d.id):
+				# the guest a sum on screen is about counts as standing still even
+				# while he walks or looks round: a hotel button gives way to him
+				# (speeltest 2026-12-17: the 📖 Boek stood over the guest checking
+				# in, who had wandered a few steps from the desk)
+				_staande_vak.append(v)
+
+## The guests the sum cards in view are about (`Ui.Kaart.dier`).
+func _kaart_dieren(kamer: String) -> Dictionary:
+	var uit := {}
+	for id in _volgorde:
+		var s: Spot = _spots.get(id)
+		if s == null or not s.zichtbaar or s.kamer != kamer or s.kind != "kaart":
+			continue
+		var kaart = Ui.kaart_van(id)
+		if kaart != null and not str(kaart.dier).is_empty():
+			uit[str(kaart.dier)] = true
+	return uit
 
 ## A button may lie over a small part of something big — the front of the desk
 ## under the bell, the ball pit's rim — without anybody reading it as that

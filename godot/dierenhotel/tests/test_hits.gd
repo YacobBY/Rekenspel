@@ -1480,6 +1480,151 @@ func test_de_gast_checkt_in_aan_de_balie() -> void:
 	await _hotel_af(h)
 	State.s = bewaard
 
+## Speeltest 2026-12-17: during the second check-in card the 📖 Boek button
+## stood over the guest at the desk.  While a check-in question is on screen no
+## hotel button lies over the guest it is about — at the desk, as he stands
+## there quietly — on the four screens, for both questions and several hotels.
+func test_geen_hotelknop_over_de_gast_aan_de_balie() -> void:
+	var bewaard: Dictionary = State.s.duplicate(true)
+	var boom := Engine.get_main_loop() as SceneTree
+	var ui_rust := Ui.rust_modus()
+	var geteld := 0
+	for maat in [Vector2i(1024, 768), Vector2i(768, 1024), Vector2i(360, 740), Vector2i(740, 360)]:
+		for n in [0, 3, 6]:
+			var h: Dictionary = await _hotel_op(maat)
+			Ui.zet_rust_modus(true)
+			_gasten_met_bed(n)
+			Hotel.naar_kamer("receptie")
+			Hotel.bel()
+			for _f in 4:
+				await boom.process_frame
+			var g = State.s["nieuweGast"]
+			var v = State.s["checkin"]
+			waar(g != null and v != null, "%s, %d gasten: er checkt een gast in" % [str(maat), n])
+			if g != null and v != null:
+				for stap in [1, 2]:
+					v["stap"] = stap
+					Hotel.paint_checkin()
+					for _f in 4:
+						await boom.process_frame
+					var p := Hotel.balieplek()
+					var gast := World.vlak_in_rust(str(g["id"]), float(p["x"]), float(p["z"]))
+					var wat := "%s, %d gasten, vraag %d" % [str(maat), n, stap]
+					waar(Hits.debug().has("ci_som"), "%s: de vraag staat er" % wat)
+					for id in Hits.debug().keys():
+						var s := Hits.spot(id)
+						# the hotel's buttons on what stands still: doors, bell, board,
+						# the game entries (the 📖 Boek), bowls
+						if s == null or not s.zichtbaar or s.laag != Hits.Laag.HOTEL \
+								or s.kind == "naam" or s.kind == "tag" or str(id).begins_with("ci_"):
+							continue
+						geteld += 1
+						var r: Rect2 = Hits.debug()[id]["rect"]
+						var snij := r.intersection(gast)
+						waar(snij.size.x <= 0.5 or snij.size.y <= 0.5,
+							"%s: %s ligt niet over de gast (%s, gast %s)" % [wat, id, str(r), str(gast)])
+			Ui.zet_rust_modus(ui_rust)
+			await _hotel_af(h)
+	waar(geteld > 20, "er zijn hotelknoppen gekeurd (%d)" % geteld)
+	State.s = bewaard
+
+## The same while he does not stand still: a guest who waits at the desk long
+## enough looks round and wanders a few steps (world.md §2.6), and a button that
+## keeps its place for a guest walking past (`_plek_stilstaand`) stood over
+## him.  The guest the question is about is the one exception: the buttons give
+## way to him while he walks too.
+func test_geen_hotelknop_over_de_lopende_gast_van_de_vraag() -> void:
+	var bewaard: Dictionary = State.s.duplicate(true)
+	var boom := Engine.get_main_loop() as SceneTree
+	var ui_rust := Ui.rust_modus()
+	var gekeken := 0
+	for maat in [Vector2i(1024, 768), Vector2i(360, 740)]:
+		var h: Dictionary = await _hotel_op(maat)
+		_gasten_met_bed(3)
+		Hotel.naar_kamer("receptie")
+		Ui.zet_rust_modus(true)
+		Hotel.bel()
+		for _f in 4:
+			await boom.process_frame
+		var g = State.s["nieuweGast"]
+		var v = State.s["checkin"]
+		if g == null or v == null:
+			fout("%s: er checkt geen gast in" % str(maat))
+			await _hotel_af(h)
+			continue
+		v["stap"] = 2
+		Hotel.paint_checkin()
+		Ui.zet_rust_modus(false)
+		var id := str(g["id"])
+		for _f in 4:
+			await boom.process_frame
+		# walk him to just under every hotel button of the lobby in turn: the
+		# floor point whose screen point lies under the button's bottom edge
+		var o0 := World.mik_punt(0.0, 0.0)
+		var ex := World.mik_punt(1.0, 0.0) - o0
+		var ez := World.mik_punt(0.0, 1.0) - o0
+		var basis := Transform2D(ex, ez, o0).affine_inverse()
+		var doelen: Array = []
+		var dbg0 := Hits.debug()
+		for kid in dbg0.keys():
+			var s0 := Hits.spot(kid)
+			if s0 == null or not s0.zichtbaar or s0.laag != Hits.Laag.HOTEL \
+					or s0.kind == "naam" or s0.kind == "tag" or str(kid).begins_with("ci_"):
+				continue
+			var kr: Rect2 = dbg0[kid]["rect"]
+			var f: Vector2 = basis * (kr.get_center() + Vector2(0.0, kr.size.y * 0.5 + 6.0))
+			doelen.append(Vector2(clampf(f.x, 6.0, 114.0), clampf(f.y, 6.0, 114.0)))
+		var fouten := 0
+		for doel in doelen:
+			World.ga(id, doel.x, doel.y, "wacht")
+			for _f in 90:
+				await boom.process_frame
+				var d = World.dier(id)
+				if d == null:
+					break
+				var gast := World.vlak_van_dier(id)
+				var dbg := Hits.debug()
+				for kid in dbg.keys():
+					var s := Hits.spot(kid)
+					if s == null or not s.zichtbaar or s.laag != Hits.Laag.HOTEL \
+							or s.kind == "naam" or s.kind == "tag" or str(kid).begins_with("ci_"):
+						continue
+					gekeken += 1
+					var snij := (dbg[kid]["rect"] as Rect2).intersection(gast.grow(-2.0))
+					if snij.size.x > 0.5 and snij.size.y > 0.5 and fouten < 3:
+						fouten += 1
+						fout("%s: %s ligt over %s terwijl hij loopt (%s, gast %s)"
+							% [str(maat), kid, id, str(dbg[kid]["rect"]), str(gast)])
+				if d.staat != "loop" and (d.punten as Array).is_empty():
+					break
+		Ui.zet_rust_modus(ui_rust)
+		await _hotel_af(h)
+	waar(gekeken > 50, "er zijn hotelknoppen gekeurd (%d)" % gekeken)
+	State.s = bewaard
+
+## `n` guests from the pool, each in a bed of kamer 1 / kamer 2.
+func _gasten_met_bed(n: int) -> void:
+	for kamer in ["kamer1", "kamer2"]:
+		for _i in 8:
+			if Rooms.vrije_bedplekken(kamer).is_empty():
+				break
+			if Rooms.meubel_zet(kamer, "bed").is_empty():
+				break
+	State.s["meubels"] = Rooms.meubels()
+	State.s["meubelNr"] = Rooms.nr_stand()
+	var pool := State.gasten_pool()
+	var bedden := State.alle_bedden()
+	var uit: Array = []
+	for i in mini(n, bedden.size() - 1):
+		var gg: Dictionary = pool[i]
+		gg["kamer"] = str(bedden[i]["kamer"])
+		gg["bed"] = str(bedden[i]["slot"])
+		gg["waar"] = str(gg["kamer"])
+		gg["nachten"] = 100
+		uit.append(gg)
+	State.s["gasten"] = uit
+	World.sync(Hotel.alle_dieren())
+
 ## Owner, 2026-09-23: "actions such as a blank bed are available after entering
 ## a guest but when you click on them you can't execute them ... this provides
 ## visual clutter".  Outside a game a hotel button stands only where a tap does
