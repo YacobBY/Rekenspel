@@ -47,12 +47,19 @@ const KAART_HOOG := 44.0
 const AF_S := 1.4
 const LEEG_S := 1.8
 const TOON_S := 1.2
+## The payoff (2026-12-17, "levendig"): the guest's bar does not appear at once
+## but grows over the big board night by night — a moon and a plop, a little
+## higher every night — from the arrival flag to the door (16 + 5 = 21).
+## Inside TOON_S: the game goes on when it always did.  Decoration only: with
+## `World.levendig()` off the bar is there at once, as before.
+const FEEST_NACHT := 0.16
 
 var S: Dictionary = {}
 var B: Dictionary = {}
 var _kaart = null
 var _t0 := 0
 var _bezig := false
+var _feest_n := 0            ## nights the bar grew in this game (test hook)
 
 # ------------------------------------------------------------- aanmelding
 
@@ -289,8 +296,11 @@ func _laat_zien() -> bool:
 	_bezig = true
 	_zet_bord(1, 1)
 	var groot := _groot()
+	var groeit := groot != null and not groot.balk and World.levendig()
 	if groot != null:
 		groot.zet_balk(true)
+	if groeit:
+		_groei()
 	ctx.snd.klik()
 	ctx.wereld.mood(_gast_id(), "blij")
 	ctx.wereld.spetter(KAMER, BX, BZ + 4.0, 6, ArtEffect.STER_KL[0], true, 34.0)
@@ -298,6 +308,36 @@ func _laat_zien() -> bool:
 		return false
 	_bezig = false
 	return not S.is_empty()
+
+## The payoff (see FEEST_NACHT): the bar of the big board, night by night.
+## Only from `_laat_zien`, after a right answer; the board is the game's own
+## hotspot, so `stop()` takes it away.
+func _groei() -> void:
+	var bord := _groot()
+	if bord == null:
+		return
+	var n := bord.vertrek - bord.aankomst
+	if n < 1:
+		return
+	var stap := minf(FEEST_NACHT, (TOON_S - 0.2) / float(n))
+	for k in range(0, n + 1):
+		bord = _groot()
+		if not actief or S.is_empty() or bord == null:
+			return
+		bord.balk_nachten = k
+		bord.queue_redraw()
+		if k > 0:
+			_feest_n += 1
+			ctx.snd.plop(mini(2 + k, 16))
+		if not await na(stap):
+			return
+	bord = _groot()
+	if actief and bord != null:
+		bord.balk_nachten = -1
+		bord.queue_redraw()
+
+func feest_n() -> int:
+	return _feest_n
 
 func _mis() -> void:
 	S["missers"] = int(S["missers"]) + 1

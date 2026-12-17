@@ -40,6 +40,9 @@ var aankomst := -1            ## index in `vakjes`
 var vertrek := -1
 var toon_vertrek := false     ## card 2: the leaving day is part of the question
 var balk := false
+## The payoff (2026-12-17, "levendig"): while the bar grows night by night, how
+## many nights it shows now; -1 = the whole stay (as always).
+var balk_nachten := -1
 ## Groep 5 before the right answer: the next month is a closed page.
 var dicht := false
 ## Card 1: the nights beside a moon in the title ("5", "7 + 7"); "" on card 2.
@@ -175,12 +178,13 @@ func _draw() -> void:
 	if dicht:
 		_dichte_maand(f, cel, m0)
 	if balk and aankomst >= 0 and vertrek > aankomst:
-		for i in range(aankomst, vertrek + 1):
+		var eind := vertrek if balk_nachten < 0 else mini(vertrek, aankomst + balk_nachten)
+		for i in range(aankomst, eind + 1):
 			var r := _vak_rect(i)
 			draw_rect(Rect2(r.position + Vector2(0, r.size.y * 0.62), Vector2(r.size.x, r.size.y * 0.16)),
 				KL_BALK)
 		# a moon per night, on the line between two days
-		for i in range(aankomst, vertrek):
+		for i in range(aankomst, eind):
 			var r := _vak_rect(i)
 			var c := Vector2(r.end.x, r.position.y + r.size.y * 0.3)
 			if int((vakjes[i] as Dictionary)["kol"]) == 6:

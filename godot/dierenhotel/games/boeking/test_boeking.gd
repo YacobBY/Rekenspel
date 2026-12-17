@@ -896,3 +896,81 @@ func test_na_een_dutje_nooit_beide_buren() -> void:
 						fout("na dutje: vier keuzes, één goed: %s" % str(k))
 						return
 	waar(true, "nooit beide buren na een dutje")
+
+# ------------------------------------------------------------ de beloning
+
+## The payoff (2026-12-17, "levendig"): after the right date the guest's bar
+## grows over the big board night by night — never after a miss, gone with
+## `stop()`, and with levendig off the bar is there at once, as before.
+func _tot_de_vraag(levendig: bool) -> Dictionary:
+	_op()
+	if levendig:
+		Ui.zet_rust_modus(false)
+		World.sfeer.aan = true
+	_wereld(5, 4)
+	World.naar(KAMER)
+	waar(Games.start(SPEL), "het spel start")
+	var eind := Time.get_ticks_msec() + 12000
+	while Time.get_ticks_msec() < eind and _knoop(STROOK_1) == null:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	waar(_knoop(STROOK_1) != null, "de vraag staat er")
+	return _beurt()
+
+## Frames for `s` seconds: every bar length the big board showed, in order.
+func _balken(s: float) -> Array:
+	var uit: Array = []
+	var eind := Time.get_ticks_msec() + int(s * 1000.0)
+	while Time.get_ticks_msec() < eind:
+		var g := _knoop(GROOT) as BoekingBord
+		if g != null:
+			var v := int(g.balk_nachten) if g.balk else -2
+			if uit.is_empty() or int(uit.back()) != v:
+				uit.append(v)
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	return uit
+
+func test_beloning_de_balk_groeit_nacht_voor_nacht() -> void:
+	var b: Dictionary = await _tot_de_vraag(true)
+	var spel := _spel()
+	_druk(_fout(_goed(b)))
+	gelijk(await _balken(Ui.MIS_PAUZE + 0.3), [-2], "na een misser geen balk")
+	gelijk(int(spel.feest_n()), 0, "en geen nacht")
+	_druk(_goed(b))
+	var g := _knoop(GROOT) as BoekingBord
+	var n := g.vertrek - g.aankomst
+	waar(n >= 1, "%d nachten" % n)
+	var gezien := await _balken(Spel.TOON_S + 0.3)
+	var verwacht: Array = range(0, n + 1)
+	verwacht.append(-1)
+	gelijk(gezien, verwacht, "van de vlag tot de deur, nacht voor nacht")
+	gelijk(int(spel.feest_n()), n, "een plop per nacht")
+	await _wacht(Spel.AF_S + 0.3)
+	gelijk(Games.actief(), "", "het spel sluit wanneer het altijd sloot")
+	World.sfeer_voor_test()
+	_af()
+
+func test_beloning_stop_laat_niets_achter() -> void:
+	var b: Dictionary = await _tot_de_vraag(true)
+	_druk(_goed(b))
+	await _wacht(Spel.FEEST_NACHT * 1.5)
+	var g := _knoop(GROOT) as BoekingBord
+	waar(g != null and g.balk_nachten >= 0, "midden in het groeien")
+	Games.stop()
+	await _wacht(1.0)
+	for id in [GROOT, KAART_1, STROOK_1, KAART_2]:
+		waar(_knoop(id) == null, "hotspot %s is opgeruimd" % id)
+	gelijk(World.decor_lijst(KAMER).filter(func(d): return d["door"] == SPEL).size(), 0,
+		"geen eigen decor blijft achter")
+	World.sfeer_voor_test()
+	_af()
+
+func test_beloning_niet_levendig_zoals_vroeger() -> void:
+	var b: Dictionary = await _tot_de_vraag(false)
+	waar(not World.levendig(), "niet levendig")
+	var spel := _spel()
+	_druk(_goed(b))
+	var g := _knoop(GROOT) as BoekingBord
+	waar(g != null and g.balk and g.balk_nachten == -1, "de hele balk meteen")
+	gelijk(await _balken(Spel.TOON_S * 0.5 + 0.2), [-1], "en hij groeit niet")
+	gelijk(int(spel.feest_n()), 0, "geen nachten geteld")
+	_af()
