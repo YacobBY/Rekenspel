@@ -1891,3 +1891,185 @@ func test_band_4_vraagt_alle_tafels() -> void:
 					"band 4: een keersom voor de tafel van %d" % per)
 	for k in [6, 7, 8, 9]:
 		waar(gezien.has(k), "band 4 vraagt de tafel van %d" % k)
+
+# ------------------------------------------- wie eet er mee (speeltest 2026-12-17)
+
+## Gasten per kamer, elk met een echt bed van die kamer en honger (`_gasten`
+## deelt de bedden in de volgorde van het hotel uit).  Het hotel heeft acht
+## bedplekken; `_extra_bedden(8)` zet ze neer.
+func _gasten_per_kamer(per_kamer: Dictionary) -> Array:
+	State.nieuw_spel()
+	State.start_gekozen()
+	_extra_bedden(8)
+	var pool := State.gasten_pool()
+	var uit: Array = []
+	var i := 0
+	for kamer in per_kamer:
+		var bedden: Array = []
+		for b in State.alle_bedden():
+			if str(b["kamer"]) == kamer:
+				bedden.append(str(b["slot"]))
+		for j in int(per_kamer[kamer]):
+			var g: Dictionary = pool[i]
+			i += 1
+			g["kamer"] = kamer
+			g["bed"] = bedden[j]
+			g["waar"] = kamer
+			g["behoefte"] = "eten"
+			g["gegeten"] = false
+			g["nachten"] = 100
+			uit.append(g)
+	State.s["gasten"] = uit
+	State.s["kamerNu"] = "keuken"
+	World.sync(uit)
+	World.naar("keuken")
+	return uit
+
+## Een echte check-in van de volgende gast uit de pool, tot in een vrij bed van
+## `kamer` (`Hotel.wijs_bed`, stap 4): hij komt erbij met 🍪 en ligt in bed.
+func _check_in(kamer: String) -> Dictionary:
+	var g: Dictionary = State.gasten_pool()[(State.s["gasten"] as Array).size()]
+	g["kamer"] = ""
+	g["bed"] = ""
+	g["nachten"] = 100
+	State.s["nieuweGast"] = g
+	State.s["checkin"] = {"gastId": str(g["id"]), "stap": 3}
+	var bed := ""
+	for b in State.alle_bedden():
+		if str(b["kamer"]) == kamer and State.gast_in_bed(kamer, str(b["slot"])).is_empty():
+			bed = str(b["slot"])
+			break
+	waar(Hotel.wijs_bed(kamer, bed), "de check-in geeft %s een bed in %s" % [g["id"], kamer])
+	return State.gast_van(str(g["id"]))
+
+## De hele ronde afmaken: bij elk bakje het goede antwoord, tot het spel dicht is.
+func _ronde_af(spel: Node) -> Dictionary:
+	var kaarten := {}
+	for _i in 4:
+		if not await _wacht_tot(func() -> bool:
+				return _som_kaart() != null or Games.actief() != SPEL, 8.0):
+			break
+		if Games.actief() != SPEL:
+			break
+		var kamer := str(spel.K.get("vraag", ""))
+		kaarten[kamer] = {"regel2": _som_kaart().regel2_label.text,
+			"goed": int(spel.K.get("vraag_goed", 0)),
+			"in_beeld": World.dieren(kamer).size()}
+		_kies(int(spel.K["vraag_goed"]))
+		await _wacht_tot(func() -> bool: return _som_kaart() == null, 4.0)
+	await _wacht_dicht(6.0)
+	return kaarten
+
+## Speeltest 2026-12-17: "De kaart zegt '3 gasten, elk 3' terwijl er 4 dieren
+## staan; de nieuwste gast blijft over en houdt zijn 🍪."  Het hotel heeft acht
+## bedplekken; het oude plafond van zes liet de zevende buiten de som.  Nu telt
+## elke gast met honger mee: de kar draagt 7 × per, het bakje van kamer2 vraagt
+## 4 × per, en na de ronde heeft niemand nog 🍪.
+func test_zeven_gasten_eten_allemaal() -> void:
+	_op()
+	var rust := Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	_gasten_per_kamer({"kamer1": 3, "kamer2": 4})
+	State.s["dag"] = 2
+	State.s["kunnen"] = 3
+	State.herbereken()
+	Games.start(SPEL)
+	Hits.plaats()
+	var spel := _spel()
+	gelijk(spel.deelnemers().size(), 7, "alle zeven gasten doen mee")
+	var per := int(spel.K["per"])
+	gelijk(int(spel.K["lading_goed"]), 7 * per, "de kar draagt koekjes voor zeven")
+	waar(_lading_tekst().contains(spel.elk_zin(7, per)), "de kaart van de kar zegt 7 gasten")
+	var vier: String = spel.elk_zin(4, per)
+	waar(_laad(spel), "het goede getal op de kar")
+	var kaarten: Dictionary = await _ronde_af(spel)
+	gelijk(kaarten.get("kamer2", {}).get("regel2", ""), vier,
+		"kamer2: vier dieren in beeld, vier gasten op de kaart")
+	gelijk(int(kaarten.get("kamer2", {}).get("goed", 0)), 4 * per, "kamer2: 4 × per")
+	for g in State.s["gasten"]:
+		waar(bool(g.get("gegeten", false)), "%s heeft gegeten" % g["id"])
+		waar(str(g.get("behoefte", "")) != "eten", "%s houdt geen 🍪" % g["id"])
+	gelijk(Games.actief(), "", "de ronde is klaar")
+	Ui.zet_rust_modus(rust)
+	_af()
+
+## Wie incheckt nadat de kar geladen is, hoort niet bij deze maaltijd: de kar
+## draagt 3 × per, dus het bakje van zijn kamer vraagt 3 × per en voert de drie
+## — de kar, de kaart en wie er eet zijn hetzelfde getal.  De nieuwe ligt in
+## bed (niet bij het bakje) en eet daarna uit het volle bakje.
+func test_wie_na_de_lading_incheckt_eet_niet_mee() -> void:
+	_op()
+	var rust := Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	_gasten_per_kamer({"kamer1": 3})
+	State.s["dag"] = 2
+	State.s["kunnen"] = 3
+	State.herbereken()
+	Games.start(SPEL)
+	Hits.plaats()
+	var spel := _spel()
+	var per := int(spel.K["per"])
+	waar(_laad(spel), "het goede getal op de kar")
+	gelijk(int(spel.K["op_kar"]), 3 * per, "de kar draagt 3 × per")
+	# het kind loopt weg naar de balie en laat een gast inchecken in kamer1
+	Games.stop()
+	var nieuw := _check_in("kamer1")
+	gelijk(str(nieuw.get("behoefte", "")), "eten", "de nieuwe gast wil eten")
+	World.naar("keuken")
+	Games.start(SPEL)
+	Hits.plaats()
+	spel = _spel()
+	waar(await _wacht_tot(func() -> bool: return _som_kaart() != null, 8.0),
+		"de kar rijdt naar kamer1")
+	gelijk(World.dieren("kamer1").size(), 4, "vier dieren in kamer1")
+	gelijk(int(spel.K["vraag_goed"]), 3 * per, "het bakje vraagt wat de kar draagt")
+	gelijk(_som_kaart().regel2_label.text, spel.elk_zin(3, per), "drie gasten op de kaart")
+	waar(not _zichtbaar("wens_" + str(nieuw["id"])), "geen 🍪-wolkje zolang de kaart er is")
+	_kies(3 * per)
+	await _wacht_tot(func() -> bool: return _som_kaart() == null, 4.0)
+	var eten := 0
+	for g in State.s["gasten"]:
+		if bool(g.get("gegeten", false)):
+			eten += 1
+	gelijk(eten, 3, "drie gasten eten, zoveel als de kaart zei")
+	waar(not bool(State.gast_van(str(nieuw["id"])).get("gegeten", true)),
+		"de nieuwe gast at niet mee")
+	var d = World.dier(str(nieuw["id"]))
+	waar(d != null and str(d.staat) == "slaap", "de nieuwe gast ligt in bed, niet bij het bakje")
+	gelijk(int(spel.K.get("op_kar", -1)) if not spel.K.is_empty() else 0, 0,
+		"de kar is leeg: niets te kort, niets over")
+	await _wacht_dicht(6.0)
+	# daarna: het bakje is vol, en daar eet hij van (`Hotel.tik_bak`)
+	Hotel.tik_bak("kamer1", "bak")
+	waar(bool(State.gast_van(str(nieuw["id"])).get("gegeten", false)),
+		"de nieuwe gast eet uit het volle bakje")
+	Ui.zet_rust_modus(rust)
+	_af()
+
+## Een gast die vandaag al gegeten heeft telt bij een nieuwe kar niet opnieuw
+## mee: drie in kamer1 hebben gegeten, één nieuwe in kamer2 heeft honger — de
+## kar draagt koekjes voor één en komt niet nog eens in kamer1.
+func test_wie_al_gegeten_heeft_telt_niet_mee() -> void:
+	_op()
+	var rust := Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	_gasten_per_kamer({"kamer1": 3, "kamer2": 1})
+	for g in State.s["gasten"]:
+		if str(g["kamer"]) == "kamer1":
+			g["gegeten"] = true
+			g["behoefte"] = "spelen"
+	World.zet_bak("kamer1", "bak", 4)
+	State.s["dag"] = 2
+	State.s["kunnen"] = 3
+	State.herbereken()
+	waar(Games.speelbaar_nu(SPEL), "het lege bakje van kamer2 roept de kar")
+	Games.start(SPEL)
+	Hits.plaats()
+	var spel := _spel()
+	gelijk(spel.deelnemers().size(), 1, "alleen de gast met honger doet mee")
+	gelijk(int(spel.K["lading_goed"]), int(spel.K["per"]), "de kar draagt koekjes voor één")
+	waar(_laad(spel), "het goede getal op de kar")
+	var kaarten: Dictionary = await _ronde_af(spel)
+	gelijk(kaarten.keys(), ["kamer2"], "de kar komt alleen in kamer2")
+	Ui.zet_rust_modus(rust)
+	_af()

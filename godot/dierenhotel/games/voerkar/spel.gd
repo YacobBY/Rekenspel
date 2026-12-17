@@ -77,8 +77,6 @@ extends MiniGame
 # --------------------------------------------------------------- vaste maten
 
 const KAMER := "keuken"
-## Hoogstens zes gasten doen mee (games-a.md §7.3).
-const SPELERS_MAX := 6
 const SMUL_MS := 2.6                          ## nagenieten, games-a.md §7.6
 const LEEG_MS := 1.8                          ## "nog geen gasten"
 
@@ -270,11 +268,10 @@ func definitie() -> Dictionary:
 # ------------------------------------------------------------------ start
 
 func start(_c: SpelCtx) -> void:
-	var g := deelnemers()
-	if g.is_empty():
+	_lees_kar()
+	if K.is_empty():
 		_geen_gasten()
 		return
-	_lees_kar(g)
 	# Wave 2: stap "som" is de som van de kar (`_lading_kaart`) — tot 2026-10-08
 	# schoof de beurt hier door naar "duwen" en vertrok de kar vol zonder dat er
 	# iets gevraagd was (eigenaarsbeslissing 2026-09-20 "doorduwen", vervallen).
@@ -328,9 +325,20 @@ func mee() -> bool:
 # ------------------------------------------------------- gasten en toestand
 
 ## De gasten die meedoen: iedereen met een bed in een kamer die een bakje
-## heeft — wat geen bakje kan krijgen, wordt nooit gevoerd (PLAN.md V2) —
-## hoogstens SPELERS_MAX.
+## heeft — wat geen bakje kan krijgen, wordt nooit gevoerd (PLAN.md V2) — en
+## die vandaag nog niet gegeten heeft.  Geen plafond meer: het hotel heeft acht
+## bedplekken, en het oude plafond van zes (de zes bakjes van de vul-fase, die
+## weg is) liet de zevende gast buiten de som terwijl hij bij het bakje stond
+## en zijn 🍪 hield (speeltest 2026-12-17).
+##
+## Eén maaltijd = de gasten van de som van de kar.  Die liggen vast zodra de
+## beurt begint (`K.eters`): elk bakje telt en voert alleen hen, zodat de kar,
+## de kaart en wie er eet hetzelfde getal zijn.  Wie daarna incheckt hoort niet
+## bij deze maaltijd — hij ligt in bed, niet bij het bakje, en eet straks uit
+## het volle bakje (`Hotel.tik_bak`) of met de volgende kar.  Een gast die al
+## gegeten heeft telt bij een nieuwe kar niet opnieuw mee.
 func deelnemers() -> Array:
+	var eters = K.get("eters", null) if not K.is_empty() else null
 	var uit: Array = []
 	for g in ctx.state.s["gasten"]:
 		if str(g.get("bed", "")).is_empty():
@@ -338,12 +346,24 @@ func deelnemers() -> Array:
 		var kamer := str(g.get("kamer", ""))
 		if kamer.is_empty() or ctx.wereld.slots(kamer, "bak").is_empty():
 			continue
+		if eters is Array:
+			if not (eters as Array).has(str(g.get("id", ""))):
+				continue
+		elif bool(g.get("gegeten", false)):
+			continue
 		uit.append(g)
-		if uit.size() >= SPELERS_MAX:
-			break
 	return uit
 
-func _lees_kar(g: Array) -> void:
+## De ids van een rij gasten, voor `K.eters`.
+static func _ids(gasten: Array) -> Array:
+	var uit: Array = []
+	for g in gasten:
+		uit.append(str(g.get("id", "")))
+	return uit
+
+## De kar van deze beurt: de bewaarde, of een nieuwe voor wie nu honger heeft.
+## Niemand met honger en niets bewaard: `K` blijft leeg (dan sluit `start`).
+func _lees_kar() -> void:
 	var bewaard = ctx.state.s.get("kar", null)
 	if typeof(bewaard) != TYPE_DICTIONARY:
 		bewaard = ctx.data().get("kar", null)
@@ -357,16 +377,30 @@ func _lees_kar(g: Array) -> void:
 				and int(bewaard.get("dag", -1)) != int(ctx.state.s["dag"]) \
 				and int(bewaard.get("mis", 0)) <= 0:
 			bewaard = null
+	K = {}
 	if typeof(bewaard) == TYPE_DICTIONARY and int(bewaard.get("T", 0)) > 0:
 		K = _herstel(bewaard)
+		if not K.has("eters"):
+			# een stand van vóór `eters`: iedereen met een bed bij een bakje,
+			# zoals die beurt ze telde
+			var alle: Array = []
+			for g in ctx.state.s["gasten"]:
+				var kamer := str(g.get("kamer", ""))
+				if not str(g.get("bed", "")).is_empty() and not kamer.is_empty() \
+						and not ctx.wereld.slots(kamer, "bak").is_empty():
+					alle.append(g)
+			K["eters"] = _ids(alle)
 	else:
+		var g := deelnemers()
+		if g.is_empty():
+			return
 		var som := Sommen.deel(g.size(), ctx.state.band(), int(ctx.state.s["dag"]))
 		K = {
 			"T": int(som["T"]), "per": int(som["k"]), "rest": int(som["r"]),
 			"op_kar": 0, "pot": 0, "stap": "som",
 			"geleverd": {}, "missers": 0,
 			"t0": Time.get_ticks_msec(), "dag": int(ctx.state.s["dag"]),
-			"vraag": "",
+			"vraag": "", "eters": _ids(g),
 		}
 	_bewaar_kar()
 
@@ -413,6 +447,10 @@ func _herstel(d: Dictionary) -> Dictionary:
 	if typeof(geleverd) == TYPE_DICTIONARY:
 		for kamer in geleverd:
 			uit["geleverd"][str(kamer)] = int(geleverd[kamer])
+	# de gasten van deze maaltijd (2026-12-17); een oudere stand kent ze niet
+	var eters = d.get("eters", null)
+	if eters is Array:
+		uit["eters"] = (eters as Array).map(func(x) -> String: return str(x))
 	# de tellerklok begint na een herlaad opnieuw bij nul
 	if int(uit["t0"]) > Time.get_ticks_msec():
 		uit["t0"] = Time.get_ticks_msec()
