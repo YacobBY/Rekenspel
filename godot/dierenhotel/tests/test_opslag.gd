@@ -618,6 +618,27 @@ func test_het_startblad_past_op_vier_schermen() -> void:
 			await _weg()
 	await _af()
 
+## A phone held upright shows one line of advice on the start sheet: the hotel
+## is bigger when the phone lies down.  No other screen gets it.
+func test_de_draaitip_alleen_op_een_staande_telefoon() -> void:
+	_onthoud()
+	_wis()
+	_hotel(1, 104, 345, 8)
+	for maat in SCHERMEN:
+		await _start(maat)
+		var tip := _shell.find_child("DraaiTip", true, false) as Label
+		var staand: bool = maat.x < maat.y and maat.x < 520
+		gelijk(tip != null, staand, "%s: de draaitip staat er %s" % [str(maat), "wel" if staand else "niet"])
+		if tip != null:
+			gelijk(tip.text, UiTekst.DRAAI_TIP, "%s: de tekst" % str(maat))
+			gelijk(Ui.mist_tekens(tip.text).size(), 0, "%s: elk teken staat in de fonts" % str(maat))
+			waar(tip.text.length() <= 40 and tip.text.split(" ").size() <= 8, "%s: kort genoeg" % str(maat))
+			var rol := _shell.get_node_or_null("Bladlaag/Blad/Midden/Blad/Rol") as Control
+			waar(rol != null and rol.get_global_rect().grow(0.5).encloses(tip.get_global_rect()),
+				"%s: zonder scrollen te zien" % str(maat))
+		await _weg()
+	await _af()
+
 func _meet_blad(maat: Vector2i, wat: String, knoppen: Array) -> void:
 	var scherm := Rect2(Vector2.ZERO, Vector2(maat))
 	var rol := _shell.get_node_or_null("Bladlaag/Blad/Midden/Blad/Rol") as Control

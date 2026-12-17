@@ -94,9 +94,21 @@ func toon(stil := false) -> void:
 			"aan": func() -> void:
 				Ui.voorlezen.zet_aan(not Ui.voorlezen.aan)
 				toon(true)})
+	var inhoud: Array = [tegels]
+	# a phone held upright: the hotel is bigger when the phone lies down
+	var scherm := Ui.scherm_maat()
+	if scherm.x < scherm.y and scherm.x < 520.0:
+		var tip := Label.new()
+		tip.name = "DraaiTip"
+		tip.text = UiTekst.DRAAI_TIP
+		tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tip.add_theme_font_size_override("font_size", maxi(UiThema.VLOER, int(Ui.maten.get("klein", 13))))
+		tip.add_theme_color_override("font_color", UiThema.INKT2)
+		inhoud.append(tip)
 	var b := Ui.blad_open({
 		"titel": UiTekst.HOTELS_TITEL if in_spel else UiTekst.START_TERUG,
-		"hint": _melding, "inhoud": [tegels],
+		"hint": _melding, "inhoud": inhoud,
 		"sluitbaar": in_spel, "stil": stil, "knoppen": knoppen})
 	_melding = ""
 	_blad = b

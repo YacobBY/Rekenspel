@@ -43,6 +43,10 @@ static func schoolteken(tekst: String) -> String:
 ## Dutch voice is known, the sound is on and the parent's switch is on; the
 ## switch itself is on the start sheet.
 const SPREEK_TEKEN := "🔊"
+## On a phone held upright the room is as wide as the screen and fills less
+## than half of it; held sideways it fills the screen (2026-12-17).  One line on
+## the start sheet, for the grown-up who hands the phone over.
+const DRAAI_TIP := "🔄 Tip: draai je telefoon"
 const VOORLEZEN_AAN := "🔊 Voorlezen aan"
 const VOORLEZEN_UIT := "🔇 Voorlezen uit"
 
