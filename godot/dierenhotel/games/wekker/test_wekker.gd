@@ -1317,9 +1317,16 @@ func test_de_klok_komt_naar_voren_en_blijft_vrij() -> void:
 		# de kaart hangt ONDER de klok, niet erover
 		if dbg.has("wk_som"):
 			var kaart: Rect2 = dbg["wk_som"]["rect"]
-			waar(kaart.position.y >= plaat.end.y - 0.01,
-				"%s: de kaart hangt onder de klok (%s vs %s)"
-					% [str(maat), str(kaart), str(plaat)])
+			if Ui.balk_zij() > 0.0:
+				# a phone on its side: the card stands in the side column,
+				# BESIDE the clock (2026-12-17), never over it
+				waar(not kaart.intersects(plaat),
+					"%s: de kaart staat naast de klok, in de zijbalk (%s vs %s)"
+						% [str(maat), str(kaart), str(plaat)])
+			else:
+				waar(kaart.position.y >= plaat.end.y - 0.01,
+					"%s: de kaart hangt onder de klok (%s vs %s)"
+						% [str(maat), str(kaart), str(plaat)])
 		await _schil_af(h)
 	State.s = bewaard
 
