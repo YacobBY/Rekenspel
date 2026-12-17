@@ -132,15 +132,26 @@ static func tap_van(scherm_kort: float) -> int:
 ## the screen: the chrome and the room bar have taken their share long before
 ## the frame exists, and the bar is measured inside what is left.
 ##
-## `hoog` stacks the sentence over the sum over one row of four buttons.  `laag`
-## is for a frame that is short in the tall direction: sentence and sum on the
-## left in `BALK_LAAG_LINKS` of the width, the button row in the rest.  A frame
-## that is short AND narrow (296x314) has no room for two blocks beside each
-## other, so it stays `hoog` and pays with its height instead.
-const BALK_LAAG_LINKS := 0.48
+## `hoog` stacks the sentence over the sum over one row of four buttons along
+## the BOTTOM of the frame.  `zij` (2026-12-17) is for a frame that is short in
+## the tall direction — a phone on its side: there the bar is a COLUMN along the
+## right edge, sentence over sum over two rows of two buttons, and the room is
+## fitted in the width that is left (`World.speel_rect()`), so the room keeps
+## its whole height.  It replaces `laag` (sentence left, buttons right, along
+## the bottom): that one needed 96 units of a frame that has 290–340, the room
+## could not spare them (`Ui.balk_ruimte`) and every card floated over the
+## animals instead.  A frame that is short AND narrow (296x314) has no room for
+## a column beside the room, so it stays `hoog` and pays with its height.
+const BALK_ZIJ_DEEL := 0.34
+const BALK_ZIJ_MIN := 216.0
+const BALK_ZIJ_MAX := 280.0
 
 static func balk_vorm(kader: Vector2) -> String:
-	return "laag" if kader.y < 440.0 and kader.x >= 470.0 else "hoog"
+	return "zij" if kader.y < 440.0 and kader.x >= 470.0 else "hoog"
+
+## The width of the side bar's column on this frame (only meaningful for `zij`).
+static func zij_breed(kader: Vector2) -> float:
+	return clampf(floorf(kader.x * BALK_ZIJ_DEEL), BALK_ZIJ_MIN, BALK_ZIJ_MAX)
 
 ## The table of PLAN.md §3.1: five rungs by frame size, then one clamp on the
 ## height.  Keys: `vorm`, `hoog` (the bar itself), `zin`, `som`, `knop` and `nu`
@@ -155,9 +166,9 @@ static func balk_vorm(kader: Vector2) -> String:
 ## the bar is the one place where the child actually reads the sum.
 ##
 ## The button width is cut so four buttons and their three 8 unit gaps fit in
-## the frame minus a 12 unit margin (`hoog`), or in the right-hand block
-## (`laag`, where the left block is `BALK_LAAG_LINKS` of the width — that is why
-## `laag` starts at 470 units: any narrower and the two blocks would overlap).
+## the frame minus a 12 unit margin (`hoog`), or two beside each other in the
+## side column (`zij`; it starts at 470 units of width: any narrower and the
+## column would leave the room under `World`'s 240).
 ## Both hold on every frame the shell hands out.  Under 228 units of width the
 ## 48 unit tap floor wins over the fit, and `World.KADER_MIN` never lets a frame
 ## get that small; under 212 units of height the ceiling wins over the 72 of the
@@ -175,10 +186,10 @@ static func balk_maten(kader: Vector2) -> Dictionary:
 		else:                              ## C — phone upright
 			m = {"hoog": 160, "zin": 20, "som": 30, "knop": 22, "nu": 19,
 				"knop_hoog": 60, "knop_breed": clampf((x - 48.0) / 4.0, 48.0, 120.0)}
-	elif x >= 470.0:                       ## D — phone on its side, the only `laag`
+	elif x >= 470.0:                       ## D — phone on its side, the only `zij`
 		m = {"hoog": 96, "zin": 18, "som": 26, "knop": 20, "nu": 18,
-			"knop_hoog": 60,
-			"knop_breed": clampf((x * BALK_LAAG_LINKS - 18.0) / 4.0, 48.0, 96.0)}
+			"knop_hoog": 52,
+			"knop_breed": (zij_breed(kader) - 14.0) / 2.0}
 	else:                                  ## E — short and narrow
 		m = {"hoog": 132, "zin": 17, "som": 24, "knop": 19, "nu": 17,
 			"knop_hoog": 52, "knop_breed": clampf((x - 42.0) / 4.0, 48.0, 96.0)}

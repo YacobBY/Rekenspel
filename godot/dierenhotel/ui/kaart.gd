@@ -127,10 +127,7 @@ func _bouw(balk: bool) -> void:
 	# whole frame minus a 24 unit gutter, or the left block in shape `laag`.
 	var breed := BREED
 	if balk:
-		var w := World.kader_rect().size.x
-		breed = w - 24.0
-		if str(_balk.get("vorm", "hoog")) == "laag":
-			breed = w * UiThema.BALK_LAAG_LINKS
+		breed = int(_balk_breed())
 		custom_minimum_size = Vector2(breed, 0)
 	else:
 		# BREED was measured for 14 px letters; the card widens with them, so
@@ -176,9 +173,7 @@ func _bouw(balk: bool) -> void:
 	kolom.add_child(regel_label)
 
 	# A second SHORT sentence is allowed when another number belongs to it (a
-	# stock, for instance).  Three sentences never exist (HOTEL.md §9).  In the
-	# `laag` bar there is no room for a second line beside the sum, so it is
-	# dropped there with one warning (B4).
+	# stock, for instance).  Three sentences never exist (HOTEL.md §9).
 	regel2_label = Label.new()
 	regel2_label.name = "Regel2"
 	regel2_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -188,9 +183,6 @@ func _bouw(balk: bool) -> void:
 	regel2_label.add_theme_color_override("font_color", UiThema.INKT)
 	regel2_label.text = UiTekst.schoolteken(_regel2)
 	regel2_label.visible = not regel2_label.text.is_empty()
-	if balk and str(_balk.get("vorm", "hoog")) == "laag" and not regel2_label.text.is_empty():
-		regel2_label.visible = false
-		push_warning('somkaart "%s": regel2 vervalt in de lage balk' % str(_o.get("id", "")))
 	kolom.add_child(regel2_label)
 
 	var rij := HBoxContainer.new()
@@ -254,12 +246,10 @@ func _bouw(balk: bool) -> void:
 		# sentence, the sum and the help line stand centred over it: flush left
 		# on a paper the width of the frame they hugged its edge, far from the
 		# buttons (owner, 2026-09-24: "De text onderaan is niet goed
-		# gecentreerd").  In the low bar the card is the left block beside the
-		# strip, and there it keeps to the left.
-		if str(_balk.get("vorm", "hoog")) != "laag":
-			for l in [regel_label, regel2_label, hulp_label]:
-				l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			rij.alignment = BoxContainer.ALIGNMENT_CENTER
+		# gecentreerd").  The side column (`zij`) is the same stack, narrower.
+		for l in [regel_label, regel2_label, hulp_label]:
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rij.alignment = BoxContainer.ALIGNMENT_CENTER
 	max_cijfers = int(_o.get("max", 2))
 	# The sentence decides the width: it wraps at the card maximum instead of
 	# being cut, and nothing forces the card wider than the sentence needs.
@@ -267,6 +257,17 @@ func _bouw(balk: bool) -> void:
 	if regel2_label.visible:
 		regel2_label.custom_minimum_size = Vector2(_zin_breedte(regel2_label, int(breed)), 0)
 	if balk:
+		# In the side column a long sum line ("27 + 13 + 40 + 20 =") is wider
+		# than the column at the bar's size: it steps down, two points at a
+		# time, until it fits or reaches the sentence's own size.  The tall bar
+		# has the whole frame and never needs this.
+		if str(_balk.get("vorm", "hoog")) == "zij":
+			var maat := som_grootte
+			while maat > zin_grootte and rij.get_combined_minimum_size().x > float(breed):
+				maat -= 2
+				for l in [som_label, vak_label, som_na_label]:
+					l.add_theme_font_size_override("font_size", maat)
+				vak_label.custom_minimum_size = Vector2(40, maat + 4)
 		# The bar-mode minimum is what the bar measures; cache it now that the
 		# children are built so a later floating render can still report it.
 		_meet_balk()
@@ -308,12 +309,24 @@ func _meet_balk() -> void:
 	# `custom_minimum_size`: that is pinned to whatever frame the card last
 	# docked on, so after a resize the old bar width would ride along and the
 	# card would be placed wider than the frame it now stands in (B4).
-	var w := World.kader_rect().size.x - 24.0
-	if str(_balk.get("vorm", "hoog")) == "laag":
-		w = World.kader_rect().size.x * UiThema.BALK_LAAG_LINKS
+	var w := _balk_breed()
 	if w < 1.0:
 		w = BREED
-	_maat_balk = Vector2(w, inhoud_hoogte(w))
+	# A sum row that is wider than the column even at its smallest is what
+	# makes the bar let go (`Ui.balk_breed_nodig`): report it, do not hide it.
+	var rij := get_node_or_null("Kolom/Rij") as Control
+	var breedte := w
+	if rij != null and rij.visible:
+		breedte = maxf(w, rij.get_combined_minimum_size().x)
+	_maat_balk = Vector2(breedte, inhoud_hoogte(w))
+
+## The width a docked card is drawn at: the whole frame minus a 24 unit gutter
+## in the tall bar, the column minus its air in the side bar.
+func _balk_breed() -> float:
+	var kader := World.kader_rect().size
+	if UiThema.balk_vorm(kader) == "zij":
+		return UiThema.zij_breed(kader) - 8.0
+	return kader.x - 24.0
 
 ## The minimum size this card would have in the bar, whether or not it is drawn
 ## there right now.  The bar measures its candidate in bar-mode so the fit
@@ -411,8 +424,7 @@ func zet_regel(regel: String) -> void:
 		regel_label.text = UiTekst.schoolteken(_zin(icoon, regel))
 	_maat_balk = Vector2.ZERO
 
-## Does the card carry a second line of words?  The low maths bar has room
-## for one line only, so `Ui.balk_kandidaat()` asks this before it docks a card.
+## Does the card carry a second line of words?
 func heeft_regel2() -> bool:
 	return not _regel2.is_empty()
 
@@ -421,8 +433,6 @@ func zet_regel2(regel: String) -> void:
 	if regel2_label != null:
 		regel2_label.text = UiTekst.schoolteken(regel)
 		regel2_label.visible = not regel.is_empty()
-		if in_balk and str(_balk.get("vorm", "hoog")) == "laag":
-			regel2_label.visible = false
 	_maat_balk = Vector2.ZERO
 
 func _papier() -> StyleBoxFlat:

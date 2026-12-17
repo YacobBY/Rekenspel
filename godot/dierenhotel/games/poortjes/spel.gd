@@ -445,7 +445,7 @@ func _wereldpunt(p: Vector2) -> Dictionary:
 func _bord_plek() -> Dictionary:
 	if not _plek_vast.is_empty():
 		return _plek_vast
-	var kader := World.kader_rect().size
+	var kader := World.speel_rect().size
 	var boven := float(Hits.RAND)
 	var onder := kader.y - float(Hits.RAND)
 	if Ui.balk_aan():

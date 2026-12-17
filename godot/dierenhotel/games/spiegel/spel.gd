@@ -496,7 +496,7 @@ func _volg_bord() -> Callable:
 ## Where the big board may stand: the frame over the maths bar, or — without a
 ## bar — over the floating card and its strip.
 func _bord_vrij() -> Rect2:
-	var kader := World.kader_rect().size
+	var kader := World.speel_rect().size
 	var boven := float(Hits.RAND)
 	var onder := kader.y - float(Hits.RAND)
 	if Ui.balk_aan():

@@ -25,18 +25,20 @@ const KADERS := [Vector2(990, 637), Vector2(734, 788), Vector2(1170, 669),
 ## `hoog` is the value AFTER `clampi(H, 72, int(y * 0.34))`.  That ceiling only
 ## bites on 296x314: rung E asks for 132 and a 314 unit frame allows 106.
 ## `knop_breed` is the rung's formula rounded DOWN (150 = the cap of rung A,
-## 69 = (326 − 48) / 4, 62 = (558 · 0.48 − 18) / 4, 76 = (676 · 0.48 − 18) / 4).
+## 69 = (326 − 48) / 4; rung D is the side column of 2026-12-17, two buttons
+## beside each other: 101 = (216 − 14) / 2, 107 = (229 − 14) / 2 with
+## 216 = the column's floor and 229 = 676 · 0.34).
 const TABEL := [
 	[Vector2(990, 637), "A", "hoog", 160, 22, 34, 30, 21, 64, 150],
 	[Vector2(734, 788), "B", "hoog", 152, 21, 32, 28, 20, 60, 140],
 	[Vector2(1170, 669), "A", "hoog", 160, 22, 34, 30, 21, 64, 150],
 	[Vector2(326, 558), "C", "hoog", 160, 20, 30, 22, 19, 60, 69],
-	[Vector2(558, 289), "D", "laag", 96, 18, 26, 20, 18, 60, 62],
+	[Vector2(558, 289), "D", "zij", 96, 18, 26, 20, 18, 52, 101],
 	[Vector2(1000, 648), "A", "hoog", 160, 22, 34, 30, 21, 64, 150],
 	[Vector2(768, 1024), "B", "hoog", 152, 21, 32, 28, 20, 60, 140],
 	[Vector2(360, 740), "C", "hoog", 160, 20, 30, 22, 19, 60, 78],
 	[Vector2(296, 314), "E", "hoog", 106, 17, 24, 19, 17, 52, 63],
-	[Vector2(676, 320), "D", "laag", 96, 18, 26, 20, 18, 60, 76],
+	[Vector2(676, 320), "D", "zij", 96, 18, 26, 20, 18, 52, 107],
 ]
 
 ## The eight keys of §3.1 and nothing else, so a caller may read them blind.
@@ -46,15 +48,16 @@ const LETTERS := ["zin", "som", "knop", "nu"]
 const GAT := 8.0       ## between two answer buttons
 const RAND := 12.0     ## the margin left at the edge of the frame
 
-## The room the row of four buttons has: the whole frame in a `hoog` bar, the
-## right-hand block in a `laag` one (the sentence and the sum take the left
-## `UiThema.BALK_LAAG_LINKS` of the width there).
+## The room a row of buttons has: the whole frame in a `hoog` bar (four beside
+## each other), the side column in a `zij` one (two beside each other, twice).
 func _ruimte(kader: Vector2, vorm: String) -> float:
-	if vorm == "laag":
-		return kader.x * (1.0 - UiThema.BALK_LAAG_LINKS) - RAND
+	if vorm == "zij":
+		return UiThema.zij_breed(kader) - 4.0
 	return kader.x - RAND
 
 func _rij(m: Dictionary) -> float:
+	if str(m["vorm"]) == "zij":
+		return 2.0 * float(m["knop_breed"]) + 6.0
 	return 4.0 * float(m["knop_breed"]) + 3.0 * GAT
 
 # ------------------------------------------------------------------ de tabel
@@ -102,8 +105,8 @@ func test_de_grenzen_tussen_de_rungs() -> void:
 	gelijk(UiThema.balk_maten(Vector2(519, 600))["som"], 30, "x = 519 is rung C")
 	gelijk(UiThema.balk_maten(Vector2(470, 400))["som"], 26, "x = 470, kort: rung D")
 	gelijk(UiThema.balk_maten(Vector2(469, 400))["som"], 24, "x = 469, kort: rung E")
-	# `laag` exists in exactly one corner of the table: short AND wide enough
-	gelijk(UiThema.balk_vorm(Vector2(470, 439)), "laag", "kort en breed genoeg")
+	# `zij` exists in exactly one corner of the table: short AND wide enough
+	gelijk(UiThema.balk_vorm(Vector2(470, 439)), "zij", "kort en breed genoeg")
 	gelijk(UiThema.balk_vorm(Vector2(469, 439)), "hoog", "kort maar te smal")
 	gelijk(UiThema.balk_vorm(Vector2(470, 440)), "hoog", "hoog genoeg blijft hoog")
 	gelijk(UiThema.balk_vorm(Vector2(1170, 669)), "hoog", "een tablet is hoog")
@@ -138,7 +141,7 @@ func test_elke_knop_is_een_tikdoel() -> void:
 			"%s: knopbreedte %d >= %d" % [str(kader), int(m["knop_breed"]), UiThema.HOT])
 
 ## Four answer buttons and their three gaps fit: in the frame minus a 12 unit
-## margin when the bar is `hoog`, in the right-hand block when it is `laag`.
+## margin when the bar is `hoog`; two beside each other in the column of `zij`.
 func test_vier_knoppen_passen_naast_elkaar() -> void:
 	for kader in KADERS:
 		var m := UiThema.balk_maten(kader)
@@ -364,6 +367,13 @@ func test_de_hulplijn_groeit_de_balk_mee() -> void:
 			var r: Rect2 = Hits.debug()["k1"]["rect"]
 			waar(Ui.balk_rect().encloses(r), "%s: %s staat op het papier" % [wat, str(r)])
 			waar(r.size.y >= kaart_zonder, "%s: de kaart is echt gegroeid (%s)" % [wat, str(r.size.y)])
+		elif Ui.balk_zij() > 0.0:
+			# the side column costs no height: the card grew inside it
+			gelijk(Ui.balk_kaart(), "k1", "%s: de zijbalk houdt zijn kaart" % wat)
+			Hits.plaats()
+			var rz: Rect2 = Hits.debug()["k1"]["rect"]
+			waar(Ui.balk_rect().encloses(rz), "%s: %s staat op het papier" % [wat, str(rz)])
+			waar(rz.size.y >= kaart_zonder, "%s: de kaart is echt gegroeid (%s)" % [wat, str(rz.size.y)])
 		else:
 			waar(Ui.balk_kaart() == "", "%s: de balk laat netjes los" % wat)
 		_af()
@@ -435,8 +445,8 @@ func test_kort_kader_laat_de_kaart_drijven() -> void:
 
 ## In the tall bar the answers stand centred under the card, so the card's own
 ## lines stand centred over them (owner, 2026-09-24: "De text onderaan is niet
-## goed gecentreerd"); in the low bar the card is the left block beside its
-## strip and keeps to the left.
+## goed gecentreerd").  The side column of a phone on its side is the same
+## stack, narrower, and centres the same way.
 func test_de_kaart_in_de_balk_staat_in_het_midden() -> void:
 	for kader in [Vector2(1000, 648), Vector2(700, 430)]:
 		_op(kader)
@@ -444,40 +454,160 @@ func test_de_kaart_in_de_balk_staat_in_het_midden() -> void:
 			"id": "mid", "regel": "Hondje telt 3 + 2", "goed": 5, "door": "test"})
 		Hits.plaats()
 		var knoop := Hits.spot("mid").knoop as UiSomkaart
-		var hoog := UiThema.balk_vorm(kader) != "laag"
 		gelijk(Ui.balk_kaart(), "mid", "%s: de kaart staat in de balk" % str(kader))
+		waar(knoop != null and knoop.in_balk, "%s: en is als balkkaart getekend" % str(kader))
 		if knoop != null and knoop.in_balk:
-			var verwacht := HORIZONTAL_ALIGNMENT_CENTER if hoog else HORIZONTAL_ALIGNMENT_LEFT
-			gelijk(knoop.regel_label.horizontal_alignment, verwacht,
-				"%s: de zin staat %s" % [str(kader), "in het midden" if hoog else "links"])
+			gelijk(knoop.regel_label.horizontal_alignment, HORIZONTAL_ALIGNMENT_CENTER,
+				"%s: de zin staat in het midden" % str(kader))
 			gelijk((knoop.get_node("Kolom/Rij") as HBoxContainer).alignment,
-				BoxContainer.ALIGNMENT_CENTER if hoog else BoxContainer.ALIGNMENT_BEGIN,
-				"%s: de som ook" % str(kader))
+				BoxContainer.ALIGNMENT_CENTER, "%s: de som ook" % str(kader))
 		kaart.weg()
 		_af()
 
-## The LOW bar has room for one line of words.  A card whose second line holds
-## half of the question does not go into it — there the check-in lost "📦 In de
-## kast: 40 scheppen. Genoeg?" and its strip asked about nothing (owner,
-## 2026-09-23) — it stays in the room with its strip beside it.  A card with one
-## line still docks.
-func test_lage_balk_neemt_geen_tweede_regel() -> void:
-	var kader := Vector2(700, 430)
-	_op(kader)
-	gelijk(UiThema.balk_vorm(kader), "laag", "een laag kader")
-	var een := _kaart("een")
-	Hits.plaats()
-	gelijk(Ui.balk_kaart(), "een", "een kaart met één regel gaat de lage balk in")
-	een.weg()
-	Hits.plaats()
-	var twee := Ui.somkaart({"x": 20.0, "z": 20.0}, "4 × 5", {
+# ------------------------------------------------- de zijbalk (2026-12-17)
+#
+# A phone on its side has 290-340 units of height.  A bar along the bottom
+# needs a third of that and the room cannot spare it (`Ui.balk_ruimte`), so
+# until 2026-12-17 every card floated over the animals there.  The side bar is
+# a COLUMN along the right edge: it costs the room width, which a lying frame
+# has to spare, and no height at all.
+
+const LIGGEND := [Vector2(733, 340), Vector2(558, 289), Vector2(676, 320)]
+
+## The card and its strip stand in the column, the paper runs along the right
+## edge over the whole height, the world gives WIDTH and no height, and a game
+## is told the frame without the column.
+func test_zijbalk_op_een_liggende_telefoon() -> void:
+	for kader in LIGGEND:
+		_op(kader)
+		var wat := "zij %s" % str(kader)
+		var zonder := float(World.schaal()["k"])
+		gelijk(UiThema.balk_vorm(kader), "zij", "%s: het kader ligt" % wat)
+		var kaart := _kaart("k1")
+		Hits.plaats()
+		var kolom := UiThema.zij_breed(kader)
+		gelijk(Ui.balk_kaart(), "k1", "%s: de kaart staat in de balk" % wat)
+		waar(Ui.balk_aan(), "%s: de balk staat aan" % wat)
+		gelijk(Ui.balk_zij(), kolom, "%s: de kolom is %d breed" % [wat, int(kolom)])
+		gelijk(Ui.balk_kost(), 0.0, "%s: en kost geen hoogte" % wat)
+		gelijk(World.balk_hoog(), 0.0, "%s: de wereld geeft geen hoogte af" % wat)
+		gelijk(World.zij_breed(), kolom, "%s: de wereld geeft de breedte af" % wat)
+		gelijk(World.speel_rect(), Rect2(Vector2.ZERO, Vector2(kader.x - kolom, kader.y)),
+			"%s: een spel krijgt het kader zonder de kolom" % wat)
+		gelijk(World.kader_rect().size, kader, "%s: het kader zelf blijft heel" % wat)
+		waar(float(World.schaal()["k"]) <= zonder + 0.0001, "%s: de wereld wordt niet groter" % wat)
+		var b := Ui.balk_rect()
+		gelijk(b, Rect2(Vector2(kader.x - kolom, 0.0), Vector2(kolom, kader.y)),
+			"%s: het papier is de rechterkolom, over de hele hoogte" % wat)
+		var dbg := Hits.debug()
+		var rc: Rect2 = dbg["k1"]["rect"]
+		var rs: Rect2 = dbg["k1_keuzes"]["rect"]
+		waar(b.encloses(rc), "%s: de kaart staat op het papier (%s)" % [wat, str(rc)])
+		waar(b.encloses(rs), "%s: de strook staat op het papier (%s)" % [wat, str(rs)])
+		waar(rc.end.y <= rs.position.y + 0.01, "%s: de kaart staat BOVEN de strook" % wat)
+		waar(not bool(dbg["k1"]["krap"]) and not bool(dbg["k1_keuzes"]["krap"]),
+			"%s: beide hebben een echte plek" % wat)
+		# two rows of two answer buttons, each a tap target
+		var strook := Hits.spot("k1_keuzes").knoop as UiKeuzes
+		var rooster := strook.get_node("Rij") as GridContainer
+		waar(rooster != null and rooster.columns == 2, "%s: twee knoppen naast elkaar" % wat)
+		gelijk(rooster.get_child_count(), 4, "%s: vier antwoorden" % wat)
+		for knop in rooster.get_children():
+			var m: Vector2 = (knop as Control).get_combined_minimum_size()
+			waar(m.x >= UiThema.HOT and m.y >= UiThema.HOT, "%s: %s is een tikdoel" % [wat, knop.name])
+		# and everything comes back the moment the card goes
+		kaart.weg()
+		Hits.plaats()
+		waar(not Ui.balk_aan(), "%s: de balk is weer uit" % wat)
+		gelijk(Ui.balk_zij(), 0.0, "%s: de kolom is terug" % wat)
+		gelijk(World.zij_breed(), 0.0, "%s: de wereld heeft haar breedte terug" % wat)
+		gelijk(World.speel_rect().size, kader, "%s: het speelvlak is het hele kader" % wat)
+		gelijk(float(World.schaal()["k"]), zonder, "%s: en haar oude maat" % wat)
+		gelijk(Ui.balk_rect(), Rect2(), "%s: geen papier meer" % wat)
+		_af()
+
+## The low bar of before dropped a second sentence; the column has the height
+## for it.  The check-in's "📦 In de kast: 40 scheppen. Genoeg?" stands there in
+## full, with its strip of words.
+func test_zijbalk_neemt_ook_de_tweede_regel() -> void:
+	for kader in [Vector2(733, 340), Vector2(676, 320)]:
+		_op(kader)
+		var twee := Ui.somkaart({"x": 20.0, "z": 20.0}, "4 × 5", {
+			"id": "twee", "regel": "Voer voor 4 dagen: elke dag 5 scheppen",
+			"regel2": "📦 In de kast: 40 scheppen. Genoeg?", "goed": 20, "door": "test"})
+		Hits.plaats()
+		var wat := "twee regels %s" % str(kader)
+		gelijk(Ui.balk_kaart(), "twee", "%s: de kaart staat in de zijbalk" % wat)
+		var knoop := Hits.spot("twee").knoop as UiSomkaart
+		waar(knoop != null and knoop.regel2_label.visible, "%s: haar tweede regel staat erop" % wat)
+		var b := Ui.balk_rect()
+		var dbg := Hits.debug()
+		waar(b.encloses(dbg["twee"]["rect"]) and b.encloses(dbg["twee_keuzes"]["rect"]),
+			"%s: kaart en strook staan op het papier" % wat)
+		twee.weg()
+		_af()
+	# The honest limit: on the shortest phone (289 units of height) four lines
+	# of words, a sum and two rows of buttons are 301 units.  That card floats
+	# inside the frame, both lines on it, as it did before the column existed.
+	var kort := Vector2(558, 289)
+	_op(kort)
+	var k := Ui.somkaart({"x": 20.0, "z": 20.0}, "4 × 5", {
 		"id": "twee", "regel": "Voer voor 4 dagen: elke dag 5 scheppen",
 		"regel2": "📦 In de kast: 40 scheppen. Genoeg?", "goed": 20, "door": "test"})
 	Hits.plaats()
-	waar(Ui.balk_kaart() != "twee", "een kaart met twee regels blijft uit de lage balk")
-	var knoop := Hits.spot("twee").knoop as UiSomkaart
-	waar(knoop != null and knoop.regel2_label.visible, "en haar tweede regel staat erop")
-	twee.weg()
+	gelijk(Ui.balk_zij(), 0.0, "op het kortste kader past die kaart niet in de kolom")
+	var d: Dictionary = Hits.debug()["twee"]
+	var r: Rect2 = d["rect"]
+	waar(not bool(d["krap"]) and r.position.x >= -0.01 and r.position.y >= -0.01
+		and r.end.x <= kort.x + 0.01 and r.end.y <= kort.y + 0.01,
+		"en drijft zij binnen het kader (%s)" % str(r))
+	waar((Hits.spot("twee").knoop as UiSomkaart).regel2_label.visible, "met haar tweede regel")
+	k.weg()
+	_af()
+
+## A sum line that is wider than the column at the bar's size steps down until
+## it fits; one that is too wide even then makes the bar let go, and the card
+## floats inside the frame as it always did there.
+func test_zijbalk_en_een_lange_som() -> void:
+	var kader := Vector2(558, 289)
+	_op(kader)
+	var lang := Ui.somkaart({"x": 20.0, "z": 20.0}, "27 + 13 + 40 =", {
+		"id": "lang", "regel": "Tel de eendjes op", "goed": 80, "door": "test"})
+	Hits.plaats()
+	gelijk(Ui.balk_kaart(), "lang", "een som van drie getallen past in de kolom")
+	var knoop := Hits.spot("lang").knoop as UiSomkaart
+	var kolom := UiThema.zij_breed(kader)
+	waar((knoop.get_node("Kolom/Rij") as Control).get_combined_minimum_size().x <= kolom,
+		"de somregel is niet breder dan de kolom")
+	waar(knoop.som_label.get_theme_font_size("font_size") >= int(UiThema.balk_maten(kader)["zin"]),
+		"en niet kleiner dan de zin")
+	lang.weg()
+	Hits.plaats()
+	var te := Ui.somkaart({"x": 20.0, "z": 20.0}, "127 + 213 + 340 + 120 + 150 + 250 =", {
+		"id": "te", "regel": "Tel alles op", "goed": 1200, "max": 4, "door": "test"})
+	Hits.plaats()
+	gelijk(Ui.balk_kaart(), "", "een som die nergens past laat de balk los")
+	gelijk(Ui.balk_zij(), 0.0, "de kolom kost dan niets")
+	var r: Rect2 = Hits.debug()["te"]["rect"]
+	waar(r.position.x >= -0.01 and r.end.x <= kader.x + 0.01 and r.end.y <= kader.y + 0.01,
+		"en de kaart drijft binnen het kader (%s)" % str(r))
+	te.weg()
+	_af()
+
+## No button of the hotel or of a game stands on the column's paper.
+func test_zijbalk_houdt_knoppen_van_het_papier() -> void:
+	var kader := Vector2(733, 340)
+	_op(kader)
+	_kaart("k1")
+	for i in 6:
+		Hits.maak({"id": "knop%d" % i, "x": 30.0 + 25.0 * i, "z": 40.0, "y": 10.0,
+			"icoon": "🔔", "label": "Bel", "door": "test"})
+	Hits.plaats()
+	var b := Ui.balk_rect()
+	var dbg := Hits.debug()
+	for i in 6:
+		var r: Rect2 = dbg["knop%d" % i]["rect"]
+		gelijk(_px(r, b), 0.0, "knop %d staat niet op het papier (%s)" % [i, str(r)])
 	_af()
 
 ## `World.zet_balk` is the door for everything that is not a card: it

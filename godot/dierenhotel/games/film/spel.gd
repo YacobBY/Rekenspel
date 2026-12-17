@@ -636,7 +636,7 @@ func _wereldpunt(p: Vector2) -> Dictionary:
 ## larger: beside the screen on a tablet lying down, above the deck on a phone
 ## standing up.
 func _bord_plek() -> Dictionary:
-	var kader := World.kader_rect().size
+	var kader := World.speel_rect().size
 	var boven := float(Hits.RAND)
 	var onder := kader.y - float(Hits.RAND)
 	if Ui.balk_aan():

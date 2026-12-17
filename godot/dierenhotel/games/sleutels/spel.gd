@@ -515,6 +515,13 @@ func _ruim() -> bool:
 	var k: Vector2 = ctx.wereld.kader_rect().size
 	return UiThema.ruim_van(k) and k.x >= k.y
 
+## Does the card go into the maths bar?  Not on a roomy lying frame (above), and
+## not on a phone on its side either (2026-12-17): there the bar is a COLUMN
+## that takes a third of the width, and the row of hooks needs that width — the
+## card floats beside the row as it always did on such a frame (`naast`).
+func _in_balk() -> bool:
+	return not _ruim() and UiThema.balk_vorm(ctx.wereld.kader_rect().size) != "zij"
+
 
 ## Eén knoppenband (52 units) uitgedrukt in voxelhoogte.
 func _band_in_voxels() -> float:
@@ -572,7 +579,7 @@ func _bodem(kader: Rect2) -> float:
 ## onderaan het frame bij de vinger van het kind.  De rij houdt dan haar
 ## eigen plek en `werk`/`bodem` houden haar boven het papier van de balk.
 func _opbouw(b: Dictionary) -> Dictionary:
-	var kader: Rect2 = ctx.wereld.kader_rect()
+	var kader: Rect2 = ctx.wereld.speel_rect()
 	var k: float = float(ctx.wereld.schaal().get("k", 1.0))
 	var n := _haken(b).size()
 	var basis := _hoog(0.2) if _drie_cijfers(b) else _hoog(0.1625)
@@ -1213,7 +1220,7 @@ func _teken_kaart(b: Dictionary, s: Dictionary) -> void:
 		_kaart = ctx.ui.somkaart("sleutelbordz", _rij_tekst(b), {
 			"id": KAART, "kamer": ctx.kamer, "hoog": _hoog(0.775), "pad": false,
 			"icoon": "🔑", "regel": "De rij is nu af", "titel": "De rij is nu af",
-			"balk": not _ruim(),
+			"balk": _in_balk(),
 			# the board plans card, hooks and strip as one layout of its own
 			# (`_opbouw`); the pair rule of `Hits` would move the card out of the
 			# place the hook row was planned around (world.md §5.5)
@@ -1234,7 +1241,7 @@ func _teken_kaart(b: Dictionary, s: Dictionary) -> void:
 		_kaart = ctx.ui.somkaart("sleutelbordz", som, {
 			"id": KAART, "kamer": ctx.kamer, "hoog": _hoog(0.775), "pad": false,
 			"icoon": "🔑", "regel": vraag, "titel": vraag,
-			"balk": not _ruim(),
+			"balk": _in_balk(),
 			# the board plans card, hooks and strip as one layout of its own
 			# (`_opbouw`); the pair rule of `Hits` would move the card out of the
 			# place the hook row was planned around (world.md §5.5)
@@ -1253,7 +1260,7 @@ func _teken_kaart(b: Dictionary, s: Dictionary) -> void:
 		_kaart = ctx.ui.somkaart("sleutelbordz", _rij_tekst(b), {
 			"id": KAART, "kamer": ctx.kamer, "hoog": _hoog(0.775), "pad": false,
 			"icoon": "🔑", "regel": titel, "titel": titel, "vak": true, "dier": gast,
-			"balk": not _ruim(),
+			"balk": _in_balk(),
 			# the board plans card, hooks and strip as one layout of its own
 			# (`_opbouw`); the pair rule of `Hits` would move the card out of the
 			# place the hook row was planned around (world.md §5.5)

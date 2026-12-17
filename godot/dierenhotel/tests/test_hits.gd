@@ -276,7 +276,7 @@ func test_strook_staat_onder_de_som_in_de_balk() -> void:
 			continue
 		balk_kaders += 1
 		var vorm := Ui.balk_vorm()
-		if vorm == "laag":
+		if vorm == "zij":
 			laag_kaders += 1
 		var balk := Ui.balk_rect()
 		waar(balk.size.x > 0.0 and balk.size.y > 0.0,
@@ -293,21 +293,18 @@ func test_strook_staat_onder_de_som_in_de_balk() -> void:
 		waar(balk.encloses(sr),
 			"%s/%s: de strook staat volledig IN de balk (%s in %s)"
 				% [str(kader), vorm, str(sr), str(balk)])
-		if vorm == "laag":
-			waar(kr.end.x <= sr.position.x + 0.01,
-				"%s: laag — kaart links van de strook (%s | %s)"
-					% [str(kader), str(kr), str(sr)])
-		else:
-			waar(kr.end.y <= sr.position.y + 0.01,
-				"%s: hoog — kaart boven de strook (%s boven %s)"
-					% [str(kader), str(kr), str(sr)])
+		# `hoog` along the bottom and `zij` (the column of a phone on its side)
+		# are the same stack: the card over its strip
+		waar(kr.end.y <= sr.position.y + 0.01,
+			"%s: %s — kaart boven de strook (%s boven %s)"
+				% [str(kader), vorm, str(kr), str(sr)])
 		_keur(kader, "balk %s" % str(kader))
 		kaart.weg()
 		_af()
 	waar(balk_kaders >= 1,
 		"de balk staat in minstens één van de elf kaders (%d)" % balk_kaders)
 	waar(laag_kaders >= 1,
-		"het laag-formaat is ook echt getest (%d kader(s))" % laag_kaders)
+		"de zijbalk van een liggende telefoon is ook echt getest (%d kader(s))" % laag_kaders)
 
 ## `B3` stap 3 (PLAN.md): a spot that anchors on the maths bar is exempt from
 ## `MAX_PER_KAMER`.  The bar limits itself already — one card and one strip,

@@ -593,7 +593,7 @@ func _volg_groot() -> Callable:
 ## Staat er geen balk (een kader dat daar te krap voor is), dan houdt hij
 ## onderin plaats vrij voor de kaart en haar strook, die dan onder hem hangen.
 func _groot_vrij() -> Rect2:
-	var kader := World.kader_rect().size
+	var kader := World.speel_rect().size
 	var boven := float(Hits.RAND)
 	var onder := kader.y - float(Hits.RAND)
 	if Ui.balk_aan():

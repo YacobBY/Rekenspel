@@ -430,7 +430,7 @@ func _wereldpunt(p: Vector2) -> Dictionary:
 ## the desk, never over them nor over the card and its strip; the place with
 ## the largest bill wins (the shape of `snoeppot`'s jar view).
 func _blad_plek() -> Dictionary:
-	var kader := World.kader_rect().size
+	var kader := World.speel_rect().size
 	var boven := float(Hits.RAND)
 	var onder := kader.y - float(Hits.RAND)
 	if Ui.balk_aan():

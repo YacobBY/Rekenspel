@@ -383,7 +383,7 @@ func _wereldpunt(p: Vector2) -> Dictionary:
 ## card and its strip): LEFT of them the whole free height, or ABOVE them the
 ## whole free width — the larger wins.  It hugs the top-left corner.
 func _bord_plek() -> Dictionary:
-	var kader := World.kader_rect().size
+	var kader := World.speel_rect().size
 	var boven := float(Hits.RAND)
 	var onder := kader.y - float(Hits.RAND)
 	if Ui.balk_aan():

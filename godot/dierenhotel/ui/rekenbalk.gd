@@ -32,6 +32,7 @@ const VOET := 4.0        ## the ruling stops this far above the frame's bottom
 var _kaart := Rect2()    ## where the card docks; `B5` draws the pointer from here
 var _nu: Button = null   ## the `Nu` chip of `B6`; hidden until it has words
 var _vlak: StyleBoxFlat = null
+var _vlak_zij: StyleBoxFlat = null
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -86,8 +87,20 @@ func _draw() -> void:
 		_vlak.border_width_top = RAND
 		_vlak.border_color = UiThema.PAPIER_RAND
 	# One rounded rectangle drawn by the engine: the strip runs off the bottom
-	# of the frame, so only its two top corners are rounded.
-	draw_style_box(_vlak, r)
+	# of the frame, so only its two top corners are rounded.  The side column
+	# of a phone on its side (`Ui.balk_zij`) runs off the right edge instead:
+	# its two left corners are rounded and the line is along its left edge.
+	if Ui.balk_zij() > 0.0:
+		if _vlak_zij == null:
+			_vlak_zij = StyleBoxFlat.new()
+			_vlak_zij.bg_color = UiThema.PAPIER
+			_vlak_zij.corner_radius_top_left = RONDING
+			_vlak_zij.corner_radius_bottom_left = RONDING
+			_vlak_zij.border_width_left = RAND
+			_vlak_zij.border_color = UiThema.PAPIER_RAND
+		draw_style_box(_vlak_zij, r)
+	else:
+		draw_style_box(_vlak, r)
 	# Ruled paper in the same pale blue as the card standing on it, so the two
 	# read as one sheet torn from the same pad.
 	for y in lijnen():

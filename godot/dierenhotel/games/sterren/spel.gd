@@ -395,7 +395,7 @@ func _wereldpunt(p: Vector2) -> Dictionary:
 ## lying down that is beside, on a phone standing up above.  In both it hugs
 ## the top-left corner of its place.
 func _kijker_plek() -> Dictionary:
-	var kader := World.kader_rect().size
+	var kader := World.speel_rect().size
 	var boven := float(Hits.RAND)
 	var onder := kader.y - float(Hits.RAND)
 	if Ui.balk_aan():

@@ -823,7 +823,7 @@ func _scherm_maat() -> Vector2:
 ## size, the side and the place hold (`_vast`) — the place as long as it still
 ## lies in the band.
 func _scherm_stand() -> Dictionary:
-	var kader := World.kader_rect().size
+	var kader := World.speel_rect().size
 	var vraag := VRAGEN.has(_stap()) and int(S.get("weg", 0)) == 0 and _kaart != null
 	var vast := not vraag and not _vast.is_empty() \
 		and (_vast["kader"] as Vector2).is_equal_approx(kader)
@@ -865,7 +865,7 @@ func _punt_op(doel: Vector2) -> Dictionary:
 
 ## Where the screen may stand at all: the frame over the maths bar.
 func _scherm_vrij() -> Rect2:
-	var kader := World.kader_rect().size
+	var kader := World.speel_rect().size
 	var boven := float(Hits.RAND)
 	var onder := kader.y - float(Hits.RAND)
 	if Ui.balk_aan():

@@ -692,7 +692,11 @@ func _meld_kaart(id: String) -> void:
 	# reported, so a played run could not answer the desk's questions
 	var st := Hits.spot(id + "_keuzes")
 	if st != null and is_instance_valid(st.knoop) and (st.knoop as Control).visible:
-		print("[probe] ", id, "_keuzes=", (st.knoop as Control).get_global_rect())
+		# in the side column of a phone on its side the strip is two rows of
+		# two: `kolommen=2` tells the play tool where the k-th button is
+		var rooster := (st.knoop as Control).get_node_or_null("Rij") as GridContainer
+		print("[probe] ", id, "_keuzes=", (st.knoop as Control).get_global_rect(),
+			"" if rooster == null else " kolommen=%d" % rooster.columns)
 
 ## One machine-readable line per fact, for the browser probe and the tests.
 func _meld_later() -> void:

@@ -57,6 +57,7 @@ const KAUW_PER_NIVEAU := 24  ## ticks one level is chewed off the bowl (V5, ≈1
 var _kamer_nu: String = ""
 var _kader := Rect2()
 var _balk := 0.0                   ## units of the frame the maths bar takes (§3.1)
+var _zij := 0.0                    ## units of WIDTH the side bar takes (a phone on its side)
 var _schaal := {"g": 3, "dicht": 2.0, "k": 1.5, "q": 1.5,
 		"pxPerVoxelX": 3.0, "pxPerVoxelY": 1.5, "pxPerHoogte": 3.0, "kamer": ""}
 var _cam := Vector2.ZERO           ## camera origin in canvas px, while sliding
@@ -281,6 +282,7 @@ func meet(rect: Rect2) -> void:
 	# taken.  Asking for it afterwards would mean two `kader_veranderd` per
 	# resize, the first one carrying a scale that is already wrong.
 	_balk = maxf(0.0, Ui.balk_bepaal())
+	_zij = maxf(0.0, Ui.balk_zij())
 	_herbouw()
 	if oud != _kader:
 		kader_veranderd.emit(_kader, _schaal)
@@ -311,11 +313,13 @@ func _herbouw() -> void:
 ## of the game.  That is the owner's rule of 2026-09-19 and the reason this
 ## task lands without moving a single existing number: with `_balk == 0` every
 ## line below is the line it used to be.
-func zet_balk(h: float) -> void:
+func zet_balk(h: float, zij: float = 0.0) -> void:
 	var nieuw := maxf(0.0, h)
-	if is_equal_approx(nieuw, _balk):
+	var nieuw_zij := maxf(0.0, zij)
+	if is_equal_approx(nieuw, _balk) and is_equal_approx(nieuw_zij, _zij):
 		return
 	_balk = nieuw
+	_zij = nieuw_zij
 	if _kader.size.x < 1.0 or _kader.size.y < 1.0:
 		return
 	_herbouw()
@@ -327,6 +331,19 @@ func balk_hoog() -> float:
 
 func kader_rect() -> Rect2:
 	return _kader
+
+## The side bar (a phone on its side, 2026-12-17): on a frame that is short in
+## the tall direction the docked sum card stands in a COLUMN along the right
+## edge instead of a strip along the bottom, and the room is fitted and centred
+## in what is left of the width.  0 for all the time nothing is docked there.
+func zij_breed() -> float:
+	return _zij
+
+## The part of the frame a game may lay its own things out in: the frame
+## without the side bar's column.  The same rectangle as `kader_rect()` while
+## no card stands in the side bar — which is always on a tablet.
+func speel_rect() -> Rect2:
+	return Rect2(_kader.position, Vector2(maxf(1.0, _kader.size.x - _zij), _kader.size.y))
 
 func hermeet() -> void:
 	meet(_kader)
@@ -360,7 +377,7 @@ func _bereken_schaal() -> void:
 		nodig_h = nodig_hoog(r)
 	# The maths bar comes off the top of the height budget before anything is
 	# fitted: the room is drawn in the frame MINUS the strip (PLAN.md §3.1).
-	var q := minf((maxf(240.0, _kader.size.x) - 4.0) / box_w,
+	var q := minf((maxf(240.0, _kader.size.x - _zij) - 4.0) / box_w,
 			maxf(120.0, _kader.size.y - 4.0 - _balk) / nodig_h)
 	q = maxf(q, 0.01)
 	var ng := clampi(JsGetal.rond(q * d), 2, 4)
@@ -387,7 +404,8 @@ func cam_doel(r: Rooms.Kamer) -> Vector2:
 	var dicht: float = _schaal["dicht"]
 	var w := float(_viewport.size.x)
 	var h := float(_viewport.size.y)
-	var cx := w / 2.0 - float(box[0] + box[1]) / 2.0 * g
+	# the side bar's column is not the room's: centre in what is left of it
+	var cx := (w - _zij * dicht) / 2.0 - float(box[0] + box[1]) / 2.0 * g
 	var over := h - float(box[3] - box[2]) * g
 	# The strip of the maths bar is part of what the camera keeps free under
 	# the room, so the room ends ABOVE the paper in both branches (§3.1).

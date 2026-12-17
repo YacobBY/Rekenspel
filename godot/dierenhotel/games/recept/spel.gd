@@ -436,7 +436,7 @@ func _punt_op(doel: Vector2) -> Dictionary:
 	return {"x": x, "z": z, "y": y, "kamer": KAMER}
 
 func _bord_vrij() -> Rect2:
-	var kader := World.kader_rect().size
+	var kader := World.speel_rect().size
 	var boven := float(Hits.RAND)
 	var onder := kader.y - float(Hits.RAND)
 	if Ui.balk_aan():

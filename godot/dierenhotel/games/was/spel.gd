@@ -943,7 +943,7 @@ func _op_kader(_rect: Rect2, _schaal: Dictionary) -> void:
 func _regel_indeling() -> void:
 	if ctx == null or _s.is_empty() or Ui.knoplaag == null:
 		return
-	var kader := World.kader_rect()
+	var kader := World.speel_rect()
 	if kader.size.x < 1.0 or kader.size.y < 1.0:
 		return
 	var m := _m()
@@ -1101,7 +1101,7 @@ func _plaat_breedtes(m: int) -> Array:
 ## then shoved a whole band at a time by the placement pass — which is what put
 ## it straight over the diagram on a compact landscape phone.
 func _kaart_hoog(h_kaart: float) -> float:
-	var kader := World.kader_rect().size
+	var kader := World.speel_rect().size
 	var k := maxf(0.001, float(World.schaal().get("k", 1.0)))
 	var p := _plek(KAART_F)
 	var grond := World.mik_punt(p.x, p.y, 0.0).y

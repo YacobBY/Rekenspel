@@ -68,9 +68,21 @@ func _bouw(keuzes: Array, kader_breed: float, mt: Dictionary, balk: bool) -> voi
 	else:
 		var sb := UiThema.vulling(UiThema.vlak(UiThema.KAART, 16, 2, UiThema.WIT), 5, 4)
 		add_theme_stylebox_override("panel", sb)
-	var rij := HBoxContainer.new()
+	# One row of buttons — or, in the side column of a phone on its side
+	# (`zij`), two rows of two: four buttons do not fit beside each other in a
+	# column of 216–280 units.  The node keeps its name either way.
+	var zij := balk and str(_balk.get("vorm", "hoog")) == "zij"
+	var rij: Container
+	if zij:
+		var rooster := GridContainer.new()
+		rooster.columns = 2
+		rooster.add_theme_constant_override("h_separation", 6)
+		rooster.add_theme_constant_override("v_separation", 6)
+		rij = rooster
+	else:
+		rij = HBoxContainer.new()
+		rij.add_theme_constant_override("separation", 6 if balk else 4)
 	rij.name = "Rij"
-	rij.add_theme_constant_override("separation", 6 if balk else 4)
 	add_child(rij)
 	# The long words first, in the bar too: "⬇ weinig" and "⬆ over" read as
 	# half an answer next to "Genoeg?", and a tablet's bar has room for "te
@@ -79,19 +91,24 @@ func _bouw(keuzes: Array, kader_breed: float, mt: Dictionary, balk: bool) -> voi
 	# long strip does not fit its block.
 	_vul(rij, keuzes, false, mt)
 	# The width the short-word choice is measured against: the whole bar in
-	# `hoog`, the right-hand block in `laag` — never the whole frame (B4).
+	# `hoog`, the column in `zij` — never the whole frame (B4).
 	var meet := kader_breed
+	var lucht := 8.0
 	if balk:
-		var w := World.kader_rect().size.x
-		meet = w
-		if str(_balk.get("vorm", "hoog")) == "laag":
-			meet = w * (1.0 - UiThema.BALK_LAAG_LINKS) - 12.0
-	if meet > 0.0 and get_combined_minimum_size().x + 8.0 > meet:
+		meet = World.kader_rect().size.x
+		if zij:
+			meet = UiThema.zij_breed(World.kader_rect().size)
+			lucht = 4.0
+	if meet > 0.0 and get_combined_minimum_size().x + lucht > meet:
 		for k in rij.get_children():
 			rij.remove_child(k)
 			k.queue_free()
 		kort_gekozen = true
 		_vul(rij, keuzes, true, mt)
+		# Words that are still too wide for two beside each other stand one
+		# under the other; the bar's own fit decides whether that still docks.
+		if zij and get_combined_minimum_size().x + lucht > meet:
+			(rij as GridContainer).columns = 1
 	if balk:
 		_maat_balk = get_combined_minimum_size()
 
@@ -125,17 +142,16 @@ func _drop_data(at: Vector2, lading: Variant) -> void:
 	if v != null:
 		v._drop_data(punt - v.get_global_position(), lading)
 
-func _vul(rij: HBoxContainer, keuzes: Array, kort: bool, mt: Dictionary) -> void:
+func _vul(rij: Container, keuzes: Array, kort: bool, mt: Dictionary) -> void:
 	_knopen.clear()
 	# In the bar the buttons wear their own stylebox set.  The `Keuzeknop`
 	# variation carries 8 units of content margin on each side, and an
 	# explicit stylebox margin beats a control-level `content_margin_*`
-	# override, so trimming the constant does nothing.  In `laag` the row
-	# lives in the narrow right-hand block beside the card: a money strip of
-	# four "🪙 €10" buttons is 306 units wide at the 8 unit padding and cuts
-	# into the card; at 2 units it is 274 and clears it.
-	var stijlen := _balk_stijlen(2) if in_balk and str(_balk.get("vorm", "hoog")) == "laag" \
-		else (_balk_stijlen(6) if in_balk else {})
+	# override, so trimming the constant does nothing.  In `zij` the buttons
+	# stand two beside each other in a narrow column: there the padding is 2
+	# units, so "🪙 €10" and its neighbour both fit.
+	var zij := in_balk and str(_balk.get("vorm", "hoog")) == "zij"
+	var stijlen := _balk_stijlen(2) if zij else (_balk_stijlen(6) if in_balk else {})
 	for keuze in keuzes:
 		var woord: String = str(keuze.get("kort", keuze.get("tekst", ""))) if kort \
 			else str(keuze.get("tekst", ""))
@@ -149,6 +165,8 @@ func _vul(rij: HBoxContainer, keuzes: Array, kort: bool, mt: Dictionary) -> void
 			# The bar's own button size: never under the tap floor, and the
 			# width and height come straight from the table (B4).
 			b.custom_minimum_size = Vector2(float(_balk["knop_breed"]), float(_balk["knop_hoog"]))
+			if zij:
+				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.add_theme_font_size_override("font_size", int(_balk["knop"]))
 			for toestand in stijlen:
 				b.add_theme_stylebox_override(toestand, stijlen[toestand])

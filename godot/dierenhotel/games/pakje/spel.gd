@@ -742,7 +742,7 @@ func _punt_op(doel: Vector2) -> Dictionary:
 ## Where the stave may stand at all: the frame over the maths bar, or over the
 ## floating end card and its line.
 func _balk_vrij() -> Rect2:
-	var kader := World.kader_rect().size
+	var kader := World.speel_rect().size
 	var boven := float(Hits.RAND)
 	var onder := kader.y - float(Hits.RAND)
 	if Ui.balk_aan():

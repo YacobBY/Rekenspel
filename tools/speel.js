@@ -532,7 +532,13 @@ const midden = (l) => {
     const rh = regel.match(RECHTHOEK);
     if (vak && vak[2] && rh) {            // id#k/n — het k-de van n vakjes
       const k = +vak[2], n = +vak[3];
-      p = { x: +rh[1] + (+rh[3]) * (k - 0.5) / n, y: +rh[2] + (+rh[4]) / 2 };
+      // De zijbalk van een liggende telefoon zet de strook in twee rijen van
+      // twee (`kolommen=2` op de probe-regel): het k-de vakje in leesvolgorde.
+      const kol = regel.match(/ kolommen=(\d+)/);
+      const c = kol ? Math.max(1, +kol[1]) : n;
+      const rijen = Math.ceil(n / c);
+      p = { x: +rh[1] + (+rh[3]) * (((k - 1) % c) + 0.5) / Math.min(c, n),
+            y: +rh[2] + (+rh[4]) * (Math.floor((k - 1) / c) + 0.5) / rijen };
     } else if (vak && vak[4] && rh) {     // id@x,y — eigen plek in de rechthoek
       p = { x: +rh[1] + (+rh[3]) * +vak[4], y: +rh[2] + (+rh[4]) * +vak[5] };
     }

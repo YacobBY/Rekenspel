@@ -420,7 +420,7 @@ func _wereldpunt(p: Vector2) -> Dictionary:
 ## above them, whichever gives the larger picture; never under the maths bar
 ## or the floating card.
 func _beeld_plek() -> Dictionary:
-	var kader := World.kader_rect().size
+	var kader := World.speel_rect().size
 	var boven := float(Hits.RAND)
 	var onder := kader.y - float(Hits.RAND)
 	if Ui.balk_aan():

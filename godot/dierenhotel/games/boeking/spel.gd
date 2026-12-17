@@ -368,7 +368,7 @@ func _wereldpunt(p: Vector2) -> Dictionary:
 ## of the free frame, whichever lets it be larger; never over the animal of
 ## the turn, the maths bar or the floating card and its strip (as `film`).
 func _bord_plek() -> Dictionary:
-	var kader := World.kader_rect().size
+	var kader := World.speel_rect().size
 	var boven := float(Hits.RAND)
 	var onder := kader.y - float(Hits.RAND)
 	if Ui.balk_aan():

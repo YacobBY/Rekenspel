@@ -149,6 +149,7 @@ const WERELD_BANDEN := 5
 
 var _balk_kaart := ""     ## id of the card that owns the bar right now, "" = none
 var _balk_kost := 0.0     ## what the bar costs the world; cached, see _balk_herstel
+var _balk_zij := 0.0      ## the WIDTH the side bar costs (`zij`); 0 in the tall bar
 var _balk_stil := 0       ## > 0: cards are swapping, do not rescale mid-swap
 var _balk_tellingen := 0  ## how often the bar was recomputed; `test_balk.gd`
                         ## counts these to prove nothing recomputes per frame
@@ -162,8 +163,9 @@ func balk_hoog() -> float:
 		return 0.0
 	return float(UiThema.balk_maten(k.size)["hoog"])
 
-## `hoog` stacks the card over its strip; `laag` puts them side by side in a
-## frame that is short in the tall direction (§3.1).
+## `hoog` stacks the card over its strip along the bottom; `zij` stacks them in
+## a column along the right edge of a frame that is short in the tall direction
+## (a phone on its side, `UiThema.balk_vorm`).
 func balk_vorm() -> String:
 	var k := World.kader_rect()
 	if k.size.x < 1.0 or k.size.y < 1.0:
@@ -278,8 +280,6 @@ func balk_nodig() -> float:
 	var sm := _strook_mat()
 	if sm.y <= 0.0:
 		return km.y + 2.0 * BALK_LUCHT
-	if balk_vorm() == "laag":
-		return maxf(km.y, sm.y) + 2.0 * BALK_LUCHT
 	return km.y + BALK_GAT + sm.y + 2.0 * BALK_LUCHT
 
 ## The width the same stack needs.
@@ -291,8 +291,6 @@ func balk_breed_nodig() -> float:
 	var sm := _strook_mat()
 	if sm.y <= 0.0:
 		return km.x + 2.0 * BALK_LUCHT
-	if balk_vorm() == "laag":
-		return km.x + sm.x + 3.0 * BALK_LUCHT
 	return maxf(km.x, sm.x) + 2.0 * BALK_LUCHT
 
 ## What the bar costs the world RIGHT NOW: 0 while nothing is docked, and 0
@@ -302,13 +300,24 @@ func balk_breed_nodig() -> float:
 func balk_kost() -> float:
 	return _balk_kost
 
+## What the side bar takes of the frame's WIDTH right now: the column of a
+## phone on its side.  0 in the tall bar and while nothing is docked.  A game
+## that lays its own things out asks `World.speel_rect()`, which has this taken
+## off already.
+func balk_zij() -> float:
+	return _balk_zij
+
 func balk_aan() -> bool:
-	return _balk_kost > 0.0
+	return _balk_kost > 0.0 or _balk_zij > 0.0
 
 ## The paper itself.  Empty while the bar is off.
 func balk_rect() -> Rect2:
 	var k := World.kader_rect()
-	if _balk_kost <= 0.0 or k.size.x < 1.0:
+	if k.size.x < 1.0:
+		return Rect2()
+	if _balk_zij > 0.0:
+		return Rect2(Vector2(k.end.x - _balk_zij, k.position.y), Vector2(_balk_zij, k.size.y))
+	if _balk_kost <= 0.0:
 		return Rect2()
 	return Rect2(Vector2(k.position.x, k.end.y - _balk_kost), Vector2(k.size.x, _balk_kost))
 
@@ -321,17 +330,31 @@ func balk_plek(kind: String, maat: Vector2) -> Rect2:
 	if b.size.x < 1.0 or maat.x < 1.0 or maat.y < 1.0:
 		return Rect2()
 	var bodem := b.end.y - BALK_LUCHT
-	if balk_vorm() == "laag":
-		if kind == "kaart":
-			return Rect2(Vector2(b.position.x + BALK_LUCHT, bodem - maat.y), maat)
-		return Rect2(Vector2(b.end.x - BALK_LUCHT - maat.x, bodem - maat.y), maat)
 	var strook := _strook_mat()
+	if _balk_zij > 0.0:
+		# The column: the card over its strip, the pair centred in the height
+		# of the frame — a phone on its side is held at both ends, and the
+		# middle of the right edge is where that thumb rests.
+		var gat := BALK_GAT if strook.y > 0.0 else 0.0
+		var kaart_hoog := maat.y if kind == "kaart" else _balk_kaart_hoog()
+		var stapel := kaart_hoog + gat + strook.y
+		var top := b.position.y + maxf(BALK_LUCHT, (b.size.y - stapel) * 0.5)
+		var x := b.position.x + (b.size.x - maat.x) * 0.5
+		if kind == "keuzes":
+			return Rect2(Vector2(x, top + kaart_hoog + gat), maat)
+		return Rect2(Vector2(x, top), maat)
 	if kind == "keuzes":
 		return Rect2(Vector2(b.position.x + (b.size.x - maat.x) * 0.5,
 			bodem - maat.y), maat)
 	var verhang := (strook.y + BALK_GAT) if strook.y > 0.0 else 0.0
 	return Rect2(Vector2(b.position.x + (b.size.x - maat.x) * 0.5,
 		bodem - verhang - maat.y), maat)
+
+## The height of the docked card as the bar measured it, for the strip's place
+## in the side column.
+func _balk_kaart_hoog() -> float:
+	var k := balk_kaart_node()
+	return 0.0 if k == null else k.maat_balk().y
 
 ## Decide again which card owns the bar and what it costs the frame.  This
 ## COMPUTES and caches; it does not tell the world.  `World.meet()` calls it
@@ -346,7 +369,16 @@ func balk_bepaal() -> float:
 	var oud := _balk_kaart
 	_balk_kaart = balk_kandidaat()
 	var kost := 0.0
-	if _balk_kaart != "":
+	var zij := 0.0
+	if _balk_kaart != "" and balk_vorm() == "zij":
+		# The side column costs the room WIDTH, never height: it docks when the
+		# stack fits the frame's height and the column's width, else the card
+		# floats as it always did on such a frame.
+		var k := World.kader_rect().size
+		var kolom := UiThema.zij_breed(k)
+		if balk_nodig() <= k.y and balk_breed_nodig() <= kolom:
+			zij = kolom
+	elif _balk_kaart != "":
 		var nodig := balk_nodig()
 		# Both ceilings apply, whichever is lower.  `balk_dak()` is the
 		# owner's rule of a third; `balk_ruimte()` is the room's own claim.
@@ -355,7 +387,7 @@ func balk_bepaal() -> float:
 		if nodig <= plafond and balk_breed_nodig() \
 				<= World.kader_rect().size.x - 2.0 * BALK_LUCHT:
 			kost = clampf(nodig, bodem, plafond)
-	if kost <= 0.0:
+	if kost <= 0.0 and zij <= 0.0:
 		_balk_kaart = ""
 	# The look follows the dock: the card and its strip that own the bar render
 	# in bar-mode (big, bare), the one that just lost it goes back to its paper
@@ -364,6 +396,7 @@ func balk_bepaal() -> float:
 	_zet_balk_render(oud, false)
 	_zet_balk_render(_balk_kaart, true)
 	_balk_kost = maxf(0.0, kost)
+	_balk_zij = maxf(0.0, zij)
 	return _balk_kost
 
 ## Put one card and its answer strip into the bar look (`aan`) or back to the
@@ -426,8 +459,10 @@ func _balk_pas() -> void:
 	_balk_bezig = true
 	for _pas in 4:
 		var oud := _balk_kost
-		World.zet_balk(balk_bepaal())
-		if is_equal_approx(_balk_kost, oud):
+		var oud_zij := _balk_zij
+		var kost := balk_bepaal()
+		World.zet_balk(kost, _balk_zij)
+		if is_equal_approx(_balk_kost, oud) and is_equal_approx(_balk_zij, oud_zij):
 			break
 	_balk_bezig = false
 
@@ -451,15 +486,6 @@ func balk_kandidaat() -> String:
 			continue
 		if (k as Kaart).geen_balk:
 			continue          # this card stays by its own thing (`balk: false`)
-		# The LOW bar (a phone on its side, a short laptop window) has room for
-		# one line of words.  A card whose second line carries half of the
-		# question lost it there — the check-in asked "te weinig, precies of
-		# blijft over?" without "📦 In de kast: 40 scheppen. Genoeg?" (owner,
-		# 2026-09-23).  Such a card stays in the room, its strip beside it.
-		if balk_vorm() == "laag":
-			var kn := (k as Kaart)._knoop()
-			if kn != null and kn.heeft_regel2():
-				continue
 		var prio := int(s.prio)
 		if prio >= beste_prio:
 			beste_prio = prio
