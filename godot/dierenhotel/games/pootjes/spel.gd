@@ -43,16 +43,30 @@ const VOORBEELD_ID := "pj_voorbeeld"     ## groep 5: the sample box, or the boot
 const PRIJS_ID := "pj_prijs"            ## the price tag on that boot
 const TAAK := "pootjes"
 
-## The rack on the free lawn right of the hopscotch path (`plekken.md`); the
-## animals in a row in front of it, the visiting ducks in a second row.
+## The rack on the free lawn right of the hopscotch path (`plekken.md`).  The
+## animals stand on the lawn in front of it in rows that run straight across
+## the screen (along the floor diagonal: the same x + z, x − z apart), so every
+## animal stands BESIDE the next one (speeltest 2026-12-17: the old row along x
+## at 10 voxels was one clump; nobody could count legs per animal).  A guest is
+## about 30 wide across the screen (x − z) and 60 deep (x + z) at the garden's
+## fixed scale, so: the big animals (the four-legged, then the geese) in one row
+## of four, a guest's width apart, and from five on the rest in a second row 45
+## further forward (x + z), in the gaps of the first, so its heads stay mostly
+## clear of the legs behind (eight big guests do not fit the lawn without some
+## overlap: then four in front, a little closer); the visiting ducks
+## (small) in a row in front.  Everything clear of the hopscotch path, the tub,
+## the rack, groep 5's boxes and the ball (`test_de_dieren_staan_los_van_elkaar`).
 const REK_X := 108.0
 const REK_Z := 58.0
-const RIJ_X0 := 40.0
-const RIJ_Z := 80.0
-const RIJ_STAP := 10.0
-const EEND_X0 := 50.0
-const EEND_Z := 92.0
-const EEND_STAP := 10.0
+const RIJ_STAP := 30.0      ## x − z between two big animals side by side: a guest's width
+const RIJ_MAX := 4          ## big animals in one row
+const RIJ_EEN := Vector2(170.0, -20.0)  ## one row: its x + z and the x − z of its middle
+const RIJ_A := Vector2(145.0, -25.0)    ## two rows: the back one (four, a full step apart) …
+const RIJ_B := 190.0                    ## … and the front one, in the gaps
+const RIJ_B_GAT := [-55.0, -25.0, 5.0]  ## the gaps of a back row of four
+const RIJ_B_VIER := Vector2(-11.0, 27.0)   ## four in front: their middle and step
+const EEND_STAP := 9.0      ## x − z between two ducks
+const EEND_DIEP := 28.0     ## the ducks: this much more x + z than the last big row
 const DOOS_X := 94.0
 const DOOS_Z := 60.0
 
@@ -258,7 +272,47 @@ func rij() -> Array:
 	return vier.slice(0, int(B.get("vier", vier.size()))) + twee
 
 func _plek(i: int) -> Vector2:
-	return Vector2(RIJ_X0 + float(i) * RIJ_STAP, RIJ_Z)
+	var p: Array = _plekken()["dieren"]
+	return p[i] if i >= 0 and i < p.size() else Vector2(REK_X - 20.0, REK_Z + 20.0)
+
+func _plekken() -> Dictionary:
+	var wie := rij()
+	var twee := 0
+	for id in wie:
+		if Beurt.poten(str(ctx.state.gast_van(str(id)).get("kind", ""))) == 2:
+			twee += 1
+	return plekken(wie.size() - twee, twee, int(B.get("eenden", 0)))
+
+## Where everybody stands: {dieren: [Vector2] in row order (the four-legged,
+## then the geese), eenden: [Vector2]}.  Pure, so the test can lay it out.
+static func plekken(vier: int, twee: int, eenden: int) -> Dictionary:
+	var n := vier + twee
+	var dieren: Array = []
+	var laatste := RIJ_EEN.x
+	if n <= RIJ_MAX:
+		dieren = _rij_van(n, RIJ_EEN, RIJ_STAP)
+	else:
+		dieren = _rij_van(RIJ_MAX, RIJ_A, RIJ_STAP)
+		var voor := n - RIJ_MAX
+		if voor >= RIJ_MAX:
+			dieren += _rij_van(voor, Vector2(RIJ_B, RIJ_B_VIER.x), RIJ_B_VIER.y)
+		else:
+			# in the gaps of the back row: the heads in front stay off the legs behind
+			for k in voor:
+				var d: float = RIJ_B_GAT[k]
+				dieren.append(Vector2((RIJ_B + d) * 0.5, (RIJ_B - d) * 0.5))
+		laatste = RIJ_B
+	var ducks := _rij_van(eenden, Vector2(laatste + EEND_DIEP, 0.0), EEND_STAP)
+	return {"dieren": dieren, "eenden": ducks}
+
+## `n` floor points in a row across the screen: all at x + z = `waar.x`, their
+## middle at x − z = `waar.y`, `stap` apart.
+static func _rij_van(n: int, waar: Vector2, stap: float) -> Array:
+	var uit: Array = []
+	for k in n:
+		var d := waar.y + (float(k) - float(n - 1) * 0.5) * stap
+		uit.append(Vector2((waar.x + d) * 0.5, (waar.x - d) * 0.5))
+	return uit
 
 # ------------------------------------------------------------ de rij
 
@@ -310,7 +364,13 @@ func _houd_bij_het_rek() -> void:
 			var d = World.dier(str(wie[i]))
 			if d == null or d.kamer != KAMER or not d.route.is_empty():
 				continue
-			if d.staat in ["sip", "blij", "eet", "slaap", "pose", "loop"]:
+			if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
+				continue
+			# walking to his place is fine; a guest who wanders off while the
+			# card asks is called back, or the rows fall apart (speeltest
+			# 2026-12-17)
+			if d.staat == "loop" and not (d.punten as Array).is_empty() \
+					and (d.punten.back() as Vector2).distance_to(_plek(i)) <= 2.0:
 				continue
 			if Vector2(d.x, d.z).distance_to(_plek(i)) > 2.0:
 				ctx.wereld.ga(str(wie[i]), _plek(i).x, _plek(i).y, "wacht")
@@ -501,9 +561,10 @@ func _zet_rek(leeg: bool) -> void:
 
 ## The visiting ducks of the turn, in their own row.
 func _zet_eenden(laarsjes: bool) -> void:
-	for j in int(B.get("eenden", 0)):
+	var plek: Array = _plekken()["eenden"]
+	for j in mini(int(B.get("eenden", 0)), plek.size()):
 		ctx.wereld.decor(KAMER, {"id": EEND_ID % j, "model": EEND_MODEL,
-			"x": EEND_X0 + float(j) * EEND_STAP, "z": EEND_Z,
+			"x": (plek[j] as Vector2).x, "z": (plek[j] as Vector2).y,
 			"params": {"laarsjes": laarsjes}})
 
 # ------------------------------------------------------------------ probe

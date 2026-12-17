@@ -17,7 +17,12 @@ som van twee producten over de hele groep.  `tobbe`/`voerkar` delen of vermenigv
 
 - **Kamer:** de tuin (etage 0), het **laarzenrek** onder een blauw afdakje op het vrije gras rechts
   van het hinkelpad: decor (108, 58), model `pootjes_rek` (x −8 … 8, z −4 … 4).  In de beurt staan
-  de dieren in een rij op z 80 (x 44 + 9·i) en de eendjes op z 92 (x 54 + 8·j); groep 5's doosjes
+  de dieren in rijen dwars over het scherm (gelijke x + z; speeltest 2026-12-17: de oude rij op
+  z 80, 10 voxels uit elkaar, was één kluwen): tot vier grote dieren (viervoeters, dan de ganzen)
+  een gastbreedte uit elkaar (x − z 30) op x + z 170; vanaf vijf vier achteraan op x + z 145 en
+  de rest op x + z 190 in de gaten ertussen; de eendjes klein vooraan (x + z + 28, x − z 9 uit
+  elkaar).  Acht grote gasten passen niet zonder wat overlap op het gras (`Spel.plekken`,
+  `test_de_dieren_staan_los_van_elkaar`).  Wie tijdens de vraag wegwandelt, wordt teruggeroepen; groep 5's doosjes
   op (94, 60).  Geclaimd in `tmp/golf3/plekken.md` (`poortjes` staat op z 100 … 118, vrij).
   Rustspul `rust_pj_rek` (het rek vol laarsjes); de ingang `👢 Laarsjes` hangt eraan.  `unlock: N ≥ 1`.
   Geen gedeeld bestand aangeraakt (`rooms.gd`, `decor_*.gd` onveranderd).

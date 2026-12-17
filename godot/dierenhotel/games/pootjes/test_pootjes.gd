@@ -96,6 +96,72 @@ func test_de_voorbeelden_uit_het_ontwerp() -> void:
 	waar(b["kaart2"].is_empty(), "groep 4 heeft één kaart")
 	waar(not Beurt.maak(6, 5, 2)["kaart2"].is_empty(), "groep 5 heeft een tweede kaart")
 
+## Every animal at the rack stands on its own (speeltest 2026-12-17: the row
+## along x was one clump, nobody could count legs per animal): for every mix of
+## four-legged, geese and ducks, two big animals either stand side by side (far
+## enough apart across the screen, x − z) or a row apart (x + z, the heads in
+## front clear of the legs behind), the small ducks in front of them; everybody
+## stays on the free lawn.
+func test_de_dieren_staan_los_van_elkaar() -> void:
+	var r := Rooms.get_kamer(KAMER)
+	var hinkel: Dictionary = r.zones["hinkel"]
+	var vast: Array = []
+	for h in Rooms.hindernissen(KAMER):
+		if h.has("x"):
+			vast.append(Vector2(float(h["x"]), float(h["z"])))
+	for vier in range(0, 9):
+		for twee in range(0, 9 - vier):
+			for eenden in range(0, 7):
+				var wat := "%d viervoeters, %d ganzen, %d eendjes" % [vier, twee, eenden]
+				var o := Spel.plekken(vier, twee, eenden)
+				var dieren: Array = o["dieren"]
+				var ducks: Array = o["eenden"]
+				gelijk(dieren.size(), vier + twee, "%s: een plek per gast" % wat)
+				gelijk(ducks.size(), eenden, "%s: een plek per eendje" % wat)
+				var alle: Array = []
+				for i in dieren.size():
+					alle.append([dieren[i], "vier" if i < vier else "gans"])
+				for p in ducks:
+					alle.append([p, "eend"])
+				for a in alle.size():
+					var pa: Vector2 = alle[a][0]
+					waar(pa.x >= 10.0 and pa.x <= 126.0 and pa.y >= 10.0 and pa.y <= 126.0,
+						"%s: %s staat in de tuin" % [wat, str(pa)])
+					waar(not (pa.x >= hinkel["x0"] - 6 and pa.x <= hinkel["x1"] + 6
+						and pa.y >= hinkel["z0"] - 6 and pa.y <= hinkel["z1"] + 6),
+						"%s: %s niet op het hinkelpad" % [wat, str(pa)])
+					waar(not (pa.x >= Spel.REK_X - 14.0 and pa.x <= Spel.REK_X + 14.0
+						and pa.y >= Spel.REK_Z - 10.0 and pa.y <= Spel.REK_Z + 10.0),
+						"%s: %s niet in het rek" % [wat, str(pa)])
+					waar(pa.distance_to(Vector2(Spel.DOOS_X, Spel.DOOS_Z)) >= 11.0,
+						"%s: %s niet op de doosjes" % [wat, str(pa)])
+					for v in vast:
+						waar(pa.distance_to(v) >= 11.0, "%s: %s niet in %s" % [wat, str(pa), str(v)])
+					for b in range(a + 1, alle.size()):
+						var pb: Vector2 = alle[b][0]
+						var opzij := absf((pa.x - pa.y) - (pb.x - pb.y))
+						var diep := absf((pa.x + pa.y) - (pb.x + pb.y))
+						var eend_a := str(alle[a][1]) == "eend"
+						var eend_b := str(alle[b][1]) == "eend"
+						if eend_a and eend_b:
+							waar(opzij >= 8.5 or diep >= 20.0,
+								"%s: eendjes %s en %s staan los (%.1f opzij)" % [wat, str(pa), str(pb), opzij])
+						elif eend_a or eend_b:
+							# a duck is low: in front of the big ones it hides no leg
+							var eend: Vector2 = pa if eend_a else pb
+							var groot: Vector2 = pb if eend_a else pa
+							waar(eend.x + eend.y - (groot.x + groot.y) >= 24.0,
+								"%s: eendje %s staat voor %s" % [wat, str(eend), str(groot)])
+						else:
+							# side by side (a guest is ~30 across, its plate has a margin) or a
+							# row apart (a guest is ~60 deep: the heads in front stay under the
+							# legs behind, half a step aside)
+							# eight big guests do not fit the lawn without some overlap: the
+							# front four stand a little closer to the legs behind
+							var mag := 14.0 if vier + twee <= 7 else 9.0
+							waar((diep < 1.0 and opzij >= 26.0) or (diep >= 44.0 and opzij >= mag),
+								"%s: %s en %s staan los (%.1f opzij, %.1f diep)" % [wat, str(pa), str(pb), opzij, diep])
+
 func test_de_pool_heeft_de_gans_op_plek_vijf() -> void:
 	var pool := State.gasten_pool()
 	for n in range(1, 9):
@@ -410,7 +476,7 @@ func test_een_beurt_groep4_met_een_misser() -> void:
 	gelijk(rij.size(), 6, "alle zes gasten bij het rek")
 	gelijk(str(State.gast_van(str(rij[5]))["kind"]), "gans", "de gans staat achteraan")
 	for i in rij.size():
-		waar(ctx_er(str(rij[i]), Vector2(Spel.RIJ_X0 + float(i) * Spel.RIJ_STAP, Spel.RIJ_Z)), "%s staat op zijn plek" % rij[i])
+		waar(ctx_er(str(rij[i]), spel._plek(i)), "%s staat op zijn plek" % rij[i])
 	for j in int(b["eenden"]):
 		waar(not World.decor_plek(Spel.EEND_ID % j, KAMER).is_empty(), "eendje %d is er" % j)
 	gelijk(_kaart_tekst("Kolom/Regel"), Beurt.zin(b), "de vraag op de kaart")
