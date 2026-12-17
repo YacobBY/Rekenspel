@@ -547,23 +547,40 @@ func test_zijbalk_neemt_ook_de_tweede_regel() -> void:
 			"%s: kaart en strook staan op het papier" % wat)
 		twee.weg()
 		_af()
-	# The honest limit: on a short frame (289 units of height) four lines of
-	# words, a sum and two rows of buttons are 301 units.  That card floats
-	# inside the frame, both lines on it, as it did before the column existed.
+	# The shortest phone (360 px of screen: a frame 289 high).  At the roomy
+	# sizes those four lines, the sum and two rows of buttons are 301 units; with
+	# the 48 unit buttons and the half gap of a frame under 300 they are 289 and
+	# the check-in's card stands in the column there too.
 	var kort := Vector2(596, 289)
 	_op(kort)
+	gelijk(int(UiThema.balk_maten(kort)["knop_hoog"]), UiThema.HOT, "de knoppen zijn daar 48 hoog")
 	var k := Ui.somkaart({"x": 20.0, "z": 20.0}, "4 × 5", {
 		"id": "twee", "regel": "Voer voor 4 dagen: elke dag 5 scheppen",
 		"regel2": "📦 In de kast: 40 scheppen. Genoeg?", "goed": 20, "door": "test"})
 	Hits.plaats()
-	gelijk(Ui.balk_zij(), 0.0, "op het kortste kader past die kaart niet in de kolom")
-	var d: Dictionary = Hits.debug()["twee"]
-	var r: Rect2 = d["rect"]
-	waar(not bool(d["krap"]) and r.position.x >= -0.01 and r.position.y >= -0.01
-		and r.end.x <= kort.x + 0.01 and r.end.y <= kort.y + 0.01,
-		"en drijft zij binnen het kader (%s)" % str(r))
+	gelijk(Ui.balk_kaart(), "twee", "op het kortste kader staat die kaart ook in de kolom")
+	var bk := Ui.balk_rect()
+	var dk := Hits.debug()
+	waar(bk.encloses(dk["twee"]["rect"]) and bk.encloses(dk["twee_keuzes"]["rect"]),
+		"kaart en strook staan op het papier (%s, %s in %s)"
+			% [str(dk["twee"]["rect"]), str(dk["twee_keuzes"]["rect"]), str(bk)])
 	waar((Hits.spot("twee").knoop as UiSomkaart).regel2_label.visible, "met haar tweede regel")
 	k.weg()
+	Hits.plaats()
+	# The honest limit: a card that is taller still floats inside the frame,
+	# both lines on it, as it did before the column existed.
+	var lang := Ui.somkaart({"x": 20.0, "z": 20.0}, "4 × 5", {
+		"id": "lang2", "regel": "Voer voor 4 dagen: elke dag eten alle gasten samen 5 scheppen",
+		"regel2": "📦 In de kast staan nog 40 scheppen. Is dat genoeg?", "goed": 20, "door": "test"})
+	lang.hulp("Tel de zakken in de kast en kijk hoeveel de gasten elke dag samen eten")
+	Hits.plaats()
+	gelijk(Ui.balk_zij(), 0.0, "een nog hogere kaart past niet in de kolom")
+	var d: Dictionary = Hits.debug()["lang2"]
+	var r: Rect2 = d["rect"]
+	waar(r.position.x >= -0.01 and r.position.y >= -0.01
+		and r.end.x <= kort.x + 0.01 and r.end.y <= kort.y + 0.01,
+		"en drijft binnen het kader (%s)" % str(r))
+	lang.weg()
 	_af()
 
 ## A sum line that is wider than the column at the bar's size steps down until

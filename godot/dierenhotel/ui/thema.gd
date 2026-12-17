@@ -151,6 +151,9 @@ const BALK_ZIJ_MAX := 280.0
 ## foto, hinkel and route failed).  A narrower lying frame keeps the floating
 ## card it always had.
 const BALK_ZIJ_VANAF := 590.0
+## Under this height (the 360 px phone: a frame of 289) the column's buttons
+## take the 48 unit tap floor instead of 52, and `Ui` halves the gap over them.
+const BALK_ZIJ_KORT := 300.0
 
 static func balk_vorm(kader: Vector2) -> String:
 	return "zij" if kader.y < 440.0 and kader.x >= BALK_ZIJ_VANAF else "hoog"
@@ -193,7 +196,7 @@ static func balk_maten(kader: Vector2) -> Dictionary:
 				"knop_hoog": 60, "knop_breed": clampf((x - 48.0) / 4.0, 48.0, 120.0)}
 	elif x >= BALK_ZIJ_VANAF:              ## D — phone on its side, the only `zij`
 		m = {"hoog": 96, "zin": 18, "som": 26, "knop": 20, "nu": 18,
-			"knop_hoog": 52,
+			"knop_hoog": 52 if kader.y >= BALK_ZIJ_KORT else HOT,
 			"knop_breed": (zij_breed(kader) - 14.0) / 2.0}
 	else:                                  ## E — short and narrow
 		m = {"hoog": 132, "zin": 17, "som": 24, "knop": 19, "nu": 17,

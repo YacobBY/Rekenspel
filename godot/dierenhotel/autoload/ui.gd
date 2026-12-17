@@ -300,7 +300,7 @@ func balk_nodig() -> float:
 	var sm := _strook_mat()
 	if sm.y <= 0.0:
 		return km.y + 2.0 * BALK_LUCHT
-	return km.y + BALK_GAT + sm.y + 2.0 * BALK_LUCHT
+	return km.y + _balk_gat() + sm.y + 2.0 * BALK_LUCHT
 
 ## The width the same stack needs.
 func balk_breed_nodig() -> float:
@@ -355,7 +355,7 @@ func balk_plek(kind: String, maat: Vector2) -> Rect2:
 		# The column: the card over its strip, the pair centred in the height
 		# of the frame — a phone on its side is held at both ends, and the
 		# middle of the right edge is where that thumb rests.
-		var gat := BALK_GAT if strook.y > 0.0 else 0.0
+		var gat := _balk_gat() if strook.y > 0.0 else 0.0
 		var kaart_hoog := maat.y if kind == "kaart" else _balk_kaart_hoog()
 		var stapel := kaart_hoog + gat + strook.y
 		var top := b.position.y + maxf(BALK_LUCHT, (b.size.y - stapel) * 0.5)
@@ -369,6 +369,18 @@ func balk_plek(kind: String, maat: Vector2) -> Rect2:
 	var verhang := (strook.y + BALK_GAT) if strook.y > 0.0 else 0.0
 	return Rect2(Vector2(b.position.x + (b.size.x - maat.x) * 0.5,
 		bodem - verhang - maat.y), maat)
+
+## The air between the docked card and its strip.  In the side column of the
+## shortest phones (a frame under 300 units high: 360 px of screen) every unit
+## counts — the check-in's two sentences, a sum and two rows of buttons are 301
+## units at the roomy sizes — so there the gap is 4 and the buttons are 48 high
+## (`UiThema.balk_maten`), and that card stands in the column instead of
+## floating over the guest it asks about.
+func _balk_gat() -> float:
+	var k := World.kader_rect().size
+	if UiThema.balk_vorm(k) == "zij" and k.y < UiThema.BALK_ZIJ_KORT:
+		return 4.0
+	return BALK_GAT
 
 ## The height of the docked card as the bar measured it, for the strip's place
 ## in the side column.
