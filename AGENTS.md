@@ -707,7 +707,26 @@ after a nap they too show new wrong choices).
   for that reason.
 - Headless shell at 296×314 segfaults (pre-existing, no such device).
 
-## 9. Current state and backlog (2026-09-16; updated 2026-12-15)
+## 9. Current state and backlog (2026-09-16; updated 2026-12-17)
+
+- 2026-12-17 (Fable lead, Opus children in worktrees via `delegate_task`): the
+  maths bar's side column for phones held sideways (`zij`, §5), the room bar's
+  rail as two columns of whole names, the day turn (`Ui.dagwissel`), **het
+  plakboek** and **voorlezen** (§4), the checkout and the morning alive (§4
+  "Levendig"), nine fixes from a play test of the whole loop (spread strips at
+  the desk, "➕ Rekenen" no longer rings the bell, "💰 ?" during the purse
+  question, weegpost dial, knikkers board, "✖ Sluiten", pootjes rows, no hotel
+  button over the guest a sum is about), a rotate tip on the start sheet of an
+  upright phone, `tools/los_html.py` (the export as ONE offline html) and
+  `speel.js` options `--vers --nachten --prijs --munten --profiel --zet --stem`.
+  **Owner decision left open** (the play test's main finding): the check-in
+  gives every new guest a bed for free (`Hotel._geef_bed`), so a fresh hotel is
+  full on day 1 with 0 coins and coins (from the bill, day 4–6) buy only
+  furniture and decoration — the loop of §1 rule 2 does not close through beds.
+  Proposal: three beds to start with, every further bed from the meubelboek.
+  Also open: day 1 with one guest asks `1 × 2`; "Morgen ▸" is often refused
+  until one sum is done (the Rekenwacht as designed); the 740×360 phone keeps
+  the floating card (too narrow for the column).
 
 - 2026-12-15: **levendig** (§4) and four new games on `main` — `groei`, `knikkers`,
   `weegpost`, `ballon` (§6; built by Opus agents, reviewed, played).  Suite
@@ -754,8 +773,9 @@ after a nap they too show new wrong choices).
   the owner sets Settings → Pages → Source = "GitHub Actions" (owner action).
 - Never tested on a real iPad/Android: chromium device emulation only.
 - 8 of 10 games were never blind-verified (HANDOFF §5).
-- Known cosmetic limit: landscape phones (740×360) cut long words in the room
-  bar.
+- Landscape phones: since 2026-12-17 the rail is two columns of whole names
+  from 800 units of width; the 740×360 phone keeps 74-unit columns in which
+  only "Muziekkamer" still wraps.
 - Improvement backlog with priorities: `ANALYSIS.md` §4 (a: the growth loop
   dead-ends after ~10 guests; b: 6 of 16 catalogue games unbuilt; c: timing in
   the adaptive signal; d: first-morning guidance; e: shipping risks). Read §5
