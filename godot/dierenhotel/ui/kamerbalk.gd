@@ -7,7 +7,7 @@ extends ScrollContainer
 ##
 ## It has three shapes (architecture.md §4.5):
 ##   * a wrapping grid, the default: every chip visible, as many columns as fit;
-##   * a three-column rail beside the frame in the compact landscape shell, which
+##   * a two-column rail beside the frame in the compact landscape shell, which
 ##     scrolls up and down once the hotel has more rooms than it can show (R1);
 ##   * ONE SCROLLING ROW on a phone in portrait (I1 finding 4) — nine wrapped
 ##     chips cost 152 units of a 740 unit screen there, which pushed the world
@@ -45,7 +45,7 @@ extends ScrollContainer
 ## with a cell of its own would float in a wide empty column once the bar
 ## wraps, or end a row while its floor starts the next one.  In a row the cell
 ## lies (badge, chip); in the rail it stands, the badge above the chip, so the
-## rail keeps its three columns of 48 units.
+## rail keeps its two columns of `RAIL_BREED` units.
 
 signal kamer_gekozen(kamer: String)
 signal kaart_gevraagd()
@@ -53,8 +53,15 @@ signal kaart_gevraagd()
 signal verstopt_veranderd(aan: bool)
 
 const GAT := 4
-const RAIL_KOLOMMEN := 3
-const RAIL_BREED := UiThema.HOT   ## art-sound-rules.md §16.4: repeat(3, 48px)
+## The rail was three columns of 48 units (art-sound-rules.md §16.4, the HTML's
+## `repeat(3, 48px)`).  48 units hold six letters: "Recep/tie", "Keuke/n",
+## "Postk/amer" were cut in two on every phone held sideways.  Two columns of 84
+## hold every room name on ONE line (the longest, "Muziekkamer", at the 12 px
+## floor), cost the frame 20 units of width it has to spare there (the room is
+## fitted to the frame's height), and are no taller: eight rows of one-line
+## chips against six rows of two-line ones (2026-12-17).
+const RAIL_KOLOMMEN := 2
+const RAIL_BREED := 84
 const VULLING := 6            ## the chip's own padding, both sides
 ## ... and the tighter padding a row of chips takes before it wraps (R3): with
 ## the kas the hotel has eleven chips, one row needs 1029 units, and a 1000
@@ -463,7 +470,7 @@ func _vervaag_naar(alfa: float) -> void:
 	_vervaag.tween_property(self, "modulate:a", alfa, VERVAAG_S)
 
 ## Lay the chips out for the space they got.  `rail` is the compact landscape
-## shell: three fixed columns of 48 units beside the frame (§16.4), the word
+## shell: two fixed columns of `RAIL_BREED` units beside the frame, the word
 ## wrapping whole under the picture.  `hoogte` is what the rail may use: it
 ## keeps its width and shrinks its PICTURE (and, at the last step, its word to
 ## the 12 px floor) until the chips fit — the word is never cut, and a bar that
@@ -694,8 +701,8 @@ func _rij_breedte(breedtes: Array[float], kolommen_n: int) -> float:
 		som += breedst
 	return som
 
-## The rail is exactly three columns of 48 units (art-sound-rules.md §16.4), so
-## it costs the world 152 units of width and not a unit more.  The word stays —
+## The rail is exactly `RAIL_KOLOMMEN` columns of `RAIL_BREED` units, so it
+## costs the world 172 units of width and not a unit more.  The word stays —
 ## it wraps under the picture, whole, across as many lines as it needs.  What
 ## gives way when nine chips do not fit the height is the PICTURE, and only at
 ## the last step the word, down to the 12 px floor and never below it.
@@ -766,6 +773,12 @@ func _zet_rail(icoon_maat: int, naam_maat: int) -> float:
 		if ic != null:
 			_letter(ic, icoon_maat)
 		_letter(nm, maxi(UiThema.VLOER, naam_maat))
+		# a word that would be cut in two at this size ("Muziekkamer") takes
+		# the 12 px floor on its own before it wraps
+		var f := nm.get_theme_font("font")
+		if f != null and naam_maat > UiThema.VLOER and f.get_string_size(nm.text,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(UiThema.VLOER, naam_maat)).x > tekst_breed:
+			_letter(nm, UiThema.VLOER)
 		nm.custom_minimum_size = Vector2(tekst_breed, UiThema.wrap_hoogte(nm, tekst_breed))
 		hoogst = maxf(hoogst, rij.get_combined_minimum_size().y + 4.0)
 	for b in _knoppen():

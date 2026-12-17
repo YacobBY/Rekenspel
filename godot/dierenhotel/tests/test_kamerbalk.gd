@@ -506,12 +506,12 @@ func test_de_rail_blijft_binnen_zijn_hoogte() -> void:
 		var nodig := _balk.get_combined_minimum_size().y
 		print("[maat] rail %d chips: %.0f van %.0f units, %d rijen"
 			% [_balk.chips().size(), nodig, RAIL_HOOGTE, _balk.rijen()])
-		gelijk(_balk.kolommen(), UiKamerbalk.RAIL_KOLOMMEN, "de rail is drie kolommen")
+		gelijk(_balk.kolommen(), UiKamerbalk.RAIL_KOLOMMEN, "de rail is twee kolommen")
 		waar(nodig <= RAIL_HOOGTE,
 			"%d chips passen in %.0f units (nodig: %.0f)"
 				% [_balk.chips().size(), RAIL_HOOGTE, nodig])
-		gelijk(_balk.rail_breedte(), 3 * UiThema.HOT + 2 * UiKamerbalk.GAT,
-			"en hij kost de wereld 152 units breedte")
+		gelijk(_balk.rail_breedte(), 2.0 * UiKamerbalk.RAIL_BREED + UiKamerbalk.GAT,
+			"en hij kost de wereld 172 units breedte")
 		for id in _balk.chips():
 			var b: Button = _balk.chips()[id]
 			gelijk(b.custom_minimum_size.x, float(UiKamerbalk.RAIL_BREED),
