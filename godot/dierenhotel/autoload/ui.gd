@@ -813,7 +813,28 @@ func blad_open(o: Dictionary) -> UiBlad:
 	_blad = b
 	if not bool(o.get("stil", false)):
 		Snd.zwiep()           # a sheet slides open; a quiet rebuild does not
+	if OS.has_feature("web"):
+		_meld_blad(b)
 	return b
+
+## Every button on a sheet as `[probe] bladknop <naam>=<rect>` once it has
+## popped in, so `tools/speel.js` can tap the prikbord's notes (`Taak0`), a
+## sheet's own buttons (`Ksluit`) and whatever else a sheet holds — the board's
+## cards were never reported, so a played run could not open a task (speeltest
+## 2026-12-17).  Web only; the start sheet's tiles keep their own lines.
+func _meld_blad(b: UiBlad) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().create_timer(0.3).timeout
+	if not is_instance_valid(b) or not b.is_inside_tree():
+		return
+	var stapel: Array = [b]
+	while not stapel.is_empty():
+		var n: Node = stapel.pop_back()
+		for k in n.get_children():
+			stapel.append(k)
+		if n is Button and (n as Button).is_visible_in_tree():
+			print("[probe] bladknop ", n.name, "=", (n as Control).get_global_rect())
 
 func blad_dicht() -> void:
 	if _blad != null and is_instance_valid(_blad):

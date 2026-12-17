@@ -63,6 +63,18 @@ function hulp() {
   --dag N             dagnummer in de opslag (standaard 1)
   --zet JSON          velden die over de gezaaide opslag heen gaan, bv.
                       '{"plakboek":{"spel":{"zwembad":6},"gast":{},"nieuw":[]}}'
+  --nachten N         zoveel nachten blijft elke gezaaide gast (standaard 100: nooit
+                      uitchecken); met 1 gaat hij na één 🌙 Avond + Morgen ▸ naar huis
+                      en komt de rekening aan de balie
+  --prijs N           euro per nacht van elke gezaaide gast (standaard 1; groep 4 rekent
+                      in het spel met 4..10, dus samen met --nachten bv. --prijs 8)
+  --munten N          munten in de gezaaide opslag (standaard 4)
+  --vers              zaai GEEN opslag: een nieuw hotel zoals een kind het eerst ziet
+                      (startblad → stap Knieuw, het welkom, de eerste bel)
+  --profiel MAP       houd de browser (en dus de bewaarde hotels) in MAP en serveer op
+                      een vaste poort; bestaat MAP al, dan zaait de run niets en speelt
+                      hij verder waar de vorige run ophield (Verder spelen)
+  --poort P           vaste poort voor de eigen server (standaard 8657 met --profiel)
   --uit MAP           uitvoermap (standaard $DH_LOG_DIR/speel of tmp/log/speel)
   --viewport BxH[@dpr][:naam]   standaard 1024x768@2:ipad-land
   --viewport TOESTEL  een Android-toestel: ${Object.keys(APPARATEN).join(' | ')}
@@ -94,6 +106,8 @@ const argv = process.argv.slice(2);
 const opt = {
   kamer: 'receptie', doe: '', toon: false, stapWacht: 1800,
   band: 3, gasten: null, dag: 1, zet: null, stem: false,
+  nachten: 100, prijs: 1, munten: 4, vers: false,
+  profiel: null, poort: null,
   uit: path.join(process.env.DH_LOG_DIR || path.join(REPO, 'tmp', 'log'), 'speel'),
   viewport: '1024x768@2:ipad-land', url: null,
   playwright: process.env.PLAYWRIGHT_PAD || null,
@@ -110,6 +124,12 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--gasten') opt.gasten = parseInt(v(), 10);
   else if (a === '--dag') opt.dag = parseInt(v(), 10);
   else if (a === '--zet') opt.zet = v();
+  else if (a === '--nachten') opt.nachten = parseInt(v(), 10);
+  else if (a === '--munten') opt.munten = parseInt(v(), 10);
+  else if (a === '--prijs') opt.prijs = parseInt(v(), 10);
+  else if (a === '--vers') opt.vers = true;
+  else if (a === '--profiel') opt.profiel = path.resolve(v());
+  else if (a === '--poort') opt.poort = parseInt(v(), 10);
   else if (a === '--uit') opt.uit = v();
   else if (a === '--viewport') opt.viewport = v();
   else if (a === '--url') opt.url = v();
@@ -222,13 +242,13 @@ function maakOpslag() {
     gasten.push({
       id, naam, name: naam, kind, soort, scoops, act: 'Wandeling', mins: 30,
       kamer: bed[0], bed: bed[1], waar: bed[0],
-      nachten: 100, geslapen: 0, prijs: 1, betaald: 0, dagIn: 1,
+      nachten: opt.nachten, geslapen: 0, prijs: opt.prijs, betaald: 0, dagIn: 1,
       behoefte: i === 0 ? (opt.kamer === 'zwembad' ? 'zwemmen' : 'eten') : 'eten',
       blij: false, gegeten: false, accessoires: [],
     });
   }
   const s = {
-    dag: opt.dag, ronde: 'vrij', munten: 4, sterren: 0, band: opt.band, kunnen,
+    dag: opt.dag, ronde: 'vrij', munten: opt.munten, sterren: 0, band: opt.band, kunnen,
     signaal: [], gasten, wachtlijst: wachtlijstNa(n), famIdx: 0,
     meubels, meubelNr: meubels.length, taken: [], brieven: [],
     scoops: 40, levering: 4, snoeppot: 0,
@@ -257,10 +277,11 @@ function serveer() {
       if (!f.startsWith(BUILD) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) {
         res.writeHead(404); res.end('niet gevonden'); return;
       }
-      res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' });
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream',
+        'Cache-Control': 'no-store' });   // een blijvend profiel mag geen oude export bewaren
       fs.createReadStream(f).pipe(res);
     });
-    srv.listen(0, '127.0.0.1', () => klaar({ srv, url: `http://127.0.0.1:${srv.address().port}/index.html` }));
+    srv.listen(opt.poort || (opt.profiel ? 8657 : 0), '127.0.0.1', () => klaar({ srv, url: `http://127.0.0.1:${srv.address().port}/index.html` }));
   });
 }
 
@@ -294,19 +315,42 @@ const midden = (l) => {
   let url = opt.url;
   if (!url) { server = await serveer(); url = server.url; }
 
-  const browser = await chromium.launch({
-    headless: true,
-    args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'],
-  });
+  const startArgs = ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'];
   const ctxOpties = {
     viewport: PROFIEL.viewport, deviceScaleFactor: PROFIEL.dsf, hasTouch: true, isMobile: true,
   };
-  if (PROFIEL.android) {
-    ctxOpties.screen = { ...PROFIEL.viewport };
-    ctxOpties.userAgent = androidUA(PROFIEL.android.telefoon, browser.version());
+  // `--profiel MAP`: een blijvend browserprofiel, zodat de volgende run met
+  // dezelfde MAP het bewaarde hotel terugvindt (IndexedDB hoort bij de
+  // oorsprong, vandaar de vaste poort).  Een MAP die al bestaat zaait niets.
+  const voortzet = !!(opt.profiel && fs.existsSync(opt.profiel));
+  let browser, ctx;
+  if (opt.profiel) {
+    // de service worker van de export houdt de vorige build in zijn cache en
+    // serveert die ook als build/web nieuw is: weg ermee (de opslag in
+    // IndexedDB blijft staan)
+    fs.rmSync(path.join(opt.profiel, 'Default', 'Service Worker'), { recursive: true, force: true });
+    if (PROFIEL.android) {
+      ctxOpties.screen = { ...PROFIEL.viewport };
+      ctxOpties.userAgent = androidUA(PROFIEL.android.telefoon, '140');
+    }
+    // zonder service worker: die zou in een blijvend profiel de VORIGE export
+    // uit zijn cache blijven serveren na een nieuwe tools/export.sh
+    ctx = await chromium.launchPersistentContext(opt.profiel,
+      { headless: true, args: startArgs, serviceWorkers: 'block', ...ctxOpties });
+    browser = ctx;
+  } else {
+    browser = await chromium.launch({ headless: true, args: startArgs });
+    if (PROFIEL.android) {
+      ctxOpties.screen = { ...PROFIEL.viewport };
+      ctxOpties.userAgent = androidUA(PROFIEL.android.telefoon, browser.version());
+    }
+    ctx = await browser.newContext(ctxOpties);
   }
-  const ctx = await browser.newContext(ctxOpties);
-  const page = await ctx.newPage();
+  const page = ctx.pages()[0] || await ctx.newPage();
+  if (opt.profiel) {           // wat een vorige run nog in de cache had: weg
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send('Network.clearBrowserCache');
+  }
   if (opt.stem) await page.addInitScript(nepStem);
   const logs = [], errors = [];
   page.on('console', (m) => { logs.push(`${m.type()}: ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
@@ -329,6 +373,7 @@ const midden = (l) => {
   };
   const stop = async (reden) => {
     fs.writeFileSync(path.join(opt.uit, 'log.txt'), logs.join('\n'));
+    if (opt.profiel) await page.waitForTimeout(1500);   // IDBFS schrijft de opslag na
     await browser.close();
     if (server) server.srv.close();
     console.log('');
@@ -346,7 +391,10 @@ const midden = (l) => {
     .filter((l) => l.includes('[probe] ') && !/\[probe\] (knop|chip|bladknop) /.test(l))
     .map((l) => l.replace(/^[a-z]+: /, '').replace('[probe] ', '').trim());
 
-  await page.goto(`${url}?opslag=${base64url(maakOpslag())}`, { waitUntil: 'load' });
+  const zaai = !(opt.vers || voortzet);
+  if (voortzet) console.log(`verder in profiel ${opt.profiel} (niets gezaaid)`);
+  else if (opt.vers) console.log('vers hotel: niets gezaaid');
+  await page.goto(zaai ? `${url}?opslag=${base64url(maakOpslag())}` : url, { waitUntil: 'load' });
   if (!await wacht(() => laatste('[probe] klaar'), 90000)) { await foto('0-geen-boot'); await stop('"[probe] klaar" bleef uit (log.txt)'); }
   await foto('1-blad');
 
