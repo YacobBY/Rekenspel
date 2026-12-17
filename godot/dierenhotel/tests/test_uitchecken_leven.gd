@@ -188,6 +188,65 @@ func test_een_misser_verandert_niets() -> void:
 	Econ.rekening_stop()
 	_aan(false)
 
+## Up to eight guests go home on one evening (two bedrooms of four beds).  The
+## queue at the desk is three places (`Hotel.balieplek(0..2)`); the others wait
+## off the desk and come when a place is free — nobody stands on another,
+## while they come, after every bill and when the queue moves up.
+func test_de_rij_aan_de_balie_tot_acht() -> void:
+	for n in [4, 8]:
+		_voor()
+		for kamer in ["kamer1", "kamer2"]:
+			while Rooms.slots(kamer, "bed").size() < 4:
+				var p := State.bed_plek(kamer)
+				if p.is_empty() or Rooms.meubel_zet(kamer, "bed", float(p["x"]), float(p["z"])).is_empty():
+					break
+		var gasten := _gasten(n)
+		_aan(true)
+		if World.rust():
+			_aan(false)
+			return
+		_gaan_naar_huis(gasten)
+		Hotel.avondronde()
+		_tik_zonder_botsing(400, "%d gasten, de avond" % n)
+		for i in 3:
+			waar(_bij(str(gasten[i]["id"]), Hotel.balieplek(i)),
+				"%d gasten: %s op plek %d aan de balie" % [n, gasten[i]["id"], i])
+		for k in n:
+			var id := str(gasten[k]["id"])
+			Hotel.reken_af(id)
+			_tik_zonder_botsing(200, "%d gasten, %s naar de kassa" % [n, id])
+			await Econ.som_ok(4)
+			_leg_alles()
+			await Econ.klaar_met_tellen()
+			if Econ.rekening_bezig():
+				fout("%d gasten: de rekening van %s is niet klaar" % [n, id])
+				break
+			_tik_zonder_botsing(World.VERTREK_MAX + 300, "%d gasten, na de rekening van %s" % [n, id])
+			for i in mini(3, n - k - 1):
+				waar(_bij(str(gasten[k + 1 + i]["id"]), Hotel.balieplek(i)),
+					"%d gasten, na %s: %s schuift op naar plek %d" % [n, id, gasten[k + 1 + i]["id"], i])
+		gelijk((State.s["gasten"] as Array).size(), 0, "%d gasten: iedereen is naar huis" % n)
+		Econ.rekening_stop()
+		_aan(false)
+
+## Tick `n` times; in every tick no two guests of the receptie who stand still
+## (arrived, not walking out) stand on one another.
+func _tik_zonder_botsing(n: int, wat: String) -> void:
+	for t in n:
+		World._tik()
+		var staan: Array = []
+		for d in World.dieren("receptie"):
+			if (d.punten as Array).is_empty() and (d.route as Array).is_empty() \
+					and not World.vertrekt(str(d.id)):
+				staan.append(d)
+		for a in staan.size():
+			for b in range(a + 1, staan.size()):
+				var af := Vector2(staan[a].x, staan[a].z).distance_to(Vector2(staan[b].x, staan[b].z))
+				if af < 10.0:
+					fout("%s: %s en %s staan op elkaar (%.1f voxels, tik %d)" % [wat, staan[a].id,
+						staan[b].id, af, t])
+					return
+
 # ------------------------------------------------------------ naar buiten
 
 ## The right answer: the coins hop onto the till, the save is final at once —
