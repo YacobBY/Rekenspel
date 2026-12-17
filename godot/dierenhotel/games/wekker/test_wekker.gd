@@ -1523,3 +1523,99 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+# ------------------------------------------------------------ de beloning
+
+## The payoff (2026-12-17, "levendig"): at the right time the sleeper wakes as
+## every guest does in the morning — a beat in bed, a stretch beside it, a hop
+## (`World.sta_op`).  Never after a miss, nothing of the game stays after
+## `stop()`, and with levendig off the old `blij` pose, exactly as before.
+func _poses(id: String, s: float) -> Array:
+	var uit: Array = []
+	var eind := Time.get_ticks_msec() + int(s * 1000.0)
+	while Time.get_ticks_msec() < eind:
+		var d = World.dier(id)
+		if d != null:
+			var p := "%s:%s" % [str(d.staat), str(d.pose)]
+			if uit.is_empty() or str(uit.back()) != p:
+				uit.append(p)
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	return uit
+
+func _levendig_aan() -> bool:
+	var rust := Ui.rust_modus()
+	Ui.zet_rust_modus(false)
+	World.sfeer.aan = true
+	return rust
+
+func _levendig_uit(rust: bool) -> void:
+	World.sfeer_voor_test()
+	Ui.zet_rust_modus(rust)
+
+func test_beloning_de_slaper_staat_op() -> void:
+	_op()
+	var rust := _levendig_aan()
+	_gasten(3, 1, 3)
+	waar(Games.start(ID), "het spel start")
+	var spel := _spel()
+	_naar_zetten(spel)
+	var id := str(spel.stand()["gast"])
+	waar(World.slaapt(id), "%s slaapt" % id)
+	_draai_naast(spel, "naast de wektijd")
+	waar(_tik("klaar"), "✅ Klaar te vroeg")
+	await _wacht_mispauze()
+	gelijk(int(spel.feest_n()), 0, "na een misser staat er niemand op")
+	waar(World.slaapt(id), "hij slaapt door")
+	_draai_tot_goed(spel)
+	waar(_tik("klaar"), "✅ Klaar op de wektijd")
+	gelijk(int(spel.feest_n()), 1, "nu staat hij op")
+	waar(World.staat_op(id), "zoals elke ochtend (`World.sta_op`)")
+	var poses := await _poses(id, 1.8)
+	waar(poses.has("slaap:%s" % str(World.dier(id).pose)) or str(poses[0]).begins_with("slaap"),
+		"eerst nog even in bed: %s" % str(poses))
+	waar(poses.has("pose:strek"), "dan rekt hij zich uit: %s" % str(poses))
+	waar(poses.has("pose:blijA"), "en springt blij op: %s" % str(poses))
+	waar(not World.slaapt(id) and not World.staat_op(id), "daarna is hij op")
+	var b := Rooms.slot(str(World.dier(id).kamer), str(spel.gast_van(id).get("bed", "")))
+	var d = World.dier(id)
+	waar(absf(d.x - float(b.get("sx", d.x))) + absf(d.z - float(b.get("sz", d.z))) <= 1.0,
+		"naast zijn bed")
+	_af()
+	_levendig_uit(rust)
+
+func test_beloning_stop_laat_niets_achter() -> void:
+	_op()
+	var rust := _levendig_aan()
+	_gasten(3, 1, 3)
+	waar(Games.start(ID), "het spel start")
+	var spel := _spel()
+	_naar_zetten(spel)
+	var id := str(spel.stand()["gast"])
+	_draai_tot_goed(spel)
+	waar(_tik("klaar"), "✅ Klaar op de wektijd")
+	waar(World.staat_op(id), "hij staat op")
+	Games.stop()
+	await _poses(id, 1.6)
+	for wat in ["wk_som", "wk_som_keuzes", "wk_zon", "wk_gast", "wk_klok", "wk_groot"]:
+		waar(Hits.spot(wat) == null, "hotspot %s is opgeruimd" % wat)
+	gelijk(World.decor_lijst("gang").filter(func(x): return x["door"] == ID).size(), 0,
+		"geen eigen decor in de gang")
+	waar(not World.staat_op(id), "en het opstaan maakt zichzelf af")
+	_af()
+	_levendig_uit(rust)
+
+func test_beloning_niet_levendig_zoals_vroeger() -> void:
+	_op()
+	waar(not World.levendig(), "niet levendig")
+	_gasten(3, 1, 3)
+	waar(Games.start(ID), "het spel start")
+	var spel := _spel()
+	_naar_zetten(spel)
+	var id := str(spel.stand()["gast"])
+	_draai_tot_goed(spel)
+	waar(_tik("klaar"), "✅ Klaar op de wektijd")
+	gelijk(int(spel.feest_n()), 0, "geen opstaan")
+	waar(not World.staat_op(id), "niet via `sta_op`")
+	var d = World.dier(id)
+	gelijk("%s:%s" % [str(d.staat), str(d.pose)], "pose:blij", "de oude blije pose, meteen")
+	_af()

@@ -104,11 +104,20 @@ const RIJ_MAX := 3                ## een ronde blijft kindermaat
 const LEEG_S := 1.8               ## geen gasten: wolkje, dan zichzelf sluiten
 const JA_S := 0.22                ## de gong, en 220 ms later "ja"
 const VOLGENDE_S := 2.2
+## The payoff (2026-12-17, "levendig"): the sleeper does not pop out of bed but
+## wakes as every guest does in the morning (`World.sta_op`): a beat in his bed
+## after the gong, a stretch beside it, a hop and his happy sound, and a few
+## sparkles — the clock was set for exactly this moment.  It is over well
+## inside VOLGENDE_S, so the next sleeper comes when he always came.  With
+## `World.levendig()` off (or a guest who is not in his bed) the old `blij`
+## pose, exactly as before.
+const OPSTA_NA := 4          ## ticks (15 = 1 s) he still lies in bed after the gong
 
 var _s: Dictionary = {}           ## de beurt; leeft in ctx.data()["stand"]
 var _kaart: Ui.Kaart = null
 var _kader_af: Callable = Callable()
 var _t0 := 0                      ## begin van deze beurt, voor state.tel()
+var _feest_n := 0                 ## gasten die levendig opstonden (testhaak)
 var _zeg := ""                    ## wat er nu bij de gast staat
 var _stap := 0                    ## wat er net gedraaid is (min): zo draaien de wijzers mee
 
@@ -992,7 +1001,8 @@ func _wakker_worden() -> void:
 	var kam := str(g.get("waar", g.get("kamer", "")))
 	if not kam.is_empty() and kam != ctx.wereld.kamer_nu():
 		ctx.wereld.naar(kam)
-	ctx.wereld.pose(str(_s.get("gast", "")), "blij", 60)
+	if not _sta_op(g, kam):
+		ctx.wereld.pose(str(_s.get("gast", "")), "blij", 60)
 	ctx.ui.wolk({"id": "wk_zon", "volg": _volg_dier(str(_s.get("gast", ""))),
 		"hoog": 54.0, "icoon": "☀", "tekst": T_GOEDEMORGEN})
 	if int(_s.get("ster", 0)) == 0:
@@ -1008,6 +1018,28 @@ func _wakker_worden() -> void:
 	if _s.is_empty() or str(_s.get("stap", "")) != "wakker":
 		return
 	volgende()
+
+## The payoff (see OPSTA_NA): only from `_wakker_worden`, after the right
+## time.  False when he cannot get up that way; then the old pose.
+func _sta_op(g: Dictionary, kam: String) -> bool:
+	var id := str(g.get("id", ""))
+	var bed := str(g.get("bed", ""))
+	if not World.levendig() or id.is_empty() or bed.is_empty() \
+			or kam != str(g.get("kamer", "")) or not World.slaapt(id):
+		return false
+	var sb := Rooms.slot(kam, bed)
+	var d = World.dier(id)
+	if sb.is_empty() or d == null:
+		return false
+	if not World.sta_op(id, kam, bed, float(sb.get("sx", d.x)), float(sb.get("sz", d.z)),
+			OPSTA_NA):
+		return false
+	_feest_n += 1
+	World.sfeer.fonkel(float(sb.get("sx", d.x)), float(sb.get("sz", d.z)), 16.0)
+	return true
+
+func feest_n() -> int:
+	return _feest_n
 
 ## De slag bij het goede uur, nooit afgeremd (games-b.md §2.9): `Snd.klok(true)`.
 func _gong() -> void:
