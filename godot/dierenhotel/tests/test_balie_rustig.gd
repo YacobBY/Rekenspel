@@ -174,9 +174,10 @@ func test_tijdens_de_incheck_wijken_de_hotelknoppen() -> void:
 		_keur_terug(terug, "%s, na de som" % wat)
 		_af()
 
-## The bill in the evening: while its sum is up the ways out are gone, the
-## bill's own counter and purse are not in the way, and once the sum is right
-## (the coins are counted, no sum on the glass) they are back.
+## The bill in the evening: from its first card to its last coin the ways out
+## are gone — also while the coins are counted onto the counter, when no sum
+## card is up (blind check 2026-12-17: they came back over the counting and the
+## family's bubble) — and they are back when the bill is paid.
 func test_tijdens_de_rekening_wijken_ze_ook() -> void:
 	for kader in KADERS:
 		_op(kader)
@@ -200,9 +201,14 @@ func test_tijdens_de_rekening_wijken_ze_ook() -> void:
 		_keur_weg(voor, "%s, de rekening" % wat)
 		await Econ.som_ok(4)
 		_leg_uit()
-		waar(not Ui.som_in_beeld(), "%s: tellen is geen som" % wat)
+		waar(not Ui.som_in_beeld(), "%s: tellen is geen somkaart" % wat)
+		waar(Econ.rekening_bezig(), "%s: maar de rekening loopt nog" % wat)
+		_keur_weg(voor.filter(func(id: String) -> bool: return Hits.spot(id) != null),
+			"%s, tijdens het tellen" % wat)
+		Econ.rekening_stop()
+		_leg_uit()
 		_keur_terug(voor.filter(func(id: String) -> bool: return Hits.spot(id) != null),
-			"%s, na de som" % wat)
+			"%s, na de rekening" % wat)
 		_af()
 
 ## A button a sum's owner borrowed (`Hits.leen`) is its tool and stays; the

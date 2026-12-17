@@ -1341,3 +1341,37 @@ func test_de_kamers_houden_plek_voor_een_plant() -> void:
 		if not m.is_empty():
 			Rooms.meubel_weg(str(m["id"]))
 	Rooms.herstel()
+
+## A piece from an older save stands where the child put it, also where the
+## footprint rule of 2026-12-17 would not put a NEW piece (a plant 15 voxels
+## from a bowl): on a reload it is neither moved nor dropped — furniture bought
+## with coins never vanishes after an update.
+func test_een_bewaard_stuk_blijft_staan_waar_het_stond() -> void:
+	Rooms.herstel()
+	var kamer := "kamer1"
+	var r := Rooms.get_kamer(kamer)
+	# a place the old rule took (centre 15 voxels clear) and the new one refuses
+	var plek := Vector2(NAN, NAN)
+	var x := 6.0
+	while x <= r.w - 6.0 and is_nan(plek.x):
+		var z := 6.0
+		while z <= r.d - 6.0:
+			if not Rooms._bezet(r, x, z) and not Rooms.vrij_voor(kamer, "plant", x, z):
+				plek = Vector2(x, z)
+				break
+			z += 2.0
+		x += 2.0
+	waar(not is_nan(plek.x), "er is een plek die alleen de oude regel nam")
+	if is_nan(plek.x):
+		Rooms.herstel()
+		return
+	var nieuw := Rooms.meubel_zet(kamer, "plant", plek.x, plek.y)
+	waar(nieuw.is_empty() or Vector2(float(nieuw["x"]), float(nieuw["z"])) != plek,
+		"een NIEUW stuk komt daar niet te staan")
+	Rooms.herstel()
+	var oud := Rooms.meubel_zet(kamer, "plant", plek.x, plek.y, 0, "m7_plant")
+	waar(not oud.is_empty(), "een bewaard stuk valt niet uit de opslag")
+	if not oud.is_empty():
+		gelijk(Vector2(float(oud["x"]), float(oud["z"])), plek, "en staat precies waar het stond")
+		gelijk(str(oud["id"]), "m7_plant", "met zijn eigen id")
+	Rooms.herstel()

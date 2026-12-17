@@ -628,6 +628,14 @@ func _rekenspel_hier() -> String:
 		var def := Games.definitie(id)
 		if str(def.get("kamer", "")) != nu or (def.get("hotspot", {}) as Dictionary).is_empty():
 			continue
+		# A game whose way to its next sum goes through free choices (the
+		# furniture book: a tab, a piece) says `reken_knop: false`: the big
+		# button opened it at budget 0, the choices took the budget below zero,
+		# two right answers brought it back to exactly 0 and the gate stayed
+		# shut (blind check 2026-12-17).  The button takes a game that begins
+		# with a sum, or the quick sum.
+		if not bool(def.get("reken_knop", true)):
+			continue
 		if _rekenspel(id):
 			return id
 	return ""

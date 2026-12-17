@@ -432,6 +432,17 @@ func plaats() -> void:
 	_kaart_vrij.clear()
 	_kaart_vrij.append_array(World.vlakken_van_balie())
 	var som_nu := Ui.som_in_beeld()     # asked once per pass (door signs, below)
+	# The bill is maths from its first card to its last coin: while the child
+	# counts the coins onto the counter no sum card is up, and every way out
+	# came back over the counting and the family's bubble (blind check
+	# 2026-12-17, a phone on its side).  The bill's own things on the glass of
+	# this room count as a hotel sum for the two rules below.
+	var kamer_hier := World.kamer_nu()
+	for rid in _volgorde:
+		var rs: Spot = _spots[rid]
+		if rs.door == "rekening" and rs.kamer == kamer_hier:
+			som_nu = true
+			break
 	# the rekenwacht has shut the gate: the ways out of the room dim (below)
 	var dim_nu := Reken.dimt()
 	var lijstje: Array[Spot] = []

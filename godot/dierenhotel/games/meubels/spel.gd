@@ -168,6 +168,10 @@ func definitie() -> Dictionary:
 		"naam": "Het meubelboek",
 		"kamer": "receptie",
 		"hotspot": {"obj": "boek", "icoon": "📖", "label": "Boek", "hoog": 16},
+		# De grote knop "➕ Rekenen" opent dit boek niet (`Reken._rekenspel_hier`):
+		# de weg naar zijn volgende som loopt langs vrije keuzes (een tabblad,
+		# een stuk), en die kosten bij budget 0 net zoveel als de sommen opleveren.
+		"reken_knop": false,
 		# Vanaf drie gasten: dan zijn er munten uit het uitchecken en is er ook
 		# een reden om bij te bouwen (games-a.md §1.1).
 		"unlock": func(n: int, _band: int) -> bool: return n >= 3,

@@ -939,7 +939,12 @@ func meubel_zet(kamer_id: String, type: String, x: float = NAN, z: float = NAN,
 		z = r.d / 2.0
 	var op_vloer := not op_raster and not aan_wand
 	# a bought floor piece keeps its whole footprint clear (`_voet_vrij`, 2026-12-17)
-	var voet_type := type if op_vloer and soort["soort"] != "bed" else ""
+	# — a NEW piece.  One that comes back from the save (`id` given:
+	# `Hotel.herstel_inrichting`) stands where the child put it under the rule
+	# of its day: the new rule would move it, or drop it from the save when its
+	# room has no fully clear place left, and furniture bought with coins would
+	# vanish after an update (blind check 2026-12-17).
+	var voet_type := type if op_vloer and soort["soort"] != "bed" and id.is_empty() else ""
 	if op_vloer and (x < 4 or z < 4 or x > r.w - 4 or z > r.d - 4 or _bezet(r, x, z)
 			or (not voet_type.is_empty() and not _voet_vrij(r, voet_type, x, z))):
 		var vak := _naar_raster(r, x, z, voet_type)

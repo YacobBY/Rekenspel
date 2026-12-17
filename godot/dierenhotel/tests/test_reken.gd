@@ -928,3 +928,17 @@ func test_de_probe_regel() -> void:
 	waar(Reken.probe_regel().contains("vrij=0") and Reken.probe_regel().contains("moment=1")
 		and Reken.probe_regel().contains("budget=0") and Reken.probe_regel().contains("aandeel=0.00"),
 		"de waarden kloppen: %s" % Reken.probe_regel())
+
+## The big button never opens the furniture book (blind check 2026-12-17): its
+## way to a sum goes through free choices, so at budget 0 two right answers
+## there left the gate shut.  `reken_knop: false` in its `definitie()`.
+func test_de_rekenknop_opent_het_meubelboek_niet() -> void:
+	gelijk(bool(Games.definitie("meubels").get("reken_knop", true)), false,
+		"het meubelboek zegt reken_knop: false")
+	var bron := FileAccess.get_file_as_string("res://autoload/reken.gd")
+	waar(bron.contains('def.get("reken_knop", true)'), "en de knop leest het")
+	for id in Games.lijst():
+		if id == "meubels":
+			continue
+		waar(bool(Games.definitie(id).get("reken_knop", true)),
+			"%s: elk ander spel mag de knop openen" % id)
