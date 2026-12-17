@@ -491,6 +491,21 @@ Answer buttons in the maths bar: 30 (tablet sideways) / 28 (upright), phones
 unchanged (`UiThema.balk_maten`); on a floating card +3 on a frame ≥ 900 wide
 (`UiKeuzes.los_maat`).
 
+**The maths bar has two forms** (`UiThema.balk_vorm(kader)`): `hoog` — a strip
+along the BOTTOM of the frame (tablets, upright phones), the card over one row
+of four buttons — and `zij` (2026-12-17) — a COLUMN along the right edge of a
+frame that is short in the tall direction (a phone on its side, frame height
+< 440 and width ≥ 470): the card over two rows of two buttons
+(`UiThema.zij_breed`, 216–280 units).  There the world gives WIDTH, never
+height (`World.zij_breed()`, `Ui.balk_zij()`; `Ui.balk_kost()` stays 0), the
+room is centred in what is left, and **a game lays its own things out in
+`World.speel_rect()`** (the frame minus the column; equal to `kader_rect()` on
+a tablet), never in `kader_rect()`.  A card that does not fit the column floats
+as before; `sleutels` keeps its card out of it (the hooks need the width).  The
+old form `laag` is gone.  A strip in the column reports `kolommen=2` on its
+probe line, so `speel.js id#k/n` still taps the k-th button
+(`tests/test_balk.gd`, "de zijbalk").
+
 `ctx.ui.somkaart(obj, som, o)`: `o.regel` is MANDATORY — one plain Dutch
 sentence with a verb or question word, pictogram first, ≤ 8 words and ≤ 40
 characters (violations still draw but log a warning; `Ui.keur_regel` checks
