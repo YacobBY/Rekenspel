@@ -356,6 +356,22 @@ motion; the test runner switches it OFF before every test
 (`World.sfeer_voor_test()`).  Off screen, a guest a game waits for walks
 `World.GROF_HAAST` (3×) faster.
 
+**Het plakboek** (2026-12-17, `.fanout/specs/godot/plakboek.md`,
+`tests/test_plakboek.gd`): the sticker album behind the ⭐ badge (now a Button,
+`chroom:Ster`, text still `⭐ n`).  One sticker per game that is not `stub`/`vrij`,
+earned when a turn is COMPLETED — `ctx.taak_klaar` calls `Plakboek.beurt_klaar(id)`,
+the check-in's end `Hotel.wijs_bed` calls `Plakboek.ingecheckt(g)` (the guest's
+sticker + a turn of `bedden`) — silver rim at 3 turns, gold at 6; one sticker per
+guest met.  Save field `plakboek` (`{spel: {id: turns}, gast: {naam: kind}, nieuw:
+[key]}`, `null` until the first sticker; a save without the field is filled in
+`State.ontleed` from `gespeeld` and the guests).  Counting is static in
+`hotel/plakboek.gd` (`Plakboek`, on a save dict); the sheet is `ui/plakboekblad.gd`
+(`UiPlakboekBlad.open()`, tiles `sticker_<id>` / `gast_<naam>`): a room section per
+room with games, an unearned unlocked sticker taps to its room (`plakboek:ga`, a
+free tap), a locked one is a grey "?".  Decoration (sound `sticker`, the pictogram
+flying to the badge, `✨ Nieuwe sticker!` queued after the toast on screen, `nieuw`
+popping in on opening) only with `World.levendig()`, except the sound and the toast.
+
 Rooms (`Rooms.lijst()`): `receptie` (desk top-right, lift top-left, back door
 to the garden right of the desk), `gang`,
 `kamer1`, `kamer2`, `keuken`, `tuin` (outdoor, zone `hinkel`; the souvenir

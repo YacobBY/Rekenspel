@@ -1587,6 +1587,7 @@ passes `State.ontleed()` (shape, normalise, repair, shape) and a bad file change
 | `checkin` | object or null | a half-finished check-in |
 | `rekening` | object or null | a half-counted bill: `{gastId, fam, nachten, prijs, totaal, stap, pogingen, telPog, wisselPog, hand: [int], bank: [int], t0, tw}` (Q-X1-4) |
 | `geluid` | bool | replaces the separate `kws-geluid` key |
+| `plakboek` | object or null | the sticker album (2026-12-17, `hotel/plakboek.gd`, `plakboek.md`): `{spel: {id: completed turns}, gast: {naam: kind}, nieuw: ["spel:<id>" \| "gast:<naam>"]}`; `null` = no sticker yet; a document WITHOUT the field is filled on load from `gespeeld` and the guests |
 
 Rules:
 

@@ -46,7 +46,9 @@ function hulp() {
                       lift (het liftbordje in de kamer van nu: het liftblad),
                       lift:<kamer> (de lift en dan die kamer op het blad),
                       "veeg chip:<naam> <dx>" (een vinger veegt de kamerbalk),
-                      chroom:<naam> (Munt/Brieven/Geluid/Prikbord/Avond),
+                      "rol <dy>" (een vinger veegt midden in beeld: een blad bladeren),
+                      chroom:<naam> (Munt/Ster/Brieven/Geluid/Prikbord/Avond;
+                      Ster opent het plakboek, Ksluit sluit het weer),
                       vw:<id> (het voorwerp van een geleende hotelknop: het
                       bakje of de deuropening zelf, niet de knop),
                       of "wacht <ms>"
@@ -59,6 +61,8 @@ function hulp() {
   --band 3|4|5        aantal gasten/kunnen dat die band oplevert (standaard 3)
   --gasten N          eigen gastenaantal (overschrijft --band; max 7)
   --dag N             dagnummer in de opslag (standaard 1)
+  --zet JSON          velden die over de gezaaide opslag heen gaan, bv.
+                      '{"plakboek":{"spel":{"zwembad":6},"gast":{},"nieuw":[]}}'
   --uit MAP           uitvoermap (standaard $DH_LOG_DIR/speel of tmp/log/speel)
   --viewport BxH[@dpr][:naam]   standaard 1024x768@2:ipad-land
   --viewport TOESTEL  een Android-toestel: ${Object.keys(APPARATEN).join(' | ')}
@@ -86,7 +90,7 @@ const androidUA = (telefoon, versie) => 'Mozilla/5.0 (Linux; Android 10; K) Appl
 const argv = process.argv.slice(2);
 const opt = {
   kamer: 'receptie', doe: '', toon: false, stapWacht: 1800,
-  band: 3, gasten: null, dag: 1,
+  band: 3, gasten: null, dag: 1, zet: null,
   uit: path.join(process.env.DH_LOG_DIR || path.join(REPO, 'tmp', 'log'), 'speel'),
   viewport: '1024x768@2:ipad-land', url: null,
   playwright: process.env.PLAYWRIGHT_PAD || null,
@@ -102,6 +106,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--band') opt.band = parseInt(v(), 10);
   else if (a === '--gasten') opt.gasten = parseInt(v(), 10);
   else if (a === '--dag') opt.dag = parseInt(v(), 10);
+  else if (a === '--zet') opt.zet = v();
   else if (a === '--uit') opt.uit = v();
   else if (a === '--viewport') opt.viewport = v();
   else if (a === '--url') opt.url = v();
@@ -194,6 +199,8 @@ function maakOpslag() {
     kamerNu: opt.kamer, uitcheck: [], nieuweGast: null,
     checkin: null, rekening: null, geluid: true,
   };
+  // `--zet`: eigen velden over de save heen (het plakboek, `gespeeld`, …)
+  if (opt.zet) Object.assign(s, JSON.parse(opt.zet));
   return JSON.stringify({ v: 1, s });
 }
 const base64url = (s) => Buffer.from(s, 'utf8').toString('base64')
@@ -418,8 +425,30 @@ const midden = (l) => {
       merk = logs.length;
       continue;
     }
+    // `rol <dy>`: een vinger veegt midden in beeld omhoog (dy < 0) of omlaag —
+    // zo bladert een kind door een lang blad (het plakboek, 2026-12-17).
+    const rol = stap.match(/^rol\s+(-?\d+)$/i);
+    if (rol) {
+      const vp = page.viewportSize();
+      const x = Math.round(vp.width / 2), y0 = Math.round(vp.height * 0.6);
+      const dy = +rol[1];
+      const cdp = await page.context().newCDPSession(page);
+      const punt = (y) => [{ x, y: Math.round(y), id: 1 }];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: punt(y0) });
+      for (let i = 1; i <= 12; i++) {
+        await page.waitForTimeout(16);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: punt(y0 + dy * i / 12) });
+      }
+      await page.waitForTimeout(16);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(opt.stapWacht);
+      const f = await foto(`${nr}-rol`);
+      console.log(`\nstap ${nr - 2}: rol ${dy}  →  ${path.basename(f)}`);
+      merk = logs.length;
+      continue;
+    }
     const chip = stap.match(/^chip[:\s]+(\S+)$/i);
-    // De chroomknoppen bovenin (Munt, Brieven, Geluid, Prikbord, Avond) melden
+    // De chroomknoppen bovenin (Munt, Ster, Brieven, Geluid, Prikbord, Avond) melden
     // zich als `[probe] chroomknop <naam>=` en zijn géén hotspot, dus zonder
     // eigen stapsoort was de hele dagcyclus onbespeelbaar (eigenaarsvraag
     // 2026-09-22: "speel de lus, dag na dag").
