@@ -26,14 +26,15 @@ const KADERS := [Vector2(990, 637), Vector2(734, 788), Vector2(1170, 669),
 ## bites on 296x314: rung E asks for 132 and a 314 unit frame allows 106.
 ## `knop_breed` is the rung's formula rounded DOWN (150 = the cap of rung A,
 ## 69 = (326 − 48) / 4; rung D is the side column of 2026-12-17, two buttons
-## beside each other: 101 = (216 − 14) / 2, 107 = (229 − 14) / 2 with
-## 216 = the column's floor and 229 = 676 · 0.34).
+## beside each other: 107 = (229 − 14) / 2 with 229 = 676 · 0.34.  The column
+## starts at 590 units of width, so 558x289 is rung E like every short and
+## narrow frame: 98 = the ceiling of a third, 96 = the cap of the rung).
 const TABEL := [
 	[Vector2(990, 637), "A", "hoog", 160, 22, 34, 30, 21, 64, 150],
 	[Vector2(734, 788), "B", "hoog", 152, 21, 32, 28, 20, 60, 140],
 	[Vector2(1170, 669), "A", "hoog", 160, 22, 34, 30, 21, 64, 150],
 	[Vector2(326, 558), "C", "hoog", 160, 20, 30, 22, 19, 60, 69],
-	[Vector2(558, 289), "D", "zij", 96, 18, 26, 20, 18, 52, 101],
+	[Vector2(558, 289), "E", "hoog", 98, 17, 24, 19, 17, 52, 96],
 	[Vector2(1000, 648), "A", "hoog", 160, 22, 34, 30, 21, 64, 150],
 	[Vector2(768, 1024), "B", "hoog", 152, 21, 32, 28, 20, 60, 140],
 	[Vector2(360, 740), "C", "hoog", 160, 20, 30, 22, 19, 60, 78],
@@ -103,12 +104,12 @@ func test_de_grenzen_tussen_de_rungs() -> void:
 	gelijk(UiThema.balk_maten(Vector2(899, 600))["som"], 32, "x = 899 is rung B")
 	gelijk(UiThema.balk_maten(Vector2(520, 600))["som"], 32, "x = 520 is rung B")
 	gelijk(UiThema.balk_maten(Vector2(519, 600))["som"], 30, "x = 519 is rung C")
-	gelijk(UiThema.balk_maten(Vector2(470, 400))["som"], 26, "x = 470, kort: rung D")
-	gelijk(UiThema.balk_maten(Vector2(469, 400))["som"], 24, "x = 469, kort: rung E")
+	gelijk(UiThema.balk_maten(Vector2(590, 400))["som"], 26, "x = 590, kort: rung D")
+	gelijk(UiThema.balk_maten(Vector2(589, 400))["som"], 24, "x = 589, kort: rung E")
 	# `zij` exists in exactly one corner of the table: short AND wide enough
-	gelijk(UiThema.balk_vorm(Vector2(470, 439)), "zij", "kort en breed genoeg")
-	gelijk(UiThema.balk_vorm(Vector2(469, 439)), "hoog", "kort maar te smal")
-	gelijk(UiThema.balk_vorm(Vector2(470, 440)), "hoog", "hoog genoeg blijft hoog")
+	gelijk(UiThema.balk_vorm(Vector2(590, 439)), "zij", "kort en breed genoeg")
+	gelijk(UiThema.balk_vorm(Vector2(589, 439)), "hoog", "kort maar te smal")
+	gelijk(UiThema.balk_vorm(Vector2(590, 440)), "hoog", "hoog genoeg blijft hoog")
 	gelijk(UiThema.balk_vorm(Vector2(1170, 669)), "hoog", "een tablet is hoog")
 
 # ------------------------------------------------------------------ de regels
@@ -472,7 +473,7 @@ func test_de_kaart_in_de_balk_staat_in_het_midden() -> void:
 # a COLUMN along the right edge: it costs the room width, which a lying frame
 # has to spare, and no height at all.
 
-const LIGGEND := [Vector2(733, 340), Vector2(558, 289), Vector2(676, 320)]
+const LIGGEND := [Vector2(733, 340), Vector2(598, 300), Vector2(676, 320)]
 
 ## The card and its strip stand in the column, the paper runs along the right
 ## edge over the whole height, the world gives WIDTH and no height, and a game
@@ -546,10 +547,10 @@ func test_zijbalk_neemt_ook_de_tweede_regel() -> void:
 			"%s: kaart en strook staan op het papier" % wat)
 		twee.weg()
 		_af()
-	# The honest limit: on the shortest phone (289 units of height) four lines
-	# of words, a sum and two rows of buttons are 301 units.  That card floats
+	# The honest limit: on a short frame (289 units of height) four lines of
+	# words, a sum and two rows of buttons are 301 units.  That card floats
 	# inside the frame, both lines on it, as it did before the column existed.
-	var kort := Vector2(558, 289)
+	var kort := Vector2(596, 289)
 	_op(kort)
 	var k := Ui.somkaart({"x": 20.0, "z": 20.0}, "4 × 5", {
 		"id": "twee", "regel": "Voer voor 4 dagen: elke dag 5 scheppen",
@@ -569,7 +570,7 @@ func test_zijbalk_neemt_ook_de_tweede_regel() -> void:
 ## it fits; one that is too wide even then makes the bar let go, and the card
 ## floats inside the frame as it always did there.
 func test_zijbalk_en_een_lange_som() -> void:
-	var kader := Vector2(558, 289)
+	var kader := Vector2(596, 289)
 	_op(kader)
 	var lang := Ui.somkaart({"x": 20.0, "z": 20.0}, "27 + 13 + 40 =", {
 		"id": "lang", "regel": "Tel de eendjes op", "goed": 80, "door": "test"})
@@ -888,3 +889,21 @@ func test_de_balk_lijnt_het_hele_papier() -> void:
 			% [wat, lijnen[lijnen.size() - 1], b.end.y])
 		_af()
 	waar(gedokt > 0, "de inchecksom dokt op %d van de %d kaders" % [gedokt, KADERS.size()])
+
+## A lying frame that is too narrow for a column beside the room (under 590
+## units: the 740x360 phone) keeps the floating card it always had — its games
+## lay their boards out for the whole frame there.
+func test_een_smal_liggend_kader_krijgt_geen_zijbalk() -> void:
+	var kader := Vector2(558, 289)
+	_op(kader)
+	gelijk(UiThema.balk_vorm(kader), "hoog", "558 breed is te smal voor de kolom")
+	var kaart := _kaart("k1")
+	Hits.plaats()
+	gelijk(Ui.balk_zij(), 0.0, "geen kolom")
+	gelijk(World.speel_rect().size, kader, "een spel houdt het hele kader")
+	var d: Dictionary = Hits.debug()["k1"]
+	var r: Rect2 = d["rect"]
+	waar(not bool(d["krap"]) and r.position.x >= -0.01 and r.end.x <= kader.x + 0.01
+		and r.end.y <= kader.y + 0.01, "de kaart drijft binnen het kader (%s)" % str(r))
+	kaart.weg()
+	_af()

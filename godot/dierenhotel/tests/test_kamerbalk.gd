@@ -77,7 +77,7 @@ func _strook(scherm: Vector2) -> bool:
 ## The rail gets its own three columns; every other shape gets the screen minus
 ## the shell's 12 unit margins.  Measured: 1000, 744, 336 and 152 units.
 func _breedte(scherm: Vector2) -> float:
-	return _balk.rail_breedte() if _rail(scherm) else scherm.x - 24.0
+	return _balk.rail_breedte(scherm.x - 24.0) if _rail(scherm) else scherm.x - 24.0
 
 ## Lay the bar out and give it the rectangle the shell would give it: its own
 ## minimum height, and the width it was measured for.
@@ -510,11 +510,13 @@ func test_de_rail_blijft_binnen_zijn_hoogte() -> void:
 		waar(nodig <= RAIL_HOOGTE,
 			"%d chips passen in %.0f units (nodig: %.0f)"
 				% [_balk.chips().size(), RAIL_HOOGTE, nodig])
-		gelijk(_balk.rail_breedte(), 2.0 * UiKamerbalk.RAIL_BREED + UiKamerbalk.GAT,
-			"en hij kost de wereld 172 units breedte")
+		# 740 wide: the narrow columns, the 152 units the rail always took
+		gelijk(_balk.rail_breedte(scherm.x - 24.0),
+			2.0 * UiKamerbalk.RAIL_BREED_SMAL + UiKamerbalk.GAT,
+			"en hij kost de wereld 152 units breedte")
 		for id in _balk.chips():
 			var b: Button = _balk.chips()[id]
-			gelijk(b.custom_minimum_size.x, float(UiKamerbalk.RAIL_BREED),
+			gelijk(b.custom_minimum_size.x, float(UiKamerbalk.RAIL_BREED_SMAL),
 				"chip %s houdt de railbreedte" % id)
 		var rolt := _balk.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED
 		# R2: with the playroom the hotel has ten chips today and the 295-unit
@@ -896,3 +898,26 @@ func test_een_veeg_mag_op_een_etagebordje_beginnen() -> void:
 	_af()
 	vp.queue_free()
 	await boom.process_frame
+
+## A phone of 800 units and wider has the width to spare: two columns of 84,
+## every room name whole on one line (2026-12-17; "Recep/tie" before).
+func test_de_ruime_rail_houdt_elke_naam_heel() -> void:
+	var scherm := Vector2(915, 412)
+	_op(scherm, Vector2(713, 340), false)
+	gelijk(_balk.rail_breedte(scherm.x - 24.0), 2.0 * UiKamerbalk.RAIL_BREED + UiKamerbalk.GAT,
+		"de ruime rail is 172 units")
+	gelijk(_balk.rail_breedte(800.0 - 24.0), 172.0, "ook op een telefoon van 800 breed")
+	gelijk(_balk.rail_breedte(740.0 - 24.0), 152.0, "de smalle van 740 houdt 152")
+	_balk.rail_breedte(scherm.x - 24.0)
+	await _leg_uit(scherm, 340.0)
+	for id in _balk.chips():
+		var b: Button = _balk.chips()[id]
+		var nm: Label = b.get_node_or_null("Rij/Naam")
+		if nm == null:
+			continue
+		var f := nm.get_theme_font("font")
+		var breed := f.get_string_size(nm.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			nm.get_theme_font_size("font_size")).x
+		waar(breed <= float(UiKamerbalk.RAIL_BREED - 2 * UiKamerbalk.VULLING) + 0.5,
+			"%s past op één regel (%.0f)" % [nm.text, breed])
+	_af()

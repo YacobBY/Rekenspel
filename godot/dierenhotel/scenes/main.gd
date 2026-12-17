@@ -582,7 +582,7 @@ func _zet_balk(rail_aan: bool, breed: float, hoogte: float = 0.0, strook: bool =
 		if not rail_aan:
 			kolom.move_child(kamerbalk, voet.get_index())
 	rail.visible = rail_aan
-	kamerbalk.pas_aan(kamerbalk.rail_breedte() if rail_aan else breed, rail_aan, hoogte,
+	kamerbalk.pas_aan(kamerbalk.rail_breedte(breed) if rail_aan else breed, rail_aan, hoogte,
 		strook and not rail_aan)
 	# The game bar goes wherever the room bar goes and takes its exact
 	# footprint, so the frame keeps its size when a game starts or ends.

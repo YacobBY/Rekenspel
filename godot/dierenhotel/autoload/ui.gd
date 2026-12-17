@@ -506,6 +506,16 @@ func balk_kandidaat() -> String:
 			continue
 		if (k as Kaart).geen_balk:
 			continue          # this card stays by its own thing (`balk: false`)
+		# A lying frame too narrow for the side column (470–590 units wide,
+		# under 440 high) had the LOW bar until 2026-12-17, and a card with a
+		# second sentence was no candidate for it.  The low bar is gone; such a
+		# card still is no candidate there, so it is not measured for a bar it
+		# can never stand in and floats exactly as it did (hinkel at 740x360).
+		var kd := World.kader_rect().size
+		if kd.y < 440.0 and kd.x >= 470.0 and balk_vorm() != "zij":
+			var kn := (k as Kaart)._knoop()
+			if kn != null and kn.heeft_regel2():
+				continue
 		var prio := int(s.prio)
 		if prio >= beste_prio:
 			beste_prio = prio

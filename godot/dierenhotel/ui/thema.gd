@@ -145,9 +145,15 @@ static func tap_van(scherm_kort: float) -> int:
 const BALK_ZIJ_DEEL := 0.34
 const BALK_ZIJ_MIN := 216.0
 const BALK_ZIJ_MAX := 280.0
+## The column needs a frame of at least this width: beside 216 units of column
+## the room keeps 374, and under that a game's own board no longer finds a place
+## beside its animal (the full suite at 558x289, where 342 were left: band,
+## foto, hinkel and route failed).  A narrower lying frame keeps the floating
+## card it always had.
+const BALK_ZIJ_VANAF := 590.0
 
 static func balk_vorm(kader: Vector2) -> String:
-	return "zij" if kader.y < 440.0 and kader.x >= 470.0 else "hoog"
+	return "zij" if kader.y < 440.0 and kader.x >= BALK_ZIJ_VANAF else "hoog"
 
 ## The width of the side bar's column on this frame (only meaningful for `zij`).
 static func zij_breed(kader: Vector2) -> float:
@@ -167,8 +173,7 @@ static func zij_breed(kader: Vector2) -> float:
 ##
 ## The button width is cut so four buttons and their three 8 unit gaps fit in
 ## the frame minus a 12 unit margin (`hoog`), or two beside each other in the
-## side column (`zij`; it starts at 470 units of width: any narrower and the
-## column would leave the room under `World`'s 240).
+## side column (`zij`; it starts at `BALK_ZIJ_VANAF` units of width).
 ## Both hold on every frame the shell hands out.  Under 228 units of width the
 ## 48 unit tap floor wins over the fit, and `World.KADER_MIN` never lets a frame
 ## get that small; under 212 units of height the ceiling wins over the 72 of the
@@ -186,7 +191,7 @@ static func balk_maten(kader: Vector2) -> Dictionary:
 		else:                              ## C — phone upright
 			m = {"hoog": 160, "zin": 20, "som": 30, "knop": 22, "nu": 19,
 				"knop_hoog": 60, "knop_breed": clampf((x - 48.0) / 4.0, 48.0, 120.0)}
-	elif x >= 470.0:                       ## D — phone on its side, the only `zij`
+	elif x >= BALK_ZIJ_VANAF:              ## D — phone on its side, the only `zij`
 		m = {"hoog": 96, "zin": 18, "som": 26, "knop": 20, "nu": 18,
 			"knop_hoog": 52,
 			"knop_breed": (zij_breed(kader) - 14.0) / 2.0}

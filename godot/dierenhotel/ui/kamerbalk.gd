@@ -60,8 +60,17 @@ const GAT := 4
 ## floor), cost the frame 20 units of width it has to spare there (the room is
 ## fitted to the frame's height), and are no taller: eight rows of one-line
 ## chips against six rows of two-line ones (2026-12-17).
+##
+## A shell under `RAIL_RUIM_VANAF` units wide (the 740x360 phone) has no 20
+## units to spare — its games lay their boards out to the unit — so there the
+## two columns are 74 wide: the same 152 units the three columns took, and only
+## the longest names still wrap.
 const RAIL_KOLOMMEN := 2
 const RAIL_BREED := 84
+const RAIL_BREED_SMAL := 74
+const RAIL_RUIM_VANAF := 770.0
+## The column width in use (`rail_breedte` sets it from the shell's width).
+var _rail_kolom := RAIL_BREED
 const VULLING := 6            ## the chip's own padding, both sides
 ## ... and the tighter padding a row of chips takes before it wraps (R3): with
 ## the kas the hotel has eleven chips, one row needs 1029 units, and a 1000
@@ -762,7 +771,7 @@ func _rail_rolt(aan: bool, hoogte: float) -> void:
 ## One rail step: give every chip this picture and word size, and return the
 ## height the tallest chip then needs.
 func _zet_rail(icoon_maat: int, naam_maat: int) -> float:
-	var tekst_breed := RAIL_BREED - 2 * VULLING
+	var tekst_breed := _rail_kolom - 2 * VULLING
 	var hoogst := float(UiThema.HOT)
 	for b in _knoppen():
 		var rij: BoxContainer = b.get_node_or_null("Rij")
@@ -782,8 +791,12 @@ func _zet_rail(icoon_maat: int, naam_maat: int) -> float:
 		nm.custom_minimum_size = Vector2(tekst_breed, UiThema.wrap_hoogte(nm, tekst_breed))
 		hoogst = maxf(hoogst, rij.get_combined_minimum_size().y + 4.0)
 	for b in _knoppen():
-		b.custom_minimum_size = Vector2(RAIL_BREED, hoogst)
+		b.custom_minimum_size = Vector2(_rail_kolom, hoogst)
 	return hoogst
 
-func rail_breedte() -> float:
-	return RAIL_KOLOMMEN * RAIL_BREED + (RAIL_KOLOMMEN - 1) * GAT
+## The width the rail takes of the shell.  `scherm_breed` is the shell's own
+## width (0 = unknown: the roomy columns).
+func rail_breedte(scherm_breed: float = 0.0) -> float:
+	_rail_kolom = RAIL_BREED_SMAL if scherm_breed > 0.0 and scherm_breed < RAIL_RUIM_VANAF \
+		else RAIL_BREED
+	return RAIL_KOLOMMEN * _rail_kolom + (RAIL_KOLOMMEN - 1) * GAT

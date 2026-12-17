@@ -545,7 +545,9 @@ unchanged (`UiThema.balk_maten`); on a floating card +3 on a frame ≥ 900 wide
 along the BOTTOM of the frame (tablets, upright phones), the card over one row
 of four buttons — and `zij` (2026-12-17) — a COLUMN along the right edge of a
 frame that is short in the tall direction (a phone on its side, frame height
-< 440 and width ≥ 470): the card over two rows of two buttons
+< 440 and width ≥ 590 — `UiThema.BALK_ZIJ_VANAF`; a narrower lying frame, the
+740×360 phone, keeps the floating card: beside a column its room is too narrow
+for a game's own board): the card over two rows of two buttons
 (`UiThema.zij_breed`, 216–280 units).  There the world gives WIDTH, never
 height (`World.zij_breed()`, `Ui.balk_zij()`; `Ui.balk_kost()` stays 0), the
 room is centred in what is left, and **a game lays its own things out in
