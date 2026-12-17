@@ -595,6 +595,31 @@ func test_zijbalk_en_een_lange_som() -> void:
 	te.weg()
 	_af()
 
+## A phone turned upright and back with a card open (speeltest 2026-12-17,
+## `speel.js ... draai; draai`): the strip follows the bar's FORM, not only
+## whether it is docked — a row of four along the bottom upright, two rows of
+## two in the column again on its side, never the other form's leftovers.
+func test_zijbalk_na_draaien_en_terug() -> void:
+	var liggend := Vector2(733, 340)
+	_op(liggend)
+	_kaart("k1")
+	Hits.plaats()
+	var strook := Hits.spot("k1_keuzes").knoop as UiKeuzes
+	waar(strook.get_node("Rij") is GridContainer, "liggend: twee rijen van twee")
+	for kader in [Vector2(340, 733), liggend]:
+		_laag.size = kader
+		World.meet(Rect2(Vector2.ZERO, kader))
+		Hits.plaats()
+		var rij := strook.get_node_or_null("Rij")
+		if UiThema.balk_vorm(kader) == "zij":
+			gelijk(Ui.balk_zij(), UiThema.zij_breed(kader), "%s: weer in de kolom" % str(kader))
+			waar(rij is GridContainer and (rij as GridContainer).columns == 2,
+				"%s: weer twee rijen van twee" % str(kader))
+		else:
+			gelijk(Ui.balk_kaart(), "k1", "%s: de kaart staat in de balk" % str(kader))
+			waar(rij is HBoxContainer, "%s: één rij langs de onderkant" % str(kader))
+	_af()
+
 ## No button of the hotel or of a game stands on the column's paper.
 func test_zijbalk_houdt_knoppen_van_het_papier() -> void:
 	var kader := Vector2(733, 340)

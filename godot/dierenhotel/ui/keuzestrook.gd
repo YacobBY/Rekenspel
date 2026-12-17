@@ -22,6 +22,9 @@ var _titel := ""
 ## The minimum size this strip would have in the bar, cached so the bar can
 ## measure it in bar-mode while it is still drawn floating.  ZERO = unknown.
 var _maat_balk := Vector2.ZERO
+## The bar's measures `_maat_balk` was taken with (`UiThema.balk_maten`): a
+## phone turned from `zij` to `hoog` and back asks for another strip.
+var _maat_voor := {}
 
 ## Lock the strip for the length of a miss (S5).  Every button goes grey and
 ## deaf: a tap during the pause does nothing at all — no sound, no callback,
@@ -51,8 +54,10 @@ func bouw(keuzes: Array, kader_breed: float, mt: Dictionary, titel := "", kaart:
 ## bar takes or releases the strip together with its card, so the look follows
 ## the dock state exactly as the card's does.
 func zet_balk_stand(aan: bool) -> void:
-	if aan == in_balk:
+	if aan == in_balk and (not aan or _balk == _maten_nu()):
 		return
+	if aan == in_balk:
+		custom_minimum_size = Vector2.ZERO   # the old frame's pin (`Hits`) does not fit this one
 	_bouw(_keuzes, World.kader_rect().size.x, Ui.maten, aan)
 
 func _bouw(keuzes: Array, kader_breed: float, mt: Dictionary, balk: bool) -> void:
@@ -111,14 +116,20 @@ func _bouw(keuzes: Array, kader_breed: float, mt: Dictionary, balk: bool) -> voi
 			(rij as GridContainer).columns = 1
 	if balk:
 		_maat_balk = get_combined_minimum_size()
+		_maat_voor = _balk
 
 ## The minimum size this strip would have in the bar, whether or not it is
 ## drawn there now (B4).  Mirrors `UiSomkaart.maat_balk()`.
 func maat_balk() -> Vector2:
+	if in_balk and _balk != _maten_nu():
+		# the frame turned (`hoog` <-> `zij`): build for this one, without the
+		# size `Hits` pinned in for the old one
+		custom_minimum_size = Vector2.ZERO
+		_bouw(_keuzes, World.kader_rect().size.x, Ui.maten, true)
 	if in_balk:
 		_maat_balk = get_combined_minimum_size()
 		return _maat_balk
-	if _maat_balk != Vector2.ZERO:
+	if _maat_balk != Vector2.ZERO and _maat_voor == _maten_nu():
 		return _maat_balk
 	var pin := custom_minimum_size
 	_bouw(_keuzes, World.kader_rect().size.x, Ui.maten, true)
@@ -126,6 +137,9 @@ func maat_balk() -> Vector2:
 	_bouw(_keuzes, World.kader_rect().size.x, Ui.maten, false)
 	custom_minimum_size = pin
 	return m
+
+func _maten_nu() -> Dictionary:
+	return UiThema.balk_maten(World.kader_rect().size)
 
 # ------------------------------------------------------------------ slepen
 
