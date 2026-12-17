@@ -48,15 +48,15 @@ const TAG_H := 0.62          ## the row of the tag over the collection
 const VOET := 0.28           ## the shelf's edge under everything
 const GAT := 0.42            ## between two sections
 const DOOS_W := 1.2
-const DOOS_H := 1.0
+const DOOS_H := 1.15
 const DOOS_GAT := 0.14
 const DOOS_RIJ := 3
 const KOKER_W := 0.56
-const KOKER_H := 1.7
+const KOKER_H := 2.3
 const KOKER_GAT := 0.16
 const KOKER_RIJ := 5
-const KNIKKER_R := 0.18
-const KNIKKER_P := 0.46
+const KNIKKER_R := 0.21
+const KNIKKER_P := 0.52
 const KNIKKER_RIJ := 5
 const SCHAAL_PAD := 0.18
 const PIJL_W := 0.9
@@ -189,12 +189,17 @@ static func opbouw(q: Dictionary) -> Dictionary:
 			"items": [{"soort": "kist", "groep": "kist", "i": 0, "r": k}],
 			"eigen": Rect2(), "kist": k, "bodem": k.end.y}
 	var hoog := _hoog(dz, kk, ll)
-	if weg:
-		hoog = maxf(hoog, ZAK_H)
-	else:
-		hoog = maxf(hoog, _hoog(bdz, bkk, bll))
-	hoog = maxf(hoog, KIST_H)
-	var bodem := PAD + TAG_H + hoog
+	# card 1 has nothing on the right, no tag and no new box yet: no empty band
+	# over the collection, it stands in the middle of the board (speeltest
+	# 2026-12-17)
+	var tag := 0.0 if stap == "v1" else TAG_H
+	if stap != "v1":
+		if weg:
+			hoog = maxf(hoog, ZAK_H)
+		else:
+			hoog = maxf(hoog, _hoog(bdz, bkk, bll))
+		hoog = maxf(hoog, KIST_H)
+	var bodem := PAD + tag + hoog
 	var items: Array = []
 	var x := PAD
 	var w := _groep(items, x, bodem, dz, kk, ll, "eigen")

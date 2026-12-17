@@ -255,6 +255,30 @@ func test_het_bord_verklapt_niets() -> void:
 				gelijk(tel["koker"], int(b["kokers"]), "groep %d: elke koker getekend" % band)
 				gelijk(tel["knikker"], int(b["los"]), "groep %d: elke losse knikker getekend" % band)
 
+## Card 1 has no empty band over the collection (speeltest 2026-12-17): the
+## tallest section reaches the top margin, the collection stands in the middle
+## of the board's height, and a tube is still a tube (taller than wide).
+func test_kaart1_vult_het_bord() -> void:
+	for band in [4, 5]:
+		for n in range(1, 9):
+			for dag in range(1, 31):
+				var b := Beurt.maak(n, band, dag)
+				var q := {"stap": "v1", "rol": 0}
+				for k in ["band", "dozen", "kokers", "los", "totaal", "bij_dozen", "bij_kokers",
+						"bij_los", "weg", "uitkomst"]:
+					q[k] = int(b[k])
+				q["soort"] = str(b["soort"])
+				var wat := "groep %d, %d gasten, dag %d" % [band, n, dag]
+				var o := KnikkersBord.opbouw(q)
+				var eigen: Rect2 = o["eigen"]
+				var maat: Vector2 = o["maat"]
+				var boven := eigen.position.y
+				var onder := maat.y - eigen.end.y
+				gelijk(snappedf(boven, 0.01), KnikkersBord.PAD, "%s: niets leeg boven de verzameling" % wat)
+				waar(absf(boven - onder) <= KnikkersBord.VOET + 0.01,
+					"%s: de verzameling staat in het midden (%.2f boven, %.2f onder)" % [wat, boven, onder])
+	waar(KnikkersBord.KOKER_H >= 4.0 * KnikkersBord.KOKER_W, "een koker is een hoge koker")
+
 func test_zinnen_volgen_de_tekstregels() -> void:
 	for zin in Beurt.vragen():
 		for icoon in [Beurt.ICOON, Beurt.ICOON_BIJ, Beurt.ICOON_WEG, Beurt.ICOON_ROL, Beurt.ICOON_AF]:
