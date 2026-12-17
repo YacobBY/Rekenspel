@@ -883,3 +883,80 @@ func test_rekening_alleen_de_munten_zijn_rekenen() -> void:
 	Ui.zet_rust_modus(rust)
 	await _scherm_weg(laag)
 	_schoon()
+
+# ------------------------------------------- dagen overslaan (speeltest 2026-12-17)
+
+## Wat het kind van waarde heeft: sterren, munten, brieven, stickers, gasten,
+## vervulde wensen.
+func _waarde() -> Dictionary:
+	var klaar := 0
+	for g in State.s["gasten"]:
+		if Hotel.behoefte_klaar(g):
+			klaar += 1
+	return {"sterren": int(State.s["sterren"]), "munten": int(State.s["munten"]),
+		"brieven": (State.s["brieven"] as Array).size(),
+		"plakboek": JSON.stringify(State.s.get("plakboek", null)),
+		"gasten": (State.s["gasten"] as Array).size(), "wensen_klaar": klaar}
+
+## Speeltest 2026-12-17: "Days can be skipped freely: three days of
+## Avond/Morgen with no maths, and the bill still pays."  Nagemeten, door de
+## poort van de Rekenwacht zoals de knoppen hem gebruiken (`chroom:Avond`, de
+## lamp `av_morgen`), zonder één goed antwoord:
+##  * elke dag kost twee vrije tikken, dus het budget van 12 laat zes dagen
+##    door; daarna weigert de poort 🌙 Avond (er wacht geen familie) en
+##    `Morgen ▸`, en staat de grote ➕ Rekenen-knop er;
+##  * wie naar huis gaat staat 's avonds aan de balie en `Morgen ▸` is er niet
+##    tot zijn rekening betaald is: niemand vertrekt zonder rekening;
+##  * en dat alles levert NIETS op: geen ster, munt, brief, sticker of vervulde
+##    wens; munten en een ster komen alleen na het goede antwoord op de rekening.
+## Een dag beëindigen is het recht van het kind: dit test dat er niets lekt.
+func test_dagen_overslaan_levert_niets_op() -> void:
+	_voor()
+	var gasten := _gasten(2)
+	gasten[0]["nachten"] = 8
+	gasten[0]["geslapen"] = 0
+	gasten[0]["prijs"] = 5
+	var voor := _waarde()
+	var dag0 := int(State.s["dag"])
+	var dagen := 0
+	for _i in 20:
+		if not Reken.laat_door("spel", "chroom:Avond"):
+			break
+		Hotel.avondronde()
+		if Hotel.avond_klaar():
+			break
+		if not Reken.laat_door("spel", "av_morgen"):
+			break
+		Hotel.morgen()
+		dagen += 1
+	gelijk(dagen, Reken.BUDGET_MAX / 2, "twee vrije tikken per dag: zes dagen")
+	gelijk(int(State.s["dag"]), dag0 + dagen, "zoveel dagen gingen voorbij")
+	waar(not Reken.vrij(), "daarna is het een rekenmoment")
+	waar(not Reken.laat_door("spel", "av_morgen"), "Morgen ▸ wacht op een som")
+	var na := _waarde()
+	gelijk(int(na["wensen_klaar"]), 0, "elke ochtend nieuwe wensen, en geen ervan vervuld")
+	na.erase("wensen_klaar")
+	voor.erase("wensen_klaar")
+	gelijk(JSON.stringify(na), JSON.stringify(voor), "zes dagen zonder som leveren niets op")
+	# nog twee dagen (een som betaalt het budget terug), dan gaat de gast naar huis
+	Reken.voor_test()
+	for _i in 4:
+		if not Reken.laat_door("spel", "chroom:Avond"):
+			break
+		Hotel.avondronde()
+		if Hotel.avond_klaar():
+			break
+		if Reken.laat_door("spel", "av_morgen"):
+			Hotel.morgen()
+	waar(Hotel.avond_klaar(), "%s gaat vanavond naar huis" % gasten[0]["naam"])
+	gelijk(str(State.s["ronde"]), "avond", "het is avond")
+	gelijk((State.s["gasten"] as Array).size(), 2, "hij is er nog: niemand vertrekt zonder rekening")
+	# de familie staat aan de balie; ook tijdens een rekenmoment mag hij betalen
+	Hotel.reken_af(str(gasten[0]["id"]))
+	waar(Econ.rekening_bezig(), "de rekening ligt op de balie")
+	var r := Econ.rekening_stand()
+	await Econ.som_ok(int(r["totaal"]) + 1)
+	gelijk(int(State.s["munten"]), int(voor["munten"]), "een fout antwoord: geen munt")
+	gelijk(int(State.s["sterren"]), int(voor["sterren"]), "en geen ster")
+	gelijk((State.s["gasten"] as Array).size(), 2, "en de gast blijft")
+	Econ.rekening_stop()
