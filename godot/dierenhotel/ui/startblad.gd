@@ -36,6 +36,10 @@ var bestand: UiHotelbestand = null
 var in_spel := false
 ## The last thing a parent's file action said, shown under the title.
 var _melding := ""
+## The start sheet this node opened last (`toon`), to redraw it when a voice
+## arrives late and its `🔊 Voorlezen` switch has to appear.
+var _blad: UiBlad = null
+var _met_stem := false
 
 func _ready() -> void:
 	name = "Startblad"
@@ -43,6 +47,7 @@ func _ready() -> void:
 	bestand.name = "Hotelbestand"
 	add_child(bestand)
 	bestand.gelezen.connect(laad_tekst)
+	Ui.voorlezen.veranderd.connect(_stem_veranderd)
 
 ## Is there a hotel at all?  Without one the shell starts the first right away.
 static func een_hotel() -> bool:
@@ -81,11 +86,20 @@ func toon(stil := false) -> void:
 		"dicht": false, "aan": bewaar_knop})
 	knoppen.append({"id": "open", "tekst": UiTekst.HOTEL_OPEN, "klein": true,
 		"dicht": false, "aan": open_knop})
+	# voorlezen (2026-12-17): the parent's switch, only where a Dutch voice is
+	_met_stem = Ui.voorlezen.heeft_stem()
+	if _met_stem:
+		knoppen.append({"id": "voorlezen", "klein": true, "dicht": false,
+			"tekst": UiTekst.VOORLEZEN_AAN if Ui.voorlezen.aan else UiTekst.VOORLEZEN_UIT,
+			"aan": func() -> void:
+				Ui.voorlezen.zet_aan(not Ui.voorlezen.aan)
+				toon(true)})
 	var b := Ui.blad_open({
 		"titel": UiTekst.HOTELS_TITEL if in_spel else UiTekst.START_TERUG,
 		"hint": _melding, "inhoud": [tegels],
 		"sluitbaar": in_spel, "stil": stil, "knoppen": knoppen})
 	_melding = ""
+	_blad = b
 	# the browser opens a file picker only inside a user gesture: the button
 	# arms it the moment the finger goes down (`UiHotelbestand`)
 	var open_knop_node := _knop(b, "open")
@@ -194,6 +208,16 @@ func _zet(n: int, uit: Dictionary) -> void:
 	toon(true)
 
 # ------------------------------------------------------------------ hulp
+
+## The browser's voices came while this sheet stood open: draw it again with
+## the parent's `🔊 Voorlezen` switch on it.
+func _stem_veranderd() -> void:
+	if Ui.voorlezen.heeft_stem() == _met_stem or _blad == null:
+		return
+	if not is_instance_valid(_blad) or Ui.huidig_blad() != _blad:
+		_blad = null
+		return
+	toon(true)
 
 func _knop(b: UiBlad, id: String) -> Button:
 	if b == null:

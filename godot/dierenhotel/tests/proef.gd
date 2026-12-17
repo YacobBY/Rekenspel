@@ -84,6 +84,16 @@ func rekenwacht_uit() -> void:
 	if reken != null:
 		reken.zet_wacht(false)
 
+## Voorlezen (`ui/voorlezen.gd`): pretend this machine has a Dutch voice
+## (`naam`), or (`""`) that it has none.  The engine is never called; the
+## runner takes the voice away again before the next test.
+func doe_alsof_stem(naam := "Test Nederlands") -> void:
+	Ui.voorlezen.doe_alsof(naam)
+
+## Every sentence `fn` asked to be read aloud, as it would be said.
+func spraak_van(fn: Callable) -> Array[String]:
+	return Ui.luister_spraak(fn)
+
 func verwacht_fout(aantal := 1, waarom := "") -> void:
 	_verwacht += aantal
 	if waarom != "":

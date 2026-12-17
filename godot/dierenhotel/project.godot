@@ -13,6 +13,10 @@ config/icon="res://icon.svg"
 boot_splash/bg_color=Color(1, 0.968627, 0.925490, 1)
 boot_splash/show_image=false
 
+[audio]
+
+general/text_to_speech=true
+
 [autoload]
 
 Art="*res://autoload/art.gd"

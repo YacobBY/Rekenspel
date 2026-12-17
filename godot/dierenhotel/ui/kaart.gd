@@ -45,6 +45,22 @@ var _maat_balk := Vector2.ZERO
 var _o := {}
 var _mt := {}
 var _smal := false
+## Voorlezen (2026-12-17, `ui/voorlezen.gd`): while a Dutch voice is known,
+## the sound is on and the parent's switch is on, a tap on the sentence reads
+## it aloud (`_spreek`), and the card's last sentence ends in a small, faded
+## speaker (`_spreker`).  The speaker's room is a right margin on that label
+## (`spreker_ruimte`: its own width and a small gap) that every measure of the
+## card subtracts (`_zin_breedte`, `inhoud_hoogte`), so the card grows by the
+## speaker and nothing else; where that room would push the sentence onto
+## another line the card shows no speaker (a tap still reads it).  Without a
+## voice the card is byte for byte what it was.
+const SPREEK_SCHAAL := 0.7    ## of the sentence's letter size
+const SPREEK_GAT := 0.15      ## the gap before it, of the sentence's letter size
+const SPREEK_ALFA := 0.55
+var _spreek := false
+var _spreker: Label = null    ## the sentence the speaker stands after; null = none
+var _spreker_rand := 0.0      ## the room kept for it on that label's right (0: there was room)
+
 ## The live content of the lines a game may set AFTER the card opened
 ## (`som()`, `hulp()`, `zet_regel()`, `zet_regel2()`).  `_bouw` rebuilds the
 ## children from these, never from the stale option dictionary, so a re-render
@@ -184,6 +200,9 @@ func _bouw(balk: bool) -> void:
 	regel2_label.text = UiTekst.schoolteken(_regel2)
 	regel2_label.visible = not regel2_label.text.is_empty()
 	kolom.add_child(regel2_label)
+	_spreek = Ui.voorlezen.kan()
+	for l in [regel_label, regel2_label]:
+		(l as Label).draw.connect(_teken_spreker.bind(l))
 
 	var rij := HBoxContainer.new()
 	rij.name = "Rij"
@@ -251,6 +270,8 @@ func _bouw(balk: bool) -> void:
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		rij.alignment = BoxContainer.ALIGNMENT_CENTER
 	max_cijfers = int(_o.get("max", 2))
+	# the speaker's room, once the sentence's alignment is known (voorlezen)
+	_zet_spreker()
 	# The sentence decides the width: it wraps at the card maximum instead of
 	# being cut, and nothing forces the card wider than the sentence needs.
 	regel_label.custom_minimum_size = Vector2(_zin_breedte(regel_label, int(breed)), 0)
@@ -287,9 +308,9 @@ func inhoud_hoogte(breed: float) -> float:
 	if kolom != null:
 		sep = float(kolom.get_theme_constant("separation"))
 	var lijnen: Array = []
-	lijnen.append(UiThema.wrap_hoogte(regel_label, breed))
+	lijnen.append(UiThema.wrap_hoogte(regel_label, breed - spreker_ruimte(regel_label)))
 	if regel2_label.visible:
-		lijnen.append(UiThema.wrap_hoogte(regel2_label, breed))
+		lijnen.append(UiThema.wrap_hoogte(regel2_label, breed - spreker_ruimte(regel2_label)))
 	var rij := get_node_or_null("Kolom/Rij")
 	if rij != null and rij.visible:
 		lijnen.append(float(rij.get_combined_minimum_size().y))
@@ -412,7 +433,7 @@ func _zin_breedte(l: Label, breed: int) -> int:
 	if f == null:
 		return breed - 20
 	var nodig := f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, maat).x
-	return int(clampf(nodig, 60.0, float(breed - 20)))
+	return int(clampf(nodig + spreker_ruimte(l), 60.0, float(breed - 20)))
 
 static func _zin(pictogram: String, regel: String) -> String:
 	return ("%s %s" % [pictogram, regel]).strip_edges()
@@ -422,6 +443,7 @@ func zet_regel(regel: String) -> void:
 	_regel = regel
 	if regel_label != null:
 		regel_label.text = UiTekst.schoolteken(_zin(icoon, regel))
+		_zet_spreker()
 	_maat_balk = Vector2.ZERO
 
 ## Does the card carry a second line of words?
@@ -433,7 +455,191 @@ func zet_regel2(regel: String) -> void:
 	if regel2_label != null:
 		regel2_label.text = UiTekst.schoolteken(regel)
 		regel2_label.visible = not regel.is_empty()
+		_zet_spreker()
 	_maat_balk = Vector2.ZERO
+
+# ------------------------------------------------------------- voorlezen
+
+## The speaker goes at the end of the LAST sentence the card shows (`Regel2`
+## when there is one), and only where its room keeps that sentence on the
+## lines it had.
+func _zet_spreker() -> void:
+	_spreker = null
+	_spreker_rand = 0.0
+	for l in [regel_label, regel2_label]:
+		if l != null and (l as Label).has_theme_stylebox_override("normal"):
+			(l as Label).remove_theme_stylebox_override("normal")
+		if l != null:
+			(l as Label).queue_redraw()
+	if not _spreek or regel_label == null:
+		return
+	var laatste: Label = regel2_label if regel2_label != null \
+		and not regel2_label.text.is_empty() else regel_label
+	if laatste.text.is_empty():
+		return
+	var r := _ruimte_voor(laatste)
+	var w := _breed_max if in_balk else _breed_max - 20.0
+	var regels := _regels(laatste, w)
+	# a sentence on more lines: after its last line there is often room
+	# already, and then nothing moves at all
+	var midden := laatste.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER
+	if regels > 1 and _laatste_regel(laatste, w) + r * (2.0 if midden else 1.0) <= w:
+		_spreker = laatste
+		return
+	if _regels(laatste, w - r) > regels:
+		return
+	var sb := StyleBoxEmpty.new()
+	sb.content_margin_right = r
+	laatste.add_theme_stylebox_override("normal", sb)
+	_spreker = laatste
+	_spreker_rand = r
+
+## How wide the LAST line of `l`'s text is when it wraps at `w`.
+func _laatste_regel(l: Label, w: float) -> float:
+	var f := _font_van(l)
+	if f == null:
+		return w
+	var ts := TextServerManager.get_primary_interface()
+	var vorm := ts.create_shaped_text()
+	ts.shaped_text_add_string(vorm, l.text, f.get_rids(), l.get_theme_font_size("font_size"),
+		f.get_opentype_features())
+	var breuk := ts.shaped_text_get_line_breaks(vorm, w, 0, TextServer.BREAK_MANDATORY
+		| TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE)
+	var breed := ts.shaped_text_get_width(vorm)
+	if breuk.size() >= 2:
+		var van := breuk[breuk.size() - 2]
+		var rij := ts.shaped_text_substr(vorm, van, breuk[breuk.size() - 1] - van)
+		breed = ts.shaped_text_get_width(rij)
+		ts.free_rid(rij)
+	ts.free_rid(vorm)
+	return breed
+
+## Does the card show the speaker right now?
+func toont_spreker() -> bool:
+	return _spreker != null
+
+## Does a tap on the sentence read it aloud?
+func leest_voor() -> bool:
+	return _spreek
+
+## The room kept for the speaker on label `l`'s right; 0 for every other label,
+## and 0 when its sentence's last line already had room for it.
+func spreker_ruimte(l: Label) -> float:
+	return _spreker_rand if l != null and l == _spreker else 0.0
+
+## How wide the speaker is with its gap, on label `l`'s letters.
+func spreker_breedte(l: Label) -> float:
+	return _ruimte_voor(l)
+
+## The font the sentence is drawn in.  Off the tree a Control sees no theme
+## (the window's theme reaches only what hangs under it), so the theme itself.
+func _font_van(l: Label) -> Font:
+	if l.is_inside_tree():
+		return l.get_theme_font("font")
+	return Ui.thema.get_font("font", "Label") if Ui.thema != null else l.get_theme_font("font")
+
+func _spreker_maat(l: Label) -> int:
+	return maxi(UiThema.VLOER, int(round(float(l.get_theme_font_size("font_size")) * SPREEK_SCHAAL)))
+
+func _ruimte_voor(l: Label) -> float:
+	var f := _font_van(l)
+	if f == null:
+		return 0.0
+	var maat := _spreker_maat(l)
+	return ceilf(f.get_string_size(UiTekst.SPREEK_TEKEN, HORIZONTAL_ALIGNMENT_LEFT, -1, maat).x
+		+ float(l.get_theme_font_size("font_size")) * SPREEK_GAT)
+
+## How many lines `l`'s text takes at width `w` (the theme's way of wrapping).
+func _regels(l: Label, w: float) -> int:
+	var f := _font_van(l)
+	if f == null or w <= 1.0:
+		return 1
+	var maat := l.get_theme_font_size("font_size")
+	var vlaggen := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND \
+		| TextServer.BREAK_ADAPTIVE
+	var h := f.get_multiline_string_size(l.text, l.horizontal_alignment, w, maat, -1, vlaggen).y
+	return maxi(1, int(round(h / maxf(1.0, f.get_height(maat)))))
+
+## The voice came or went, the sound or the parent's switch changed: show or
+## hide the speaker.  The card is built again, like a re-render for the bar,
+## so every measure follows.  True when something changed.
+func ververs_spreker() -> bool:
+	if Ui.voorlezen.kan() == _spreek:
+		return false
+	_bouw(in_balk)
+	_maat_balk = Vector2.ZERO
+	return true
+
+## The card entered the tree, or its theme changed: the speaker's room is
+## measured again in the font that is really drawn.
+func _notification(wat: int) -> void:
+	if wat == NOTIFICATION_THEME_CHANGED and _spreek and regel_label != null \
+			and is_instance_valid(regel_label) and regel_label.get_parent() != null \
+			and regel_label.is_inside_tree():
+		var was := _spreker
+		var ruimte := spreker_ruimte(_spreker)
+		_zet_spreker()
+		if _spreker != was or spreker_ruimte(_spreker) != ruimte:
+			regel_label.custom_minimum_size = Vector2(_zin_breedte(regel_label, int(_breed_max)), 0)
+			if regel2_label.visible:
+				regel2_label.custom_minimum_size = Vector2(_zin_breedte(regel2_label, int(_breed_max)), 0)
+			_maat_balk = Vector2.ZERO
+
+## The small, see-through speaker in the room after the last character.
+func _teken_spreker(l: Label) -> void:
+	if l != _spreker or l.text.is_empty():
+		return
+	var vak := l.get_character_bounds(l.text.length() - 1)
+	var f := l.get_theme_font("font")
+	if f == null or vak.size.x <= 0.0:
+		return
+	var maat := _spreker_maat(l)
+	var m := f.get_string_size(UiTekst.SPREEK_TEKEN, HORIZONTAL_ALIGNMENT_LEFT, -1, maat)
+	var plek := Vector2(vak.end.x + float(l.get_theme_font_size("font_size")) * SPREEK_GAT,
+		vak.position.y + (vak.size.y - m.y) * 0.5 + f.get_ascent(maat))
+	if plek.x + m.x > l.size.x + 1.0:
+		return   # never past the sentence's own edge
+	l.draw_string(f, plek, UiTekst.SPREEK_TEKEN, HORIZONTAL_ALIGNMENT_LEFT, -1, maat,
+		Color(1, 1, 1, SPREEK_ALFA))
+
+## What a tap on the sentence reads aloud: `regel`, then `regel2` — never the
+## sum line (reading "70 min hoeveel is 51" would do half the child's work).
+func spreekzin() -> String:
+	var een := _regel.strip_edges()
+	var twee := _regel2.strip_edges()
+	if twee.is_empty() or een.is_empty():
+		return een + twee
+	var eind := UiTekst.spreektekst(een).right(1)
+	return een + (" " if eind in [".", "?", "!"] else ". ") + twee
+
+## Is `p` (in this card's own coordinates) on the sentence — `Regel` or
+## `Regel2`, never the sum line, the answer box or the strip?
+func op_zin(p: Vector2) -> bool:
+	for l in [regel_label, regel2_label]:
+		var lbl: Label = l
+		if lbl != null and _zichtbaar(lbl) and Rect2(_in_kaart(lbl), lbl.size).has_point(p):
+			return true
+	return false
+
+## A tap on the sentence reads it aloud.  Listening is no maths and no play:
+## the rekenwacht lets it through always and counts it nowhere (`Reken.LUISTER`),
+## also during a rekenmoment and while the animal naps; after a miss it reads
+## the SAME question again and adds nothing (rule 3).
+func _gui_input(e: InputEvent) -> void:
+	if not _spreek:
+		return
+	var m := e as InputEventMouseButton
+	if m == null or not m.pressed or m.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if not op_zin(m.position):
+		return
+	accept_event()
+	lees_voor()
+
+func lees_voor() -> void:
+	if not Reken.laat_door(Reken.LUISTER, "voorlezen"):
+		return
+	Ui.spreek(spreekzin())
 
 func _papier() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()

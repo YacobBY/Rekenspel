@@ -82,6 +82,12 @@ const BEWAAR_S := 5.0           ## the clock goes to the file every this many se
 const STAP_MAX := 0.5           ## one frame never adds more to the clock than this
 const BUDGET_MIN := -999        ## a budget read from the file is clamped to this
 const DIM := 0.45               ## the room bar and the door signs while the gate is shut
+## The third kind (voorlezen, 2026-12-17): a tap that only asks for a sentence
+## to be read aloud — a card's sentence, a bubble without an action.  Listening
+## is neither maths nor play: `laat_door(LUISTER, ...)` always lets it through
+## and counts it nowhere — no budget, no turn, no history, no clock — and it is
+## never refused, not during a rekenmoment and not while the animal naps.
+const LUISTER := "luister"
 
 enum Besluit {TEL, NEUTRAAL, WEIGER}
 
@@ -235,10 +241,13 @@ func laat_door_spot(s, drop := false) -> bool:
 	var bron := ("drop:" if drop else "") + str(s.id)
 	return _poort(soort_van(s), bron, s.knoop as Control, bool(s.vrij), s)
 
-## "reken" or "spel" for a hotspot.
+## "reken" or "spel" for a hotspot ("luister" for a bubble that only speaks).
 func soort_van(s) -> String:
 	if s == null:
 		return "spel"
+	# a bubble that only speaks: a tap on it is listening (`LUISTER`)
+	if str(s.kind) == "wolk" and s.knoop is UiWolk and not (s.knoop as UiWolk).actie:
+		return LUISTER
 	# VA (2026-10-09): only a spot marked `reken: true` is maths.  The bill's
 	# maths buttons (the purse, the counter) carry that mark themselves — a
 	# source keeps it since `Ui.bron` passes it on — while its `✔ klaar` is
@@ -272,6 +281,8 @@ func totaal() -> Dictionary:
 # -------------------------------------------------------------- de poort
 
 func _poort(soort: String, bron: String, knop: Control, vrij_actie: bool, spot) -> bool:
+	if soort == LUISTER:
+		return true
 	# The dutje (owner, 2026-11-19, `ui/dutje.gd`): while the animal sleeps
 	# after too much guessing, a maths tap or drop does nothing — the button
 	# shakes, as a refused free tap does; the strips are shut anyway.

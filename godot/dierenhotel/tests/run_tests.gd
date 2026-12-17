@@ -127,6 +127,10 @@ func _draai_bestand(pad: String) -> void:
 		var ui := root.get_node_or_null(^"Ui")
 		if ui != null and ui.has_method("dutje_voor_test"):
 			ui.call("dutje_voor_test")
+		# Voorlezen (`ui/voorlezen.gd`): no Dutch voice, nothing said, the
+		# parent's switch on.  `tests/test_voorlezen.gd` pretends a voice.
+		if ui != null and ui.has_method("voorlezen_voor_test"):
+			ui.call("voorlezen_voor_test")
 		# The sfeer of the room (`wereld/sfeer.gd`) as well: OFF, so no
 		# butterfly flies through a test about something else.
 		var wereld := root.get_node_or_null(^"World")

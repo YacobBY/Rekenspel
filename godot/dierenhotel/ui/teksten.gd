@@ -37,6 +37,71 @@ const DEELTEKEN := "÷"
 static func schoolteken(tekst: String) -> String:
 	return tekst.replace(" : ", " %s " % DEELTEKEN)
 
+# ------------------------------------------------------------- voorlezen
+## Voorlezen (2026-12-17, `ui/voorlezen.gd`): a tap on a card's sentence reads
+## it aloud.  The card shows this small speaker after its sentence while a
+## Dutch voice is known, the sound is on and the parent's switch is on; the
+## switch itself is on the start sheet.
+const SPREEK_TEKEN := "🔊"
+const VOORLEZEN_AAN := "🔊 Voorlezen aan"
+const VOORLEZEN_UIT := "🔇 Voorlezen uit"
+
+## A sentence as a person reads it aloud, not as it is written: pictograms
+## go, the signs of a sum become words ("×" keer, "÷" and " : " gedeeld door,
+## "−" min, "+" plus, "=" is), "€5" is "5 euro", the gap "__" is "hoeveel",
+## "kg", "cm", "ml", "g", "m" after a number are words, "½" is "de helft".
+## Pure, so `tests/test_voorlezen.gd` reads it on a table of real sentences.
+static func spreektekst(zin: String) -> String:
+	var t := ""
+	for i in zin.length():
+		var c := zin.unicode_at(i)
+		t += " " if _is_pictogram(c) else char(c)
+	t = t.replace(char(0xA0), " ").replace("…", " ")
+	# minutes before minus: "50 min" is a time, "70 min 51" (made below) is not
+	t = _vervang(t, "(\\d)\\s*min\\b(?!\\s*\\d)", "$1 minuten")
+	t = _vervang(t, "€\\s*(\\d+(?:[.,]\\d+)?)", "$1 euro")
+	t = t.replace("€", " euro ")
+	t = _vervang(t, "_{2,}", " hoeveel ")
+	t = _vervang(t, "(?<=\\s)\\?(?=\\s)", "hoeveel")
+	t = t.replace("½", " de helft ").replace("¼", " een kwart ").replace("¾", " driekwart ")
+	t = _vervang(t, "(?<![A-Za-z])kg(?![A-Za-z])", " kilo ")
+	t = _vervang(t, "(?<![A-Za-z])cm(?![A-Za-z])", " centimeter ")
+	t = _vervang(t, "(?<![A-Za-z])ml(?![A-Za-z])", " milliliter ")
+	t = _vervang(t, "(?<![A-Za-z])km(?![A-Za-z])", " kilometer ")
+	t = _vervang(t, "(\\d)\\s*g(?![A-Za-z])", "$1 gram ")
+	t = _vervang(t, "(\\d)\\s*m(?![A-Za-z])", "$1 meter ")
+	t = _vervang(t, "(\\d)\\s*l(?![A-Za-z])", "$1 liter ")
+	t = _vervang(t, "(\\d)\\s*%", "$1 procent ")
+	t = t.replace("×", " keer ").replace("÷", " gedeeld door ").replace("−", " min ")
+	t = _vervang(t, "(\\d)\\s+x\\s+(\\d)", "$1 keer $2")
+	t = _vervang(t, "(\\d)\\s+:\\s+(\\d)", "$1 gedeeld door $2")
+	t = _vervang(t, "(\\d)\\s*[-–]\\s*(\\d)", "$1 min $2")
+	t = t.replace("+", " plus ").replace("=", " is ").replace("&", " en ")
+	t = t.replace("·", ", ").replace(" / ", " ")
+	# a word in capitals is read as a word, never spelled
+	var hoofd := RegEx.create_from_string("\\b[A-Z]{2,}\\b")
+	for m in hoofd.search_all(t):
+		t = t.replace(m.get_string(), m.get_string().to_lower())
+	t = _vervang(t, "\\s+", " ")
+	t = _vervang(t, " ([,.!?;:])", "$1")
+	t = _vervang(t, "([,;])(?:\\s*[,;])+", "$1")
+	t = _vervang(t, "^[\\s,.;:!?/]+", "")
+	t = _vervang(t, "[\\s,;:/]+$", "")
+	return t.strip_edges()
+
+static func _vervang(t: String, patroon: String, door: String) -> String:
+	return RegEx.create_from_string(patroon).sub(t, door, true)
+
+## An emoji, a pictogram or the glue between them (variation selectors, the
+## zero-width joiner, the keycap ring): read aloud as nothing.  The signs of a
+## sum (× ÷ − €, ½) are no pictogram.
+static func _is_pictogram(c: int) -> bool:
+	return (c >= 0x1F000 and c <= 0x1FAFF) or (c >= 0x2600 and c <= 0x27BF) \
+		or (c >= 0x2B00 and c <= 0x2BFF) or (c >= 0x2190 and c <= 0x21FF) \
+		or (c >= 0x25A0 and c <= 0x25FF) or (c >= 0x2300 and c <= 0x23FF) \
+		or (c >= 0xFE00 and c <= 0xFE0F) or c == 0x200D or c == 0x20E3 \
+		or c == 0x2139 or c == 0x2705 or (c >= 0xE0020 and c <= 0xE007F)
+
 # ------------------------------------------------------------ §7.2 startscherm
 const START_TERUG := "Welkom terug in het Dierenhotel! 👋"
 ## `Je was bij <n dag|dagen> — met <n gast|gasten>, <n munt|munten> en

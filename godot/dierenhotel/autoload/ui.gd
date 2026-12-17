@@ -63,6 +63,10 @@ var _scherm := Vector2.ZERO        ## the CSS size of the whole screen, from the
 var _rust := false
 ## Against guessing (owner, 2026-11-19): the meter and the nap, `ui/dutje.gd`.
 var dutje := UiDutje.new()
+## Voorlezen (2026-12-17): a tap on a card's sentence reads it aloud,
+## `ui/voorlezen.gd`.  A child node, because it asks the browser for its voices
+## again until they come.
+var voorlezen := UiVoorlezen.new()
 var _dutje_nr := 0                 ## counts the naps; a wake-up timer of an older one does nothing
 var _dutje_kaarten: Dictionary = {}  ## card id -> Kaart the nap holds shut
 
@@ -80,6 +84,8 @@ func _ready() -> void:
 		_rust = bool(uit) if uit != null else false
 	World.kader_veranderd.connect(_op_kader_veranderd)
 	Snd.gespeeld.connect(_op_geluid)
+	add_child(voorlezen)
+	voorlezen.veranderd.connect(_ververs_sprekers)
 
 ## Registered by `scenes/main.tscn` at boot.
 ##
@@ -872,8 +878,10 @@ func wolk(o: Dictionary) -> String:
 	var zin := ("%s %s %s" % [str(o.get("icoon", "")),
 		"" if getal == null else str(getal), str(o.get("tekst", ""))]).strip_edges()
 	if not tik.is_valid():
-		# Without `tik` a tap reads the text aloud (world.md §5.6); `spreek()`
-		# is a no-op in this run (architecture.md §13 Q-X4-10).
+		# Without `tik` a tap reads the text aloud (world.md §5.6, voorlezen
+		# 2026-12-17).  Such a bubble lets a finger through (`UiWolk.actie`),
+		# so this runs when the bubble is pressed some other way; the
+		# rekenwacht counts it as listening, nowhere (`Reken.soort_van`).
 		tik = func(_s) -> void: spreek(zin)
 	return Hits.maak({
 		"id": id, "kind": "wolk", "kamer": o.get("kamer", World.kamer_nu()),
@@ -1803,12 +1811,37 @@ const WOORDEN := ["nul", "een", "twee", "drie", "vier", "vijf", "zes", "zeven",
 func woord(n: int) -> String:
 	return WOORDEN[n] if n >= 0 and n < WOORDEN.size() else str(n)
 
-## Optional read-aloud of a short prompt (HOTEL.md §9: never compulsory, never
-## repeating).  Out of scope for this run, see architecture.md §13 Q-X4-10; it
-## exists as a no-op so a later JavaScriptBridge implementation needs no
-## call-site change.
-func spreek(_zin: String) -> void:
-	pass
+## Read a short prompt aloud (HOTEL.md §9: never compulsory, never automatic —
+## only after a tap).  `ui/voorlezen.gd` (2026-12-17): Godot's own text to
+## speech with a Dutch voice, the sentence as a person reads it
+## (`UiTekst.spreektekst`); nothing without a Dutch voice, with the sound off
+## or with the parent's switch off.
+func spreek(zin: String) -> void:
+	voorlezen.spreek(zin)
+
+## What was asked to be read aloud lately (tests, probes).
+func gesproken() -> Array[String]:
+	return voorlezen.gesproken()
+
+## Run `fn`; every sentence it asked to be read aloud, in order.
+func luister_spraak(fn: Callable) -> Array[String]:
+	return voorlezen.luister(fn)
+
+## The runner, before every test (`tests/run_tests.gd`): no voice, nothing said.
+func voorlezen_voor_test() -> void:
+	voorlezen.voor_test()
+
+## A voice came, or the sound or the parent's switch changed: every open card
+## shows or hides its speaker, and the bar measures again.
+func _ververs_sprekers() -> void:
+	var anders := false
+	for id in _kaarten.keys():
+		var s = Hits.spot(id)
+		if s != null and is_instance_valid(s.knoop) and s.knoop is UiSomkaart:
+			anders = (s.knoop as UiSomkaart).ververs_spreker() or anders
+	if anders:
+		_balk_herstel()
+		World.vuil()
 
 ## Reduced motion.  Godot exposes no `prefers-reduced-motion`, so this owns it.
 func rust_modus() -> bool:
