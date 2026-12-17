@@ -355,7 +355,11 @@ shows for a moment over the room (`Ui.dagwissel`, `ui/dagwissel.gd`: a sun with
 decoration: its own particle list (`World.sfeer`, not `World.deeltjes()`), its
 own generator, no state, no hotspot.  `World.levendig()` = on and not reduced
 motion; the test runner switches it OFF before every test
-(`World.sfeer_voor_test()`).  Off screen, a guest a game waits for walks
+(`World.sfeer_voor_test()`).  What each game's OWN world does after the right
+answer is scored 0–3 per game in `docs/onderzoek/2026-12-17-beloning-per-spel.md`,
+with the eight payoffs added that day (was, weeg, nota, kegels, eendjes, recept,
+wekker, boeking — levendig only, inside each game's existing closing wait) and the
+next ones to do.  Off screen, a guest a game waits for walks
 `World.GROF_HAAST` (3×) faster.  The checkout (2026-12-17,
 `tests/test_uitchecken_leven.gd`): in the evening round every guest who goes
 home walks to his place in the queue at the desk (`Hotel._avond_naar_balie`,
