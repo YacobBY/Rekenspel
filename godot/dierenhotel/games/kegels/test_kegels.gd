@@ -646,3 +646,84 @@ func test_op_vier_schermen() -> void:
 	State.s = bewaard
 	Rooms.herstel()
 	Games.hersteek()
+
+# ------------------------------------------------------------ de beloning
+
+## The payoff (2026-12-17, "levendig"): after the last right answer the fallen
+## pins stand up again one by one — never after a miss, gone with `stop()`,
+## and with levendig off they stay away as before.
+func _tot_de_laatste_kaart(levendig: bool) -> Dictionary:
+	alleen_spellen([SPEL])
+	_op()
+	if levendig:
+		Ui.zet_rust_modus(false)
+		World.sfeer.aan = true
+	_wereld(4, 4, _dag_met(4, 4, "punten"))
+	World.naar(KAMER)
+	waar(Games.start(SPEL), "het spel start")
+	var o: Dictionary = _spel().beurt()
+	waar(await _wacht_op_kaart("vallen", 10.0), "de eerste kaart vraagt")
+	_druk("Kn%d" % _goed())
+	waar(await _wacht_op_kaart("punten"), "dan de punten")
+	return o
+
+func _hoogste_kegel() -> float:
+	var hoog := 0.0
+	for d in World.decor_lijst(KAMER):
+		if str(d.get("id", "")).begins_with(KEGEL):
+			hoog = maxf(hoog, float(d.get("hoog", 0.0)))
+	return hoog
+
+func test_beloning_de_kegels_staan_weer_op() -> void:
+	var o: Dictionary = await _tot_de_laatste_kaart(true)
+	var spel := _spel()
+	var staan := int(o["staan"])
+	_druk(_fout())
+	await _wacht(Ui.MIS_PAUZE + 0.3)
+	gelijk(int(spel.feest_n()), 0, "na een misser staat er geen kegel op")
+	gelijk(_kegels_staan(), staan, "alleen de staande kegels")
+	_druk("Kn%d" % _goed())
+	gelijk(str(_stand()["stap"]), "af", "goed")
+	gelijk(_kegels_staan(), staan, "eerst blijft de worp te zien")
+	var hoogst := 0.0
+	var eind := Time.get_ticks_msec() + int((Spel.FEEST_EERST + Spel.FEEST_KEGEL * 10.0 + 0.5) * 1000.0)
+	while Time.get_ticks_msec() < eind:
+		hoogst = maxf(hoogst, _hoogste_kegel())
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	gelijk(int(spel.feest_n()), int(o["vallen"]), "elke gevallen kegel staat op")
+	gelijk(_kegels_staan(), 10, "alle tien staan er weer")
+	waar(hoogst >= Spel.FEEST_VAL, "elk valt zichtbaar op zijn plek")
+	gelijk(_hoogste_kegel(), 0.0, "en staat daarna op de baan")
+	gelijk(Games.actief(), SPEL, "het spel is nog niet dicht")
+	await _wacht(Spel.AF_S - Spel.FEEST_EERST - Spel.FEEST_KEGEL * 10.0)
+	waar(Games.actief() != SPEL, "het spel sluit wanneer het altijd sloot")
+	World.sfeer_voor_test()
+	_af()
+
+func test_beloning_stop_laat_niets_achter() -> void:
+	await _tot_de_laatste_kaart(true)
+	var spel := _spel()
+	_druk("Kn%d" % _goed())
+	var eind := Time.get_ticks_msec() + 3000
+	while Time.get_ticks_msec() < eind and int(spel.feest_n()) < 1:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	waar(int(spel.feest_n()) >= 1, "de kegels staan op")
+	Games.stop()
+	await _wacht(1.0)
+	gelijk(World.decor_lijst(KAMER).filter(func(d): return d["door"] == SPEL).size(), 0,
+		"geen kegel, bal of baan blijft achter")
+	waar(Hits.spot(KAART) == null and Hits.spot(STROOK) == null, "de kaart is weg")
+	World.sfeer_voor_test()
+	_af()
+
+func test_beloning_niet_levendig_zoals_vroeger() -> void:
+	var o: Dictionary = await _tot_de_laatste_kaart(false)
+	waar(not World.levendig(), "niet levendig")
+	var spel := _spel()
+	_druk("Kn%d" % _goed())
+	await _wacht(Spel.FEEST_EERST + Spel.FEEST_KEGEL * 10.0 + 0.3)
+	gelijk(int(spel.feest_n()), 0, "geen kegel staat op")
+	gelijk(_kegels_staan(), int(o["staan"]), "de gevallen kegels blijven weg, zoals vroeger")
+	await _wacht(Spel.AF_S - Spel.FEEST_EERST - Spel.FEEST_KEGEL * 10.0)
+	waar(Games.actief() != SPEL, "het spel sluit zoals vroeger")
+	_af()

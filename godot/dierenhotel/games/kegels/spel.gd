@@ -68,6 +68,16 @@ const VOLGENDE_S := 0.6      ## a right card, then the next one this much later
 const AF_S := 3.6
 const LEEG_S := 1.8
 const BLIJF_S := 1.5
+## The payoff (2026-12-17, "levendig"): after the last right answer the pins
+## that fell stand up again ONE BY ONE — each drops back onto its spot with a
+## plop a little higher than the one before and a sparkle: the fallen pins
+## count themselves once more (7 pins, 7 × 8 points).  Inside AF_S: the game
+## closes when it always did.  Not after "terug" (there the ball rolls after
+## the answer, and the child must see the throw).  Decoration only: with
+## `World.levendig()` off the fallen pins stay away, as before.
+const FEEST_EERST := 0.6
+const FEEST_KEGEL := 0.18
+const FEEST_VAL := 4.0       ## voxels a pin drops back onto its spot
 
 ## Test hook: every wait of the throw is multiplied by this.
 static var tempo := 1.0
@@ -78,6 +88,7 @@ var S: Dictionary = {}
 var B: Dictionary = {}
 var _kaart = null
 var _t0 := 0
+var _feest_n := 0            ## pins that stood up in this turn's payoff (test hook)
 
 # ------------------------------------------------------------- aanmelding
 
@@ -360,12 +371,51 @@ func _klaar() -> void:
 		"icoon": Beurt.ICOON_BLIJ, "tekst": Beurt.T_BLIJ, "prio": 9})
 	ctx.wereld.spetter(KAMER, WERPER.x, WERPER.y, 10, ArtEffect.STER_KL[0], true, 18.0)
 	_meld()
-	# the pins that fell stay away until it closes: the child sees the throw
+	# the pins that fell stay away until it closes: the child sees the throw —
+	# levendig, once the bubbles are read, they stand up again one by one
+	if was != "terug":
+		_feest()
 	if not await na(AF_S):
 		return
 	if S.is_empty() or _stap() != "af":
 		return
 	ctx.sluit()
+
+## The payoff (see FEEST_EERST).  Every pin is the game's own decor, so
+## `stop()` takes it away with the rest.
+func _feest() -> void:
+	if not World.levendig():
+		return
+	if not await na(FEEST_EERST):
+		return
+	var staat: Array = B.get("staat", [])
+	var op := Beurt.opstelling()
+	var n := 0
+	for i in op.size():
+		if i < staat.size() and bool(staat[i]):
+			continue
+		if not actief or S.is_empty() or _stap() != "af":
+			return
+		n += 1
+		_feest_n += 1
+		var p := _kegel_plek(op[i])
+		var id := KEGEL + str(i)
+		ctx.wereld.decor(KAMER, {"id": id, "model": "kegels_kegel", "x": p.x, "z": p.y,
+			"hoog": FEEST_VAL})
+		ctx.snd.plop(mini(n + 2, 16))
+		World.sfeer.fonkel(p.x, p.y, 10.0)
+		ctx.wereld.vuil()
+		if not await na(FEEST_KEGEL * 0.4):
+			return
+		if not actief or S.is_empty() or _stap() != "af":
+			return
+		ctx.wereld.decor(KAMER, {"id": id, "model": "kegels_kegel", "x": p.x, "z": p.y})
+		ctx.wereld.vuil()
+		if not await na(FEEST_KEGEL * 0.6):
+			return
+
+func feest_n() -> int:
+	return _feest_n
 
 # ------------------------------------------------------------------ tekenen
 
