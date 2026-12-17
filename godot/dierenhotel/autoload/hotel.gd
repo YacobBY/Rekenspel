@@ -154,6 +154,24 @@ func start() -> void:
 		_rekening_gast_naar_balie()
 	elif State.s["checkin"] != null:
 		paint_checkin()                  # a half-finished check-in goes first
+	_avond_terug()
+
+## A reload during the evening (play test 2026-12-17) comes back IN the
+## evening: the lamp on, at the desk, the families that still go home — or
+## `Morgen ▸` — as `toon_avond` draws them.  An open bill was put back above
+## and keeps the desk to itself (`reken_af` wipes the families too); a
+## half-finished check-in keeps the receptie as it is.
+func _avond_terug() -> void:
+	if str(State.s["ronde"]) != "avond":
+		return
+	World.zet_ding("balielamp", {"model": "lampaan"})
+	if Econ.rekening_bezig() or State.s["checkin"] != null:
+		return
+	# no door or lift sound: the app just opened
+	World.naar("receptie")
+	State.s["kamerNu"] = "receptie"
+	render()
+	toon_avond()
 
 ## Put every guest back where the save says it was.
 func herstel_wereld() -> void:
@@ -1720,6 +1738,8 @@ func avondronde() -> void:
 	bord_dicht()
 	naar_kamer("receptie")
 	toon_avond()
+	# the evening is in the save at once: a reload comes back in it (`start`)
+	State.bewaar()
 	avond_veranderd.emit()
 
 ## At the desk stands the family (one bubble per departing guest) or the lamp
