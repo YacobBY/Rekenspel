@@ -641,7 +641,10 @@ func _wek_kamer() -> String:
 ## sound plays), and the ride down to the desk once they are up.
 func _ochtend_in(kamer_id: String) -> void:
 	World.naar(kamer_id)
-	State.s["kamerNu"] = kamer_id
+	# the SAVE keeps the desk: the wake-up is a look, and its ride down (a
+	# timer) does not survive a reload — a reload now must open at the desk
+	# with its bell, as every morning did, not in a bedroom of sleepers
+	State.s["kamerNu"] = "receptie"
 	render()
 	Econ.na(OCHTEND_S, _ochtend_naar_balie.bind(int(State.s["dag"]), kamer_id))
 

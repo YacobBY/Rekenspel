@@ -354,6 +354,10 @@ func test_de_ochtend_staat_op() -> void:
 	Hotel.morgen()
 	var slaapkamer := str(gasten[0]["kamer"])
 	gelijk(World.kamer_nu(), slaapkamer, "de morgen begint in de slaapkamer")
+	# a reload in the middle of the wake-up opens at the desk with its bell,
+	# never in the bedroom (its ride down is a timer that does not survive)
+	gelijk(str(State.lees_hotel(State.hotel).get("kamerNu", "")), "receptie",
+		"de opslag houdt de balie vast")
 	var op := {}
 	var strek := {}
 	var klaar := {}
