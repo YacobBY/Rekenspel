@@ -745,6 +745,16 @@ after a nap they too show new wrong choices).
   do not render: `Ui.mist_tekens(zin)` tells you; tobbe/voerkar use 🔄 and ▸
   for that reason.
 - Headless shell at 296×314 segfaults (pre-existing, no such device).
+- **The two big files never stream through the service worker** (2026-12-17,
+  `web/shell.html`): Firefox stops a service worker after 30 s, also while a
+  download still passes through it, so on a slow line the `.wasm` was cut at
+  exactly 30 s ("Het hotel laadt niet — Error in input stream", on every retry,
+  after every new version).  The page's own `fetch` wrapper serves `.wasm` and
+  `.pck` from the worker's cache or straight from the network (`?direct`) and
+  writes them into that cache itself.  To reproduce a browser bug in real
+  Firefox: `geckodriver` + `xvfb-run` (headless Firefox has no WebGL 2 here) and
+  a throttled static server — the scripts are in git history of this note's
+  commit message, not in the repo.
 
 ## 9. Current state and backlog (2026-09-16; updated 2026-12-17)
 
