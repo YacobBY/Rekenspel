@@ -191,6 +191,9 @@ func _gelukt(wissel: int) -> void:
 	}
 	var gast := State.gast_van(str(r["gastId"]))
 	Snd.tover()
+	# levendig: the coins hop from the guest onto the till and it rings — only
+	# here, after the last right answer (2026-12-17)
+	Hotel.betaald_aan_balie(str(r["gastId"]))
 	# The bill leaves the SAVE at once — a reload may never resume a bill that
 	# is already paid — but the callback waits.  `klaar` is what makes the hotel
 	# take the guest out of `gasten` and re-sync the world, and the 👋 bubble

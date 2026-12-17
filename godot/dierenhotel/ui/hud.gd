@@ -166,6 +166,17 @@ func zet_vorm(compact: bool, telefoon: bool = false) -> void:
 func zet_compact(compact: bool) -> void:
 	zet_vorm(compact, false)
 
+## Where the NEXT coin flight starts, in canvas units, for a moment: the till of
+## a bill that was just paid (`Hotel._munt_van_kassa`, 2026-12-17).  Otherwise
+## a coin comes from the middle of the screen.
+static var _munt_van := Vector2.INF
+static var _munt_van_tot := 0
+const MUNT_VAN_MS := 800
+
+static func munt_van(punt: Vector2) -> void:
+	_munt_van = punt
+	_munt_van_tot = Time.get_ticks_msec() + MUNT_VAN_MS
+
 ## One coin (or star) flies from the middle of the screen to `badge`, which
 ## pops when it lands.  Only when the world is `levendig` and the badge is shown.
 const VLIEG_S := 0.55
@@ -173,6 +184,10 @@ func _erbij(badge: Control, icoon: String) -> void:
 	if badge == null or not badge.is_inside_tree() or not badge.is_visible_in_tree() \
 			or not World.levendig():
 		return
+	var van := get_viewport_rect().size * Vector2(0.5, 0.55)
+	if badge == munt_badge and is_finite(_munt_van.x) and Time.get_ticks_msec() <= _munt_van_tot:
+		van = _munt_van - Vector2(15, 20)
+		_munt_van_tot = 0
 	var vlieg := Label.new()
 	vlieg.name = "Vlieg"
 	vlieg.text = icoon
@@ -180,7 +195,6 @@ func _erbij(badge: Control, icoon: String) -> void:
 	vlieg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vlieg.add_theme_font_size_override("font_size", 30)
 	badge.add_child(vlieg)
-	var van := get_viewport_rect().size * Vector2(0.5, 0.55)
 	var naar := badge.get_global_rect().get_center() - Vector2(15, 20)
 	vlieg.global_position = van
 	vlieg.scale = Vector2(1.4, 1.4)

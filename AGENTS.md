@@ -356,7 +356,21 @@ decoration: its own particle list (`World.sfeer`, not `World.deeltjes()`), its
 own generator, no state, no hotspot.  `World.levendig()` = on and not reduced
 motion; the test runner switches it OFF before every test
 (`World.sfeer_voor_test()`).  Off screen, a guest a game waits for walks
-`World.GROF_HAAST` (3×) faster.
+`World.GROF_HAAST` (3×) faster.  The checkout (2026-12-17,
+`tests/test_uitchecken_leven.gd`): in the evening round every guest who goes
+home walks to his place in the queue at the desk (`Hotel._avond_naar_balie`,
+`World.balie_wacht`: 3× off screen, never wanders off; the 👪 bubble hangs on his
+box there, also with levendig off), the right bill answer makes coins hop onto
+the till (`World.betaal`, sfeer `munt`, `Snd.kassa`) and the 💰 coin fly from
+there (`UiHud.munt_van`), and he hops, says his happy sound and walks out
+through the front door (`World.vertrek`) — the save is final before he walks,
+`sync` leaves a walker alone, and he is gone on the threshold, when another
+order takes him, at `Hotel.morgen`/`herstel_wereld` (`World.vertrek_wis`) or
+after `VERTREK_MAX` ticks.  The morning opens in the bedroom where most guests
+slept: they lie in bed a beat and get up one by one with a stretch and a hop
+(`World.sta_op`, `Hotel.OPSTA_EERST`/`OPSTA_NA`) as "☀️ Dag N" fades, then go to
+their wish, and after `Hotel.OCHTEND_S` the lift takes the camera down to the
+desk unless the child went elsewhere.
 
 **Het plakboek** (2026-12-17, `.fanout/specs/godot/plakboek.md`,
 `tests/test_plakboek.gd`): the sticker album behind the ⭐ badge (now a Button,

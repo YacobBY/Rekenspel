@@ -98,6 +98,15 @@ func _draw() -> void:
 				var k := maxf(2.0, roundf(m * 0.5))
 				for v in [Vector2(0, 0), Vector2(2, 0), Vector2(0, 1), Vector2(1, 1), Vector2(2, 1), Vector2(1, 2)]:
 					draw_rect(Rect2(p + (v - Vector2(1.5, 1.5)) * k, Vector2(k, k)), kl)
+			"munt":
+				# a gold coin: a round-ish disc of blocks with a dark rim and a glint
+				var k := maxf(2.0, roundf(m * 0.55))
+				var rand := Color("#B07A1E", kl.a)
+				for v in [Vector2(1, 0), Vector2(2, 0), Vector2(0, 1), Vector2(3, 1),
+						Vector2(0, 2), Vector2(3, 2), Vector2(1, 3), Vector2(2, 3)]:
+					draw_rect(Rect2(p + (v - Vector2(2, 2)) * k, Vector2(k, k)), rand)
+				draw_rect(Rect2(p + Vector2(-1, -1) * k, Vector2(k * 2.0, k * 2.0)), kl)
+				draw_rect(Rect2(p + Vector2(-1, -1) * k, Vector2(k, k)), Color(1, 1, 0.9, kl.a))
 			"confetti":
 				# a paper strip that turns over: wide, then thin
 				var breed := m * (0.4 + 0.8 * absf(sin(float(q["t"]) * 0.35 + float(q["fase"]))))

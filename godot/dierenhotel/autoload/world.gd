@@ -1052,6 +1052,10 @@ func weg(id: String) -> void:
 	var d: Dier = _dieren.get(id)
 	if d == null:
 		return
+	# first, so a walk out that `_breek` ends sees that he is gone already
+	_vertrek.erase(id)
+	_balie.erase(id)
+	_opsta.erase(id)
 	_breek(d, false)
 	_dieren.erase(id)
 	_volgorde.erase(id)
@@ -1067,6 +1071,7 @@ func sync(gasten: Array) -> void:
 		if id.is_empty():
 			continue
 		gezien[id] = true
+		_vertrek.erase(id)          # a guest of the hotel again: no longer on his way out
 		var kamer: String = g.get("waar", g.get("kamer", "receptie"))
 		if not Rooms.bestaat(kamer):
 			kamer = "receptie"
@@ -1081,6 +1086,8 @@ func sync(gasten: Array) -> void:
 			_model_bij(d)
 	for id in _volgorde.duplicate():
 		if not gezien.has(id):
+			if _vertrek.has(id):
+				continue            # walking out through the front door (`vertrek`)
 			weg(id)
 	vuil()
 
@@ -1790,6 +1797,7 @@ func _sfeer_geluid() -> void:
 			"vogel": Snd.vogel()
 			"bloop": Snd.bloop()
 			"sterval": Snd.sterval()
+			"kassa": Snd.kassa()           # the bill's coins land in the till
 			"snurk":
 				for d in dieren(_kamer_nu):
 					if d.staat == "slaap" and not verstopt(d.id):
@@ -1843,6 +1851,16 @@ func hartjes(id: String) -> void:
 	sfeer.hartjes(d.x, d.z, 16.0)
 	vuil()
 
+## A bill is paid (2026-12-17): coins hop from guest `id` onto the till at
+## (x, z), `y` voxels up, and the till rings when the first one lands
+## (`sfeer.munten`).  Levendig only, and only where you see him.
+func betaal(id: String, x: float, z: float, y: float) -> void:
+	var d: Dier = _dieren.get(id)
+	if d == null or not levendig() or d.kamer != _kamer_nu or verstopt(id):
+		return
+	sfeer.munten(d.x, d.z, 12.0, x, z, y)
+	vuil()
+
 ## How high the cheer hop lifts him now (voxels): one small arc.
 func hup_hoogte(d: Dier) -> float:
 	if d == null or d.hup <= 0:
@@ -1858,6 +1876,7 @@ func sfeer_voor_test() -> void:
 	sfeer.wis()
 	if Snd.regen:
 		Snd.zet_regen(false)
+	vertrek_wis()
 
 func _tik() -> void:
 	# the tick counter belongs to the tick, not to the frame clock: a test
@@ -1874,6 +1893,8 @@ func _tik() -> void:
 	_bakjes_kauwen()
 	_deeltjes_tik()
 	_verstop_tik()
+	_vertrek_tik()
+	_opsta_tik()
 	sfeer.tik(_kamer_nu, rust(), str(State.s.get("ronde", "")) == "avond", int(State.s.get("dag", 1)),
 		_winter)
 	var nat := sfeer.aan and sfeer.regent()
@@ -1906,9 +1927,10 @@ func _grof_tik(d: Dier) -> void:
 		return
 	var r := Rooms.get_kamer(d.kamer)
 	var stap := d.vmax * (1.0 if r == null else r.loop)
-	if Games.verwacht_dier(d.id):
-		# a game in view waits for him (`ctx.wacht_op`): off screen he hurries
-		# (the open item of golf3: the nota's guest walked ~13 s to the post room)
+	if Games.verwacht_dier(d.id) or _balie.has(d.id):
+		# a game in view waits for him (`ctx.wacht_op`), or the desk does (the
+		# bill, `balie_wacht`): off screen he hurries (the open item of golf3:
+		# the nota's guest walked ~13 s to the post room)
 		stap *= GROF_HAAST
 	var doel: Vector2 = d.punten[0]
 	var weg := doel - Vector2(d.x, d.z)
@@ -2542,6 +2564,174 @@ func _welkom(nieuw: Dier) -> void:
 		if k >= 3:
 			break
 
+# ------------------------------------------------ naar huis en opstaan (levendig)
+##
+## Two moments of the hotel's day, made visible (owner 2026-12-15, "levendig";
+## the checkout and the morning, 2026-12-17).  A guest who goes home waits at
+## the desk for his bill (`balie_wacht`), and once it is paid he walks OUT
+## through the front door of the receptie — the way `kom_binnen` brought him
+## in — and is gone on its threshold (`vertrek`).  In the morning a guest who
+## slept lies in his bed for a beat, then gets up beside it with a stretch and
+## a hop (`sta_op`).  Decoration on top of the save: the hotel has written the
+## leaving guest out of `State.s.gasten` BEFORE he walks, `sync` leaves him
+## alone while he walks, and he is gone at the threshold, as soon as another
+## order takes him over, or `VERTREK_MAX` ticks later whatever happens.
+## Everything here is levendig only; without it the hotel does what it did.
+
+const VERTREK_MAX := 225        ## 15 s: a guest walking out is gone by then at the latest
+const OPSTA_REK := 9            ## ticks of the stretch beside the bed
+const OPSTA_HUP := 9            ## ticks of the happy hop after it
+
+var _vertrek: Dictionary = {}   ## id -> {start, tot, loopt}: on his way out (`vertrek`)
+var _balie: Dictionary = {}     ## id -> true: the desk waits for him (`balie_wacht`)
+var _opsta: Dictionary = {}     ## id -> {op, x, z, fase, t, dan}: getting up (`sta_op`)
+
+## The desk waits for guest `id` (`aan`), or no longer does: off screen he walks
+## `GROF_HAAST` times faster, and once he stands at his place he keeps waiting
+## there (`wacht`) instead of wandering off when the state runs out.
+func balie_wacht(id: String, aan := true) -> void:
+	if aan and _dieren.has(id):
+		_balie[id] = true
+	else:
+		_balie.erase(id)
+
+func wacht_aan_balie(id: String) -> bool:
+	return _balie.has(id)
+
+## `World.vertrek(id, na)` — guest `id` went home (the hotel has written him
+## out of the save already): he stands `na` ticks where he is — the hotel's
+## goodbye — then walks out through the front door of his room and is gone on
+## its threshold.  Only when levendig, in the room in view, in a room with a
+## front door; otherwise false and nothing happens (the hotel's `sync` takes him
+## away at once, as it always did).
+func vertrek(id: String, na := 0) -> bool:
+	var d: Dier = _dieren.get(id)
+	_balie.erase(id)
+	_opsta.erase(id)
+	if d == null or not levendig() or d.kamer != _kamer_nu or verstopt(id) \
+			or Rooms.ingang(d.kamer).is_empty():
+		return false
+	var start := _tikken + maxi(0, na)
+	_vertrek[id] = {"start": start, "tot": start + VERTREK_MAX, "loopt": false}
+	blijf(id, "wacht")
+	return true
+
+## Is guest `id` walking out (or about to)?
+func vertrekt(id: String) -> bool:
+	return _vertrek.has(id)
+
+## Every guest on his way out is gone at once, no desk waits and nobody is still
+## getting up: a new morning, the hotel put back from its save, a test.
+func vertrek_wis() -> void:
+	for id in _vertrek.keys():
+		weg(str(id))
+	_vertrek.clear()
+	_balie.clear()
+	_opsta.clear()
+
+func _vertrek_tik() -> void:
+	if _vertrek.is_empty():
+		return
+	for id in _vertrek.keys():
+		var v: Dictionary = _vertrek[id]
+		var d: Dier = _dieren.get(id)
+		if d == null:
+			_vertrek.erase(id)
+		elif _tikken >= int(v["tot"]):
+			weg(id)                                 # whatever held him up: gone
+		elif not bool(v["loopt"]) and _tikken >= int(v["start"]):
+			v["loopt"] = true
+			_naar_buiten(d)
+
+## The walk out: to the step inside the front door, then onto its threshold —
+## the first two points of the arrival (`WereldBinnenkomst.route`) the other way
+## round — round everything that stands in the lobby (`looppad`), so never
+## through the desk.  Reached, or taken over by any other order: either way he
+## is no guest any more and goes; unless the hotel has him back meanwhile
+## (`sync` with his id, a new guest under the same name).
+func _naar_buiten(d: Dier) -> void:
+	var ing := Rooms.ingang(d.kamer)
+	var id := d.id
+	if ing.is_empty():
+		weg(id)
+		return
+	await stappen(id, [Vector2(float(ing["ix"]), float(ing["iz"])),
+		Vector2(float(ing["dx"]), float(ing["dz"]))], {"na": "wacht"})
+	if _vertrek.has(id) and _dieren.get(id) == d:
+		weg(id)
+
+## `World.sta_op(id, kamer, slot, x, z, na, dan)` — the morning: guest `id` lies
+## in bed `slot` of `kamer` from now on, `na` ticks later he gets up on (x, z)
+## beside it — a stretch (`strek`), then a happy hop with his happy sound where
+## you see it — and then `dan` is called (the hotel sends him to his wish).
+## Any other order in between takes him over and `dan` is not called.  Levendig
+## only: otherwise false and nothing happens.
+func sta_op(id: String, kamer_id: String, slot: String, x: float, z: float, na: int,
+		dan: Callable = Callable()) -> bool:
+	if not levendig() or not _dieren.has(id):
+		return false
+	var r := Rooms.get_kamer(kamer_id)
+	if r == null or not r.slots.has(slot):
+		return false
+	zet(id, kamer_id, x, z)
+	if not slaap(id, kamer_id, slot):
+		return false
+	_opsta[id] = {"op": _tikken + maxi(0, na), "x": x, "z": z, "fase": 0, "t": 0, "dan": dan}
+	vuil()
+	return true
+
+## Is guest `id` still in bed or getting up (`sta_op`)?
+func staat_op(id: String) -> bool:
+	return _opsta.has(id)
+
+func _opsta_tik() -> void:
+	if _opsta.is_empty():
+		return
+	for id in _opsta.keys():
+		var o: Dictionary = _opsta[id]
+		var d: Dier = _dieren.get(id)
+		if d == null:
+			_opsta.erase(id)
+			continue
+		match int(o["fase"]):
+			0:
+				if d.staat != "slaap":
+					_opsta.erase(id)             # woken by another order already
+				elif _tikken >= int(o["op"]):
+					_breek(d, false)             # out of bed (height back to the floor)
+					_zet_plek(d, Vector2(float(o["x"]), float(o["z"])))
+					d.staat = "pose"
+					d.pose = "strek"
+					d.tikken = 999
+					d.v = 0.0
+					d.bob = 0.0
+					o["fase"] = 1
+					o["t"] = _tikken + OPSTA_REK
+					_model_bij(d)
+					vuil()
+			1, 2:
+				if d.staat != "pose":
+					_opsta.erase(id)             # taken over in the middle
+				elif _tikken >= int(o["t"]) and int(o["fase"]) == 1:
+					d.pose = "blijA"
+					d.hup = HUP_TIKKEN
+					if d.kamer == _kamer_nu and not verstopt(id):
+						Snd.dier_blij(d.kind)
+					o["fase"] = 2
+					o["t"] = _tikken + OPSTA_HUP
+					_model_bij(d)
+					vuil()
+				elif _tikken >= int(o["t"]):
+					_opsta.erase(id)
+					d.staat = "stil"
+					d.pose = "rust"
+					d.tikken = 12
+					_model_bij(d)
+					vuil()
+					var dan: Callable = o["dan"]
+					if dan.is_valid():
+						dan.call()
+
 # ------------------------------------------------------------------- reizen
 
 ## Walk to the door of the next room on the route.
@@ -2604,6 +2794,13 @@ func _kies(d: Dier) -> void:
 		return
 	if d.staat == "slaap" or d.staat == "zwem":
 		d.tikken = 120
+		return
+	if _balie.has(d.id) and d.punten.is_empty():
+		# the desk waits for him (`balie_wacht`, the bill): he waits on where
+		# he stands and never wanders off from under his family's bubble
+		d.staat = "wacht"
+		d.pose = "rust"
+		d.tikken = 240
 		return
 	var w := d.wandel_kans
 	var rol := d.rnd.volgende()

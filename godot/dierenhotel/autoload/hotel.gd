@@ -151,11 +151,13 @@ func start() -> void:
 	# the pulsing bell; the board stays behind its button, with its badge.
 	if Econ.rekening_bezig():
 		Econ.herstel_rekening()          # a bill that was half counted
+		_rekening_gast_naar_balie()
 	elif State.s["checkin"] != null:
 		paint_checkin()                  # a half-finished check-in goes first
 
 ## Put every guest back where the save says it was.
 func herstel_wereld() -> void:
+	World.vertrek_wis()                  # the save is the world: nobody walking out any more
 	herstel_inrichting()                 # bought beds and furniture come first
 	State.herstel_bedden()               # then every guest in a bed of his own
 	World.zet_dag(int(State.s["dag"]))
@@ -508,6 +510,9 @@ func morgen() -> void:
 	# yesterday's moon and family bubbles go, or you could tap them again and
 	# skip a day without an evening round
 	Hits.wis_eigenaar(AVOND)
+	# a guest still walking out through the front door went home overnight, and
+	# the desk waits for nobody (levendig, `World.vertrek`)
+	World.vertrek_wis()
 	bord_dicht()
 	# Nobody wants to play when the day begins, so the basket's card goes; a
 	# missed basket question stays in its drawer and comes back unchanged.  An
@@ -540,6 +545,10 @@ func morgen() -> void:
 	var bad_beurt := bad_mogelijk() and posmod(int(State.s["dag"]), 2) == 0
 	var nieuw := nieuwe_wensen(bad_beurt)
 	var gasten: Array = State.s["gasten"]
+	# levendig: the morning opens in the bedroom where most guests slept (see
+	# `OPSTA_EERST`); everybody in a bed gets up beside it one by one
+	var wek_kamer := _wek_kamer()
+	var wek_n := {}
 	for i in gasten.size():
 		var g: Dictionary = gasten[i]
 		g["gegeten"] = false
@@ -555,6 +564,15 @@ func morgen() -> void:
 			# without it the animal woke up somewhere random in the room
 			g["waar"] = g["kamer"]
 			var sb := _slot(str(g["kamer"]), str(g["bed"]))
+			# levendig: he lies in his bed a beat longer and gets up with a
+			# stretch and a hop, staggered per room, THEN he goes to his wish
+			var wk := str(g["kamer"])
+			var k := int(wek_n.get(wk, 0))
+			if World.levendig() and World.sta_op(str(g["id"]), wk, str(g["bed"]),
+					float(sb.get("sx", g.get("x", 0))), float(sb.get("sz", g.get("z", 0))),
+					OPSTA_EERST + k * OPSTA_NA, _na_opstaan.bind(str(g["id"]))):
+				wek_n[wk] = k + 1
+				continue
 			World.zet(str(g["id"]), str(g["kamer"]),
 				sb.get("sx", g.get("x", 0)), sb.get("sz", g.get("z", 0)))
 			stuur_naar_behoefte(g)
@@ -578,13 +596,71 @@ func morgen() -> void:
 	Snd.dag()
 	Ui.dagwissel("dag", "☀️ Dag %d" % int(State.s["dag"]))
 	# a new morning is the receptie with its pulsing bell, not the board
-	# (owner, 2026-09-23); the day's news waits on the board behind its button
-	naar_kamer("receptie")
+	# (owner, 2026-09-23); the day's news waits on the board behind its button.
+	# Levendig: first the bedroom where they wake up, then the lift down.
+	if wek_kamer.is_empty():
+		naar_kamer("receptie")
+	else:
+		_ochtend_in(wek_kamer)
 	State.bewaar()
 	dag_veranderd.emit(int(State.s["dag"]))
 
 func dag_bericht() -> Array:
 	return _dag_bericht
+
+## Levendig, the morning (2026-12-17): "☀️ Dag N" (`Ui.dagwissel`, 2.4 s) plays
+## over the bedroom where most guests slept, they get up one after the other as
+## it fades — the first `OPSTA_EERST` ticks after the tap, the next `OPSTA_NA`
+## ticks later each, four of them in ±1.5 s — and once the last one stands the
+## lift takes the camera down to the desk with its pulsing bell.  A child who
+## goes elsewhere first keeps the room it chose.
+const OPSTA_EERST := 18        ## ticks (15 = 1 s) before the first guest gets up
+const OPSTA_NA := 7            ## ticks between two guests of one room
+const OCHTEND_S := 4.2         ## seconds in the bedroom before the lift goes down
+
+## The bedroom the morning opens on: where most guests sleep (the first in room
+## order on a tie), or "" — then the morning is the receptie at once, as it
+## always was: without levendig, with nobody in a bed, or while a game runs.
+func _wek_kamer() -> String:
+	if not World.levendig() or not Games.actief().is_empty():
+		return ""
+	var tel := {}
+	for g in State.s["gasten"]:
+		var k := str(g.get("kamer", ""))
+		if not str(g.get("bed", "")).is_empty() and Rooms.bestaat(k):
+			tel[k] = int(tel.get(k, 0)) + 1
+	var beste := ""
+	var n := 0
+	for k in Rooms.lijst():
+		if int(tel.get(k, 0)) > n:
+			n = int(tel[k])
+			beste = k
+	return beste
+
+## The morning's first look: the bedroom, without the lift's hum (the day's own
+## sound plays), and the ride down to the desk once they are up.
+func _ochtend_in(kamer_id: String) -> void:
+	World.naar(kamer_id)
+	State.s["kamerNu"] = kamer_id
+	render()
+	Econ.na(OCHTEND_S, _ochtend_naar_balie.bind(int(State.s["dag"]), kamer_id))
+
+## Down to the desk — unless the child went somewhere else, opened something or
+## started a game in the meantime, or the day is not that morning any more.
+func _ochtend_naar_balie(dag: int, kamer_id: String) -> void:
+	if int(State.s["dag"]) != dag or World.kamer_nu() != kamer_id \
+			or str(State.s["ronde"]) != "ochtend" or not Games.actief().is_empty() \
+			or _bord_open or Ui.blad_open_nu():
+		return
+	naar_kamer("receptie")
+
+## Up and out of bed (`World.sta_op`): now he goes to his wish, as every guest
+## did at once before.  A guest who is no guest any more stays where he is.
+func _na_opstaan(id: String) -> void:
+	var g := State.gast_van(id)
+	if g.is_empty() or str(g.get("bed", "")).is_empty():
+		return
+	stuur_naar_behoefte(g)
 
 # --------------------------------------------------------------- de bel
 
@@ -1643,13 +1719,21 @@ func avondronde() -> void:
 ## with "Morgen ▸".  No written day summary: the numbers are already in the bar.
 func toon_avond() -> void:
 	Hits.wis_eigenaar(AVOND)
-	if str(State.s["ronde"]) != "avond" or not scherm_klaar():
+	if str(State.s["ronde"]) != "avond":
 		return
 	var uit: Array = []
 	for id in State.s["uitcheck"]:
 		var g := State.gast_van(str(id))
 		if not g.is_empty():
 			uit.append(g)
+	if World.levendig():
+		# levendig (2026-12-17): who goes home comes to his place at the desk
+		# himself, so the bubble hangs over a real animal and the queue moves
+		# up after every bill — with or without a screen to draw it on
+		for i in mini(3, uit.size()):
+			_avond_naar_balie(uit[i], i)
+	if not scherm_klaar():
+		return
 	if not uit.is_empty():
 		for i in mini(3, uit.size()):
 			var g: Dictionary = uit[i]
@@ -1658,6 +1742,10 @@ func toon_avond() -> void:
 				# checked out — not in the middle of the floor
 				"x": _balieplek(i).get("x", 66), "z": _balieplek(i).get("z", 44),
 				"hoog": 0, "prio": 11,
+				# hung on the guest as he stands at the desk (his own quiet box),
+				# so it stays over the desk on every screen and never ends up
+				# below the room on a phone (2026-12-17)
+				"volg": _volg_avond(str(g["id"]), i),
 				"icoon": "👪", "tekst": str(g["naam"]),
 				"tik": func(): reken_af(str(g["id"]))})
 	else:
@@ -1684,8 +1772,13 @@ func reken_af(id: String) -> void:
 	Hits.wis_eigenaar(AVOND)
 	if Econ.rekening_bezig():
 		Econ.herstel_rekening()
+		_rekening_gast_naar_balie()
 		return
-	if str(g.get("waar", "")) != "receptie":
+	if World.levendig():
+		# levendig: to his own place in the queue at the desk, hurrying while
+		# nobody sees him (usually he stands there already, `toon_avond`)
+		_avond_naar_balie(g, _avond_rij(id))
+	elif str(g.get("waar", "")) != "receptie":
 		g["waar"] = "receptie"
 		var w := _balieplek()
 		World.reis(str(g["id"]), "receptie",
@@ -1706,10 +1799,18 @@ func reken_af(id: String) -> void:
 func _rekening_klaar(uit: Dictionary) -> void:
 	var id := str(uit.get("gastId", ""))
 	var g := State.gast_van(id)
+	if World.levendig():
+		_munt_van_kassa()        # the coin that flies to 💰 leaves from the till
 	Econ.geef_munt(int(uit.get("totaal", 0)))
 	Econ.sterren(1, "rekening")
 	var brief := State.nieuwe_brief(g if not g.is_empty() else {"naam": "de gast"})
 	(State.s["brieven"] as Array).append(brief)
+	# levendig (2026-12-17): the coins fly on from the till to 💰, and the guest
+	# says goodbye and walks out through the front door — marked BEFORE `sync`
+	# below, which would otherwise take him away at once.  The save is final
+	# right here all the same: he is out of `gasten` and his bed is free.
+	if World.levendig():
+		_tot_ziens(id)
 	var over: Array = []
 	for q in State.s["gasten"]:
 		if str(q["id"]) != id:
@@ -1727,6 +1828,102 @@ func _rekening_klaar(uit: Dictionary) -> void:
 	brief_op_muur(brief)
 	toon_avond()
 	render()
+
+## Levendig, the evening (2026-12-17): a guest who goes home tonight walks to
+## his place `i` at the desk — the queue: place 0 by the till, 1 and 2 beside
+## it — through the doors from wherever he is, `World.GROF_HAAST` times faster
+## while nobody sees him (`World.balie_wacht`), and waits there for his bill
+## without wandering off.  A guest a running game has, one walking out, and one
+## already on his way to that very place are left alone.
+func _avond_naar_balie(g: Dictionary, i: int) -> void:
+	var id := str(g.get("id", ""))
+	var d = World.dier(id)
+	if d == null or World.vertrekt(id):
+		return
+	if not Games.actief().is_empty() and (Games.speler() == id or Games.verwacht_dier(id)):
+		return
+	var p := _balieplek(i)
+	var doel := Vector2(float(p["x"]), float(p["z"]))
+	World.balie_wacht(id, true)
+	g["waar"] = "receptie"
+	if d.kamer == "receptie":
+		var eind: Vector2 = d.punten.back() if not (d.punten as Array).is_empty() \
+			else Vector2(d.x, d.z)
+		if eind.distance_to(doel) > 2.0:
+			World.ga(id, doel.x, doel.y, "wacht")
+		return
+	if d.reis_doel == "receptie" and is_finite(d.route_doel.x) \
+			and d.route_doel.distance_to(doel) <= 2.0:
+		return
+	World.reis(id, "receptie", {"x": doel.x, "z": doel.y, "na": "wacht"})
+
+## Levendig: the guest of a bill that is open (put back after a reload or a
+## second tap) comes to his place at the desk too.
+func _rekening_gast_naar_balie() -> void:
+	if not World.levendig():
+		return
+	var gid := str(Econ.rekening_stand().get("gastId", ""))
+	var g := State.gast_van(gid)
+	if not g.is_empty():
+		_avond_naar_balie(g, _avond_rij(gid))
+
+## Guest `id`'s place in tonight's queue at the desk: how many guests who go
+## home stand before him (`toon_avond` counts the same way).
+func _avond_rij(id: String) -> int:
+	var rij := 0
+	for q in State.s["uitcheck"]:
+		if str(q) == id:
+			break
+		if not State.gast_van(str(q)).is_empty():
+			rij += 1
+	return mini(rij, 2)
+
+## The family's bubble hangs on its guest as he stands at place `i` of the desk
+## (his quiet box there, `World.vlak_in_rust`): over the animal once he is
+## there, and always inside the room — never on the open floor or below it.
+func _volg_avond(id: String, i: int) -> Callable:
+	return func() -> Dictionary:
+		var p := _balieplek(i)
+		return {"x": p["x"], "z": p["z"], "kamer": "receptie",
+			"vlak": World.vlak_in_rust(id, float(p["x"]), float(p["z"]))}
+
+## Levendig, the bill is paid: the guest hops and says his happy sound, stands
+## a moment, then walks out through the front door (`World.vertrek`) and is
+## gone on its threshold.  Where that cannot be (another room in view, reduced
+## motion) `sync` takes him away at once, as it always did.
+const TOT_ZIENS_TIKKEN := 10    ## ticks between the goodbye hop and the first step out
+func _tot_ziens(id: String) -> void:
+	var d = World.dier(id)
+	if d == null or not World.vertrek(id, TOT_ZIENS_TIKKEN):
+		return
+	World.juich(id)
+	Snd.dier_blij(str(d.kind))
+
+## The coin that flies to the 💰 badge (`UiHud._erbij`) starts at the till on
+## the desk instead of the middle of the screen.
+func _munt_van_kassa() -> void:
+	if not scherm_klaar() or World.kamer_nu() != "receptie":
+		return
+	var t := _kassa_plek()
+	var p: Vector2 = World.mik_punt(float(t["x"]), float(t["z"]), float(t["y"]))
+	UiHud.munt_van(Ui.knoplaag.get_global_rect().position + p)
+
+## Where the bill's coins land: the till on the desk (the bill's own counter,
+## `HotelRekening._toonbank`), at the height of the desk top.
+func _kassa_plek() -> Dictionary:
+	var k := decor_plek("receptie", "kassa")
+	if k.is_empty():
+		k = _balieplek()
+	return {"x": float(k.get("x", 0)), "z": float(k.get("z", 0)),
+		"y": float(Rooms.hoogte("receptie", 1.0 / 6.0))}
+
+## Levendig: the coins hop from the paying guest onto the till (the bill's
+## `_gelukt`, right after the right answer — never before, never on a miss).
+func betaald_aan_balie(id: String) -> void:
+	if not World.levendig():
+		return
+	var t := _kassa_plek()
+	World.betaal(id, float(t["x"]), float(t["z"]), float(t["y"]))
 
 # ------------------------------------------------------------------ brieven
 
@@ -2257,7 +2454,7 @@ func _plek(fx: float, fz: float) -> Dictionary:
 ## the bench in the far corner while its card hung at the desk).  From the
 ## `Kamer.balie` footprint, so a desk that moves takes its spot along.
 const BALIE_VOOR := 17          ## voxels in front of the desk's front edge
-const BALIE_NAAST := 20         ## between two guests at the desk
+const BALIE_NAAST := 26         ## between two guests at the desk (20 until 2026-12-17: they overlapped)
 
 ## The same three for the beds game, which asks its question at the desk as
 ## step 4 of the check-in: where the guest stands, the anchor its card shares

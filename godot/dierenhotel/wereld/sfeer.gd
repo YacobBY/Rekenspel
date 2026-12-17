@@ -328,6 +328,24 @@ func hartjes(x: float, z: float, y: float) -> void:
 			"fase": _r(0.0, TAU)})
 	versie += 1
 
+## A bill is paid (2026-12-17): `n` coins hop one after the other in a small
+## arc from (x0, z0, y0) — the guest — onto (x1, z1, y1) — the till — and
+## shine there a moment.  The first one to land rings the till (`kassa`).
+const MUNT_KL := [Color("#FFD54A"), Color("#F5C13A"), Color("#FFE38A")]
+const MUNT_VLUCHT := 9           ## ticks one coin is in the air
+const MUNT_NA := 3               ## ticks between two coins
+const MUNT_BLIJF := 5            ## ticks a coin shines on the till before it goes
+func munten(x0: float, z0: float, y0: float, x1: float, z1: float, y1: float, n := 6) -> void:
+	if not aan:
+		return
+	for i in n:
+		var t := i * MUNT_NA + MUNT_VLUCHT + MUNT_BLIJF
+		deeltjes.append({"soort": "munt", "x": x0, "z": z0, "y": y0, "vx": 0.0, "vz": 0.0,
+			"vy": 0.0, "t": t, "t0": t, "c": MUNT_KL[i % MUNT_KL.size()], "s": 2.0,
+			"fase": 0.0, "van": Vector3(x0, y0, z0), "naar": Vector3(x1, y1, z1),
+			"wacht": i * MUNT_NA, "eerste": i == 0})
+	versie += 1
+
 func _vlinder(k: int) -> void:
 	var p: Vector2 = _bloemen[k % _bloemen.size()]
 	var q := _maak("vlinder", p.x + _r(-6, 6), p.y + _r(-6, 6), _r(8, 16), 0.0, 0.0, 0.0,
@@ -390,6 +408,18 @@ func _stap() -> void:
 				q["x"] += q["vx"] + sin(_tik * 0.3 + f) * 0.15
 				q["z"] += q["vz"]
 				q["y"] = maxf(0.2, float(q["y"]) + float(q["vy"]))
+			"munt":
+				# waits its turn, hops over in an arc, lands on the till
+				var k := int(q["t0"]) - int(q["t"]) - int(q["wacht"])
+				var van: Vector3 = q["van"]
+				var naar: Vector3 = q["naar"]
+				var u := clampf(float(k) / float(MUNT_VLUCHT), 0.0, 1.0)
+				var p := van.lerp(naar, u)
+				q["x"] = p.x
+				q["z"] = p.z
+				q["y"] = p.y + 9.0 * 4.0 * u * (1.0 - u)
+				if k == MUNT_VLUCHT and bool(q["eerste"]):
+					geluiden.append("kassa")
 			"regen":
 				q["y"] = float(q["y"]) + float(q["vy"])
 				if float(q["y"]) <= 0.0:
@@ -475,6 +505,11 @@ func alfa(q: Dictionary) -> float:
 			return 0.9 * minf(1.0, t / 20.0)
 		"plas":
 			return 0.6 * t / t0
+		"munt":
+			# not there before its turn, then whole, fading on the till
+			if t0 - t < float(q.get("wacht", 0)):
+				return 0.0
+			return minf(1.0, t / 4.0)
 	return minf(1.0, t / 8.0)
 
 ## Wings open or closed: the butterflies beat their wings every few ticks.
