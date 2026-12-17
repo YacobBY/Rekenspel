@@ -178,7 +178,7 @@ static func start_v5_regel(gasten: int) -> String:
 # ---------------------------------------------------------- §7.3 plattegrond
 const KAART_TITEL := "🗺️ De plattegrond"
 const KAART_HINT := "Tik op een ruimte om er naartoe te gaan."
-const SLUITEN := "Sluiten"
+const SLUITEN := "✖ Sluiten"          ## pictogram AND word (design contract rule 4)
 
 # ------------------------------------------------------------------ de lift
 ## The lift between the floors (owner, 2026-09-24: the hotel is a tower;

@@ -709,6 +709,18 @@ func test_toast_is_geen_knop() -> void:
 			"de toast blijft laag (%s)" % str(t.size))
 	_af()
 
+## Rule 4 of the design contract: pictogram AND word on every button — the
+## close button of the board, the map, the lift, the till and the letter wall
+## too (speeltest 2026-12-17: the Prikbord's "Sluiten" had no pictogram), in a
+## glyph the bundled fonts carry.
+func test_sluiten_heeft_een_pictogram() -> void:
+	var delen := UiTekst.SLUITEN.split(" ", false, 1)
+	gelijk(delen.size(), 2, "pictogram en woord: %s" % UiTekst.SLUITEN)
+	if delen.size() == 2:
+		waar(delen[0].unicode_at(0) > 0x2000, "eerst een pictogram: %s" % delen[0])
+		gelijk(delen[1], "Sluiten", "dan het woord")
+	gelijk(str(Ui.mist_tekens(UiTekst.SLUITEN)), "[]", "elk teken in de fonts")
+
 ## The sheet carries its title, its hint and a real `Sluiten` tap target — and
 ## all three have to be SOMEWHERE.  A node that exists but measures 560 x 24 at
 ## (0, 0) is what shipped the invisible start screen, so every assertion here is
