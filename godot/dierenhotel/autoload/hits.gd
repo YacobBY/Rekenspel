@@ -473,6 +473,14 @@ func plaats() -> void:
 		# game's own tool and stays.
 		if som_nu and s.zichtbaar and s.klas.contains("hotdeur") and s.geleend_door == "":
 			s.zichtbaar = false
+		# ... and while a HOTEL sum is answered (no game runs: the check-in, the
+		# bill, the quick sum) the hotel's other ways out step aside as well: the
+		# game entries of the room, the board on the wall, the bell and the lamp
+		# (play test 2026-12-17: "the bill shows 11 buttons" on a phone, and a
+		# game entry tapped there left the sum).  A game hides them itself (above).
+		if som_nu and _voorrang == "" and s.zichtbaar and s.geleend_door == "" \
+				and _wijkt_voor_som(s):
+			s.zichtbaar = false
 		if s.zichtbaar:
 			lijstje.append(s)
 		else:
@@ -943,6 +951,21 @@ func _diepte(s: Spot) -> float:
 ## A door's sign (`hotel.gd` hangs one on every door, `klas: hotdeur`).
 static func _is_deurbord(s: Spot) -> bool:
 	return s.op == "aan" and s.klas.contains("hotdeur")
+
+## The hotel's buttons that step aside while a hotel sum is on the glass
+## (`plaats`): the game entries (`Games`, `hotgame`), the board on the wall
+## (`hotbord`), the bell (`hotbel`) and the desk lamp (`hotlamp`).  The doors and
+## the lift go by the rule for door signs; the bowls, the play basket, the
+## wishes and the evening's families stay.
+const SOM_WIJKT := ["hotgame", "hotbel", "hotbord", "hotlamp"]
+
+static func _wijkt_voor_som(s: Spot) -> bool:
+	if s.door != "hotel" and s.door != "registry":
+		return false
+	for klas in SOM_WIJKT:
+		if s.klas.contains(klas):
+			return true
+	return false
 
 ## Where a door sign stands, in this order and nowhere else: centred on the
 ## door opening at its half height, and — only when something is in the way

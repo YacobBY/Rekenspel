@@ -1483,7 +1483,10 @@ func test_de_gast_checkt_in_aan_de_balie() -> void:
 ## Speeltest 2026-12-17: during the second check-in card the 📖 Boek button
 ## stood over the guest at the desk.  While a check-in question is on screen no
 ## hotel button lies over the guest it is about — at the desk, as he stands
-## there quietly — on the four screens, for both questions and several hotels.
+## there quietly — on the four screens, for every question and several hotels.
+## Since the same day the two SUMS have no hotel button in the lobby at all
+## (`Hits.SOM_WIJKT`, `test_balie_rustig.gd`); the room question, no sum, keeps
+## them, so that is where the buttons are counted.
 func test_geen_hotelknop_over_de_gast_aan_de_balie() -> void:
 	var bewaard: Dictionary = State.s.duplicate(true)
 	var boom := Engine.get_main_loop() as SceneTree
@@ -1502,7 +1505,7 @@ func test_geen_hotelknop_over_de_gast_aan_de_balie() -> void:
 			var v = State.s["checkin"]
 			waar(g != null and v != null, "%s, %d gasten: er checkt een gast in" % [str(maat), n])
 			if g != null and v != null:
-				for stap in [1, 2]:
+				for stap in [1, 2, 3]:
 					v["stap"] = stap
 					Hotel.paint_checkin()
 					for _f in 4:
@@ -1510,7 +1513,10 @@ func test_geen_hotelknop_over_de_gast_aan_de_balie() -> void:
 					var p := Hotel.balieplek()
 					var gast := World.vlak_in_rust(str(g["id"]), float(p["x"]), float(p["z"]))
 					var wat := "%s, %d gasten, vraag %d" % [str(maat), n, stap]
-					waar(Hits.debug().has("ci_som"), "%s: de vraag staat er" % wat)
+					if not Hits.debug().has("ci_som"):
+						# the room question only when a bedroom can take him
+						waar(stap == 3, "%s: de vraag staat er" % wat)
+						continue
 					for id in Hits.debug().keys():
 						var s := Hits.spot(id)
 						# the hotel's buttons on what stands still: doors, bell, board,
@@ -1518,6 +1524,7 @@ func test_geen_hotelknop_over_de_gast_aan_de_balie() -> void:
 						if s == null or not s.zichtbaar or s.laag != Hits.Laag.HOTEL \
 								or s.kind == "naam" or s.kind == "tag" or str(id).begins_with("ci_"):
 							continue
+						waar(stap == 3, "%s: tijdens de som staat %s er niet" % [wat, id])
 						geteld += 1
 						var r: Rect2 = Hits.debug()[id]["rect"]
 						var snij := r.intersection(gast)
@@ -1532,7 +1539,8 @@ func test_geen_hotelknop_over_de_gast_aan_de_balie() -> void:
 ## enough looks round and wanders a few steps (world.md §2.6), and a button that
 ## keeps its place for a guest walking past (`_plek_stilstaand`) stood over
 ## him.  The guest the question is about is the one exception: the buttons give
-## way to him while he walks too.
+## way to him while he walks too.  Played on the room question: during the two
+## sums there is no hotel button in the lobby any more (2026-12-17).
 func test_geen_hotelknop_over_de_lopende_gast_van_de_vraag() -> void:
 	var bewaard: Dictionary = State.s.duplicate(true)
 	var boom := Engine.get_main_loop() as SceneTree
@@ -1552,7 +1560,7 @@ func test_geen_hotelknop_over_de_lopende_gast_van_de_vraag() -> void:
 			fout("%s: er checkt geen gast in" % str(maat))
 			await _hotel_af(h)
 			continue
-		v["stap"] = 2
+		v["stap"] = 3
 		Hotel.paint_checkin()
 		Ui.zet_rust_modus(false)
 		var id := str(g["id"])
@@ -1568,8 +1576,12 @@ func test_geen_hotelknop_over_de_lopende_gast_van_de_vraag() -> void:
 		var dbg0 := Hits.debug()
 		for kid in dbg0.keys():
 			var s0 := Hits.spot(kid)
+			# a door or lift sign has one place, on its opening, and gives way
+			# to nobody (`_kies_deurborden`); during the sums, where this test
+			# was played until 2026-12-17, the signs were not there at all
 			if s0 == null or not s0.zichtbaar or s0.laag != Hits.Laag.HOTEL \
-					or s0.kind == "naam" or s0.kind == "tag" or str(kid).begins_with("ci_"):
+					or s0.kind == "naam" or s0.kind == "tag" or str(kid).begins_with("ci_") \
+					or s0.klas.contains("hotdeur"):
 				continue
 			var kr: Rect2 = dbg0[kid]["rect"]
 			var f: Vector2 = basis * (kr.get_center() + Vector2(0.0, kr.size.y * 0.5 + 6.0))
@@ -1587,7 +1599,8 @@ func test_geen_hotelknop_over_de_lopende_gast_van_de_vraag() -> void:
 				for kid in dbg.keys():
 					var s := Hits.spot(kid)
 					if s == null or not s.zichtbaar or s.laag != Hits.Laag.HOTEL \
-							or s.kind == "naam" or s.kind == "tag" or str(kid).begins_with("ci_"):
+							or s.kind == "naam" or s.kind == "tag" or str(kid).begins_with("ci_") \
+							or s.klas.contains("hotdeur"):
 						continue
 					gekeken += 1
 					var snij := (dbg[kid]["rect"] as Rect2).intersection(gast.grow(-2.0))
