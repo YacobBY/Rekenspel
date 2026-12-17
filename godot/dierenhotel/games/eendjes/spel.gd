@@ -50,11 +50,20 @@ const TAG_HOOG := 9.0
 const VIS_S := 0.7           ## one duck fished
 const PRIJS_S := 2.4         ## the prize is to be looked at this long
 const LEEG_S := 1.8
+## The payoff (2026-12-17, "levendig"): while the prize comes off the shelf the
+## fished ducks on the deck hop one after the other, in the order of the sum,
+## each with a plop a little higher than the one before and a sparkle — the
+## ducks add themselves up once more (13 + 17 + 34).  Inside PRIJS_S: the game
+## closes when it always did.  Decoration only: with `World.levendig()` off
+## nothing of it happens.
+const FEEST_EERST := 0.35
+const FEEST_HUP := [[0.07, 5.0], [0.07, 10.0], [0.07, 9.0], [0.07, 4.0], [0.06, 0.0]]
 
 var S: Dictionary = {}
 var B: Dictionary = {}
 var _kaart = null
 var _t0 := 0
+var _feest_n := 0            ## ducks that hopped in this turn's payoff (test hook)
 
 # ------------------------------------------------------------- aanmelding
 
@@ -230,12 +239,15 @@ func _eenden_neer() -> void:
 	for i in (B["eendjes"] as Array).size():
 		_eend(i, op_kant)
 
-func _eend(i: int, op_kant: bool) -> void:
+func _eend(i: int, op_kant: bool, hoog := 0.0) -> void:
 	var e: Dictionary = (B["eendjes"] as Array)[i]
 	var goud := bool(e.get("goud", false))
 	var id := "ee_eend_%d" % i
-	ctx.wereld.decor(KAMER, {"id": id, "model": M_EEND, "params": {"goud": goud},
-		"x": float(EEND_X[i]), "z": KANT_Z if op_kant else float(WATER_Z[i])})
+	var o := {"id": id, "model": M_EEND, "params": {"goud": goud},
+		"x": float(EEND_X[i]), "z": KANT_Z if op_kant else float(WATER_Z[i])}
+	if hoog > 0.0:
+		o["hoog"] = hoog         # the payoff's hop (`_feest`)
+	ctx.wereld.decor(KAMER, o)
 	if not op_kant:
 		ctx.ui.getal_tag(id, null, {"id": "ee_tal_%d" % i})
 		return
@@ -244,6 +256,31 @@ func _eend(i: int, op_kant: bool) -> void:
 		waarde *= 2
 	ctx.ui.getal_tag(id, waarde, {"id": "ee_tal_%d" % i, "kamer": KAMER, "y": TAG_HOOG,
 		"titel": "eendje"})
+
+## The payoff (see FEEST_EERST).  Every duck is the game's own decor (`_eend`
+## places it again at its height), so `stop()` takes it away with the rest.
+func _feest() -> void:
+	if not World.levendig():
+		return
+	if not await na(FEEST_EERST):
+		return
+	var n := (B.get("eendjes", []) as Array).size()
+	for i in n:
+		if not actief or S.is_empty() or _stap() != "af":
+			return
+		_feest_n += 1
+		ctx.snd.plop(mini(4 + i * 3, 16))
+		World.sfeer.fonkel(float(EEND_X[i]), KANT_Z, 14.0)
+		for stap in FEEST_HUP:
+			_eend(i, true, float(stap[1]))
+			ctx.wereld.vuil()
+			if not await na(float(stap[0])):
+				return
+			if not actief or S.is_empty() or _stap() != "af":
+				return
+
+func feest_n() -> int:
+	return _feest_n
 
 func _kaart_def() -> Dictionary:
 	var kaarten: Array = B["kaarten"]
@@ -329,6 +366,7 @@ func _klaar() -> void:
 		"icoon": str(p["icoon"]), "tekst": str(p["tekst"]), "prio": 12})
 	ctx.wereld.spetter(KAMER, GAST_X, GAST_Z, 10, Color("#FFD84A"), true, 18.0)
 	ctx.wereld.mood(_gast_id(), "blij")
+	_feest()
 	if not await na(PRIJS_S):
 		return
 	if S.is_empty() or _stap() != "af":

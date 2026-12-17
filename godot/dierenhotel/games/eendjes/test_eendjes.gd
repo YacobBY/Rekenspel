@@ -798,3 +798,89 @@ func test_de_ingang_staat_niet_op_het_hek() -> void:
 	Ui.zet_rust_modus(rust_voor)
 	for dier in World.dieren():
 		World.weg(dier.id)
+
+# ------------------------------------------------------------ de beloning
+
+## The payoff (2026-12-17, "levendig"): after the last right answer the ducks
+## on the deck hop one after the other — never after a miss, gone with
+## `stop()`, and with levendig off the turn ends exactly as before.
+func _tot_de_som(levendig: bool) -> void:
+	_op()
+	if levendig:
+		Ui.zet_rust_modus(false)
+		World.sfeer.aan = true
+	_wereld(4, 4)
+	World.naar(KAMER)
+	waar(Games.start(SPEL), "het spel start")
+	var eind := Time.get_ticks_msec() + 15000
+	while Time.get_ticks_msec() < eind and not (_stap() == "samen" and _knoop(_kaart_id() + "_keuzes") != null):
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	gelijk(_stap(), "samen", "de som staat er")
+
+func _hoogste_eend() -> float:
+	var hoog := 0.0
+	for d in World.decor_lijst(KAMER):
+		if str(d.get("id", "")).begins_with("ee_eend_"):
+			hoog = maxf(hoog, float(d.get("hoog", 0.0)))
+	return hoog
+
+func test_beloning_de_eendjes_springen() -> void:
+	await _tot_de_som(true)
+	var spel := _spel()
+	var n := (_beurt()["eendjes"] as Array).size()
+	_druk(_foute_keuze(_goed_nu()))
+	var hoogst := 0.0
+	var eind := Time.get_ticks_msec() + int((Ui.MIS_PAUZE + 0.3) * 1000.0)
+	while Time.get_ticks_msec() < eind:
+		hoogst = maxf(hoogst, _hoogste_eend())
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	gelijk(int(spel.feest_n()), 0, "na een misser springt er geen eend")
+	gelijk(hoogst, 0.0, "elke eend blijft liggen")
+	_druk("Kn%d" % _goed_nu())
+	gelijk(_stap(), "af", "goed")
+	eind = Time.get_ticks_msec() + int((Spel.FEEST_EERST + 0.4 * n + 0.3) * 1000.0)
+	while Time.get_ticks_msec() < eind:
+		hoogst = maxf(hoogst, _hoogste_eend())
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	gelijk(int(spel.feest_n()), n, "elke eend springt")
+	waar(hoogst >= 5.0, "zichtbaar omhoog (%.0f voxels)" % hoogst)
+	gelijk(_hoogste_eend(), 0.0, "en ligt daarna weer op de kant")
+	gelijk(Games.actief(), SPEL, "het spel is nog niet dicht")
+	await _wacht(Spel.PRIJS_S - Spel.FEEST_EERST - 0.4 * n)
+	gelijk(Games.actief(), "", "het spel sluit wanneer het altijd sloot")
+	World.sfeer_voor_test()
+	_af()
+
+func test_beloning_stop_laat_niets_achter() -> void:
+	await _tot_de_som(true)
+	var spel := _spel()
+	_druk("Kn%d" % _goed_nu())
+	var eind := Time.get_ticks_msec() + 3000
+	while Time.get_ticks_msec() < eind and _hoogste_eend() <= 0.0:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	waar(_hoogste_eend() > 0.0, "midden in een sprong")
+	waar(int(spel.feest_n()) >= 1, "de eendjes springen")
+	Games.stop()
+	await _wacht(0.8)
+	gelijk(World.decor_lijst(KAMER).filter(func(d): return d["door"] == SPEL).size(), 0,
+		"geen eend of plank blijft achter")
+	waar(_knoop(Spel.KAART_SAMEN) == null and _knoop(Spel.PRIJS_ID) == null,
+		"kaart en prijs zijn weg")
+	World.sfeer_voor_test()
+	_af()
+
+func test_beloning_niet_levendig_zoals_vroeger() -> void:
+	await _tot_de_som(false)
+	waar(not World.levendig(), "niet levendig")
+	var spel := _spel()
+	_druk("Kn%d" % _goed_nu())
+	var hoogst := 0.0
+	var eind := Time.get_ticks_msec() + 2000
+	while Time.get_ticks_msec() < eind:
+		hoogst = maxf(hoogst, _hoogste_eend())
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	gelijk(int(spel.feest_n()), 0, "geen sprongen")
+	gelijk(hoogst, 0.0, "geen eend komt los")
+	await _wacht(Spel.PRIJS_S - 1.6)
+	gelijk(Games.actief(), "", "het spel sluit zoals vroeger")
+	_af()
