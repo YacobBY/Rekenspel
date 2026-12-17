@@ -63,6 +63,14 @@ const RECHT_S := 0.9         ## level: a moment to see it, then the question
 const BLIJF_S := 1.5         ## how often the guest of the turn is kept at his spot
 const AF_S := 3.4
 const LEEG_S := 1.8
+## The payoff (2026-12-17, "levendig"): once the beam stands level for good
+## the weights on the right pan count themselves, bottom to top — each one hops
+## with a clink and a sparkle (13 = 10 + 2 + 1) — and then what was weighed
+## shines.  Inside AF_S: the game closes when it always did.  Decoration only:
+## with `World.levendig()` off nothing of it happens.
+const FEEST_EERST := 0.5
+const FEEST_TEL := 0.34
+const FEEST_HUP := 0.16
 
 var S: Dictionary = {}       ## the turn, in ctx.data()["stand"]
 var O: Dictionary = {}       ## the turn of today (Beurt.opzet), never saved
@@ -70,6 +78,8 @@ var _kaart = null            ## Ui.Kaart
 var _kaart_stap := ""
 var _t0 := 0
 var _bezig := false          ## the beam is level, or a miss pauses: weights wait
+var _hup := -1               ## the payoff: the weight that hops now (-1: none)
+var _feest_n := 0            ## weights that hopped in this turn's payoff (test hook)
 
 # ------------------------------------------------------------- aanmelding
 
@@ -177,6 +187,7 @@ func stop() -> void:
 	_kaart = null
 	_kaart_stap = ""
 	_bezig = false
+	_hup = -1
 
 func _kandidaten() -> Array:
 	var uit: Array = []
@@ -462,11 +473,52 @@ func _klaar() -> void:
 	var id := _gast_id()
 	if World.dier(id) != null:
 		ctx.wereld.set_mood(id, "bouncy")
+	_feest()
 	if not await na(AF_S):
 		return
 	if S.is_empty() or _stap() != "af":
 		return
 	ctx.sluit()
+
+## The payoff (see FEEST_EERST).  Only after the right build, only while the
+## turn stands "af"; the hop is a parameter of the game's own balance decor,
+## so `stop()` takes it away with the rest.
+func _feest() -> void:
+	if not World.levendig():
+		return
+	if not await na(FEEST_EERST):
+		return
+	var pan := _pan()
+	var y := Modellen.pan_hoog(false, 0)
+	var r := Modellen.plek_rechts()
+	for i in pan.size():
+		if not actief or S.is_empty() or _stap() != "af":
+			return
+		_feest_n += 1
+		_hup = i
+		_zet_decor()
+		ctx.snd.gewicht()
+		y += Modellen.stapel_hoog([pan[i]])
+		World.sfeer.fonkel(float(SCHAAL_X + r.x), float(SCHAAL_Z + r.y), float(y + Modellen.HUP_Y))
+		ctx.wereld.vuil()
+		if not await na(FEEST_HUP):
+			return
+		if not actief or S.is_empty() or _stap() != "af":
+			return
+		_hup = -1
+		_zet_decor()
+		ctx.wereld.vuil()
+		if not await na(FEEST_TEL - FEEST_HUP):
+			return
+	if not actief or S.is_empty() or _stap() != "af":
+		return
+	var l := Modellen.plek_links()
+	ctx.snd.plop(12)
+	World.sfeer.fonkel(float(SCHAAL_X + l.x), float(SCHAAL_Z + l.y), float(Modellen.PAN_Y + 8))
+	ctx.wereld.vuil()
+
+func feest_n() -> int:
+	return _feest_n
 
 # ------------------------------------------------------------------ tekenen
 
@@ -499,7 +551,10 @@ func _gewicht_keuzes() -> Array:
 func _schaal_params() -> Dictionary:
 	if _stap() == "lees1":
 		return {"kant": 0, "l": str(O["ding1"]), "lm": int(O["maat1"]), "r": O["set1"]}
-	return {"kant": _kant(), "l": str(O["ding2"]), "lm": int(O["maat2"]), "r": _pan()}
+	var p := {"kant": _kant(), "l": str(O["ding2"]), "lm": int(O["maat2"]), "r": _pan()}
+	if _hup >= 0 and _stap() == "af":
+		p["hup"] = _hup
+	return p
 
 ## Everything round the balance, but never the card (see `_kaart_neer`).  No
 ## "eraf" button and no remark about light or heavy any more (wave 2): the

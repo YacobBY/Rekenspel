@@ -930,3 +930,121 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+# ------------------------------------------------------------ de beloning
+
+## The payoff (2026-12-17, "levendig"): after the right build the weights on
+## the pan count themselves, one hop and one clink each — never after a miss,
+## gone with `stop()`, and with levendig off the turn ends exactly as before.
+func _oor_open() -> Dictionary:
+	var hoorde: Array = []
+	var oor := {"hoorde": hoorde, "wakker": Snd._wakker, "uit": Snd._uit,
+		"fn": func(naam: String) -> void: hoorde.append(naam)}
+	Snd._wakker = true
+	Snd._uit = false
+	Snd.gespeeld.connect(oor["fn"])
+	return oor
+
+func _oor_dicht(oor: Dictionary) -> Array:
+	Snd.gespeeld.disconnect(oor["fn"])
+	Snd._wakker = bool(oor["wakker"])
+	Snd._uit = bool(oor["uit"])
+	if not Snd._wakker or Snd._uit:
+		Snd._zwijg()
+	return oor["hoorde"]
+
+## Up to the build, answered `lees1` right; `levendig` switches the payoff on.
+func _tot_het_wegen(levendig: bool) -> Dictionary:
+	_op()
+	if levendig:
+		Ui.zet_rust_modus(false)
+		World.sfeer.aan = true
+	_wereld(4, 4)
+	World.naar(KAMER)
+	waar(Games.start(SPEL), "het spel start")
+	var o := Beurt.opzet(4, 4, 2)
+	_kies(int(o["gewicht1"]))
+	await _wacht_kaart()
+	gelijk(_stand().get("stap", ""), "leg", "nu zelf wegen")
+	return o
+
+## Frames for `s` seconds; how many of them showed a hopping weight, and the
+## most sparkles seen at once.
+func _kijk(s: float) -> Dictionary:
+	var uit := {"hup": 0, "fonkel": 0}
+	var eind := Time.get_ticks_msec() + int(s * 1000.0)
+	while Time.get_ticks_msec() < eind:
+		var p: Dictionary = _schaal().get("params", {})
+		if p.has("hup"):
+			uit["hup"] = int(uit["hup"]) + 1
+		var f := 0
+		for q in World.sfeer.deeltjes:
+			if str(q.get("soort", "")) == "fonkel":
+				f += 1
+		uit["fonkel"] = maxi(int(uit["fonkel"]), f)
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	return uit
+
+func test_beloning_na_de_goede_weging() -> void:
+	var o: Dictionary = await _tot_het_wegen(true)
+	var spel := _spel()
+	_leg_alles(_te_veel(o))
+	gelijk(int(_stand().get("missers", 0)), 1, "te zwaar: een misser")
+	var na_mis: Dictionary = await _kijk(Ui.MIS_PAUZE + 0.3)
+	gelijk(int(spel.feest_n()), 0, "na een misser telt er niets")
+	gelijk(int(na_mis["hup"]), 0, "en springt er geen gewicht")
+	var oplossing := Beurt.splits(int(o["gewicht2"]), o["rek"])
+	var oor := _oor_open()
+	for kg in oplossing:
+		_leg(int(kg))
+	var gezien: Dictionary = await _kijk(Spel.RECHT_S + Spel.FEEST_EERST
+		+ Spel.FEEST_TEL * oplossing.size() + 0.3)
+	var geluid := _oor_dicht(oor)
+	gelijk(_stand().get("stap", ""), "af", "goed gewogen")
+	gelijk(int(spel.feest_n()), oplossing.size(), "elk gewicht telt zichzelf")
+	waar(int(gezien["hup"]) > 0, "een gewicht springt zichtbaar op")
+	waar(int(gezien["fonkel"]) > 0, "met goud erboven")
+	var na_hoera := geluid.slice(geluid.find("hoera") + 1)
+	gelijk(na_hoera.count("gewicht"), oplossing.size(),
+		"na de hoera een tink per gewicht: %s" % str(geluid))
+	waar(not (_schaal()["params"] as Dictionary).has("hup"), "daarna staat de stapel weer stil")
+	gelijk(Games.actief(), SPEL, "het spel is nog niet dicht")
+	await _wacht(Spel.AF_S - Spel.FEEST_EERST - Spel.FEEST_TEL * oplossing.size())
+	gelijk(Games.actief(), "", "het spel sluit wanneer het altijd sloot")
+	World.sfeer_voor_test()
+	_af()
+
+func test_beloning_stop_laat_niets_achter() -> void:
+	var o: Dictionary = await _tot_het_wegen(true)
+	var spel := _spel()
+	for kg in Beurt.splits(int(o["gewicht2"]), o["rek"]):
+		_leg(int(kg))
+	var eind := Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < eind and not (_schaal().get("params", {}) as Dictionary).has("hup"):
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	waar((_schaal().get("params", {}) as Dictionary).has("hup"), "midden in het tellen")
+	waar(int(spel.feest_n()) >= 1, "het tellen is begonnen")
+	Games.stop()
+	await _wacht(0.8)
+	gelijk(World.decor_lijst(KAMER).filter(func(d): return d["door"] == SPEL).size(), 0,
+		"geen weegschaal of gewicht blijft achter")
+	for id in [KAART, STROOK, AF]:
+		waar(Hits.spot(id) == null, "hotspot %s is opgeruimd" % id)
+	World.sfeer_voor_test()
+	_af()
+
+func test_beloning_niet_levendig_zoals_vroeger() -> void:
+	var o: Dictionary = await _tot_het_wegen(false)
+	waar(not World.levendig(), "niet levendig")
+	var spel := _spel()
+	var oplossing := Beurt.splits(int(o["gewicht2"]), o["rek"])
+	for kg in oplossing:
+		_leg(int(kg))
+	var gezien: Dictionary = await _kijk(Spel.RECHT_S + Spel.FEEST_EERST
+		+ Spel.FEEST_TEL * oplossing.size() + 0.3)
+	gelijk(int(spel.feest_n()), 0, "niets telt zichzelf")
+	gelijk(int(gezien["hup"]), 0, "geen gewicht springt")
+	gelijk(int(gezien["fonkel"]), 0, "geen goud")
+	await _wacht(Spel.AF_S - Spel.FEEST_EERST - Spel.FEEST_TEL * oplossing.size())
+	gelijk(Games.actief(), "", "het spel sluit zoals vroeger")
+	_af()

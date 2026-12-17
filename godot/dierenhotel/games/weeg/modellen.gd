@@ -44,6 +44,7 @@ const ARM := 14            ## the pans stand this far along x and z from the piv
 const PAN_R := 8.0         ## pan radius (in x and z)
 const PAN_Y := 16          ## pan height when the beam is level
 const HELLING := 3         ## voxels a pan moves up or down per step of `kant`
+const HUP_Y := 3           ## voxels a weight hops in the payoff (`params.hup`)
 
 ## Name -> builder.
 static func tabel() -> Dictionary:
@@ -103,9 +104,14 @@ static func schaal(params: Dictionary = {}) -> Array:
 		_ding(v, ding, clampi(int(params.get("lm", 1)), 0, 2), plek_links(), pan_hoog(true, kant))
 	var y0 := pan_hoog(false, kant)
 	var mr := plek_rechts()
-	for kg in params.get("r", []):
-		_gewicht(v, int(kg), mr.x, y0, mr.y)
-		y0 += int((GEWICHT_MAAT.get(int(kg), [3, 2]) as Array)[1])
+	# `params.hup` (the payoff, 2026-12-17): weight number `hup` and the ones
+	# on top of it stand HUP_Y higher a moment — the stack counts itself
+	var hup := int(params.get("hup", -1))
+	var r: Array = params.get("r", [])
+	for i in r.size():
+		var kg := int(r[i])
+		_gewicht(v, kg, mr.x, y0 + (HUP_Y if hup >= 0 and i >= hup else 0), mr.y)
+		y0 += int((GEWICHT_MAAT.get(kg, [3, 2]) as Array)[1])
 	return v
 
 ## A flat tin pan with a raised rim, its top at `top`.
