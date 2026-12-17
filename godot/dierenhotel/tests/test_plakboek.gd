@@ -427,6 +427,34 @@ func test_het_blad_toont_elk_spel_een_keer() -> void:
 	waar(not Ui.blad_open_nu(), "✖ Sluiten sluit het")
 	await _af()
 
+## While a sum is on screen the album is a book, not a way out: no sticker is a
+## link, so nothing leaves the room, ends the game or closes the card (blind
+## check 2026-12-17).  The moment the sum is gone the stickers are links again.
+func test_tijdens_een_som_is_het_boek_geen_uitweg() -> void:
+	await _op()
+	_zet_plakboek()
+	var kaart := Ui.somkaart({"x": 20.0, "z": 20.0}, "3 + 2 =", {
+		"id": "pb_som", "regel": "Hondje telt 3 + 2", "goed": 5, "door": "test",
+		"kamer": World.kamer_nu()})
+	Hits.plaats()
+	waar(Ui.som_in_beeld(), "er staat een som in beeld")
+	waar(not UiPlakboekBlad.mag_weg(), "dan is het boek geen kaart van het hotel")
+	var chroom: UiHud = _h["shell"].chroom
+	var kamer_voor := World.kamer_nu()
+	chroom.ster_badge.pressed.emit()
+	await _frames(3)
+	waar(Ui.blad_open_nu(), "het boek gaat wel open")
+	for t in _tegels().values():
+		waar(not t.ga, "%s: geen sticker is een uitweg tijdens een som" % str(t.name))
+	gelijk(World.kamer_nu(), kamer_voor, "de kamer blijft")
+	waar(Hits.spot("pb_som") != null, "en de som staat er nog")
+	Ui.blad_dicht()
+	kaart.weg()
+	Hits.plaats()
+	await _frames(2)
+	waar(UiPlakboekBlad.mag_weg(), "zonder som is het boek weer een kaart")
+	await _af()
+
 ## A sticker still to earn takes the child to its game's room — a free tap,
 ## counted as play by the rekenwacht; an earned one does nothing.
 func test_een_lege_sticker_brengt_je_naar_zijn_kamer() -> void:

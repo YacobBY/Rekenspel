@@ -384,7 +384,8 @@ guest met.  Save field `plakboek` (`{spel: {id: turns}, gast: {naam: kind}, nieu
 `hotel/plakboek.gd` (`Plakboek`, on a save dict); the sheet is `ui/plakboekblad.gd`
 (`UiPlakboekBlad.open()`, tiles `sticker_<id>` / `gast_<naam>`): a room section per
 room with games, an unearned unlocked sticker taps to its room (`plakboek:ga`, a
-free tap), a locked one is a grey "?".  Decoration (sound `sticker`, the pictogram
+free tap; not while a game runs or a sum is on screen — then the album is a book
+to look at, `UiPlakboekBlad.mag_weg`), a locked one is a grey "?".  Decoration (sound `sticker`, the pictogram
 flying to the badge, `✨ Nieuwe sticker!` queued after the toast on screen, `nieuw`
 popping in on opening) only with `World.levendig()`, except the sound and the toast.
 

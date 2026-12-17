@@ -1709,10 +1709,14 @@ func avond_klaar() -> bool:
 	return not (State.s["uitcheck"] as Array).is_empty()
 
 func avondronde() -> void:
+	# the moon rises once: the lamp's own "🌙 Avond" button calls this again
+	# while it already is evening
+	var was_avond := str(State.s.get("ronde", "")) == "avond"
 	State.s["ronde"] = "avond"
 	World.zet_ding("balielamp", {"model": "lampaan"})
 	Snd.avond()
-	Ui.dagwissel("avond", "🌙 Avond")
+	if not was_avond:
+		Ui.dagwissel("avond", "🌙 Avond")
 	bord_dicht()
 	naar_kamer("receptie")
 	toon_avond()

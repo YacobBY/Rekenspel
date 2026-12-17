@@ -240,7 +240,7 @@ static func _spel_tegel(s: Dictionary, id: String, kleur: Color, maat: Vector2, 
 		"naam": Plakboek.kort(id) if open or graad > 0 else "",
 		"graad": graad, "dicht": not open and graad == 0, "kleur": kleur}, maat, mt)
 	t.name = "sticker_" + id
-	if graad == 0 and open:
+	if graad == 0 and open and mag_weg():
 		var kamer := Plakboek.kamer(id)
 		t.ga = true
 		# PASS, not STOP: it takes its tap, and a swipe goes on to the scroll
@@ -253,15 +253,22 @@ static func _kleur_van(soort: String) -> Color:
 	var i: int = ArtGasten.SOORTEN.find(soort)
 	return KLEUREN[maxi(0, i) % KLEUREN.size()]
 
-## A sticker still to earn: to its game's room, a free tap.  During a game
-## the album leaves the game the way ⬅ Terug does.
+## Is the album a MAP right now — may a sticker take the child to its room?
+## Not while a sum is on screen and not during a game: the room bar and the
+## door signs step aside for a sum (owner, 2026-09-24), and the album must not
+## be the one way out of it (blind check 2026-12-17: a sticker tap ended the
+## running game and closed the check-in card).  Then it is a book to look at.
+static func mag_weg() -> bool:
+	return Games.actief().is_empty() and not Ui.som_in_beeld()
+
+## A sticker still to earn: to its game's room, a free tap.
 static func _ga(knop: Control, kamer: String) -> void:
+	if not mag_weg():
+		return
 	if not Reken.laat_door("spel", "plakboek:ga", knop, true):
 		return
 	Snd.tik()
 	Ui.blad_dicht()
-	if not Games.actief().is_empty():
-		Games.stop()
 	Hotel.naar_kamer(kamer)
 
 ## The new stickers pop in, one after another, a soft plop each.

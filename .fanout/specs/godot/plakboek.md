@@ -66,7 +66,9 @@ het boek voor het laatst open was (een sleutel één keer, de laatste achteraan)
 - **Tikken** op een nog niet verdiende, ontgrendelde sticker sluit het blad en brengt het kind
   naar de kamer van dat spel (`Hotel.naar_kamer`); een vrije tik
   (`Reken.laat_door("spel", "plakboek:ga", knop, true)`), dus tijdens een rekenmoment
-  geweigerd.  Draait er een spel, dan verlaat de tik dat zoals ⬅ Terug.  Verdiende stickers en
+  geweigerd.  Draait er een spel of staat er een som in beeld, dan is het boek alleen om
+  in te kijken: geen sticker is dan een tikdoel (`UiPlakboekBlad.mag_weg`, 2026-12-17 —
+  het boek mag niet de enige uitweg uit een som zijn).  Verdiende stickers en
   gasten doen niets (geen tikdoel, maar ze zien er niet uitgeschakeld uit).
 - Elke sticker is even groot: zoveel stickers van minstens 84 breed als op de binnenbreedte
   van het blad passen, de rij eerlijk verdeeld (≤ 116: drie vullen de rij van een staande
