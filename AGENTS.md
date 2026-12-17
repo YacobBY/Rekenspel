@@ -522,7 +522,9 @@ The directory name IS the game id. Lifecycle:
 
 - `definitie() -> Dictionary` — read once at boot, scene NOT in the tree. Keys:
   `naam`, `kamer`, `hotspot {obj, icoon, label, hoog, dx, dz, blijf}`,
-  `unlock: Callable(N, band) -> bool`, `wens`, `stub`, `taak {id, icoon, tekst, wanneer, kamer, prio}`.
+  `unlock: Callable(N, band) -> bool`, `wens`, `stub`, `taak {id, icoon, tekst, wanneer, kamer, prio}`,
+  `reken_knop: false` (only `meubels`: the big "➕ Rekenen" button does not open this game — its
+  way to a sum goes through free choices).
 - `start(ctx)` — build the turn; the camera is already in `kamer`.
 - `stop()` — clean up; called on supersede, on `ctx.sluit()` and when the child
   taps another task card. Always before the node is freed.
@@ -756,6 +758,17 @@ after a nap they too show new wrong choices).
   button over the guest a sum is about), a rotate tip on the start sheet of an
   upright phone, `tools/los_html.py` (the export as ONE offline html) and
   `speel.js` options `--vers --nachten --prijs --munten --profiel --zet --stem`.
+  Later that day: "Voor ouders" (the practice logbook `oefen` and its sheet),
+  the desk calm during a hotel sum (`Hits.SOM_WIJKT`; during the whole bill
+  too), the evening queue, eight games given a visible reward after the right
+  answer (`docs/onderzoek/2026-12-17-beloning-per-spel.md` lists all 48 and the
+  next eight), the voerkar feeds every hungry guest, a reload in the evening
+  comes back in the evening, a bought piece keeps its whole footprint clear (a
+  NEW piece: a saved one stays where it stood).  Two blind verifiers played the
+  day; what they left: an upright phone uses the top half for the room, the
+  cart's trip leaves ~10 s with nothing to do, the meubelboek's "Afrekenen"
+  sits below the fold on a phone held sideways, `Hotel._balieplek` wraps a 4th
+  leaving guest onto the 1st, weeg's first card comes 6–12 s after the tap.
   **Owner decision left open** (the play test's main finding): the check-in
   gives every new guest a bed for free (`Hotel._geef_bed`), so a fresh hotel is
   full on day 1 with 0 coins and coins (from the bill, day 4–6) buy only
