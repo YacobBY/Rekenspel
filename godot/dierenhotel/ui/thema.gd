@@ -29,7 +29,10 @@ const WIT := Color("#FFFFFF")
 ## The squared-paper card (art-sound-rules.md §16.6).
 const PAPIER := Color("#FCFAF0")
 const PAPIER_RAND := Color("#EAE0C8")
-const PAPIER_LIJN := Color("#C2D8EA")
+## The ruling of the paper: the same pale blue, see-through since 2026-12-17
+## (owner: "maak het lijntje misschien iets transparanter") — a line that
+## crosses the tail of a g or a p must not compete with the letter.
+const PAPIER_LIJN := Color("#C2D8EA", 0.6)
 const VAK := Color("#FFFFFF")
 const VAK_ONDER := Color("#EAF1F8")
 const VAK_GOED := Color("#D8F3E4")

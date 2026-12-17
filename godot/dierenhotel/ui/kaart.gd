@@ -14,7 +14,12 @@ signal ok_getikt()
 
 const BREED := 290       ## the card's maximum at 14 px letters; it widens with them
 const BREED_KLEIN := 170 ## below a 360 unit frame (art §16.6)
-const ONDER := 0.5       ## a ruled line lies this far under its baseline
+## A ruled line lies this far under the baseline of its text.  It was 0.5: the
+## letters stood ON the line, it ran along their feet and through every g, j and
+## p, and the sentence read badly (owner, 2026-12-17: "de tekst staat erg op het
+## papierlijntje maar moet een klein beetje boven het lijntje").  At 3 the text
+## stands a little above its line, as in a real exercise book.
+const ONDER := 3.0
 ## The gap in a sum line ("5, 15, __, 35"): the answer box stands IN it, where
 ## the missing number belongs, instead of after the line (owner, 2026-12-06:
 ## "het is niet duidelijk wat je precies moet doen in een som").

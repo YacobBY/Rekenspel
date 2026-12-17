@@ -826,11 +826,14 @@ func _staat_op_de_lijnen(k: UiSomkaart, lijnen: PackedFloat32Array, wat: String)
 			var op := 0
 			var door := PackedFloat32Array()
 			for y in lijnen:
-				if y >= voet - 0.25 and y <= voet + 2.0:
+				# the line lies a LITTLE UNDER the foot of the letters (owner,
+				# 2026-12-17: "de tekst moet een klein beetje boven het
+				# lijntje") — `UiSomkaart.ONDER`, never on the foot itself
+				if y >= voet + 1.5 and y <= voet + UiSomkaart.ONDER + 1.5:
 					op += 1
-				elif y > inkt + 1.0 and y < voet - 0.25:
+				elif y > inkt + 1.0 and y < voet + 1.5:
 					door.append(y)
-			gelijk(op, 1, "%s: '%s' rij %d staat op één lijn (voet %.1f, lijnen %s)"
+			gelijk(op, 1, "%s: '%s' rij %d staat net boven één lijn (voet %.1f, lijnen %s)"
 				% [wat, lbl.text, r + 1, voet, str(lijnen)])
 			waar(door.is_empty(), "%s: geen lijn door '%s' (letters %.1f–%.1f, door %s)"
 				% [wat, lbl.text, inkt, voet, str(door)])
