@@ -567,7 +567,14 @@ func _kies_rekenwerk() -> String:
 	for q in State.s.get("taken", []):
 		if typeof(q) != TYPE_DICTIONARY or bool((q as Dictionary).get("klaar", false)):
 			continue
-		if _taak_rekent(str((q as Dictionary).get("actie", ""))):
+		var actie := str((q as Dictionary).get("actie", ""))
+		# The big button asks for a SUM.  It does not ring a new guest in and
+		# it does not start the evening: those change the hotel, and a child
+		# who only wanted to go on was handed an eighth guest on day 1 (play
+		# test 2026-12-17).  The bell and the moon keep their own buttons.
+		if actie == "bel" or actie == "avond":
+			continue
+		if _taak_rekent(actie):
 			_doe_taak(q)
 			return "bord"
 	if State.s.get("checkin") != null:

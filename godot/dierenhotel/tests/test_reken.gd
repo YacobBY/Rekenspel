@@ -567,9 +567,14 @@ func test_de_rekenknop_vindt_altijd_rekenwerk() -> void:
 	World.sync(Hotel.alle_dieren())
 	Hotel.render()
 	await _frames(3)
-	# 3. a maths game in this room
-	State.s["taken"] = []
+	# 3. a maths game in this room — also when the board's top card is the
+	# bell or the moon: the big button asks for a sum, it rings no new guest in
+	# and starts no evening (play test 2026-12-17)
+	State.s["taken"] = [{"id": "bel", "actie": "bel", "klaar": false},
+		{"id": "avond", "actie": "avond", "klaar": false}]
 	gelijk(Reken.doe_rekenen(), "spel", "3: het rekenspel van deze kamer")
+	waar(State.s.get("checkin") == null, "3: en er is geen nieuwe gast gebeld")
+	waar(str(State.s.get("ronde", "")) != "avond", "3: en het is geen avond geworden")
 	gelijk(Games.actief(), "proef_hier", "3: draait")
 	Games.stop()
 	await _frames(3)

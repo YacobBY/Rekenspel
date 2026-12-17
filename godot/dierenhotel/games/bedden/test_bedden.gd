@@ -363,7 +363,12 @@ func test_de_vraag_telt_de_dieren_van_die_kamer() -> void:
 	var knoppen := _knoppen("bd_som_keuzes")
 	gelijk(knoppen.size(), 4, "vier getallen")
 	waar(knoppen.has("Kn4"), "het goede antwoord staat erbij: %s" % str(knoppen))
-	waar(knoppen.has("Kn3"), "en de kamer zonder hem: %s" % str(knoppen))
+	# the slips a child makes: the room without him, or one too many.  Since
+	# 2026-12-17 the answer's place on the strip is drawn from the seed
+	# (`spreid`; it was always second of four), so on a day the answer stands
+	# first only the slip above it fits.
+	waar(knoppen.has("Kn3") or knoppen.has("Kn5"),
+		"en een vergissing van een kind (de kamer zonder hem, of een te veel): %s" % str(knoppen))
 	gelijk(Hits.spot("bd_som").kamer, "receptie", "aan de balie")
 	await _af()
 	# and kamer 1 with nobody in it yet

@@ -40,6 +40,20 @@ signal thema_veranderd()
 ## A sum card was opened — the shell reports it as one `[probe]` line, which is
 ## how the browser probe knows a tap really produced a card (I1 finding 1).
 signal kaart_geopend(id: String)
+## The coin badge hides its number (`zet_munten_geheim`), or shows it again.
+signal munten_geheim_veranderd(aan: bool)
+
+## True while a card on screen ASKS how many coins there are (the furniture
+## book's "💰 Hoeveel euro heb je?"): the 💰 badge in the top bar would give the
+## answer away, so it shows "💰 ?" (play test 2026-12-17).  The game that asks
+## sets it and takes it away; `Games.spel_gestopt` takes it away for sure.
+var munten_geheim := false
+
+func zet_munten_geheim(aan: bool) -> void:
+	if aan == munten_geheim:
+		return
+	munten_geheim = aan
+	munten_geheim_veranderd.emit(aan)
 
 var knoplaag: Control = null     ## hotspot layer, exactly over the world frame
 var naamlaag: Control = null     ## name plates
@@ -1121,7 +1135,9 @@ func _getal_keuzes(id: String, goed: int, kaart: Kaart, o: Dictionary) -> Array:
 		opties["mijd"] = dutje.gezien(sleutel)
 	var getallen := Afleiders.vier(goed, zaad, opties)
 	kaart.set_meta("getallen", getallen)
-	var icoon := str(o.get("icoon", ""))
+	# `knop_icoon`: the pictogram ON the answer buttons when it is not the
+	# card's own (the bill's sentence is about nights 🛏, its answer is money 💶)
+	var icoon := str(o.get("knop_icoon", o.get("icoon", "")))
 	var uit: Array = []
 	for g in getallen:
 		var n: int = g

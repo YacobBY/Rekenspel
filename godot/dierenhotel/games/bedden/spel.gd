@@ -230,7 +230,9 @@ func _toon_vraag() -> void:
 		"regel": str(bv["regel"]),
 		"regel2": str(bv["regel2"]),
 		# the slips a child makes: the room without him, or one too many
-		"goed": goed, "liever": bv["liever"], "min": 0,
+		# the answer's place is drawn from the seed: it was ALWAYS second of
+		# four, so the card could be answered blind (play test 2026-12-17)
+		"goed": goed, "liever": bv["liever"], "min": 0, "spreid": true,
 		"max_getal": maxi(goed + 4, int(bv["max_getal"])), "keuze_titel": KEUZE_TITEL,
 		"on_ok": func(n: int, _k) -> void: _op_antwoord(n),
 	})

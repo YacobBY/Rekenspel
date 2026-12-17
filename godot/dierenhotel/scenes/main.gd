@@ -84,6 +84,8 @@ func _ready() -> void:
 	State.veranderd.connect(_volg_geluid)
 	_bouw_chroom()
 	Hotel.hud_veranderd.connect(_ververs_chroom)
+	Ui.munten_geheim_veranderd.connect(func(_aan: bool) -> void: _ververs_chroom())
+	Games.spel_gestopt.connect(func(_id: String) -> void: Ui.zet_munten_geheim(false))
 	Hotel.dag_veranderd.connect(func(_d: int) -> void: _meld_stand("dag"))
 	Hotel.bord_veranderd.connect(_ververs_chroom)
 	Hotel.lift_gevraagd.connect(_lift)

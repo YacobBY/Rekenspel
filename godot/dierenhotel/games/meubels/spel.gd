@@ -242,6 +242,7 @@ func stop() -> void:
 	_verbonden = false
 	_blad_stil = true
 	Ui.blad_dicht()
+	Ui.zet_munten_geheim(false)
 	# de kaart, de buidel, de munten en het decor van dit spel gaan mee
 	_kaart_weg()
 	_bet = {}
@@ -431,6 +432,8 @@ func _op_kamer(kamer_id: String) -> void:
 
 func _kassa_vraag(open: Dictionary = {}) -> void:
 	_view = "kassa"
+	# the 💰 badge in the top bar would answer this question for the child
+	Ui.zet_munten_geheim(true)
 	_bet = {}
 	# de echte munten uit de buidel: `Sommen.buidel` legt ze zo neer dat elk
 	# bedrag eronder ook precies te betalen is (dezelfde munten als straks).
@@ -575,6 +578,7 @@ func _kas_ok(n: int) -> void:
 		kaart.som("%s %s" % [munt_som(_kas["munten"]), _eur(goed)])
 		kaart.klaar()                          # het vinkje, de strook gaat weg
 	ctx.reken_goed()
+	Ui.zet_munten_geheim(false)
 	_q().erase("open")
 	ctx.snd.ja()
 	var b: Dictionary = World.mik("kassa", "receptie")

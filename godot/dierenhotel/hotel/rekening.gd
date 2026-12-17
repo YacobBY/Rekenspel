@@ -249,7 +249,8 @@ func _som_stap() -> void:
 		"id": "rek_som", "door": EIGENAAR, "kamer": "receptie",
 		"goed": int(r["totaal"]), "liever": [int(r["nachten"]) + int(r["prijs"]),
 			int(r["totaal"]) + int(r["prijs"]), int(r["totaal"]) - int(r["prijs"])],
-		"max": 2, "hoog": _werkhoog(), "icoon": "🛏", "regel": bon_zin(),
+		"spreid": true,
+		"max": 2, "hoog": _werkhoog(), "icoon": "🛏", "knop_icoon": "💶", "regel": bon_zin(),
 		"dier": str(r["gastId"]), "zaad": _zaad("rek_som"),
 		"on_ok": func(n, _k): som_ok(n)})
 

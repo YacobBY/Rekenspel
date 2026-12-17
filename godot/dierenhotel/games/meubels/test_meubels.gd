@@ -706,6 +706,31 @@ func _wolk_deel(id: String, veld: String) -> String:
 # 2b. de buidelvraag bij de kassa (PLAN.md §3.8 `N6`, open vraag V4)
 # ==================================================================================
 
+## The 💰 badge in the top bar would answer "Hoeveel euro heb je?" for the child
+## (play test 2026-12-17): while that question is open the badge keeps its
+## number secret, and shows it again after the right answer or when the game
+## stops — never after a miss.
+func test_de_muntbadge_verklapt_de_buidelvraag_niet() -> void:
+	await _op(Vector2(1000, 648), 3, 9)
+	waar(not Ui.munten_geheim, "voor het spel toont de badge de munten")
+	waar(Games.start("meubels"), "het spel start")
+	await _tel_frames()
+	waar(_er_is("mb_kas"), "de buidelvraag staat er")
+	waar(Ui.munten_geheim, "nu houdt de badge het getal geheim")
+	var hud := UiHud.new()
+	hud.bouw(Ui.maten)
+	hud.ververs()
+	gelijk(hud.munt_badge.text, "💰 ?", "de badge toont een vraagteken")
+	waar(_typ_fout("mb_kas", 9), "een misser")
+	await _tel_frames()
+	waar(Ui.munten_geheim, "na een misser nog steeds geheim")
+	Games.stop()
+	await _tel_frames()
+	waar(not Ui.munten_geheim, "na stoppen toont de badge de munten weer")
+	hud.ververs()
+	gelijk(hud.munt_badge.text, "💰 9", "met het echte getal")
+	hud.free()
+
 ## R1: binnen een seconde na de tik staat er een som mét strook — in de wereld,
 ## bij de kassa, en niet het winkelblad.
 func test_het_spel_begint_met_een_muntvraag() -> void:

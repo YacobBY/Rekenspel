@@ -133,7 +133,8 @@ func ververs() -> void:
 	_plak_was = plak
 	_plak_s = s
 	dag_badge.text = "%s %d" % [UiTekst.DAG, int(s.get("dag", 1))]
-	munt_badge.text = "💰 %d" % int(s.get("munten", 0))
+	# while a card asks "how many euro do you have?" the badge keeps it secret
+	munt_badge.text = "💰 ?" if Ui.munten_geheim else "💰 %d" % int(s.get("munten", 0))
 	ster_badge.text = "⭐ %d" % int(s.get("sterren", 0))
 	brief_badge.text = "💌 %d" % (s.get("brieven", []) as Array).size()
 	geluid_knop.text = UiTekst.GELUID_AAN if bool(s.get("geluid", true)) else UiTekst.GELUID_UIT

@@ -806,6 +806,9 @@ func paint_checkin() -> void:
 			_ci_kaart = Ui.somkaart(plek, "%d × %d =" % [gn, per], {
 				"id": "ci_som", "door": CHECKIN, "kamer": "receptie",
 				"goed": int(v["nieuw"]), "liever": liever,
+				# the answer's place on the sorted strip is drawn from the seed
+				# (play test 2026-12-17: it was third of four on 7 cards of 8)
+				"spreid": true,
 				"max": 2, "hoog": _ci_hoog(), "icoon": "🥄", "volg": volg, "dier": gid,
 				"zaad": _ci_zaad_van(v),
 				"regel": CI_VRAAG,
@@ -817,6 +820,7 @@ func paint_checkin() -> void:
 			"id": "ci_som", "door": CHECKIN, "kamer": "receptie",
 			"goed": int(v["nieuw"]), "liever": [int(v["samen"]), int(v["extra"]),
 				int(v["samen"]) + int(v["extra"]) + 1],
+			"spreid": true,
 			"max": 2, "hoog": _ci_hoog(), "icoon": "🥄", "volg": volg, "dier": gid,
 			"zaad": _ci_zaad_van(v),
 			"regel": "Elke dag eten de gasten %s" % scheppen(int(v["samen"])),
@@ -861,7 +865,7 @@ func paint_checkin() -> void:
 			int(v.get("anders", 0)), str(g["naam"]), int(v.get("bed_band", 3)))
 		_ci_kaart = Ui.somkaart(plek, str(bv["som"]), {
 			"id": "ci_som", "door": CHECKIN, "kamer": "receptie",
-			"goed": slapers + 1, "liever": bv["liever"], "min": 0,
+			"goed": slapers + 1, "liever": bv["liever"], "min": 0, "spreid": true,
 			"max_getal": int(bv["max_getal"]), "zaad": _ci_zaad_van(v),
 			"hoog": _ci_hoog(), "icoon": "🛏", "volg": volg, "dier": gid,
 			"regel": str(bv["regel"]),
