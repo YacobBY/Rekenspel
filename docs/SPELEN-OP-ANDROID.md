@@ -48,6 +48,12 @@ terug drukt zonder tussendoor iets aan te tikken, komt ook buiten de pagina.
   toestaat).
 - Het geluid gaat aan na de eerste tik en zwijgt als je naar een andere app gaat.  Kom je terug,
   dan speelt het weer.
+- **Voorlezen.**  Heeft de telefoon of tablet een Nederlandse stem, dan staat er een klein
+  🔊 achter de zin op elke somkaart: tik op de zin en het hotel leest hem voor (nooit vanzelf).
+  Op het beginscherm zet **🔊 Voorlezen aan** / **🔇 Voorlezen uit** het aan of uit; die knop
+  staat er alleen als er een Nederlandse stem is.  Staat het geluid van het spel uit, dan
+  leest het hotel ook niets voor.  Geen stem?  Op Android: Instellingen → Systeem → Talen →
+  Tekst-naar-spraak, en installeer daar de Nederlandse stem van Google.
 - Knijpen, dubbeltikken en lang drukken doen op het speelveld niets: er zoomt niets in en er
   springt geen menu open.  Naar beneden trekken ververst de pagina niet.
 - Kantelen mag altijd: rechtop en liggend passen allebei.

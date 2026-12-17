@@ -68,6 +68,9 @@ function hulp() {
   --viewport TOESTEL  een Android-toestel: ${Object.keys(APPARATEN).join(' | ')}
                       (aanraakscherm, Android-Chrome als user agent)
   --url URL           bestaande server gebruiken in plaats van build/web zelf te serveren
+  --stem              een nep-stem nl-NL in de browser (headless chromium heeft er geen):
+                      de kaarten tonen 🔊, een tik op de zin leest voor, en elke
+                      uitspraak staat als "stem spreek \"<tekst>\"" in de meldingen
   --playwright PAD    map van de playwright-module`);
 }
 
@@ -90,7 +93,7 @@ const androidUA = (telefoon, versie) => 'Mozilla/5.0 (Linux; Android 10; K) Appl
 const argv = process.argv.slice(2);
 const opt = {
   kamer: 'receptie', doe: '', toon: false, stapWacht: 1800,
-  band: 3, gasten: null, dag: 1, zet: null,
+  band: 3, gasten: null, dag: 1, zet: null, stem: false,
   uit: path.join(process.env.DH_LOG_DIR || path.join(REPO, 'tmp', 'log'), 'speel'),
   viewport: '1024x768@2:ipad-land', url: null,
   playwright: process.env.PLAYWRIGHT_PAD || null,
@@ -111,6 +114,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--viewport') opt.viewport = v();
   else if (a === '--url') opt.url = v();
   else if (a === '--playwright') opt.playwright = v();
+  else if (a === '--stem') opt.stem = true;
   else { console.error(`onbekende optie: ${a}`); hulp(); process.exit(2); }
 }
 const toestel = APPARATEN[opt.viewport];
@@ -122,7 +126,40 @@ if (!toestel && !vm) {
 const PROFIEL = toestel
   ? { naam: opt.viewport, viewport: { width: toestel[0], height: toestel[1] }, dsf: toestel[2], android: { telefoon: toestel[3] } }
   : { naam: vm[4] || `${vm[1]}x${vm[2]}`, viewport: { width: +vm[1], height: +vm[2] }, dsf: vm[3] ? +vm[3] : 2, android: null };
-const STAPPEN = opt.doe.split(/[;,]/).map((s) => s.trim()).filter(Boolean);
+// a comma before a digit belongs to a step (`id@0.5,0.2`), never splits two
+const STAPPEN = opt.doe.split(/;|,(?![\d.])/).map((s) => s.trim()).filter(Boolean);
+
+// --stem (voorlezen, 2026-12-17): headless chromium heeft `speechSynthesis`
+// maar geen stemmen, dus het spel ziet geen Nederlandse stem en toont geen 🔊.
+// Dit zet er vóór het laden één nep-stem nl-NL in, en schrijft elke
+// `speak()` (en elke `cancel()` die iets afbreekt) als probe-regel naar de console.
+function nepStem() {
+  const stem = { name: 'Nep Nederlands', lang: 'nl-NL', localService: true,
+    voiceURI: 'Nep Nederlands', default: true };
+  class Uiting extends EventTarget {
+    constructor(text) { super(); this.text = text; this.rate = 1; this.pitch = 1;
+      this.volume = 1; this.voice = null; this.lang = ''; }
+  }
+  if (!window.speechSynthesis) Object.defineProperty(window, 'speechSynthesis', { value: {} });
+  const ss = window.speechSynthesis;
+  const zet = (k, v) => Object.defineProperty(ss, k, { configurable: true, value: v });
+  let bezig = null;
+  window.SpeechSynthesisUtterance = Uiting;
+  zet('getVoices', () => [stem]);
+  zet('speak', (u) => {
+    bezig = u;
+    console.log(`[probe] stem spreek "${u.text}" stem=${u.voice ? u.voice.name : 'geen'}` +
+      ` taal=${u.voice ? u.voice.lang : '-'} tempo=${u.rate} volume=${u.volume}`);
+    setTimeout(() => u.dispatchEvent(new Event('start')), 10);
+    setTimeout(() => { if (bezig === u) bezig = null; u.dispatchEvent(new Event('end')); },
+      400 + 70 * u.text.length);
+  });
+  zet('cancel', () => { if (bezig) console.log('[probe] stem stil'); bezig = null; });
+  zet('pause', () => {});
+  zet('resume', () => {});
+  Object.defineProperty(ss, 'speaking', { configurable: true, get: () => !!bezig });
+  Object.defineProperty(ss, 'paused', { configurable: true, get: () => false });
+}
 
 function laadChromium() {
   const kandidaten = [];
@@ -270,6 +307,7 @@ const midden = (l) => {
   }
   const ctx = await browser.newContext(ctxOpties);
   const page = await ctx.newPage();
+  if (opt.stem) await page.addInitScript(nepStem);
   const logs = [], errors = [];
   page.on('console', (m) => { logs.push(`${m.type()}: ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -549,7 +587,9 @@ const midden = (l) => {
     };
     const zoek = () => laatste(`[probe] ${soort} ${id}=`)
       || (chip ? null : (laatste(`[probe] bladknop ${id}=`) || laatste(`[probe] ${id}=`)
-        || laatste(`[probe] vk knop ${id}=`) || doel()));
+        || laatste(`[probe] vk knop ${id}=`) || doel()
+        // a sum card reports itself as `kaart <id>=` (`id@0.5,0.15`: its sentence)
+        || laatste(`[probe] kaart ${id}=`)));
     const regel = await wacht(zoek, 8000);
     if (!regel) {
       const nu = idsSinds(merk, soort);

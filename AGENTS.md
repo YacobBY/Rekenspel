@@ -262,6 +262,7 @@ main.py                   PyCharm leftover, ignore
 | `node tools/kiek.js --kamer zwembad --tik spel_zwembad` | one screenshot of one room/game of the export (serves build/web itself, seeds a save) | ≈ 40 s |
 | `node tools/speel.js --kamer kamer1 --band 4 --toon` | list what is tappable in a room | ≈ 40 s |
 | `node tools/speel.js --kamer receptie --band 4 --doe "bel; wacht 4500; ci_som_keuzes#2/4"` | PLAY: tap a sequence, screenshot + report after every step | ≈ 60 s |
+| `node tools/speel.js --stem --kamer receptie --band 4 --doe "bel; wacht 4500; ci_som@0.5,0.15"` | the same with a fake `nl-NL` voice injected into the browser (headless Chromium has none): cards show the 🔊, a tap on a card's sentence reads it, every `speak()` is a `stem spreek "<tekst>"` line in the report (`stem stil` = one cut short) | ≈ 60 s |
 | `node tools/speel.js --viewport galaxy-a --band 4 --doe "bel; wacht 4500; terug; herlaad; Kverder; draai"` | PLAY on an Android profile; browser steps `terug` (the browser back button/gesture), `herlaad` (reload WITHOUT the seeded `?opslag=`: the saved game must come back), `draai` (rotate: width and height swap) | ≈ 60 s |
 
 Android profiles (2026-10-09), the same table in `kiek.js`, `speel.js` and
@@ -325,7 +326,7 @@ ones a game or a feature normally needs.
 | `Hits` | the hotspot layer: buttons/drop targets on world objects, band grid, 0 % overlap; the hotel's buttons (doors, the lift, bell, board, game entries, bowls) choose their place against what stands STILL — a walking guest moves none of them, one who stands on a place for 8 ticks makes it step aside once (2026-09-24, `tests/test_knoppen_staan_stil.gd`); name plates give way to them; a hotspot made with `tik_vlak` (the hotel's bowls and doors, 2026-09-25) also takes a tap on its OBJECT — its catch area presses the button (`Hits.tik_onder`) | `maak(o)` (option `reken: true` = a maths tap/drop, a graded manipulative; `vrij: true` = an in-game free action, refused once the Rekenwacht budget is out; every tap and drop passes `Reken.laat_door_spot` first), `weg(id)`, `wis_eigenaar(door)`, `leen/geef_terug` (`geef_terug` restores the hotel's own `reken`/`vrij`), `spot(id)`, `dekking(id)`, `lijst()`; signal `hotspot_getikt` |
 | `World` | camera/room in view, guests (`Dier`), movement, decor, particles | `naar(kamer)`, `kamer_nu()`, `dier(id)`, `dieren(kamer)`, `await stappen(id, punten)`, `await ga(id, x, z)`, `reis(id, kamer)`, `kom_binnen(id, x, z)` (a new guest through the front door, per kind), `vlak_van_ingang()`, `slaap`, `pose`, `mood`, `decor(kamer, o)`, `decor_weg`, `zet_bak`, `spetter(kamer, x, z, n, kl)`, `scherm(x, z, y)`, `verberg_bed(kamer, slot)` (a free bed out of sight until the camera leaves the room); signals `kamer_veranderd`, `getekend`, `reis_gestart` |
 | `Snd` | 18 procedural sounds + per-room ambience loops, and per guest kind a sad and a happy sound (2026-09-24) | `tik plop ja hoera bel deur kar munt ster plons au klok hup tover dag brief terug zacht`, `ding` (the desk bell), `lift(op)` (the lift to another floor: a hum gliding up or down, then a ding-dong; `lift_op`/`lift_af`), `sfeer(kamer)`, `dempt()`; `dier_sip(wie)` (plays in `Ui.misser` and when a shop sends an animal out, instead of `zacht`), `dier_blij(wie)` (follows every `ja()` for the animal of the turn); since 2026-10-01 every player plays its buffer `LUID_DB` (12 dB) louder (`volume_db`; buffers and the HTML oracle unchanged), and thirteen world sounds `klik kassa zwiep knabbel pluk gewicht sleutel plof sticker bubbel kleed(aan) avond` (`wereld_namen()`; coins earned, a sheet opening, eating at a bowl, the photo booth, …); tests listen via `gehoord()` or `luister(fn) -> Array[String]` |
-| `Ui` | cards, bubbles, strips, toasts, sheets, theme, text rules | `somkaart(obj, som, o)` (`reken: true` marks a maths card without a number answer or sum line), `wolk(o)`, `wolk_weg`, `getal_tag(obj, n)`, `bron(obj, o)`, `toast(tekst)`, `blad_open/blad_dicht`, `naamplaat`, `keur_regel(id, zin)`, `is_som(id)` (while a sum is on screen the room bar and the unborrowed door signs are hidden); `maak_knop` kind `"eigen"` = a game's own Control placed by `Hits` (the wekker's big clock); `dutje` (the `UiDutje` meter against guessing: `slaapt()`, `punten`, `probe_regel()`; every `misser` feeds it, `Reken.goed` relieves it) |
+| `Ui` | cards, bubbles, strips, toasts, sheets, theme, text rules | `somkaart(obj, som, o)` (`reken: true` marks a maths card without a number answer or sum line), `wolk(o)`, `wolk_weg`, `getal_tag(obj, n)`, `bron(obj, o)`, `toast(tekst)`, `blad_open/blad_dicht`, `naamplaat`, `keur_regel(id, zin)`, `is_som(id)` (while a sum is on screen the room bar and the unborrowed door signs are hidden); `maak_knop` kind `"eigen"` = a game's own Control placed by `Hits` (the wekker's big clock); `dutje` (the `UiDutje` meter against guessing: `slaapt()`, `punten`, `probe_regel()`; every `misser` feeds it, `Reken.goed` relieves it); `spreek(zin)` (read aloud, `voorlezen`: see Voorlezen below) |
 | `State` | the save (`State.s`, JSON, atomic), band; THREE hotels (save slots, owner 2026-10-01): hotel 1 = `user://dierenhotel.json`, 2/3 = `user://dierenhotel-2.json`/`-3.json`, the one in use in `user://dierenhotel-keuze.json`; every save from the tablet or a file passes `ontleed()` | `bewaar()`/`lees()` (act on `State.hotel`), `HOTELS`, `kies_hotel(n)`, `lees_hotel(n)`, `ontleed(tekst)`, `hotels()`/`samenvatting(n)`, `vrij_hotel()`, `exporteer(n)`, `zet_hotel(n, s)`, `nieuw_spel()`, `spel_data(id)`, `band()`, `tel(goed, ms)`, `n_gasten()`, `max_gasten()`, `plek_voor_gast()`, `kamers_met_plek()`, `plek_in(kamer)`, `bed_plek(kamer)`, `bed_vrij(kamer?)`, `gasten_in(kamer)`, `herstel_bedden()` — beds stand on fixed bed places per bedroom (4 each, `Rooms.meubel_zet` snaps to the next free one), so the hotel holds 8 guests (2026-09-24) |
 | `Econ` | stars, coins, the bill | `sterren(n)`, `geef_munt(n)`, `buidel(totaal)`, `splits(n)`, `rekening(o)`; signals `sterren_veranderd`, `munten_veranderd` |
 | `Games` | registry of minigames, start/stop/supersede | `lijst()`, `definitie(id)`, `actief()`, `ontgrendeld(id)`, `start(id)`, `stop()`, `hersteek()`, `verhuis(kamer)` (the running game's room walks along with its animal); signals `spel_gestart`, `spel_gestopt` |
@@ -371,6 +372,36 @@ room with games, an unearned unlocked sticker taps to its room (`plakboek:ga`, a
 free tap), a locked one is a grey "?".  Decoration (sound `sticker`, the pictogram
 flying to the badge, `✨ Nieuwe sticker!` queued after the toast on screen, `nieuw`
 popping in on opening) only with `World.levendig()`, except the sound and the toast.
+
+**Voorlezen** (2026-12-17, `ui/voorlezen.gd` = `Ui.voorlezen`,
+`tests/test_voorlezen.gd`): a tap on a sum card's SENTENCE (`Regel`/`Regel2`,
+never the sum line, the answer box or the strip) reads it aloud in Dutch —
+`regel`, then `regel2`, as one utterance — through Godot's own text to speech
+(project setting `audio/general/text_to_speech`; on the web the browser's
+`speechSynthesis`, whose voice list arrives late, so it is asked again every
+second for 90 s and on every `Ui.spreek`).  Voice: `nl-NL` before `nl-BE`, on
+the device before a server voice (`localService`, read with JavaScriptBridge);
+rate 0.9; a new sentence stops the old one.  No Dutch voice = no feature at all
+(no pictogram, no switch, never an English voice).  Never automatic.  What is
+said is `UiTekst.spreektekst(zin)`: pictograms gone, `×` keer, `÷`/` : `
+gedeeld door, `−` min, `+` plus, `=` is, `€5` 5 euro, `__` hoeveel, kg/cm/ml/g/m
+as words, `½` de helft.  While `Ui.voorlezen.kan()` (a voice, `Snd` not muted,
+the parent's switch on) the card's last sentence ends in a small faded 🔊
+(`UiSomkaart._teken_spreker`, 0.7 × the letters): its room is a right margin on
+that label (`spreker_ruimte`) that `_zin_breedte` and `inhoud_hoogte` subtract,
+or nothing when the last line already has room; where the margin would cost
+the sentence a line the card shows no speaker (a tap still reads).  Without a
+voice a card is byte for byte what it was.  An open card follows a late voice,
+the 🔊 toggle and the switch (`Ui._ververs_sprekers`).  Listening is the
+rekenwacht's third kind `Reken.LUISTER`: counted nowhere, never refused (also
+during a rekenmoment or a nap); a bubble without an action counts as it too.
+The parent's switch is `🔊 Voorlezen aan` / `🔇 Voorlezen uit` on the start
+sheet (only with a voice), kept in `user://dierenhotel-voorlezen.json`, outside
+the hotels.  Every request prints `[probe] spreek "<tekst>" stem=<naam|geen>`
+and lands in `Ui.gesproken()` / `Ui.luister_spraak(fn)`; tests pretend a voice
+with `Proef.doe_alsof_stem()` (the runner takes it away before every test,
+`Ui.voorlezen_voor_test()`).  The room's ambience does not duck while a
+sentence is spoken (`Snd` has no way to duck yet).
 
 Rooms (`Rooms.lijst()`): `receptie` (desk top-right, lift top-left, back door
 to the garden right of the desk), `gang`,
@@ -626,6 +657,8 @@ after a nap they too show new wrong choices).
   test (`Ui.dutje_voor_test()`): a test about something else taps wrong
   answers quickly on purpose.  `tests/test_dutje.gd` switches it on with a clock
   of its own (`Ui.dutje.klok`).
+- ... and takes away any (pretended) Dutch voice (`Ui.voorlezen_voor_test()`):
+  no card shows the 🔊; `Proef.doe_alsof_stem()` pretends one.
 
 ## 8. Facts that cost time to rediscover (HANDOFF.md §7 + toolchain.md)
 

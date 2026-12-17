@@ -81,6 +81,16 @@ beurt is en niet over te slaan valt.
 De knop ➕ Rekenen zelf telt niet mee (anders bracht het eerste goede antwoord het tegoed
 alleen terug op nul).  Een geweigerde tik telt ook niet mee.
 
+**Luisteren is een derde soort tik** (voorlezen, 2026-12-17).  Een tik op de zin van een
+somkaart leest die zin hardop voor (`ui/voorlezen.gd`), net als een praatwolkje zonder actie.
+Dat is geen rekenen en geen spelen: de rekenwacht laat zo'n tik altijd door en telt hem
+nergens — hij kost geen tegoed, telt niet mee in de beurt van een spel (regel 5 blijft
+precies wat hij was, ook als een kind twee keer luistert), zet de klok niet stil en wordt nooit
+geweigerd, ook niet tijdens een rekenmoment of terwijl het dier een dutje doet.  Na een fout
+mag de vraag opnieuw voorgelezen worden: het is dezelfde vraag, er komt niets bij (§4, "Hulp
+na een fout").  In de code: `Reken.LUISTER` (`"luister"`), `Reken.laat_door(Reken.LUISTER, …)`
+geeft altijd `true`, en `Reken.soort_van` geeft het voor een wolk die alleen praat.
+
 ## 3. Wat er per spel als rekenen telt
 
 Per beurt, zonder fouten, na de tik die het spel opende.  Elke fout telt er één rekentik bij.
