@@ -803,3 +803,94 @@ func test_op_vier_schermen() -> void:
 	Ui.set("_scherm", scherm_terug)
 	Ui.zet_rust_modus(rust_voor)
 	Games.hersteek()
+
+# ------------------------------------------------------------ de beloning
+
+## The payoff (2026-12-17, "levendig"): the bill is right, so it is paid —
+## coins hop from the animal onto the desk when the stamp lands.  Never after
+## a miss, nothing of the game stays after `stop()`, and with levendig off the
+## turn ends exactly as before.
+func _munten() -> int:
+	var n := 0
+	for q in World.sfeer.deeltjes:
+		if str(q.get("soort", "")) == "munt":
+			n += 1
+	return n
+
+## A groep-4 turn whose bill has a wrong line, up to its last card; one miss
+## on every card on the way (no payoff may come of it).
+func _tot_de_laatste_kaart(levendig: bool) -> Array:
+	_op()
+	if levendig:
+		Ui.zet_rust_modus(false)
+		World.sfeer.aan = true
+	var dag := _dag_met(4, 4, true)
+	_wereld(4, 4, dag)
+	waar(Games.start(SPEL), "het spel start")
+	var kaarten := Beurt.kaarten(_beurt())
+	for kaart in kaarten:
+		# levendig: the animal walks up to the desk first, then the card comes
+		var eind := Time.get_ticks_msec() + 8000
+		while Time.get_ticks_msec() < eind and _knoop(_kaart_id() + "_keuzes") == null:
+			await (Engine.get_main_loop() as SceneTree).process_frame
+		_druk(_fout_knop())
+		await _wacht(Ui.MIS_PAUZE + 0.25)
+		gelijk(int(_spel().feest_n()), 0, kaart + ": na een misser wordt er niet betaald")
+		gelijk(_munten(), 0, kaart + ": geen munt")
+		if kaart == kaarten.back():
+			break
+		_druk(_goed_knop())
+		await _wacht(Spel.STAP_S + 0.2)
+	return kaarten
+
+func test_beloning_de_nota_wordt_betaald() -> void:
+	await _tot_de_laatste_kaart(true)
+	var spel := _spel()
+	_druk(_goed_knop())
+	gelijk(int(spel.feest_n()), 0, "eerst de stempel")
+	await _wacht(Spel.STAP_S + 0.1)
+	waar(bool((World.decor_plek(DESK, KAMER).get("params", {}) as Dictionary).get("af", false)),
+		"de stempel staat erop")
+	gelijk(int(spel.feest_n()), 1, "dan wordt er betaald")
+	waar(_munten() > 0, "munten springen naar de lessenaar")
+	var gast = World.dier(str(_stand().get("gast", "")))
+	for q in World.sfeer.deeltjes:
+		if str(q.get("soort", "")) == "munt":
+			gelijk(q["naar"], Vector3(Spel.DESK_X, Spel.DESK_TOP, Spel.DESK_Z), "op de lessenaar")
+			if gast != null:
+				var van: Vector3 = q["van"]
+				waar(Vector2(van.x - gast.x, van.z - gast.z).length() < 3.0,
+					"uit de poten van het dier (%s, hij staat op %.0f, %.0f)" % [str(van), gast.x, gast.z])
+			break
+	await _wacht(Spel.AF_S + 0.3)
+	gelijk(Games.actief(), "", "het spel sluit wanneer het altijd sloot")
+	World.sfeer_voor_test()
+	_af()
+
+func test_beloning_stop_laat_niets_achter() -> void:
+	await _tot_de_laatste_kaart(true)
+	_druk(_goed_knop())
+	await _wacht(Spel.STAP_S + 0.1)
+	waar(_munten() > 0, "de munten zijn onderweg")
+	Games.stop()
+	await _wacht(0.5)
+	gelijk(World.decor_lijst(KAMER).filter(func(d): return d["door"] == SPEL).size(), 0,
+		"geen eigen decor blijft achter")
+	for id in [BLAD, KIES, HERSTEL, TOTAAL, DESK]:
+		waar(Hits.spot(id) == null, "hotspot %s is opgeruimd" % id)
+	World.sfeer_voor_test()
+	_af()
+
+func test_beloning_niet_levendig_zoals_vroeger() -> void:
+	await _tot_de_laatste_kaart(false)
+	waar(not World.levendig(), "niet levendig")
+	var spel := _spel()
+	_druk(_goed_knop())
+	await _wacht(Spel.STAP_S + 0.3)
+	waar(bool((World.decor_plek(DESK, KAMER).get("params", {}) as Dictionary).get("af", false)),
+		"de stempel zoals altijd")
+	gelijk(int(spel.feest_n()), 0, "geen betaling")
+	gelijk(_munten(), 0, "geen munt")
+	await _wacht(Spel.AF_S + 0.1)
+	gelijk(Games.actief(), "", "het spel sluit zoals vroeger")
+	_af()

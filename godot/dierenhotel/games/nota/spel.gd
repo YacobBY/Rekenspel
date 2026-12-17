@@ -52,6 +52,13 @@ const BLAD_MAX := 560.0
 const STAP_S := 0.6         ## after a right answer, the bill shows the change
 const AF_S := 2.2           ## the stamped bill is to be looked at this long
 const LEEG_S := 1.8
+## The payoff (2026-12-17, "levendig"): the bill is right now, so it is PAID —
+## when Stip's stamp lands, the coins of the animal of the turn hop onto the
+## desk and the till rings (`World.betaal`, the checkout's own coins), and the
+## stamp shines.  Particles in the room's own sfeer list only: nothing stays,
+## the game closes when it always did, and with `World.levendig()` off nothing
+## of it happens.
+const DESK_TOP := 10.0
 const BLIJF_S := 1.5
 
 var S: Dictionary = {}
@@ -59,6 +66,7 @@ var B: Dictionary = {}
 var _kaart = null
 var _t0 := 0
 var _bezig := false
+var _feest_n := 0           ## payoffs shown in this game (test hook)
 
 # ------------------------------------------------------------- aanmelding
 
@@ -369,6 +377,7 @@ func _goed(k, volgende: String) -> void:
 		_zet_desk(true)
 		ctx.snd.plop(2)
 		ctx.ui.toast("%s %s" % [Beurt.ICOON_AF, Beurt.T_AF])
+		_feest()
 		if not await na(AF_S):
 			return
 		if S.is_empty() or _stap() != "af":
@@ -376,6 +385,19 @@ func _goed(k, volgende: String) -> void:
 		ctx.sluit()
 		return
 	_toon()
+
+## The payoff (see DESK_TOP): only here, after the last right answer and the
+## stamp; never after a miss.
+func _feest() -> void:
+	if not World.levendig():
+		return
+	_feest_n += 1
+	World.sfeer.fonkel(DESK_X, DESK_Z, DESK_TOP + 2.0)
+	World.betaal(_gast_id(), DESK_X, DESK_Z, DESK_TOP)
+	ctx.wereld.vuil()
+
+func feest_n() -> int:
+	return _feest_n
 
 ## The last question right: the adaptive signal once per turn, one star.
 func _klaar() -> void:
