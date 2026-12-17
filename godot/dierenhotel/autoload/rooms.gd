@@ -657,18 +657,122 @@ func _in_mijd(r: Kamer, x: float, z: float, rand: float) -> bool:
 			return true
 	return false
 
-## Snap to the nearest free grid cell.
-func _naar_raster(r: Kamer, x: float, z: float) -> Dictionary:
+## Snap to the nearest free grid cell — with a `type`, one where that piece
+## also keeps its whole footprint clear (`_voet_vrij`).
+func _naar_raster(r: Kamer, x: float, z: float, type := "") -> Dictionary:
 	var beste := {}
 	var beste_af := INF
 	for cel in r.vrij:
 		if _bezet(r, cel["x"], cel["z"]):
+			continue
+		if not type.is_empty() and not _voet_vrij(r, type, cel["x"], cel["z"]):
 			continue
 		var af: float = absf(cel["x"] - x) + absf(cel["z"] - z)
 		if af < beste_af:
 			beste_af = af
 			beste = {"x": float(cel["x"]), "z": float(cel["z"])}
 	return beste
+
+# ------------------------------------------------- de voet van een meubel
+##
+## Play test 2026-12-17: "a placed plant overlaps the food bowl".  `_bezet` only
+## measures CENTRE to centre (15 voxels, Manhattan), while a plant is 14 × 13
+## voxels and the bowl 12 × 12 on its own anchor: a plant 15 off the bowl's
+## point still stood half in it, and so did a basket, a bench or a second bowl
+## — on a bed place, a door's standing place or a game's table as well.  A
+## bought FLOOR piece now also keeps its whole footprint (`meubel_vlak`) clear
+## of everything that stands there for good: every slot (a bowl on its anchor,
+## a bed, the tub) and its standing place, every free bed place, the fixed and
+## bought decor on the floor, `mijd`, the desk, the water, the door and front
+## door standing places and the walls.  Additive: `_bezet` and `vrij_vak` are
+## unchanged for everything else that asks them (wander cells, eating places).
+
+const VOET_LUCHT := 1.0        ## air between a bought piece and what stands there
+const VOET_DEUR := 4.0         ## a door's standing place, counted this far round
+
+## The floor a bought piece of `type` takes standing at (x, z): its model's
+## footprint, a bowl (`bakje`, no model of its own) as the `kom` on its anchor.
+func meubel_vlak(type: String, x: float, z: float, rot := 0) -> Rect2:
+	var soort := meubel_soort(type)
+	var model := str(soort.get("model", ""))
+	if str(soort.get("soort", "")) == "bak" or model.is_empty():
+		return _kom_vlak(x, z)
+	var v := voet(model, rot)
+	if v.size.x <= 0.0:
+		v = Rect2(-6.0, -6.0, 12.0, 12.0)
+	return Rect2(v.position + Vector2(x, z), v.size)
+
+## The bowl at (x, z) as it is drawn: the `kom` on `Art.KOM_ANKER`.
+func _kom_vlak(x: float, z: float) -> Rect2:
+	var v := voet("kom")
+	if v.size.x <= 0.0:
+		return Rect2(x - 6.0, z - 6.0, 12.0, 12.0)
+	return Rect2(v.position + Vector2(x, z) - Art.KOM_ANKER, v.size)
+
+## Can a bought piece of `type` stand at (x, z)?  `vrij_vak` (the centre rules)
+## and its whole footprint clear (`_voet_vrij`).  A picture asks its wall place.
+func vrij_voor(kamer_id: String, type: String, x: float, z: float) -> bool:
+	var r := get_kamer(kamer_id)
+	if r == null or not vrij_vak(kamer_id, x, z):
+		return false
+	return plek_soort(type) == "wand" or _voet_vrij(r, type, x, z)
+
+func _voet_vrij(r: Kamer, type: String, x: float, z: float) -> bool:
+	var f := meubel_vlak(type, x, z).grow(VOET_LUCHT)
+	if f.position.x < 0.0 or f.position.y < 0.0 or f.end.x > r.w or f.end.y > r.d:
+		return false
+	for sid in r.slots:
+		var slot: Dictionary = r.slots[sid]
+		if f.intersects(_slot_voet(slot)):
+			return false
+		var sta := Vector2(float(slot.get("sx", slot["x"])), float(slot.get("sz", slot["z"])))
+		if f.has_point(sta):
+			return false
+	for p in vrije_bedplekken(r.id):
+		if f.intersects(bed_vlak(r.bed_model, (p as Vector2).x, (p as Vector2).y)):
+			return false
+	for stuk in r.decor:
+		if _hangt(stuk) or bool(stuk.get("ver", false)) or bool(stuk.get("pol", false)):
+			continue
+		var v := voet(str(stuk.get("n", "")), int(stuk.get("rot", 0)))
+		if v.size.x <= 0.0:
+			v = Rect2(-6.0, -6.0, 12.0, 12.0)
+		if f.intersects(Rect2(v.position + Vector2(float(stuk["x"]), float(stuk["z"])), v.size)):
+			return false
+	for m in r.mijd:
+		if f.intersects(Rect2(float(m["x0"]), float(m["z0"]),
+				float(m["x1"]) - float(m["x0"]), float(m["z1"]) - float(m["z0"]))):
+			return false
+	for vlak in [r.balie, r.bad]:
+		var b: Dictionary = vlak
+		if not b.is_empty() and f.intersects(Rect2(float(b["x0"]), float(b["z0"]),
+				float(b["x1"]) - float(b["x0"]), float(b["z1"]) - float(b["z0"]))):
+			return false
+	var punten: Array = r.deur_punten.values()
+	if not r.ingang_punt.is_empty():
+		punten.append(r.ingang_punt)
+	for dp in punten:
+		var d := Vector2(float(dp["ix"]), float(dp["iz"]))
+		if f.intersects(Rect2(d - Vector2.ONE * VOET_DEUR, Vector2.ONE * VOET_DEUR * 2.0)):
+			return false
+	return true
+
+## The floor a slot takes: a bowl on its anchor, a bed as a bed, a slot with a
+## model (the tub) as that model, anything else 16 × 16 round its point.
+func _slot_voet(slot: Dictionary) -> Rect2:
+	var x := float(slot["x"])
+	var z := float(slot["z"])
+	var soort := str(slot.get("soort", ""))
+	if soort == "bak":
+		return _kom_vlak(x, z)
+	if soort == "bed":
+		return slot_vlak(slot)
+	var model := str(slot.get("model", ""))
+	if not model.is_empty():
+		var v := voet(model, int(slot.get("rot", 0)))
+		if v.size.x > 0.0:
+			return Rect2(v.position + Vector2(x, z), v.size)
+	return slot_vlak(slot)
 
 # ------------------------------------------------------------- de bedplekken
 ##
@@ -834,8 +938,11 @@ func meubel_zet(kamer_id: String, type: String, x: float = NAN, z: float = NAN,
 		x = r.w / 2.0
 		z = r.d / 2.0
 	var op_vloer := not op_raster and not aan_wand
-	if op_vloer and (x < 4 or z < 4 or x > r.w - 4 or z > r.d - 4 or _bezet(r, x, z)):
-		var vak := _naar_raster(r, x, z)
+	# a bought floor piece keeps its whole footprint clear (`_voet_vrij`, 2026-12-17)
+	var voet_type := type if op_vloer and soort["soort"] != "bed" else ""
+	if op_vloer and (x < 4 or z < 4 or x > r.w - 4 or z > r.d - 4 or _bezet(r, x, z)
+			or (not voet_type.is_empty() and not _voet_vrij(r, voet_type, x, z))):
+		var vak := _naar_raster(r, x, z, voet_type)
 		if vak.is_empty():
 			return {}
 		x = vak["x"]

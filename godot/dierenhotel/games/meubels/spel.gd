@@ -1974,7 +1974,10 @@ func _vakjes(kamer_id: String, type := "") -> Array:
 			.grow(Rooms.MEUBEL_BED_RAND))
 	for cel in r.vrij:
 		var c := Vector2(float(cel["x"]), float(cel["z"]))
-		if not Rooms.vrij_vak(kamer_id, c.x, c.y):
+		# het hele meubel moet er vrij staan, niet alleen zijn midden: anders
+		# stond een plant half in het voerbakje (speeltest 2026-12-17)
+		if not (Rooms.vrij_voor(kamer_id, type, c.x, c.y) if not type.is_empty()
+				else Rooms.vrij_vak(kamer_id, c.x, c.y)):
 			continue                               # het meubel zou elders landen
 		var op_bedplek := false
 		for vlak in bedplekken:
@@ -1983,7 +1986,9 @@ func _vakjes(kamer_id: String, type := "") -> Array:
 				break
 		if not op_bedplek:
 			vrij.append(cel)
-	if vrij.is_empty():
+	if vrij.is_empty() and type.is_empty():
+		# (met een soort meubel: geen vakje is geen vakje — `vrij_voor` laat
+		# een vrije bedplek al niet toe, dus terugvallen gaf alleen 🚫)
 		vrij = r.vrij.duplicate()
 	vrij.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return absf(a["x"] - dx) + absf(a["z"] - dz) \

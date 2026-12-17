@@ -1168,11 +1168,12 @@ func test_decoratie_staat_op_zijn_soort_plek() -> void:
 				waar(Rooms.meubel_weg(str(m["id"])), "%s gaat weer weg" % wat)
 				waar(Rooms.vrij_vak(kamer, float(m["x"]), float(m["z"])),
 					"%s stond op vrije vloer (%s, %s)" % [wat, m["x"], m["z"]])
-				# and on a ✨ cell of the room (what the meubelboek offers) it
-				# lands exactly there
+				# and on a ✨ cell of the room (what the meubelboek offers: the
+				# whole piece free there, `vrij_voor`, 2026-12-17) it lands
+				# exactly there
 				var cel: Dictionary = {}
 				for c in r.vrij:
-					if Rooms.vrij_vak(kamer, float(c["x"]), float(c["z"])):
+					if Rooms.vrij_voor(kamer, type, float(c["x"]), float(c["z"])):
 						cel = c
 						break
 				waar(not cel.is_empty(), "%s heeft een vrij vloervak" % kamer)
@@ -1229,3 +1230,114 @@ func test_elke_kamer_heeft_een_sfeer() -> void:
 	gelijk(Snd.sfeer_naam("muziekkamer"), "speeldoos", "de muziekkamer speelt de speeldoos")
 	gelijk(Snd.sfeer_naam("dakterras"), "wind", "op het dak waait het als in de tuin")
 	gelijk(Snd.sfeer_naam("postkamer"), "tiktak", "de postkamer tikt als de receptie")
+
+# ------------------------------------- een gekocht stuk staat nergens half in
+
+## Wat in een kamer voor vast staat, als vloervlakken met een naam: elk bakje
+## zoals het getekend wordt (de `kom` op `Art.KOM_ANKER`), elk bed, elke vrije
+## bedplek, het vaste en gekochte decor op de vloer, `mijd` (de tafel van een
+## spel), de staplek van een slot en van een deur.  Hier opnieuw uitgerekend
+## uit de modellen, niet uit `Rooms.meubel_vlak`.
+static func _vast_voor_stuk(kamer: String) -> Array:
+	var r := Rooms.get_kamer(kamer)
+	var uit: Array = []
+	var kom := Rooms.voet("kom")
+	for sid in r.slots:
+		var s: Dictionary = r.slots[sid]
+		var p := Vector2(float(s["x"]), float(s["z"]))
+		if str(s.get("soort", "")) == "bak":
+			uit.append([Rect2(kom.position + p - Art.KOM_ANKER, kom.size), "bakje " + str(sid)])
+		elif str(s.get("soort", "")) == "bed":
+			uit.append([Rooms.slot_vlak(s), "bed " + str(sid)])
+		var sta := Vector2(float(s.get("sx", s["x"])), float(s.get("sz", s["z"])))
+		uit.append([Rect2(sta, Vector2.ZERO), "staplek " + str(sid)])
+	for b in Rooms.vrije_bedplekken(kamer):
+		uit.append([Rooms.bed_vlak(Rooms.bed_model(kamer), (b as Vector2).x, (b as Vector2).y),
+			"bedplek " + str(b)])
+	for stuk in r.decor:
+		if bool(stuk.get("ver", false)) or bool(stuk.get("pol", false)) \
+				or bool(stuk.get("aan_wand", false)):
+			continue
+		var v := Rooms.voet(str(stuk["n"]), int(stuk.get("rot", 0)))
+		if v.size.x > 0.0:
+			uit.append([Rect2(v.position + Vector2(float(stuk["x"]), float(stuk["z"])), v.size),
+				"decor " + str(stuk["n"])])
+	for m in r.mijd:
+		uit.append([Rect2(float(m["x0"]), float(m["z0"]), float(m["x1"]) - float(m["x0"]),
+			float(m["z1"]) - float(m["z0"])), "mijd"])
+	for naar in r.deur_punten:
+		var dp: Dictionary = r.deur_punten[naar]
+		uit.append([Rect2(Vector2(float(dp["ix"]), float(dp["iz"])), Vector2.ZERO), "deur " + str(naar)])
+	return uit
+
+## De vloer van een gekocht stuk: zijn model rond zijn punt, een bakje als `kom`.
+static func _stuk_vlak(type: String, x: float, z: float) -> Rect2:
+	var soort := Rooms.meubel_soort(type)
+	if str(soort["soort"]) == "bak":
+		var kom := Rooms.voet("kom")
+		return Rect2(kom.position + Vector2(x, z) - Art.KOM_ANKER, kom.size)
+	var v := Rooms.voet(str(soort["model"]))
+	return Rect2(v.position + Vector2(x, z), v.size)
+
+## Wat dit vlak raakt van `vast`, of "".
+static func _raakt(vlak: Rect2, vast: Array) -> String:
+	for paar in vast:
+		var v: Rect2 = paar[0]
+		if v.size == Vector2.ZERO:
+			if vlak.has_point(v.position):
+				return str(paar[1])
+		elif vlak.intersects(v):
+			return str(paar[1])
+	return ""
+
+## Speeltest 2026-12-17: "een geplaatste plant staat over het voerbakje".  De
+## regel mat alleen midden tot midden (15 voxels), terwijl een plant 14 breed is
+## en het bakje 12: 15 van het bakje stond de plant er half in.  Nu landt elk
+## stuk dat op de vloer gaat — de plant, de manden, een bakje, de badkuip en de
+## decoratie — waar je het ook mikt, in elke kamer, met zijn hele voet vrij van
+## een bakje, een bed, een vrije bedplek, het decor, `mijd`, een staplek en een
+## deur.
+func test_een_gekocht_stuk_staat_nergens_half_in() -> void:
+	Rooms.herstel()
+	var typen: Array = []
+	for t in Rooms.MEUBEL:
+		if t != "bed":
+			typen.append(t)
+	for t in Rooms.DECORATIE:
+		if Rooms.plek_soort(t) == "vloer":
+			typen.append(t)
+	var fout_n := 0
+	for kamer in Rooms.lijst():
+		var r := Rooms.get_kamer(kamer)
+		var vast := _vast_voor_stuk(kamer)
+		var mik: Array = []
+		for cel in r.vrij:
+			mik.append(Vector2(float(cel["x"]), float(cel["z"])))
+		for t in typen:
+			var gezien := {}
+			for p in mik:
+				var m := Rooms.meubel_zet(kamer, t, (p as Vector2).x, (p as Vector2).y)
+				if m.is_empty():
+					continue
+				var sleutel := "%d_%d" % [int(m["x"]), int(m["z"])]
+				if not gezien.has(sleutel):
+					gezien[sleutel] = true
+					var wat := _raakt(_stuk_vlak(t, float(m["x"]), float(m["z"])), vast)
+					if not wat.is_empty() and fout_n < 12:
+						fout("%s: een %s op (%s, %s) staat in %s" % [kamer, t, m["x"], m["z"], wat])
+					if not wat.is_empty():
+						fout_n += 1
+				Rooms.meubel_weg(str(m["id"]))
+	gelijk(fout_n, 0, "geen gekocht stuk staat half in iets dat er al staat")
+	Rooms.herstel()
+
+## ... en de kamers houden plek: in elke kamer waar decoratie kan staan past
+## de plant nog ergens.
+func test_de_kamers_houden_plek_voor_een_plant() -> void:
+	Rooms.herstel()
+	for kamer in Rooms.lijst():
+		var m := Rooms.meubel_zet(kamer, "plant")
+		waar(not m.is_empty(), "%s: de plant past ergens" % kamer)
+		if not m.is_empty():
+			Rooms.meubel_weg(str(m["id"]))
+	Rooms.herstel()

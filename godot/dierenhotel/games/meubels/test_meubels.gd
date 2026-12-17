@@ -307,7 +307,7 @@ func _reken_door(heb: int, totaal: int, band: int, aantal: int, wat: String,
 ## Eén hele beurt: start (de ingangstik telt niet mee) → kassavraag → [tab] →
 ## kiezen → [afrekenen] → rekenen → neerzetten → het spel gaat vanzelf dicht.
 ## Daarna: R1, en de munten zijn betaald.
-func _r1_beurt(types: Array, tab: String, wat: String) -> void:
+func _r1_beurt(types: Array, tab: String, wat: String, naar := "") -> void:
 	_r1 = {"reken": 0, "spel": 0}
 	var band := State.band()
 	var heb := int(State.s["munten"])
@@ -334,6 +334,13 @@ func _r1_beurt(types: Array, tab: String, wat: String) -> void:
 		await _tel_frames()
 	await _reken_door(heb, totaal, band, types.size(), wat)
 	gelijk(int(State.s["munten"]), heb - totaal, "%s: de prijs is betaald" % wat)
+	if not naar.is_empty():
+		# de doos naar een andere kamer: één tik op de kamerbalk, door de
+		# Rekenwacht zoals `ui/kamerbalk.gd` hem laat tellen
+		waar(Reken.laat_door("spel", "chip:" + naar), "%s: naar %s" % [wat, naar])
+		Hotel.naar_kamer(naar)
+		_tel("spel")
+		await _tel_frames(2)
 	for i in types.size():
 		var vak: String = await _wacht_vak()
 		waar(not vak.is_empty(), "%s: een vakje voor stuk %d" % [wat, i + 1])
@@ -1942,7 +1949,11 @@ func test_rekenaandeel_band_4() -> void:
 		await _r1_beurt(["kussen"], "decoratie", "groep 4 N=%d, 1 decoratie" % n)
 		if n == 5:
 			await _r1_beurt(["speelmand"], "meubels", "groep 4 N=%d, 3e ding" % n)
-			await _r1_beurt(["bloemen", "slinger"], "decoratie", "groep 4 N=%d, 2 decoratie" % n)
+			# kamer1 heeft nu vier gekochte stukken, en sinds elk stuk met zijn
+			# hele voet vrij moet staan (2026-12-17) is daar geen plek meer voor
+			# twee: dit kind neemt de doos mee naar kamer2
+			await _r1_beurt(["bloemen", "slinger"], "decoratie",
+				"groep 4 N=%d, 2 decoratie" % n, "kamer2")
 		_af()
 
 ## Groep 5: een bed (N klein: er is een bedplek vrij) en een badkuip samen,
@@ -2183,3 +2194,49 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+## Speeltest 2026-12-17: "een geplaatste plant staat over het voerbakje".  Elk
+## ✨-vakje dat het meubelboek een gekocht vloerstuk aanbiedt, in elke kamer
+## waar de doos kan komen, laat zijn hele voet vrij van het bakje, de bedden en
+## de vrije bedplekken, het decor, `mijd` en de deuren — en waar je het ook
+## neerzet, het landt er ook.
+func test_een_vakje_staat_nooit_in_het_voerbakje() -> void:
+	await _op(Vector2(1000, 648), 3, 12)
+	State.spel_data("meubels")["wacht"] = {"nog": ["plant"]}
+	waar(Games.start("meubels"), "het spel start op de plaatsstap")
+	await _tel_frames(3)
+	var spel := _spel()
+	var rooms_proef = load("res://tests/test_rooms.gd")
+	var typen: Array = ["plant", "mandje", "bakje", "badkuip"]
+	for t in Rooms.DECORATIE:
+		if Rooms.plek_soort(t) == "vloer":
+			typen.append(t)
+	var fout_n := 0
+	for kamer in Rooms.lijst():
+		if kamer == "receptie":
+			continue
+		var vast: Array = rooms_proef._vast_voor_stuk(kamer)
+		for t in typen:
+			for v in spel.call("_vakjes", kamer, t):
+				var wat: String = rooms_proef._raakt(
+					rooms_proef._stuk_vlak(t, float(v["x"]), float(v["z"])), vast)
+				if not wat.is_empty():
+					if fout_n < 12:
+						fout("%s: een ✨ voor een %s op (%s, %s) ligt in %s" % [kamer, t, v["x"], v["z"], wat])
+					fout_n += 1
+	gelijk(fout_n, 0, "geen vakje ligt in iets dat er al staat")
+	# en in kamer1, bij het voerbakje: elk ✨ dat er staat zet de plant vrij neer
+	World.naar("kamer1")
+	await _tel_frames(3)
+	var vast_k1: Array = rooms_proef._vast_voor_stuk("kamer1")
+	var vakken := _vakken()
+	waar(not vakken.is_empty(), "kamer1: de plant heeft vakjes")
+	if not vakken.is_empty():
+		waar(_tik(vakken[0]), "de plant neerzetten")
+		await _tel_frames(2)
+		var planten: Array = Rooms.meubels("kamer1").filter(func(m): return str(m["type"]) == "plant")
+		gelijk(planten.size(), 1, "de plant staat")
+		if planten.size() == 1:
+			gelijk(rooms_proef._raakt(rooms_proef._stuk_vlak("plant", float(planten[0]["x"]),
+				float(planten[0]["z"])), vast_k1), "", "de plant staat nergens half in")
+	_af()
