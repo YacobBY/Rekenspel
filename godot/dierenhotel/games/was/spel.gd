@@ -79,6 +79,14 @@ const WIP := [[0.140, 2], [0.060, 1], [0.060, 0]]
 const SORTEER_EERST := 1.0
 const SORTEER_S := 0.15
 const AF_S := 3.4
+## The payoff (2026-12-17, "levendig"): after the LAST right answer the crates
+## the question was about jump one after another, each with gold sparkles over
+## its stack and a plop that rises from crate to crate — the chart counts
+## itself once more.  It starts when the end card is up and is over long before
+## AF_S ends, so the game closes when it always did.  Decoration only: with
+## `World.levendig()` off (tests, reduced motion) nothing of it happens.
+const FEEST_EERST := 0.85
+const FEEST_HUP := [[0.07, 5], [0.07, 9], [0.07, 8], [0.07, 4], [0.07, 0]]
 
 var _s: Dictionary = {}
 var _sorteert := false        ## `_sorteer_vanzelf` is running
@@ -89,6 +97,7 @@ var _stap := WasSoorten.STAP
 var _tier := WasIndeling.TIER_WOORD
 var _wip_krat := -1
 var _wip_hoog := 0
+var _feest_n := 0             ## crates that jumped in this turn's payoff (test hook)
 var _t0 := 0
 ## Did the last solve manage C2 (no block behind the card)?  On a frame that
 ## cannot do both, C1 wins and this says so out loud (games-b.md §4.6).
@@ -891,6 +900,7 @@ func _volgende() -> void:
 	var bestemming := _stap_nu()
 	if bestemming == "af":
 		_ster()
+		_feest()
 	if not await na(0.75):
 		return
 	if ctx == null or _s.is_empty():
@@ -920,6 +930,53 @@ func _volgende() -> void:
 	if ctx == null or _s.is_empty() or _stap_nu() != "af":
 		return
 	ctx.sluit()
+
+## Which crates the last question was about: the highest (group 3, "welke
+## stapel is het hoogst?"), all of them (group 4, "hoeveel stuks samen?"), the
+## highest and the lowest (group 5, "hoeveel meer … dan …?").
+func feest_kratten() -> Array:
+	if _s.is_empty():
+		return []
+	match int(_s.get("band", 3)):
+		3:
+			return [_hoogste_idx()]
+		4:
+			return range(_m())
+	return [_hoogste_idx(), _laagste_idx()]
+
+## The payoff itself (see FEEST_EERST): only after the last right answer, only
+## while the turn is still "af", and every jump is drawn through the game's own
+## crate decor, so `stop()` takes it away with the rest.
+func _feest() -> void:
+	if not World.levendig():
+		return
+	if not await na(FEEST_EERST):
+		return
+	var kratten := feest_kratten()
+	for j in kratten.size():
+		if ctx == null or _s.is_empty() or _stap_nu() != "af":
+			return
+		var i := int(kratten[j])
+		var q := _krat_plek(_m(), i)
+		_feest_n += 1
+		ctx.snd.plop(mini(4 + j * 4, 16))
+		World.sfeer.fonkel(q.x, q.y, float(_krat_y(i)))
+		_wip_krat = i
+		for stap in FEEST_HUP:
+			_wip_hoog = int(stap[1])
+			_zet_krat(i)
+			ctx.wereld.vuil()
+			if not await na(float(stap[0])):
+				return
+			if ctx == null or _s.is_empty() or _stap_nu() != "af":
+				return
+		_wip_krat = -1
+		_wip_hoog = 0
+		_zet_krat(i)
+	ctx.wereld.vuil()
+
+func feest_n() -> int:
+	return _feest_n
 
 func _ster() -> bool:
 	if _s.is_empty() or int(_s.get("ster", 0)) != 0:

@@ -1346,3 +1346,139 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+# ------------------------------------------------------------ de beloning
+
+## The payoff (2026-12-17, "levendig"): after the LAST right answer the crates
+## the question was about jump one after another, with sparkles — never after
+## a miss, gone with `stop()`, and with levendig off the turn ends exactly as
+## before.  Group 4: "hoeveel stuks samen?" makes every crate jump.
+func _hoogste_krat() -> float:
+	var hoog := 0.0
+	for d in World.decor_lijst("wasserij"):
+		if str(d.get("door", "")) == ID and str(d.get("model", "")) == SpelWas.MODEL_KRAT:
+			hoog = maxf(hoog, float(d.get("hoog", 0.0)))
+	return hoog
+
+## Listen to every sound that starts from now on (the band is asleep under the
+## runner; `Snd.luister` only hears what starts inside one call).
+func _oor_open() -> Dictionary:
+	var hoorde: Array = []
+	var oor := {"hoorde": hoorde, "wakker": Snd._wakker, "uit": Snd._uit,
+		"fn": func(naam: String) -> void: hoorde.append(naam)}
+	Snd._wakker = true
+	Snd._uit = false
+	Snd.gespeeld.connect(oor["fn"])
+	return oor
+
+func _oor_dicht(oor: Dictionary) -> Array:
+	Snd.gespeeld.disconnect(oor["fn"])
+	Snd._wakker = bool(oor["wakker"])
+	Snd._uit = bool(oor["uit"])
+	if not Snd._wakker or Snd._uit:
+		Snd._zwijg()
+	return oor["hoorde"]
+
+func _fonkels() -> int:
+	var n := 0
+	for q in World.sfeer.deeltjes:
+		if str(q.get("soort", "")) == "fonkel":
+			n += 1
+	return n
+
+## Play a group-4 turn up to its last question (answered right or not).
+func _tot_de_laatste_vraag() -> void:
+	_wereld(4)
+	Games.start(ID)
+	_sorteer_alles()
+	waar(_antwoord_goed(), "vraag 1 goed")
+	await _spoel(1.0)
+	gelijk(str(_stand().get("stap", "")), "vraag2", "de laatste vraag staat er")
+
+func test_beloning_na_het_laatste_goede_antwoord() -> void:
+	_licht_op()
+	var rust := Ui.rust_modus()
+	Ui.zet_rust_modus(false)
+	World.sfeer.aan = true
+	World.naar("wasserij")
+	await _tot_de_laatste_vraag()
+	var spel := _spel()
+	# a miss first: nothing jumps, nothing sparkles
+	_toets_fout()
+	var hoogst := 0.0
+	var eind := Time.get_ticks_msec() + 1500
+	while Time.get_ticks_msec() < eind:
+		hoogst = maxf(hoogst, _hoogste_krat())
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	gelijk(int(spel.feest_n()), 0, "na een misser springt er geen krat")
+	gelijk(hoogst, 0.0, "en staat elke krat stil")
+	await _wacht_mispauze()
+	var oor := _oor_open()
+	waar(_antwoord_goed(), "het goede antwoord")
+	var m := int(_stand()["m"])
+	var fonkel := 0
+	eind = Time.get_ticks_msec() + int((SpelWas.FEEST_EERST + 0.4 * m + 0.4) * 1000.0)
+	while Time.get_ticks_msec() < eind:
+		hoogst = maxf(hoogst, _hoogste_krat())
+		fonkel = maxi(fonkel, _fonkels())
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	var geluid := _oor_dicht(oor)
+	gelijk(int(spel.feest_n()), m, "samen: elke krat springt")
+	gelijk(geluid.filter(func(n): return str(n).begins_with("plop")).size(), m,
+		"een plop per krat: %s" % str(geluid))
+	waar(hoogst >= 4.0, "zichtbaar omhoog (%.0f voxels)" % hoogst)
+	waar(fonkel > 0, "met goud boven de stapel")
+	gelijk(_hoogste_krat(), 0.0, "en daarna staat alles weer op de vloer")
+	gelijk(Games.actief(), ID, "het spel is nog niet dicht")
+	await _spoel(SpelWas.AF_S)
+	gelijk(Games.actief(), "", "het spel sluit wanneer het altijd sloot")
+	World.sfeer_voor_test()
+	Ui.zet_rust_modus(rust)
+	_licht_af()
+
+func test_beloning_stop_laat_niets_achter() -> void:
+	_licht_op()
+	var rust := Ui.rust_modus()
+	Ui.zet_rust_modus(false)
+	World.sfeer.aan = true
+	World.naar("wasserij")
+	await _tot_de_laatste_vraag()
+	var spel := _spel()
+	waar(_antwoord_goed(), "het goede antwoord")
+	var eind := Time.get_ticks_msec() + 3000
+	while Time.get_ticks_msec() < eind and (spel.feest_n() < 1 or _hoogste_krat() <= 0.0):
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	waar(_hoogste_krat() > 0.0, "midden in een sprong")
+	Games.stop()
+	await _spoel(1.0)
+	gelijk(World.decor_lijst("wasserij").filter(func(d): return d["door"] == ID).size(), 0,
+		"geen krat blijft achter")
+	for id in ["ws_vraag", "ws_vraag_keuzes", "ws_k0", "ws_k1", "ws_k2", "ws_k3"]:
+		waar(Hits.spot(id) == null, "hotspot %s is opgeruimd" % id)
+	World.sfeer_voor_test()
+	Ui.zet_rust_modus(rust)
+	_licht_af()
+
+func test_beloning_niet_levendig_zoals_vroeger() -> void:
+	_licht_op()
+	World.naar("wasserij")
+	waar(not World.levendig(), "de testloper: niet levendig")
+	await _tot_de_laatste_vraag()
+	var spel := _spel()
+	var oor := _oor_open()
+	waar(_antwoord_goed(), "het goede antwoord")
+	var hoogst := 0.0
+	var eind := Time.get_ticks_msec() + 2500
+	while Time.get_ticks_msec() < eind:
+		hoogst = maxf(hoogst, _hoogste_krat())
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	var geluid := _oor_dicht(oor)
+	gelijk(int(spel.feest_n()), 0, "geen sprongen")
+	gelijk(hoogst, 0.0, "geen krat komt los")
+	gelijk(_fonkels(), 0, "geen goud")
+	gelijk(geluid.filter(func(n): return str(n).begins_with("plop")).size(), 0,
+		"geen extra plop: %s" % str(geluid))
+	waar(geluid.has("hoera"), "de hoera zoals altijd: %s" % str(geluid))
+	await _spoel(SpelWas.AF_S - 1.0)
+	gelijk(Games.actief(), "", "het spel sluit zoals vroeger")
+	_licht_af()
