@@ -695,3 +695,97 @@ func _keur(kader: Vector2, wat: String) -> void:
 			continue
 		waar(r.size.x >= 44.0 and r.size.y >= 44.0, "%s: %s is een tikdoel" % [wat, id])
 	waar(eigen >= 1, "%s: het spel staat op het scherm (%d)" % [wat, eigen])
+
+# ------------------------------------------------------------ de beloning
+
+## The payoff (2026-12-17, "levendig"): while the dough bakes the right column
+## of the big board counts up recipe by recipe (4, 8, 12, 16 animals; 11, 22,
+## 33, 44 scoops) — never after a miss, gone with `stop()`, and with levendig
+## off the turn ends exactly as before.
+func _tot_de_laatste_vraag(levendig: bool) -> Dictionary:
+	alleen_spellen([SPEL])
+	_op()
+	if levendig:
+		Ui.zet_rust_modus(false)
+		World.sfeer.aan = true
+	_wereld(4, 4, 2)
+	World.naar(KAMER)
+	waar(Games.start(SPEL), "het spel start")
+	var eind := Time.get_ticks_msec() + 12000
+	while Time.get_ticks_msec() < eind and _knoop(STROOK) == null:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	waar(_knoop(STROOK) != null, "de vraag staat er")
+	return Beurt.maak(4, 4, 2)
+
+## Frames for `s` seconds: every count the big board showed, in order.
+func _tellen(s: float) -> Array:
+	var uit: Array = []
+	var eind := Time.get_ticks_msec() + int(s * 1000.0)
+	while Time.get_ticks_msec() < eind:
+		var t := _tabel()
+		if t != null and t.p.has("tel") and (uit.is_empty() or int(uit.back()) != int(t.p["tel"])):
+			uit.append(int(t.p["tel"]))
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	return uit
+
+func test_beloning_het_recept_telt_op() -> void:
+	var b: Dictionary = await _tot_de_laatste_vraag(true)
+	var spel := Games._knoop
+	var v: Dictionary = (b["vragen"] as Array).back()
+	var k: Array = b["tabel"]["kolommen"]
+	var m := int(k[1]) / int(k[0])
+	waar(m >= 2, "het recept gaat %d keer" % m)
+	_druk(_foute_knop(int(v["goed"])))
+	gelijk(await _tellen(Ui.MIS_PAUZE + 0.3), [], "na een misser telt het bord niet")
+	gelijk(int(spel.feest_n()), 0, "geen beloning na een misser")
+	_kies(int(v["goed"]))
+	var gezien := await _tellen(Spel.FEEST_EERST + Spel.FEEST_TEL * m + 0.4)
+	gelijk(gezien, range(1, m + 1), "recept voor recept tot de hele groep")
+	gelijk(int(spel.feest_n()), m, "elke stap telt")
+	var t := _tabel()
+	waar(t != null and not t.p.has("tel"), "daarna staat de tabel zoals beantwoord")
+	if t != null:
+		var leeg := int(b["tabel"]["leeg"][0])
+		gelijk(str(ReceptTabel.vakjes(t.p)[leeg + 1][2]), str(int(v["goed"])), "met het antwoord in het vakje")
+	gelijk(Games.actief(), SPEL, "het spel is nog niet dicht")
+	await _wacht(Spel.BAK_S + Spel.AF_S - Spel.FEEST_EERST - Spel.FEEST_TEL * m)
+	gelijk(Games.actief(), "", "het spel sluit wanneer het altijd sloot")
+	World.sfeer_voor_test()
+	_af()
+
+func test_beloning_de_tabel_telt_mee() -> void:
+	var q := {"kolommen": [4, 16], "leeg": [], "tel": 3,
+		"rijen": [{"ding": "meel", "icoon": "🌾", "getallen": [11, 44]}]}
+	gelijk(ReceptTabel.vakjes(q), [["🐾", "4", "12"], ["🌾", "11", "33"]],
+		"drie recepten: 12 dieren, 33 scheppen")
+	q.erase("tel")
+	gelijk(ReceptTabel.vakjes(q), [["🐾", "4", "16"], ["🌾", "11", "44"]], "zonder tel: de tabel")
+
+func test_beloning_stop_laat_niets_achter() -> void:
+	var b: Dictionary = await _tot_de_laatste_vraag(true)
+	var v: Dictionary = (b["vragen"] as Array).back()
+	_kies(int(v["goed"]))
+	var eind := Time.get_ticks_msec() + 3000
+	while Time.get_ticks_msec() < eind and not (_tabel() != null and _tabel().p.has("tel")):
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	waar(_tabel() != null and _tabel().p.has("tel"), "midden in het tellen")
+	Games.stop()
+	await _wacht(0.8)
+	waar(_knoop(TABEL) == null and _knoop(KAART) == null and _knoop(LEKKER) == null,
+		"bord, kaart en wolkje zijn weg")
+	gelijk(World.decor_lijst(KAMER).filter(func(d): return d["door"] == SPEL).size(), 0,
+		"geen eigen decor blijft achter")
+	World.sfeer_voor_test()
+	_af()
+
+func test_beloning_niet_levendig_zoals_vroeger() -> void:
+	var b: Dictionary = await _tot_de_laatste_vraag(false)
+	waar(not World.levendig(), "niet levendig")
+	var spel := Games._knoop
+	var v: Dictionary = (b["vragen"] as Array).back()
+	_kies(int(v["goed"]))
+	gelijk(await _tellen(Spel.BAK_S + 0.3), [], "het bord telt niet")
+	gelijk(int(spel.feest_n()), 0, "geen beloning")
+	await _wacht(Spel.AF_S)
+	gelijk(Games.actief(), "", "het spel sluit zoals vroeger")
+	_af()

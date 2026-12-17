@@ -54,11 +54,21 @@ const BAK_S := 1.2           ## na de laatste kaart: het deeg in de oven
 const AF_S := 3.4            ## de slotkaart blijft zo lang staan
 const LEEG_S := 1.8
 const BLIJF_S := 1.5
+## The payoff (2026-12-17, "levendig"): while the dough bakes (BAK_S, a wait
+## in which nothing moved) the recipe is made again and again on the big board:
+## the right column counts up one recipe at a time — 4 ▸ 4, 8, 12, 16 animals
+## and 11 ▸ 11, 22, 33, 44 scoops — with a plop a little higher every time,
+## until the table stands as it was answered.  The game closes when it always
+## did.  Decoration only: with `World.levendig()` off nothing of it happens.
+const FEEST_EERST := 0.15
+const FEEST_TEL := 0.22
 
 var S: Dictionary = {}
 var B: Dictionary = {}
 var _kaart = null
 var _kaart_sleutel := ""
+var _tel := 0                ## the payoff: recipes counted so far (0: none)
+var _feest_n := 0            ## steps of the payoff in this turn (test hook)
 ## When the baker stood at the board on this visit (0: not yet); the time of
 ## earlier visits is in `S["ms"]`, so ⬅ Terug does not make a slow turn fast.
 var _t0 := 0
@@ -149,6 +159,7 @@ func stop() -> void:
 	_kaart = null
 	_kaart_sleutel = ""
 	_t0 = 0
+	_tel = 0
 
 func _kandidaten() -> Array:
 	var uit: Array = []
@@ -341,6 +352,7 @@ func _antwoord(n, k) -> void:
 ## Het recept klopt: het deeg in de oven, hoera, de bakker proeft, en even
 ## later sluit het spel zichzelf.
 func _klaar() -> void:
+	_feest()
 	if not await na(BAK_S):
 		return
 	if S.is_empty() or _stap() != "af":
@@ -363,6 +375,35 @@ func _klaar() -> void:
 	if S.is_empty() or _stap() != "af":
 		return
 	ctx.sluit()
+
+## The payoff (see FEEST_EERST): only after the last right answer; the count
+## is a parameter of the game's own big board, so `stop()` takes it away.
+func _feest() -> void:
+	if not World.levendig():
+		return
+	var k: Array = (B.get("tabel", {}) as Dictionary).get("kolommen", [1, 1])
+	@warning_ignore("integer_division")
+	var m := int(k[1]) / maxi(1, int(k[0]))
+	if m < 2:
+		return
+	if not await na(FEEST_EERST):
+		return
+	for t in range(1, m + 1):
+		if not actief or S.is_empty() or _stap() != "af":
+			return
+		_tel = t
+		_feest_n += 1
+		ctx.snd.plop(mini(2 + t * 3, 16))
+		_groot_bord()
+		if not await na(FEEST_TEL):
+			return
+	if not actief or S.is_empty() or _stap() != "af":
+		return
+	_tel = 0
+	_groot_bord()
+
+func feest_n() -> int:
+	return _feest_n
 
 # ------------------------------------------------------------------ tekenen
 
@@ -396,6 +437,8 @@ func bord_params() -> Dictionary:
 		for r in B["voorraad"]["rijen"]:
 			kast.append({"icoon": str(r["icoon"]), "heb": int(r["heb"])})
 		p["kast"] = kast
+	if _tel > 0 and _stap() == "af":
+		p["tel"] = _tel          # the payoff: the right column, recipe by recipe
 	return p
 
 func _groot_bord() -> void:

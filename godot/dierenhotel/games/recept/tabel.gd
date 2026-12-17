@@ -65,11 +65,18 @@ static func vakjes(q: Dictionary) -> Array:
 	var k: Array = q.get("kolommen", [0, 0])
 	uit.append(["🐾", str(int(k[0])), str(int(k[1]))])
 	var leeg: Array = q.get("leeg", [])
+	# `tel` (the payoff, 2026-12-17): the right column shows `tel` recipes —
+	# the left column times `tel` — while it counts up after the last answer
+	var tel := int(q.get("tel", 0))
+	if tel > 0:
+		uit[0][2] = str(int(k[0]) * tel)
 	var i := 0
 	for r in q.get("rijen", []):
 		var g: Array = r["getallen"]
 		var rechts := str(int(g[1]))
-		if leeg.size() == 2 and int(leeg[0]) == i:
+		if tel > 0:
+			rechts = str(int(g[0]) * tel)
+		elif leeg.size() == 2 and int(leeg[0]) == i:
 			rechts = ""
 		uit.append([str(r["icoon"]), str(int(g[0])), rechts])
 		i += 1
@@ -114,7 +121,8 @@ func _draw() -> void:
 		if is_leeg:
 			draw_rect(vak.grow(-cel * 0.14), KL_GEEL, false, maxf(2.0, cel * 0.08))
 		else:
-			var geel := gevuld and int(p.get("gevuld_rij", -1)) == ri - 1
+			var geel := (gevuld and int(p.get("gevuld_rij", -1)) == ri - 1) \
+				or int(p.get("tel", 0)) > 0
 			_tekst(font, str(rij[2]), vak, fs, KL_GEEL if geel else KL_KRIJT)
 	# groep 5 kaart 2: het recept (één keer bakken) is de linker getallenkolom
 	if bool(p.get("recept", false)):
