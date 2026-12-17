@@ -585,6 +585,38 @@ func test_de_leesvraag_wacht_op_de_weger() -> void:
 	World.pauzeer(false)
 	_af()
 
+## Speeltest 2026-12-17: "de eerste kaart kwam pas 6 tot 12 s na de tik, omdat
+## de leesvraag wacht tot de weger bij de weegschaal is".  De kaart blijft op
+## hem wachten (games-c.md §3.6), maar hij komt vlot: buiten beeld haast hij
+## zich (`World.GROF_HAAST_SPEL`), in de kas draaft hij naar de weegschaal
+## (`KOM_TEMPO`).  Uit zijn slaapkamer, een verdieping hoger, staat hij er bij
+## 3 en bij 7 gasten binnen 5,5 s (was 8,6 en 6,1 s).
+func test_de_weger_is_er_vlot() -> void:
+	_op()
+	Ui.zet_rust_modus(false)
+	for n in [3, 7]:
+		var gasten := _wereld(n, 4 if n < 7 else 5)
+		World.pauzeer(true)                 # de test tikt de wereld zelf
+		waar(Games.start(SPEL), "het spel start")
+		var id := Games.speler()
+		var g := State.gast_van(id)
+		var d = World.dier(id)
+		World.zet(id, str(g["kamer"]), 60.0, 60.0)   # in zijn eigen kamer
+		Games.stop()
+		waar(Games.start(SPEL), "het spel start opnieuw, met hem in zijn kamer")
+		var t := 0
+		while t < 600 and not (d.kamer == KAMER and (d.route as Array).is_empty()
+				and (d.punten as Array).is_empty()
+				and Vector2(d.x, d.z).distance_to(Vector2(Spel.GAST_X, Spel.GAST_Z)) <= 3.0):
+			World._tik()
+			t += 1
+		var s := float(t) * World.TIK
+		waar(s <= 5.5, "%d gasten: %s staat na %.1f s bij de weegschaal (hooguit 5,5)" % [n, id, s])
+		World.pauzeer(false)
+		Games.stop()
+		gelijk(gasten.size(), n, "%d gasten" % n)
+	_af()
+
 ## Tick until `id` stands still in `kamer`: arrived, not walking any more.
 func _tik_tot_hij_staat(id: String, kamer: String) -> bool:
 	var d = World.dier(id)

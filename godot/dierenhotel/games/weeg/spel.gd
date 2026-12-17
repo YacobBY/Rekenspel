@@ -61,6 +61,10 @@ const AF_HOOG := 44.0
 const SOM_S := 0.6
 const RECHT_S := 0.9         ## level: a moment to see it, then the question
 const BLIJF_S := 1.5         ## how often the guest of the turn is kept at his spot
+## The weigher hurries to the scale: the card waits for him (games-c.md §3.6),
+## and at his own pace the walk from the kas door took ~4 s in view on top of
+## the way there (speeltest 2026-12-17: the first card 6–12 s after the tap)
+const KOM_TEMPO := 1.6
 const AF_S := 3.4
 const LEEG_S := 1.8
 ## The payoff (2026-12-17, "levendig"): once the beam stands level for good
@@ -270,7 +274,7 @@ func _bewaar() -> void:
 func _begin() -> void:
 	if ctx == null:
 		return
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z), {"tempo": KOM_TEMPO}):
 		if actief:
 			ctx.sluit.call_deferred()      # the weigher is gone
 		return

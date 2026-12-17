@@ -215,7 +215,8 @@ func _stuur(gast_id: String, plek: Vector2, o: Dictionary, marge: float) -> void
 		return
 	var na := str(o.get("na", "wacht"))
 	if d.kamer != kamer:
-		World.reis(gast_id, kamer, {"x": plek.x, "z": plek.y, "na": na})
+		World.reis(gast_id, kamer, {"x": plek.x, "z": plek.y, "na": na,
+			"tempo": float(o.get("tempo", 1.0))})
 		var g := State.gast_van(gast_id)
 		if not g.is_empty():
 			g["waar"] = kamer          # the save says where he is going

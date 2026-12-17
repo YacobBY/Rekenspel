@@ -2073,3 +2073,49 @@ func test_wie_al_gegeten_heeft_telt_niet_mee() -> void:
 	gelijk(kaarten.keys(), ["kamer2"], "de kar komt alleen in kamer2")
 	Ui.zet_rust_modus(rust)
 	_af()
+
+## Speeltest 2026-12-17: "de kar staat na elke gevoerde kamer zo'n 10 s stil
+## zonder iets te doen".  Zeven gasten, vier in kamer1: na het goede antwoord
+## draven de eters naar het bakje en eten daar — dat is de beloning, die blijft
+## in beeld: de kar gaat pas als iedereen eet — en dan rijdt de kar meteen
+## door.  Van het goede antwoord tot de som van de volgende kamer: hooguit
+## 6 s (was ~11 s: 2,6 s smullen, tot 6 s wachten op wie nog liep, 0,9 s per
+## kamer onderweg).
+func test_na_het_eten_rijdt_de_kar_snel_door() -> void:
+	_op()
+	var rust := Ui.rust_modus()
+	Ui.zet_rust_modus(false)
+	_gasten_per_kamer({"kamer1": 4, "kamer2": 3})
+	State.s["dag"] = 2
+	State.s["kunnen"] = 3
+	State.herbereken()
+	Games.start(SPEL)
+	Hits.plaats()
+	var spel := _spel()
+	_in_bed(spel)
+	waar(_laad(spel), "het goede getal op de kar")
+	waar(await _wacht_tot(func() -> bool: return _som_kaart() != null, 8.0),
+		"de som van het eerste bakje")
+	var kamer := str(spel.K.get("vraag", ""))
+	var eters: Array = spel._gasten_in(kamer)
+	gelijk(eters.size(), 4, "vier eters in %s" % kamer)
+	var eet := {}
+	var t0 := Time.get_ticks_msec()
+	waar(_kies(int(spel.K["vraag_goed"])), "het goede antwoord")
+	waar(await _wacht_tot(func() -> bool:
+			if World.kamer_nu() != kamer:
+				return true
+			for g in eters:
+				if str(World.dier(str(g["id"])).staat) == "eet":
+					eet[str(g["id"])] = true
+			return false, 12.0), "de kar rijdt door")
+	var weg := float(Time.get_ticks_msec() - t0) / 1000.0
+	for g in eters:
+		waar(eet.has(str(g["id"])), "%s at bij het bakje voor de kar ging" % g["naam"])
+	waar(await _wacht_tot(func() -> bool:
+			return _som_kaart() != null and str(spel.K.get("vraag", "")) != kamer, 8.0),
+		"de som van de volgende kamer")
+	var s := float(Time.get_ticks_msec() - t0) / 1000.0
+	waar(s <= 6.0, "de volgende som na %.1f s (hooguit 6; de kar ging na %.1f s)" % [s, weg])
+	Ui.zet_rust_modus(rust)
+	_af()

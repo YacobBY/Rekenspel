@@ -352,8 +352,12 @@ const midden = (l) => {
     await cdp.send('Network.clearBrowserCache');
   }
   if (opt.stem) await page.addInitScript(nepStem);
-  const logs = [], errors = [];
-  page.on('console', (m) => { logs.push(`${m.type()}: ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
+  // `tijden[i]`: wanneer regel i binnenkwam; log.txt zet de seconden sinds de
+  // start ervoor, en elke stap staat erin als "stap: <stap>" — zo meet je hoe
+  // lang een kind na een tik wacht tot er iets te doen is.
+  const logs = [], errors = [], tijden = [], tStart = Date.now();
+  const noteer = (regel) => { logs.push(regel); tijden.push(Date.now()); };
+  page.on('console', (m) => { noteer(`${m.type()}: ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   const wacht = async (test, ms) => {
     for (let i = 0; i * 250 < ms; i++) {
@@ -372,7 +376,8 @@ const midden = (l) => {
     return p;
   };
   const stop = async (reden) => {
-    fs.writeFileSync(path.join(opt.uit, 'log.txt'), logs.join('\n'));
+    fs.writeFileSync(path.join(opt.uit, 'log.txt'), logs
+      .map((l, i) => `${((tijden[i] - tStart) / 1000).toFixed(2).padStart(7)}s ${l}`).join('\n'));
     if (opt.profiel) await page.waitForTimeout(1500);   // IDBFS schrijft de opslag na
     await browser.close();
     if (server) server.srv.close();
@@ -425,6 +430,7 @@ const midden = (l) => {
   let nr = 2;
   for (const stap of STAPPEN) {
     nr++;
+    noteer(`stap: ${stap}`);
     const pauze = stap.match(/^wacht[:\s]+(\d+)$/i);
     if (pauze) {
       await page.waitForTimeout(parseInt(pauze[1], 10));

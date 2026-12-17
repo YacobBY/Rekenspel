@@ -1325,7 +1325,9 @@ func reis(id: String, kamer: String, o: Dictionary = {}) -> Array:
 	if o.has("x") and o.has("z"):
 		d.route_doel = Vector2(o["x"], o["z"])
 	d.beweeg_pose = ""
-	d.beweeg_tempo = 1.0
+	# `tempo`: the pace of the walk in view (1.0 = his own; `ctx.wacht_op`
+	# passes a game's hurry along)
+	d.beweeg_tempo = maxf(0.05, float(o.get("tempo", 1.0)))
 	d.per_stap = Callable()
 	if rust():
 		while not d.route.is_empty():
@@ -1468,7 +1470,8 @@ func feest(ids: Array) -> void:
 ## in another room walks there through the doors.  At the last point of the
 ## walk (`per_stap`, then cleared) he turns to the bowl.  Reduced motion: he
 ## stands there eating at once.
-func eet_bij(id: String, kamer_id: String, x: float, z: float, bak: Vector2) -> bool:
+func eet_bij(id: String, kamer_id: String, x: float, z: float, bak: Vector2,
+		tempo: float = 1.0) -> bool:
 	var d: Dier = _dieren.get(id)
 	if d == null or not Rooms.bestaat(kamer_id):
 		return false
@@ -1502,6 +1505,8 @@ func eet_bij(id: String, kamer_id: String, x: float, z: float, bak: Vector2) -> 
 	elif reis(id, kamer_id, {"x": x, "z": z, "na": "eet"}).is_empty():
 		return false
 	d.per_stap = kijk
+	# `tempo` > 1: hungry, he trots to the bowl (the voerkar, 2026-12-17)
+	d.beweeg_tempo = maxf(0.05, tempo)
 	return true
 
 ## Walk to a free place and be happy there.
@@ -1903,7 +1908,11 @@ func _tik() -> void:
 	if not sfeer.geluiden.is_empty():
 		_sfeer_geluid()
 
-const GROF_HAAST := 3.0     ## off screen, a guest a game waits for walks this much faster
+const GROF_HAAST := 3.0     ## off screen, a guest the desk waits for walks this much faster
+## ... and one a game waits for (`ctx.wacht_op`): the child sees only his "komt
+## eraan" bubble until he steps into the game's room (2026-12-17, speeltest:
+## weeg's first card came 6–12 s after the tap, ~4.5 s of it off screen)
+const GROF_HAAST_SPEL := 6.0
 
 ## world.md §2.9 — off screen: keep the route, one step per tick, straight to
 ## the target.  No poses, no particles, no drawing.
@@ -1927,10 +1936,12 @@ func _grof_tik(d: Dier) -> void:
 		return
 	var r := Rooms.get_kamer(d.kamer)
 	var stap := d.vmax * (1.0 if r == null else r.loop)
-	if Games.verwacht_dier(d.id) or _balie.has(d.id):
-		# a game in view waits for him (`ctx.wacht_op`), or the desk does (the
-		# bill, `balie_wacht`): off screen he hurries (the open item of golf3:
-		# the nota's guest walked ~13 s to the post room)
+	if Games.verwacht_dier(d.id):
+		# a game in view waits for him (`ctx.wacht_op`): off screen he hurries
+		# (the open item of golf3: the nota's guest walked ~13 s to the post room)
+		stap *= GROF_HAAST_SPEL
+	elif _balie.has(d.id):
+		# the desk waits for him (the bill, `balie_wacht`)
 		stap *= GROF_HAAST
 	var doel: Vector2 = d.punten[0]
 	var weg := doel - Vector2(d.x, d.z)

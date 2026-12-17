@@ -133,12 +133,23 @@ const T_LADING := "Hoeveel koekjes gaan op de kar?"
 const T_LADING_TITEL := "de som van de kar"
 const KAART_KAR := "vk_lading"
 const KAR_TAG := "vk_karn"
-## zo lang staat de kar in elke kamer waar hij doorheen rijdt (rustmodus korter)
-const REIS_S := 0.9
+## zo lang staat de kar in elke kamer waar hij doorheen rijdt (rustmodus korter);
+## de camera schuift in 0,3 s (`World.REIS_S`), de rest is stilstaan in een gang
+## waar niets te doen is (speeltest 2026-12-17: 0,9 s per kamer)
+const REIS_S := 0.6
 const REIS_RUST_S := 0.2
 ## na het smullen rijdt de kar pas als de eters van die kamer niet meer lopen
 ## (hoogstens zo lang): het kind ziet ze bij het bakje eten
 const ETEN_WACHT_S := 6.0
+## Met honger draven de eters naar het bakje (speeltest 2026-12-17: tot de
+## laatste bij het bakje stond, stond de kar ~9 s stil)
+const ETEN_TEMPO := 1.6
+## Waar de kar bij het bakje staat, mag hij de eters de weg niet afsnijden: in
+## een volle slaapkamer sloot hij op zijn eerste plek de gang tussen de bedden,
+## en wie aan de andere kant lag liep de hele kamer rond (speeltest
+## 2026-12-17).  Zoveel voxels omweg mag één eter lopen; meer, dan een andere
+## plek van de kar.
+const OMWEG_MAX := 24.0
 const T_SOM_KIES := "hoeveel koekjes gaan erin"
 
 const ICO_KOEK := "🍪"
@@ -896,12 +907,53 @@ func _kar_plek(kamer_id: String) -> Vector2:
 		# is; anders de oude.
 		var kandidaten: Array = [Vector2(sx - 14.0, sz + 10.0), Vector2(sx - 18.0, sz + 20.0),
 			Vector2(sx - 14.0, sz + 28.0), Vector2(sx - 30.0, sz + 10.0)]
+		var goed: Array = []
 		for k in kandidaten:
 			var p := _binnen(r, k)
 			if Rooms.vrij_vak(kamer_id, p.x, p.y) and _kar_laat_eten(p, mid):
-				return p
-		return _binnen(r, kandidaten[0])
+				goed.append(p)
+		if goed.is_empty():
+			return _binnen(r, kandidaten[0])
+		return _kar_zonder_omweg(kamer_id, str(slot.get("id", "")), goed)
 	return _binnen(r, doel)
+
+## Van de vrije plekken `goed` (in volgorde van voorkeur) de eerste waar geen
+## eter van deze kamer meer dan `OMWEG_MAX` om de kar heen loopt naar zijn
+## plekje bij het bakje; past er geen, dan die met de kleinste omweg.  De kar
+## staat er even op proef (`World.looppad` rekent met wat er staat) en gaat
+## daarna terug waar hij was.
+func _kar_zonder_omweg(kamer_id: String, slot_id: String, goed: Array) -> Vector2:
+	var hier := _gasten_in(kamer_id)
+	if goed.size() < 2 or hier.is_empty():
+		return goed[0]
+	var was: Dictionary = ctx.wereld.ding("kar")
+	var beste: Vector2 = goed[0]
+	var minst := INF
+	for p in goed:
+		ctx.wereld.ding_zet("kar", {"kamer": kamer_id, "x": p.x, "z": p.y})
+		# dezelfde plekjes in dezelfde volgorde als `_eet_bij_bak` ze uitdeelt
+		var plekken := eet_plekken(kamer_id, slot_id, hier.size())
+		var omweg := 0.0
+		for i in mini(hier.size(), plekken.size()):
+			var d = World.dier(str(hier[i]["id"]))
+			if d == null or str(d.kamer) != kamer_id:
+				continue
+			var van := Vector2(d.x, d.z)
+			var naar: Vector2 = plekken[i]
+			var lang := 0.0
+			var vorig := van
+			for q in World.looppad(kamer_id, van, naar):
+				lang += vorig.distance_to(q)
+				vorig = q
+			omweg = maxf(omweg, lang - van.distance_to(naar))
+		if omweg < minst:
+			minst = omweg
+			beste = p
+		if omweg <= OMWEG_MAX:
+			break
+	if not was.is_empty():
+		ctx.wereld.ding_zet("kar", {"kamer": was["kamer"], "x": was["x"], "z": was["z"]})
+	return beste
 
 func _binnen(r: Rooms.Kamer, p: Vector2) -> Vector2:
 	return Vector2(clampf(p.x, 8.0, r.w - 8.0), clampf(p.y, 8.0, r.d - 8.0))
@@ -1160,7 +1212,7 @@ func _eet_bij_bak(kamer_id: String, slot_id: String, hier: Array) -> void:
 	var plekken := eet_plekken(kamer_id, slot_id, hier.size())
 	for i in mini(hier.size(), plekken.size()):
 		var p: Vector2 = plekken[i]
-		ctx.wereld.eet_bij(str(hier[i]["id"]), kamer_id, p.x, p.y, mid)
+		ctx.wereld.eet_bij(str(hier[i]["id"]), kamer_id, p.x, p.y, mid, ETEN_TEMPO)
 
 ## Het bakje vullen — het goede antwoord op de som van het bakje: wat de
 ## gasten in die kamer moeten hebben gaat erin, en elke gast van die kamer
