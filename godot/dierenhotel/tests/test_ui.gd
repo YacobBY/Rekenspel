@@ -986,3 +986,135 @@ func test_startscherm_vraagt_voor_het_bewaart() -> void:
 	State.s = bewaard
 	Ui.registreer_lagen(null, null, null)
 	Ui.registreer_wortels([])
+
+## Speeltest 2026-12-17, the meubelboek on a phone held sideways: "'🛏 Bed' en
+## 'Afrekenen' staan onder de vouw; een veeg bewoog het blad niet".  Godot's
+## ScrollContainer scrolls under a finger only when the touch reaches IT, and a
+## card (a PanelContainer) or a button stopped it.  On a sheet taller than the
+## screen a swipe that starts ON a card or a button scrolls the sheet, the
+## button a swipe started on does not fire, and a plain tap still does.  A real
+## press and drag through the viewport's own input path, with the touch screen
+## a phone has (`Input.emulate_touch_from_mouse`: the ScrollContainer only
+## drags where `DisplayServer.is_touchscreen_available()`).
+func test_een_lang_blad_rolt_onder_een_vinger_op_de_inhoud() -> void:
+	var boom := Engine.get_main_loop() as SceneTree
+	var was_touch := Input.emulate_touch_from_mouse
+	Input.emulate_touch_from_mouse = true
+	for kader in [Vector2i(915, 412), Vector2i(800, 360)]:
+		var vp := SubViewport.new()
+		vp.size = kader
+		boom.root.add_child(vp)
+		_laag = Control.new()
+		_laag.size = Vector2(kader)
+		vp.add_child(_laag)
+		Ui.registreer_lagen(_laag, _laag, _laag, _laag, _laag)
+		var getikt: Array[String] = []
+		var inhoud: Array[Control] = []
+		for r in 4:
+			var rij := HFlowContainer.new()
+			for k in 3:
+				var kaart := PanelContainer.new()
+				kaart.name = "Kaart%d_%d" % [r, k]
+				kaart.custom_minimum_size = Vector2(120, 110)
+				var knop := Button.new()
+				knop.name = "Knop%d_%d" % [r, k]
+				knop.text = "🛒"
+				knop.custom_minimum_size = Vector2(48, 48)
+				knop.size_flags_vertical = Control.SIZE_SHRINK_END
+				knop.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+				var naam := knop.name
+				knop.pressed.connect(func() -> void: getikt.append(naam))
+				kaart.add_child(knop)
+				rij.add_child(kaart)
+			inhoud.append(rij)
+		var blad := Ui.blad_open({"titel": UiTekst.KAART_TITEL, "inhoud": inhoud,
+			"knoppen": [{"id": "sluit", "tekst": UiTekst.SLUITEN}]})
+		for _f in 4:
+			await boom.process_frame
+		var rol: ScrollContainer = blad.get_node("Midden/Blad/Rol")
+		waar(rol.get_v_scroll_bar().max_value > rol.size.y + 40.0,
+			"%s: het blad is langer dan het scherm" % str(kader))
+		waar(rol.scroll_deadzone >= 8, "%s: een trillende tik is geen veeg" % str(kader))
+		# nothing between a card's button and the scroll stops the finger
+		var knop0: Button = blad.find_child("Knop0_1", true, false)
+		var k: Node = knop0
+		while k != rol:
+			waar(not (k is Control) or (k as Control).mouse_filter != Control.MOUSE_FILTER_STOP,
+				"%s: %s houdt de vinger niet vast" % [str(kader), k.name])
+			k = k.get_parent()
+		# a swipe up that starts on the card, beside its button
+		var kaart0: Control = blad.find_child("Kaart0_0", true, false)
+		await _veeg(vp, kaart0.get_global_rect().position + Vector2(10, 10), -160.0)
+		waar(rol.scroll_vertical > 40, "%s: een veeg op een kaartje rolt het blad (%d)"
+			% [str(kader), rol.scroll_vertical])
+		if rol.scroll_vertical <= 40:
+			# not rolled: the next button lies under the fold, a finger there
+			# would land beside the sheet and close it
+			Ui.blad_dicht()
+			_af()
+			vp.queue_free()
+			await boom.process_frame
+			continue
+		# a swipe that starts ON a button scrolls too, and does not press it
+		var voor := rol.scroll_vertical
+		var knop1: Button = blad.find_child("Knop2_1", true, false)
+		await _veeg(vp, knop1.get_global_rect().get_center(), -120.0)
+		waar(rol.scroll_vertical > voor + 30, "%s: een veeg op een knop rolt het blad (%d na %d)"
+			% [str(kader), rol.scroll_vertical, voor])
+		gelijk(getikt, [] as Array[String], "%s: het einde van een veeg is geen tik" % str(kader))
+		# and a plain tap on a button in view still is one
+		var knop2: Button = blad.find_child("Knop3_2", true, false)
+		rol.ensure_control_visible(knop2)
+		for _f in 2:
+			await boom.process_frame
+		await _druk_los(vp, knop2.get_global_rect().get_center())
+		gelijk(getikt, ["Knop3_2"] as Array[String], "%s: een gewone tik drukt de knop" % str(kader))
+		Ui.blad_dicht()
+		_af()
+		vp.queue_free()
+		await boom.process_frame
+	Input.emulate_touch_from_mouse = was_touch
+
+## A finger down at `p`, `dy` units up or down in twelve steps, and up again.
+func _veeg(vp: SubViewport, p: Vector2, dy: float) -> void:
+	var boom := Engine.get_main_loop() as SceneTree
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.button_mask = MOUSE_BUTTON_MASK_LEFT
+	ev.position = p
+	ev.global_position = p
+	vp.push_input(ev, true)
+	await boom.process_frame
+	var vorig := p
+	for i in range(1, 13):
+		var nu := p + Vector2(0, dy * float(i) / 12.0)
+		var mm := InputEventMouseMotion.new()
+		mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+		mm.position = nu
+		mm.global_position = nu
+		mm.relative = nu - vorig
+		vp.push_input(mm, true)
+		vorig = nu
+		await boom.process_frame
+	var los := InputEventMouseButton.new()
+	los.button_index = MOUSE_BUTTON_LEFT
+	los.pressed = false
+	los.position = vorig
+	los.global_position = vorig
+	vp.push_input(los, true)
+	for _f in 3:
+		await boom.process_frame
+
+func _druk_los(vp: SubViewport, p: Vector2) -> void:
+	var boom := Engine.get_main_loop() as SceneTree
+	for druk in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = druk
+		ev.button_mask = MOUSE_BUTTON_MASK_LEFT if druk else 0
+		ev.position = p
+		ev.global_position = p
+		vp.push_input(ev, true)
+		await boom.process_frame
+	await boom.process_frame

@@ -851,6 +851,11 @@ func blad_open(o: Dictionary) -> UiBlad:
 		Snd.zwiep()           # a sheet slides open; a quiet rebuild does not
 	if OS.has_feature("web"):
 		_meld_blad(b)
+		# and again where they are once a swipe has rolled the sheet
+		# (`tools/speel.js` step `rol`, then a tap on a button below the fold)
+		var rol := b.get_node_or_null("Midden/Blad/Rol") as ScrollContainer
+		if rol != null:
+			rol.scroll_ended.connect(func() -> void: _meld_blad(b))
 	return b
 
 ## Every button on a sheet as `[probe] bladknop <naam>=<rect>` once it has

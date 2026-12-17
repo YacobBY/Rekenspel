@@ -790,6 +790,13 @@ func _blad_versiering(q: Dictionary, inhoud: Array[Control]) -> void:
 ## Het blad zelf.  `sluitbaar` blijft aan: naast het blad tikken legt het boek
 ## even weg en zet het spel op zijn wereldpagina (§5.8 hoort daar).
 func _blad_open(inhoud: Array[Control]) -> void:
+	# het boek dat opnieuw wordt opgebouwd (een bed op het lijstje, een andere
+	# tab) blijft waar het kind het heen had gerold: op een liggende telefoon
+	# sprong het anders terug naar boven, weg van 🛒 Afrekenen (speeltest
+	# 2026-12-17)
+	var oud := Ui.huidig_blad()
+	var oud_rol := oud.get_node_or_null("Midden/Blad/Rol") as ScrollContainer if oud != null else null
+	var gerold := oud_rol.scroll_vertical if oud_rol != null else 0
 	_blad_stil = true
 	var blad := Ui.blad_open({
 		"titel": T_TITEL, "inhoud": inhoud, "sluitbaar": true,
@@ -812,6 +819,20 @@ func _blad_open(inhoud: Array[Control]) -> void:
 		if actief and not _blad_stil and _view == "boek":
 			_wereld())
 	_meld_blad(blad)
+	if gerold > 0:
+		_rol_terug(blad, gerold)
+
+## Na de eerste maat (`UiBlad._hermeet`, een beeld later) is het blad zo hoog als
+## het wordt: dan pas kan de rol terug naar waar hij stond.
+func _rol_terug(blad: UiBlad, gerold: int) -> void:
+	for _i in 2:
+		if not await na(0.0):
+			return
+	if not actief or not is_instance_valid(blad):
+		return
+	var rol := blad.get_node_or_null("Midden/Blad/Rol") as ScrollContainer
+	if rol != null:
+		rol.scroll_vertical = gerold
 
 func _meld_blad(blad: UiBlad) -> void:
 	if not await na(0.1) or not is_instance_valid(blad):

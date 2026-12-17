@@ -46,7 +46,8 @@ function hulp() {
                       lift (het liftbordje in de kamer van nu: het liftblad),
                       lift:<kamer> (de lift en dan die kamer op het blad),
                       "veeg chip:<naam> <dx>" (een vinger veegt de kamerbalk),
-                      "rol <dy>" (een vinger veegt midden in beeld: een blad bladeren),
+                      "rol <dy>" (een vinger veegt midden in beeld: een blad bladeren;
+                      "rol <dy> @fx,fy" begint de veeg op die plek, delen van het beeld),
                       chroom:<naam> (Munt/Ster/Brieven/Geluid/Prikbord/Avond;
                       Ster opent het plakboek, Ksluit sluit het weer),
                       vw:<id> (het voorwerp van een geleende hotelknop: het
@@ -519,10 +520,13 @@ const midden = (l) => {
     }
     // `rol <dy>`: een vinger veegt midden in beeld omhoog (dy < 0) of omlaag —
     // zo bladert een kind door een lang blad (het plakboek, 2026-12-17).
-    const rol = stap.match(/^rol\s+(-?\d+)$/i);
+    // `rol <dy> @fx,fy` begint de veeg op die plek (delen van het beeld), bv. op
+    // een knop: een veeg die op een knop begint mag die knop niet indrukken.
+    const rol = stap.match(/^rol\s+(-?\d+)(?:\s*@\s*([\d.]+),([\d.]+))?$/i);
     if (rol) {
       const vp = page.viewportSize();
-      const x = Math.round(vp.width / 2), y0 = Math.round(vp.height * 0.6);
+      const x = Math.round(vp.width * (rol[2] != null ? +rol[2] : 0.5));
+      const y0 = Math.round(vp.height * (rol[3] != null ? +rol[3] : 0.6));
       const dy = +rol[1];
       const cdp = await page.context().newCDPSession(page);
       const punt = (y) => [{ x, y: Math.round(y), id: 1 }];

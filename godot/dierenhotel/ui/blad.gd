@@ -15,6 +15,9 @@ const BREED := 560       ## the sheet never gets wider than this
 const RAND := 12         ## air between the sheet and the screen edge
 const VULLING := 14      ## the sheet's own padding
 const HOOG_DEEL := 0.92  ## and never taller than this much of the screen
+## How far (units) a finger may tremble on the content before the sheet scrolls;
+## under it a tap stays a tap (the room bar's `UiKamerbalk.VEEG_DODE_ZONE`).
+const VEEG_DODE_ZONE := 10
 const KNOP_RIJ := "Knoppen"
 
 var _paneel: PanelContainer
@@ -92,6 +95,7 @@ func bouw(o: Dictionary, mt: Dictionary, kader: Vector2) -> void:
 	_rol.name = "Rol"
 	_rol.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_rol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_rol.scroll_deadzone = VEEG_DODE_ZONE
 	_paneel.add_child(_rol)
 
 	_kolom = VBoxContainer.new()
@@ -186,8 +190,25 @@ func bouw(o: Dictionary, mt: Dictionary, kader: Vector2) -> void:
 				if aan.is_valid():
 					aan.call())
 			rij.add_child(b)
+	_laat_vegen(_kolom)
 	_meet(breed, kader)
 	_hermeet(breed, kader)
+
+## A swipe that starts ON the content scrolls the sheet (play test 2026-12-17:
+## on a phone held sideways the meubelboek's `🛏 Bed` and `Afrekenen` sat below
+## the fold, and a swipe on a card did nothing).  Godot's ScrollContainer only
+## scrolls under a finger when the touch reaches IT, and a card (a
+## PanelContainer) or a button stops the touch: every one of them passes it on
+## (MOUSE_FILTER_PASS) and still takes its own tap — as the room bar's chips
+## (`UiKamerbalk._zet_chip`) and the plakboek's tiles do.  Above the scroll the
+## sheet's own panel stops it, so a touch never reaches the backdrop.
+func _laat_vegen(k: Node) -> void:
+	for kind in k.get_children():
+		var c := kind as Control
+		if c != null and c.mouse_filter == Control.MOUSE_FILTER_STOP \
+				and not (c is Range or c is LineEdit or c is TextEdit or c is ScrollContainer):
+			c.mouse_filter = Control.MOUSE_FILTER_PASS
+		_laat_vegen(kind)
 
 ## How tall the sheet really is.
 ##
@@ -221,6 +242,7 @@ func _hermeet(breed: float, kader: Vector2) -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(_rol) or not is_instance_valid(_kolom):
 		return
+	_laat_vegen(_kolom)       # and what the sheet's owner added in that frame
 	var maxi_h := maxf(120.0, kader.y * HOOG_DEEL - 2 * VULLING - 2 * RAND)
 	var echt := _kolom.get_combined_minimum_size().y + 2.0
 	_rol.custom_minimum_size.y = clampf(echt, _rol.custom_minimum_size.y, maxi_h)

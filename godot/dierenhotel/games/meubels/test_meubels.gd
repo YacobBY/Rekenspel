@@ -2240,3 +2240,51 @@ func test_een_vakje_staat_nooit_in_het_voerbakje() -> void:
 			gelijk(rooms_proef._raakt(rooms_proef._stuk_vlak("plant", float(planten[0]["x"]),
 				float(planten[0]["z"])), vast_k1), "", "de plant staat nergens half in")
 	_af()
+
+## Speeltest 2026-12-17, een telefoon die ligt (915 x 412, en 800 x 360): "🛏 Bed
+## en Afrekenen staan onder de vouw; een veeg bewoog het blad niet, dus ik kon
+## Afrekenen niet bereiken".  Het boek is daar langer dan het scherm en rolt; elke
+## knop van het boek — de tabs, elk kaartje, Afrekenen en « met een bed op het
+## lijstje, ✖ — laat een vinger door naar de rol (niets ertussen houdt hem vast:
+## `UiBlad._laat_vegen`), en wie de rol naar die knop schuift, heeft hem in beeld.
+func test_elke_knop_van_het_boek_is_te_bereiken_op_een_liggende_telefoon() -> void:
+	for kader in [Vector2(915, 412), Vector2(800, 360)]:
+		await _op(kader, 4, 60)
+		waar(Games.start("meubels"), "%s: het spel start" % str(kader))
+		await _tel_frames()
+		await _kassa_door()
+		waar(Ui.blad_open_nu(), "%s: het boek staat open" % str(kader))
+		# het kind rolt naar het bed onderaan en zet het op het lijstje: het
+		# boek wordt opnieuw opgebouwd en blijft waar het was
+		var rol0: ScrollContainer = Ui.huidig_blad().get_node("Midden/Blad/Rol")
+		rol0.ensure_control_visible(_blad_knop("Kk_bed"))
+		await _tel_frames(1)
+		var gerold := rol0.scroll_vertical
+		waar(gerold > 0, "%s: het boek rolt naar het bed (%d)" % [str(kader), gerold])
+		waar(_blad_tik("Kk_bed"), "%s: een bed op het lijstje" % str(kader))
+		await _tel_frames(4)
+		var rol1: ScrollContainer = Ui.huidig_blad().get_node("Midden/Blad/Rol")
+		waar(rol1 != rol0 and rol1.scroll_vertical >= gerold - 1,
+			"%s: het nieuwe boek staat nog bij het bed (%d, was %d)" % [str(kader), rol1.scroll_vertical, gerold])
+		waar(_blad_knop("Kafrekenen") != null, "%s: Afrekenen staat in het boek" % str(kader))
+		for tab in ["meubels", "decoratie", "versiering"]:
+			if tab != "meubels":
+				waar(_blad_tik("Ktab_" + tab), "%s: naar de tab %s" % [str(kader), tab])
+				await _tel_frames(3)
+			var blad: UiBlad = Ui.huidig_blad()
+			var rol: ScrollContainer = blad.get_node("Midden/Blad/Rol")
+			var knoppen: Array = blad.find_children("K*", "Button", true, false)
+			waar(knoppen.size() >= 3, "%s %s: knoppen in het boek" % [str(kader), tab])
+			for b in knoppen:
+				var k: Node = b
+				while k != rol:
+					if k is Control and (k as Control).mouse_filter == Control.MOUSE_FILTER_STOP:
+						fout("%s %s: %s houdt de vinger vast (onder %s)" % [str(kader), tab, k.name, b.name])
+						break
+					k = k.get_parent()
+				rol.ensure_control_visible(b)
+				await _tel_frames(1)
+				var r: Rect2 = (b as Control).get_global_rect()
+				waar(rol.get_global_rect().grow(1.0).encloses(r) and Rect2(Vector2.ZERO, kader).encloses(r),
+					"%s %s: %s is te bereiken (%s)" % [str(kader), tab, b.name, str(r)])
+		_af()
