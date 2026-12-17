@@ -308,6 +308,75 @@ body {
 	document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 }());
 		</script>
+		<script>
+// The two big files (the engine .wasm, 10 MB over the line, and the game .pck)
+// never STREAM THROUGH the service worker (2026-12-17).  Firefox stops a
+// service worker after 30 s whatever is still passing through it, so on a slow
+// line the download was cut at exactly 30 s — "Error in input stream" — and
+// every retry was cut again: after each new version (the worker's cache is
+// emptied then) a phone on mobile data could not load the game at all.
+//
+// So the page serves them itself: from the worker's cache when they are in
+// it (the Cache API is the page's too), else straight from the network under
+// a name the worker does not answer (`?direct`), and it writes them into the
+// worker's cache when they have arrived, so the game still starts offline.
+// The small files (page, engine script, icons) go through the worker as ever.
+(function () {
+	'use strict';
+	if (!window.fetch || !('caches' in window)) {
+		return;
+	}
+	var GROOT = /\.(wasm|pck)$/;
+	var echt = window.fetch.bind(window);
+
+	// The cache of the worker that is in charge, or null (none yet: a first
+	// visit — wait for the worker, at most a minute, then give up quietly).
+	function werkcache() {
+		var wacht = ('serviceWorker' in navigator)
+			? Promise.race([navigator.serviceWorker.ready, new Promise(function (ja) { setTimeout(ja, 60000); })])
+			: Promise.resolve();
+		return wacht.then(function () { return caches.keys(); }).then(function (namen) {
+			var mijn = namen.filter(function (n) { return n.indexOf('-sw-cache-') > 0; }).pop();
+			return mijn ? caches.open(mijn) : null;
+		});
+	}
+
+	function bewaar(naam, kopie) {
+		werkcache().then(function (cache) {
+			if (cache) {
+				return cache.put(naam, kopie);
+			}
+			if (kopie.body) {
+				kopie.body.cancel();
+			}
+			return null;
+		}).catch(function () { /* a full disk, private mode: the game runs without */ });
+	}
+
+	window.fetch = function (bron, init) {
+		var url = (typeof bron === 'string') ? bron : ((bron && bron.url) || '');
+		var kaal = url.split('#')[0].split('?')[0];
+		var naam = kaal.split('/').pop();
+		if (!GROOT.test(naam) || url.indexOf('?') >= 0) {
+			return echt(bron, init);
+		}
+		return caches.match(kaal).then(function (hit) {
+			if (hit) {
+				return hit;
+			}
+			return echt(kaal + '?direct', init).then(function (antwoord) {
+				if (antwoord && antwoord.ok) {
+					bewaar(kaal, antwoord.clone());
+				}
+				return antwoord;
+			});
+		}, function () {
+			return echt(bron, init);
+		});
+	};
+	window.dhShell.groot_direct = true;
+}());
+		</script>
 		<script src="$GODOT_URL"></script>
 		<script>
 var GODOT_CONFIG = $GODOT_CONFIG;
