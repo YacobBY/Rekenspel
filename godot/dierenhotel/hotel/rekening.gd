@@ -229,6 +229,9 @@ func bouw() -> void:
 		# one short line above the animal: the family is here
 		Ui.wolk({"id": "rek_gast", "door": EIGENAAR, "kamer": "receptie",
 			"volg": _volg_gast(str(r["gastId"])), "hoog": 54.0, "icoon": "👪",
+			# beside him and on no other guest of the queue (`Hits._bij_gast`;
+			# play test 2026-12-17: it hung under Muis, the next in line)
+			"op": "gast",
 			"tekst": "%s gaat naar huis" % gast.get("naam", "de gast"),
 			"klas": "goed", "prio": 8})
 	if int(r["stap"]) == 1:

@@ -359,8 +359,11 @@ motion; the test runner switches it OFF before every test
 `World.GROF_HAAST` (3×) faster.  The checkout (2026-12-17,
 `tests/test_uitchecken_leven.gd`): in the evening round every guest who goes
 home walks to his place in the queue at the desk (`Hotel._avond_naar_balie`,
-`World.balie_wacht`: 3× off screen, never wanders off; the 👪 bubble hangs on his
-box there, also with levendig off), the right bill answer makes coins hop onto
+`World.balie_wacht`: 3× off screen, never wanders off; the queue is ONE level
+row on the glass, `Hotel.balieplek(i)` stepping 17 left and 17 into the room; the
+👪 bubble hangs on his box there with `op: "gast"` — beside him, on no other guest,
+and his name plate steps aside (`Hits._bij_gast`) — also with levendig off, and he
+shows no wish that evening), the right bill answer makes coins hop onto
 the till (`World.betaal`, sfeer `munt`, `Snd.kassa`) and the 💰 coin fly from
 there (`UiHud.munt_van`), and he hops, says his happy sound and walks out
 through the front door (`World.vertrek`) — the save is final before he walks,

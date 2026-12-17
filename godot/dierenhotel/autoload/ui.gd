@@ -954,6 +954,8 @@ func wolk(o: Dictionary) -> String:
 		# `aan`: a bubble that says what lies ON a thing hangs at that thing,
 		# like a button (the coins on the meubels counter)
 		"op": o.get("op", "auto"),
+		# the placing order among bubbles at one depth (the evening's queue)
+		"d": o.get("d", NAN),
 		"vlak": o.get("vlak", Rect2()), "aan": tik,
 		"voortgang": o.get("voortgang", null), "knop": o.get("knop", ""),
 		"actie": actie,

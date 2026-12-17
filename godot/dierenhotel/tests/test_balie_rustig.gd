@@ -1,15 +1,22 @@
 extends Proef
-## The desk during a sum (play tests of 2026-12-17: "the reception in the
-## evening has about 9 buttons plus 3 family labels, and the phone has 11 on a
-## tiny room"; "on 800x360 a floating card covers the guest it asks about").
+## The desk during a sum, and the desk in the evening (two play tests of
+## 2026-12-17: "the reception in the evening has about 9 buttons plus 3 family
+## labels, and the phone has 11 on a tiny room"; "the '👪 Boef gaat naar huis'
+## bubble hangs under the next guest in line"; "the leaving guests at the desk
+## still overlap"; "a departing guest also shows his day wish").
 ##
-## While a HOTEL sum is on the glass (the check-in, the bill, any sum card that
-## no running game owns) the hotel's game entries, the board on the wall, the
-## bell and the lamp step aside, like the door signs and the lift
-## (`Hits.plaats`, `Hits.SOM_WIJKT`) — and come back when it is gone.  What a
-## game borrowed, the evening's families and everything during a game stay.
+## 1. While a HOTEL sum is on the glass (the check-in, the bill, any sum card
+##    that no running game owns) the hotel's game entries, the board on the
+##    wall, the bell and the lamp step aside, like the door signs and the lift
+##    (`Hits.plaats`, `Hits.SOM_WIJKT`) — and come back when it is gone.  What
+##    a game borrowed, the evening's families and everything during a game stay.
+## 2. The guests who go home stand in ONE row at the desk (`Hotel.balieplek`),
+##    every family bubble hangs on its own guest and on no other, and a guest
+##    who goes home wants nothing any more.
 
 const KADERS := [Vector2(1000, 648), Vector2(360, 740), Vector2(733, 340), Vector2(558, 289)]
+const SCHERMEN := [Vector2i(1024, 768), Vector2i(412, 915), Vector2i(915, 412),
+	Vector2i(360, 740)]
 
 var _laag: Control = null
 var _papier: UiRekenbalk = null
@@ -253,3 +260,176 @@ func test_tijdens_een_spel_verandert_niets() -> void:
 	waar(_op_het_glas("spel_proefje"), "zonder som: hij is terug")
 	Hits.weg("spel_proefje")
 	_af()
+
+# --------------------------------------------------------- 2. de avond
+
+## The queue in one row on the glass: guests of every kind, side by side at
+## places 0-1-2, overlap by no more than a sliver.
+func test_de_rij_aan_de_balie_overlapt_niet() -> void:
+	_op(Vector2(1000, 648))
+	_wereld(0)
+	var kk := float(World.schaal().get("k", 1.0))
+	var p0 := Hotel.balieplek(0)
+	for i in 3:
+		var p := Hotel.balieplek(i)
+		gelijk(int(p["x"]) + int(p["z"]), int(p0["x"]) + int(p0["z"]),
+			"plek %d staat op dezelfde rij op het glas" % i)
+		var r := Rooms.get_kamer("receptie")
+		waar(float(p["z"]) > float(r.balie["z1"]) + 10.0 and float(p["x"]) > 10.0,
+			"plek %d staat vóór de balie, in de kamer (%s)" % [i, str(p)])
+	for a in ArtGasten.SOORTEN:
+		for b in ArtGasten.SOORTEN:
+			for paar in [[0, 1], [1, 2], [0, 2]]:
+				var pa := Hotel.balieplek(int(paar[0]))
+				var pb := Hotel.balieplek(int(paar[1]))
+				var va := World.vlak_van(World.gast_model(a), float(pa["x"]), float(pa["z"]), 0.0,
+					{"pose": "rust", "acc": ""}, Art.DIER_ANKER)
+				var vb := World.vlak_van(World.gast_model(b), float(pb["x"]), float(pb["z"]), 0.0,
+					{"pose": "rust", "acc": ""}, Art.DIER_ANKER)
+				var snij := va.intersection(vb)
+				waar(snij.size.x <= 1.0 * kk or snij.size.y <= 0.0,
+					"%s op plek %d en %s op plek %d overlappen (%.1f breed)"
+						% [a, paar[0], b, paar[1], snij.size.x])
+	_af()
+
+## A guest who goes home tonight shows no wish in the evening; the others do,
+## and during the day he does too.
+func test_wie_naar_huis_gaat_wil_niets_meer() -> void:
+	_op(Vector2(1000, 648))
+	var gasten := _wereld(3)
+	for i in 3:
+		var g: Dictionary = gasten[i]
+		g["behoefte"] = "bad" if i == 0 else "eten"
+		g["blij"] = false
+		g["gegeten"] = false
+		g["waar"] = "receptie"
+		var p := Hotel.balieplek(i)
+		World.zet(str(g["id"]), "receptie", float(p["x"]), float(p["z"]))
+	State.s["uitcheck"] = [str(gasten[0]["id"]), str(gasten[1]["id"])]
+	State.s["ronde"] = "vrij"
+	Hotel.hotspots()
+	waar(Hits.spot("wens_" + str(gasten[0]["id"])) != null, "overdag wil hij nog in bad")
+	State.s["ronde"] = "avond"
+	Hotel.hotspots()
+	for i in 2:
+		waar(Hits.spot("wens_" + str(gasten[i]["id"])) == null,
+			"'s avonds: %s gaat naar huis en wil niets" % gasten[i]["id"])
+	waar(Hits.spot("wens_" + str(gasten[2]["id"])) != null, "wie blijft heeft zijn wens nog")
+	_af()
+
+# The real shell: the camera centres the receptie only in a viewport.
+func _hotel_op(maat: Vector2i) -> Dictionary:
+	var boom := Engine.get_main_loop() as SceneTree
+	var vp := SubViewport.new()
+	vp.size = maat
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	boom.root.add_child(vp)
+	var scene: PackedScene = load("res://scenes/main.tscn")
+	var shell := scene.instantiate()
+	shell.set_meta("geen_start", true)     # never touch the save from a test
+	vp.add_child(shell)
+	for _f in 4:
+		await boom.process_frame
+	State.nieuw_spel()
+	Hotel.start()
+	Hotel.bord_dicht()
+	for _f in 4:
+		await boom.process_frame
+	return {"vp": vp, "shell": shell}
+
+func _hotel_af(h: Dictionary) -> void:
+	var boom := Engine.get_main_loop() as SceneTree
+	Econ.rekening_stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	(h["vp"] as SubViewport).queue_free()
+	await boom.process_frame
+	Ui.registreer_lagen(null, null, null)
+	State.nieuw_spel()
+
+## How far apart two rectangles are (0 when they touch or overlap).
+static func _gat(a: Rect2, b: Rect2) -> float:
+	var dx := maxf(0.0, maxf(b.position.x - a.end.x, a.position.x - b.end.x))
+	var dy := maxf(0.0, maxf(b.position.y - a.end.y, a.position.y - b.end.y))
+	return maxf(dx, dy)
+
+static func _snijdt(a: Rect2, b: Rect2) -> bool:
+	var s := a.intersection(b)
+	return s.size.x > 0.5 and s.size.y > 0.5
+
+## One, two and three families on the tablet and both phones: each bubble
+## touches its own guest (GAT of air) and lies on no other guest; and the bill's
+## "👪 … gaat naar huis" hangs on the guest who pays, not on the next in line.
+func test_elke_familie_hangt_aan_haar_eigen_gast() -> void:
+	var boom := Engine.get_main_loop() as SceneTree
+	var bewaard: Dictionary = State.s.duplicate(true)
+	for maat in SCHERMEN:
+		for n in [1, 2, 3]:
+			var h := await _hotel_op(maat)
+			alleen_spellen([])
+			var wat := "%s, %d naar huis" % [str(maat), n]
+			var pool := State.gasten_pool()
+			var bedden := State.alle_bedden()
+			var gasten: Array = []
+			var lijst: Array = []
+			for i in 3:
+				var g: Dictionary = pool[i]
+				g["kamer"] = str(bedden[i]["kamer"])
+				g["bed"] = str(bedden[i]["slot"])
+				g["waar"] = str(g["kamer"])
+				g["nachten"] = 1 if i < n else 100
+				g["geslapen"] = 1
+				g["prijs"] = 4
+				g["betaald"] = 4
+				gasten.append(g)
+				if i < n:
+					lijst.append(str(g["id"]))
+			State.s["gasten"] = gasten
+			State.s["uitcheck"] = lijst
+			Hotel.herstel_wereld()
+			World.naar("receptie")
+			Hotel.avondronde()
+			# where levendig walks them: their places in the queue
+			for i in n:
+				var p := Hotel.balieplek(i)
+				World.zet(str(gasten[i]["id"]), "receptie", float(p["x"]), float(p["z"]))
+			for _f in 4:
+				await boom.process_frame
+			var kader := World.kader_rect()
+			var dbg := Hits.debug()
+			var vakken: Array[Rect2] = []
+			for i in n:
+				var p := Hotel.balieplek(i)
+				vakken.append(World.vlak_in_rust(str(gasten[i]["id"]), float(p["x"]), float(p["z"])))
+			for i in n:
+				var id := str(gasten[i]["id"])
+				var l: Dictionary = dbg.get("av_" + id, {})
+				waar(not l.is_empty(), "%s: de familie van %s" % [wat, id])
+				if l.is_empty():
+					continue
+				var r: Rect2 = l["rect"]
+				waar(kader.grow(1.0).encloses(r), "%s: %s in beeld" % [wat, id])
+				waar(_gat(r, vakken[i]) <= float(Hits.GAT) + 1.0,
+					"%s: de familie raakt %s (%s, gast %s)" % [wat, id, r, vakken[i]])
+				for j in n:
+					if j != i:
+						waar(not _snijdt(r, vakken[j]), "%s: de familie van %s ligt niet op %s"
+							% [wat, id, gasten[j]["id"]])
+				# the bubble names him: no name plate pushed off somewhere else
+				waar(not dbg.has(Ui.PLAAT + id), "%s: %s heeft geen tweede naamplaatje" % [wat, id])
+			# the bill of the first in line: its 👪 on him, not on the others
+			Hotel.reken_af(str(gasten[0]["id"]))
+			for _f in 4:
+				await boom.process_frame
+			var rg: Dictionary = Hits.debug().get("rek_gast", {})
+			waar(not rg.is_empty(), "%s: de rekening zegt wie naar huis gaat" % wat)
+			if not rg.is_empty():
+				var r: Rect2 = rg["rect"]
+				var eigen := World.vlak_van_dier(str(gasten[0]["id"]))
+				waar(_gat(r, eigen) <= float(Hits.GAT) + 1.0,
+					"%s: '%s gaat naar huis' raakt hem (%s, gast %s)" % [wat, gasten[0]["id"], r, eigen])
+				for j in range(1, n):
+					waar(not _snijdt(r, World.vlak_van_dier(str(gasten[j]["id"]))),
+						"%s: en ligt niet op %s" % [wat, gasten[j]["id"]])
+			await _hotel_af(h)
+	State.s = bewaard

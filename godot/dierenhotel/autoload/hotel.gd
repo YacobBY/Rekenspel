@@ -1773,6 +1773,10 @@ func toon_avond() -> void:
 				# so it stays over the desk on every screen and never ends up
 				# below the room on a phone (2026-12-17)
 				"volg": _volg_avond(str(g["id"]), i),
+				# beside its own guest and on no other one of the queue, the
+				# first in line choosing first (play test 2026-12-17: Boef's
+				# family hung under Muis)
+				"op": "gast", "d": 200.0 - i,
 				"icoon": "👪", "tekst": str(g["naam"]),
 				"tik": func(): reken_af(str(g["id"]))})
 	else:
@@ -2273,6 +2277,11 @@ func _wens_wolken(nu: String) -> void:
 		if nieuw != null and str(nieuw["id"]) == id:
 			Hits.weg("wens_" + id)      # the guest at the desk has its own bubble
 			continue
+		# in the evening a guest who goes home tonight wants nothing any more:
+		# he waits at the desk under his family's 👪 (play test 2026-12-17)
+		if str(State.s.get("ronde", "")) == "avond" and (State.s["uitcheck"] as Array).has(id):
+			Hits.weg("wens_" + id)
+			continue
 		var b := str(g.get("behoefte", ""))
 		if not State.BEHOEFTE.has(b) or behoefte_klaar(g):
 			continue
@@ -2481,7 +2490,12 @@ func _plek(fx: float, fz: float) -> Dictionary:
 ## the bench in the far corner while its card hung at the desk).  From the
 ## `Kamer.balie` footprint, so a desk that moves takes its spot along.
 const BALIE_VOOR := 17          ## voxels in front of the desk's front edge
-const BALIE_NAAST := 26         ## between two guests at the desk (20 until 2026-12-17: they overlapped)
+## One step along the queue, in x AND in z (until 2026-12-17: 20, then 26 along
+## the desk only — the guests overlapped on every screen).  The queue runs from
+## place 0 by the till to the left and into the room with x + z fixed, so on
+## the glass it is ONE level row; 17 + 17 is 68 drawn units from guest to guest,
+## the widest pair of kinds side by side (fox and pig: 38 right + 30 left).
+const BALIE_NAAST := 17
 
 ## The same three for the beds game, which asks its question at the desk as
 ## step 4 of the check-in: where the guest stands, the anchor its card shares
@@ -2500,9 +2514,9 @@ func _balieplek(i: int = 0) -> Dictionary:
 	if r == null or (r.balie as Dictionary).is_empty():
 		return _plek(0.55, 0.37)
 	var mid := (float(r.balie["x0"]) + float(r.balie["x1"])) * 0.5
-	var stap: float = float([0, 1, -1][posmod(i, 3)] * BALIE_NAAST)
-	return {"kamer": "receptie", "x": JsGetal.rond(mid + stap),
-		"z": int(r.balie["z1"]) + BALIE_VOOR + posmod(i, 3) * 2}
+	var stap := posmod(i, 3) * BALIE_NAAST
+	return {"kamer": "receptie", "x": JsGetal.rond(mid - stap),
+		"z": int(r.balie["z1"]) + BALIE_VOOR + stap}
 
 # ---- the few places where the hotel reaches into `Rooms` and `World`.  They
 #      live together here, so a rename on that side is one edit on this one.

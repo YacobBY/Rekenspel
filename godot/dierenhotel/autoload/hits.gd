@@ -490,6 +490,7 @@ func plaats() -> void:
 			# while its guest was already elsewhere is 0 x 0: a 10 px blob with
 			# its sentence spilling down the frame, one letter per line (V1-1).
 			_verberg(s)
+	_plaat_genoemd(lijstje)
 	# cull: at most 16 per room, lowest layer and priority go first
 	lijstje.sort_custom(func(a: Spot, b: Spot) -> bool:
 		# The door signs before everything else, in every layer: a sign has ONE
@@ -1180,6 +1181,15 @@ func _kies_plek(s: Spot, mik: Vector2, maat: Vector2, kader: Rect2, rijen: int, 
 		# The bar let go between the wall going up and this element asking; the
 		# card falls back on where it would have gone anyway.
 		op = "midden" if (s.kind == "kaart" or s.kind == "wolk") else "onder"
+	if op == "gast":
+		# A bubble that belongs to ONE guest of a row (the families of the
+		# evening at the desk, the bill's 👪): right beside its own guest and on
+		# no other guest (`_bij_gast`).  Nothing free there: a card's rule.
+		var bij := _bij_gast(s, maat, kader)
+		if bij.size.x > 0.0:
+			_reserveer(bij, kader)
+			return {"rect": bij, "op": "gast", "krap": false, "gestapeld": false}
+		return _plaats_midden(mik, maat, kader, vlak, true)
 	if op == "voet":
 		# The keypad band: docked to the bottom of the world frame, inside the
 		# KADER_ONDER strip the camera already keeps free (architecture.md §4.4).
@@ -1679,6 +1689,94 @@ func _naast_eigen(mik: Vector2, maat: Vector2, kader: Rect2, eigen: Rect2,
 			beste = r
 			beste_af = af
 	return beste
+
+## `op: "gast"` (2026-12-17, the evening at the desk): the place of a bubble
+## that names one guest of a row — under him, over him, right or left of him,
+## with GAT of air, never on him, on nothing placed and on no OTHER guest.  The
+## families stand in a queue, and on a phone a bubble is twice as wide as a
+## guest: the old card rule (`_naast_eigen`) put one under or beside the NEXT
+## guest in line (play test: "👪 Boef gaat naar huis" hung under Muis).  First
+## a place that also keeps off every thing and the desk; then one that may lie
+## over the desk the family stands at; then one that keeps off the other guests
+## only (on a phone the place over the middle guest of three is the bell).
+## Empty when none exists.
+func _bij_gast(s: Spot, maat: Vector2, kader: Rect2) -> Rect2:
+	var eigen := s.vlak_nu
+	if eigen.size.x <= 0.0 or eigen.size.y <= 0.0:
+		return Rect2()
+	var mx := eigen.get_center().x - maat.x * 0.5
+	var hy := eigen.get_center().y - maat.y * 0.5
+	var recht: Array[Rect2] = [
+		Rect2(Vector2(mx, eigen.end.y + GAT), maat),
+		Rect2(Vector2(mx, eigen.position.y - GAT - maat.y), maat),
+		Rect2(Vector2(eigen.end.x + GAT, hy), maat),
+		Rect2(Vector2(eigen.position.x - GAT - maat.x, hy), maat),
+	]
+	# then under and over him slid sideways, a little at a time, as long as the
+	# middle of the bubble stays over him: a neighbour's bubble that takes a
+	# sliver of the place under him does not send this one away from him
+	var schuif: Array[Rect2] = []
+	var stap := 4.0
+	while stap <= eigen.size.x * 0.5:
+		for dx in [-stap, stap]:
+			schuif.append(Rect2(Vector2(mx + dx, eigen.end.y + GAT), maat))
+			schuif.append(Rect2(Vector2(mx + dx, eigen.position.y - GAT - maat.y), maat))
+		stap += 4.0
+	var balie := _mijd_balie_nu
+	for plekken in [recht, schuif]:
+		for streng in [2, 1, 0]:
+			_mijd_balie_nu = streng == 2
+			for p in plekken:
+				var r := _klem(p, kader)
+				if _raakt(r, eigen) or _botst(r) or _op_andere_gast(s, r, eigen) \
+						or (streng > 0 and _vak_kosten(r, eigen) > 0.0):
+					continue
+				_mijd_balie_nu = balie
+				return r
+	_mijd_balie_nu = balie
+	return Rect2()
+
+## A guest whose own bubble already names him (`op: "gast"`: "👪 Muis" at the
+## desk) has no name plate as well while it hangs there: on a phone the plate
+## found no room left round him and was pushed off below the room, under the
+## next guest's family (2026-12-17).  While he still walks to his place his
+## plate is there; it goes when he stands in the box the bubble hangs on.
+func _plaat_genoemd(lijstje: Array[Spot]) -> void:
+	var namen: Array[Rect2] = []
+	for s in lijstje:
+		if s.op == "gast" and s.vlak_nu.size.x > 0.0 and s.vlak_nu.size.y > 0.0:
+			namen.append(s.vlak_nu)
+	if namen.is_empty():
+		return
+	for i in range(lijstje.size() - 1, -1, -1):
+		var s: Spot = lijstje[i]
+		if s.kind != "naam" or s.vlak_nu.size.x <= 0.0 or s.vlak_nu.size.y <= 0.0:
+			continue
+		for v in namen:
+			if v.has_point(s.vlak_nu.get_center()):
+				s.zichtbaar = false
+				_verberg(s)
+				lijstje.remove_at(i)
+				break
+
+## Does `r` lie on a guest in view other than the one whose box is `eigen` —
+## a guest standing there, or the box another bubble of the row (`op: "gast"`)
+## hangs on?  Guests that `_negeer_dieren` leaves out do not count
+## (`_plek_stilstaand`); the boxes of the row always do.
+func _op_andere_gast(s: Spot, r: Rect2, eigen: Rect2) -> bool:
+	for v in _dieren_vak:
+		if _telt_niet(v) or eigen.has_point(v.get_center()):
+			continue
+		if _raakt(r, v):
+			return true
+	for id in _volgorde:
+		var o: Spot = _spots[id]
+		if o == s or o.op != "gast" or not o.zichtbaar or o.kamer != s.kamer:
+			continue
+		var v := o.vlak_nu
+		if v.size.x > 0.0 and v.size.y > 0.0 and not v.is_equal_approx(eigen) and _raakt(r, v):
+			return true
+	return false
 
 ## A fixed card lifts itself off whatever is already on screen (its own keypad,
 ## in practice), in whole bands, upwards first and then downwards.  The test is
