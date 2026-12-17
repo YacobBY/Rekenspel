@@ -359,8 +359,7 @@ motion; the test runner switches it OFF before every test
 answer is scored 0–3 per game in `docs/onderzoek/2026-12-17-beloning-per-spel.md`,
 with the eight payoffs added that day (was, weeg, nota, kegels, eendjes, recept,
 wekker, boeking — levendig only, inside each game's existing closing wait) and the
-next ones to do.  Off screen, a guest a game waits for walks
-`World.GROF_HAAST` (3×) faster.  The checkout (2026-12-17,
+next ones to do.  Off screen, a guest the desk waits for walks `World.GROF_HAAST` (3×) faster, one a game waits for `World.GROF_HAAST_SPEL` (6×).  The checkout (2026-12-17,
 `tests/test_uitchecken_leven.gd`): in the evening round every guest who goes
 home walks to his place in the queue at the desk (`Hotel._avond_naar_balie`,
 `World.balie_wacht`: 3× off screen, never wanders off; the queue is ONE level
@@ -753,8 +752,8 @@ after a nap they too show new wrong choices).
   `.pck` from the worker's cache or straight from the network (`?direct`) and
   writes them into that cache itself.  To reproduce a browser bug in real
   Firefox: `geckodriver` + `xvfb-run` (headless Firefox has no WebGL 2 here) and
-  a throttled static server — the scripts are in git history of this note's
-  commit message, not in the repo.
+  a throttled static server: `tools/firefox.js` and `tools/traag.js` (their
+  headers say how).
 
 ## 9. Current state and backlog (2026-09-16; updated 2026-12-17)
 
