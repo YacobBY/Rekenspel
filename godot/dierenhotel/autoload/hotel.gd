@@ -1029,7 +1029,7 @@ func antwoord1() -> void:
 		# not "Precies!": the next card asks "Genoeg?" with "⚖ precies" as one
 		# of its answers, and the toast would float over it as a hint
 		Ui.toast("Goed gerekend! 🎉", "happy")
-		State.tel(int(v["fouten1"]) == 0, Time.get_ticks_msec() - int(v["t0"]))
+		State.tel(int(v["fouten1"]) == 0, Time.get_ticks_msec() - int(v["t0"]), "inchecken")
 	else:
 		v["fouten1"] = int(v["fouten1"]) + 1
 		v["invoer"] = ""
@@ -1049,7 +1049,7 @@ func antwoord2(keus: String) -> void:
 		paint_checkin()
 		Snd.ja()
 		Ui.toast("Goed gerekend! 🎉", "happy")
-		State.tel(int(v["fouten2"]) == 0, Time.get_ticks_msec() - int(v["t0"]))
+		State.tel(int(v["fouten2"]) == 0, Time.get_ticks_msec() - int(v["t0"]), "voorraad")
 	else:
 		v["fouten2"] = int(v["fouten2"]) + 1
 		_teleurgesteld(str(v["gastId"]))
@@ -1152,7 +1152,7 @@ func antwoord_bed(n: int) -> void:
 		State.bewaar()
 		return
 	var t4 := int(v.get("t4", v.get("t0", Time.get_ticks_msec())))
-	State.tel(int(v.get("fouten4", 0)) == 0, Time.get_ticks_msec() - t4)
+	State.tel(int(v.get("fouten4", 0)) == 0, Time.get_ticks_msec() - t4, "bedden")
 	Snd.ja()
 	_geef_bed(kamer)
 
@@ -1498,7 +1498,7 @@ func mand_antwoord(kamer_id: String, n: int) -> void:
 		State.bewaar()
 		return
 	var t0 := int(vraag.get("t0", Time.get_ticks_msec()))
-	State.tel(int(vraag.get("fouten", 0)) == 0, maxi(0, Time.get_ticks_msec() - t0))
+	State.tel(int(vraag.get("fouten", 0)) == 0, maxi(0, Time.get_ticks_msec() - t0), MAND)
 	State.spel_data(MAND).erase(kamer_id)
 	# the card AND its strip (a card's own `weg`), and its miss bubble
 	var kaart = Ui.kaart_van("mand_som")

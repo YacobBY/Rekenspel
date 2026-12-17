@@ -8,8 +8,9 @@ extends Node
 ## a new one there.  When all three are taken, `➕ Nieuw hotel` asks which one
 ## may go and then once more — that hotel alone on the sheet, `🗑️ Weet je het
 ## zeker?` — before anything is overwritten: a hotel is never thrown away by a
-## single tap.  Under the tiles, small, the two buttons for a parent:
-## `💾 Bewaar` (a hotel as a file) and `📂 Open` (a file into a hotel).
+## single tap.  Under the tiles, small, the buttons for a parent:
+## `💾 Bewaar` (a hotel as a file), `📂 Open` (a file into a hotel) and
+## `📊 Voor ouders` (what the child practised, `UiOudersBlad`).
 ##
 ## What happens to the WORLD when a hotel is picked is the shell's business
 ## (`scenes/main.gd`): this sheet only says which hotel, and whether it is new
@@ -86,6 +87,9 @@ func toon(stil := false) -> void:
 		"dicht": false, "aan": bewaar_knop})
 	knoppen.append({"id": "open", "tekst": UiTekst.HOTEL_OPEN, "klein": true,
 		"dicht": false, "aan": open_knop})
+	# voor ouders (2026-12-17): what the child practised, `ui/oudersblad.gd`
+	knoppen.append({"id": "ouders", "tekst": UiTekst.OUDERS, "klein": true,
+		"dicht": false, "aan": ouders_knop})
 	# voorlezen (2026-12-17): the parent's switch, only where a Dutch voice is
 	_met_stem = Ui.voorlezen.heeft_stem()
 	if _met_stem:
@@ -182,6 +186,17 @@ func bewaar_hotel(n: int) -> String:
 	print("[probe] hotel_bewaar=", n, " naam=", naam, " waar=", waar)
 	_melding = UiTekst.HOTEL_BEWAARD if not waar.is_empty() else ""
 	return waar
+
+# ---------------------------------------------------------- 📊 Voor ouders
+
+## The grown-up's overview of the hotel in use (`UiOudersBlad`); its
+## `✖ Sluiten` brings this start sheet back as it was.
+func ouders_knop() -> void:
+	var n := UiOudersBlad.welk_hotel()
+	if n <= 0:
+		return
+	UiOudersBlad.open(n, func() -> void: toon(true))
+	_meld("ouders")
 
 # --------------------------------------------------------------- 📂 Open
 

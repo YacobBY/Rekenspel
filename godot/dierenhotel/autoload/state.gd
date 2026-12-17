@@ -147,6 +147,10 @@ func standaard() -> Dictionary:
 		# the sticker album (2026-12-17, `hotel/plakboek.gd`): null until the
 		# first sticker, then {spel: {id: turns}, gast: {naam: kind}, nieuw: [key]}
 		"plakboek": null,
+		# the practice logbook for the parents' sheet (2026-12-17,
+		# `hotel/oefenlog.gd`): {id: {n4, g4, n5, g5, dag, sinds}}, read by
+		# nothing that decides anything
+		"oefen": {},
 	}
 
 func nieuw_spel() -> void:
@@ -240,6 +244,8 @@ func ontleed(tekst: String) -> Dictionary:
 	_nieuwe_gasten(uit)
 	# the album: a hotel from before it is filled from what it knows
 	Plakboek.normaliseer(uit, doc["s"].has("plakboek"))
+	# the logbook: cleaned, never invented for a hotel from before it
+	Oefenlog.normaliseer(uit)
 	if not _vorm_klopt(uit):
 		return {}
 	return uit
@@ -1038,7 +1044,13 @@ func band() -> int:
 ## answer, pauses and naps left out, the mean over those cards, as `Ui` timed it
 ## (`Ui.denktijd_neem`, 2026-12-11/13) when there was one, else `ms` — the whole
 ## turn, for a game whose maths is graded manipulatives only.
-func tel(goed: bool, ms: int) -> void:
+##
+## The same turn goes into the parents' logbook (`Oefenlog`, 2026-12-17) under
+## `bron` — the hotel's own moments name themselves (`"inchecken"`, `"rekening"`,
+## …) — or else the running game; at the band it was played at, before this
+## answer moves it.  Nothing reads that logbook back.
+func tel(goed: bool, ms: int, bron := "") -> void:
+	Oefenlog.tel(s, bron if not bron.is_empty() else Games.actief(), goed, band(), int(s.get("dag", 1)))
 	var denk := Ui.denktijd_neem()
 	var sig: Array = s["signaal"]
 	sig.append({"g": 1 if goed else 0, "t": clampi(denk if denk >= 0 else ms, 0, 20000)})

@@ -419,6 +419,35 @@ with `Proef.doe_alsof_stem()` (the runner takes it away before every test,
 `Ui.voorlezen_voor_test()`).  The room's ambience does not duck while a
 sentence is spoken (`Snd` has no way to duck yet).
 
+**Voor ouders** (2026-12-17, `hotel/oefenlog.gd` = `Oefenlog`,
+`ui/oudersblad.gd` = `UiOudersBlad`, `tests/test_ouders.gd`): a logbook per
+hotel (= per child) of what was practised, for a grown-up's sheet behind the
+start sheet.  Save field `oefen = {<id>: {n4, g4, n5, g5, dag, sinds}}`: turns
+finished per band (`n<b>`), of which right first time (`g<b>`), the hotel day
+last played and first logged.  Written in ONE place: `State.tel(goed, ms,
+bron := "")` logs the turn under `bron` or else `Games.actief()`, at
+`State.band()` before the answer moves it — so one turn = one adaptive signal,
+and a turn left unfinished never reaches it.  The hotel's own maths names
+itself (`Oefenlog.EIGEN`): `inchecken` (check-in question 1, tafels),
+`voorraad` (question 2, plus-min), `rekening` (both bill questions, geld),
+`mand` (tafels); the beds sum at the desk is logged as `bedden`.  A strand is
+`HotelLeerlijnen.van(id)`; the sheet's strands, school order, names and
+pictograms are `UiTekst.OUDERS_LIJNEN`.  A save without the field loads with
+`{}` (`Oefenlog.normaliseer` in `State.ontleed`): `gespeeld` is NOT turned
+into history, the sheet says "nog niet gemeten" there.  NOTHING reads the
+field to decide anything (band, unlock, reward, board) — `test_ouders` scans
+the source for it.  The sheet: the start sheet's `📊 Voor ouders` (also under
+`🏨 Hotels` during play) opens the hotel in use (the running one from memory),
+the other hotels as `Kouders<n>`; the level now (`State.band()`: "eind groep
+4" / "groep 5"), the turns measured, then per strand (played first, never
+played last and grey) the turns, a drawn bar with the percentage beside it and
+a verdict — < 5 turns "nog te weinig gespeeld", ≥ 80 % "gaat goed", 50–79 %
+"oefent nog", < 50 % "lastig — samen bekijken?" (percent rounded DOWN) — and
+its games with their own count and share.  `✖ Sluiten` (`Kop/Kterug`, so
+Android's back presses it) returns to the start sheet; a tap beside does
+nothing.  Every button is `systeem:` for the rekenwacht, like `💾 Bewaar`:
+let through, counted nowhere.  The field rides along in `💾 Bewaar`/`📂 Open`.
+
 Rooms (`Rooms.lijst()`): `receptie` (desk top-right, lift top-left, back door
 to the garden right of the desk), `gang`,
 `kamer1`, `kamer2`, `keuken`, `tuin` (outdoor, zone `hinkel`; the souvenir

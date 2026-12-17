@@ -323,3 +323,67 @@ const PLAKBOEK_SLUIT := "✖ Sluiten"
 ## Under the title: the stickers earned of those there are (games + guests met).
 static func plakboek_telling(verdiend: int, totaal: int) -> String:
 	return "%d van %d stickers" % [verdiend, totaal]
+
+# ------------------------------------------------------------- voor ouders
+## The grown-up's sheet behind the start sheet (2026-12-17, `ui/oudersblad.gd`,
+## `hotel/oefenlog.gd`): what the child practised and how it went.  For an
+## adult, so a line may be longer than a card's 8 words, but every line stays
+## short and plain.  Every glyph is in the bundled fonts (`Ui.mist_tekens`).
+const OUDERS := "📊 Voor ouders"
+const OUDERS_TITEL := "📊 Voor ouders"
+## The strands (`hotel/leerlijnen.gd`) in school order: id, pictogram, name.
+## ➗ 🔢 🧭 🧩 are not in the emoji subset, hence 🍪 📌 🧱 ✨.
+const OUDERS_LIJNEN := [
+	["plus-min", "➕", "Optellen en aftrekken"],
+	["tafels", "✖", "Tafels"],
+	["delen", "🍪", "Delen"],
+	["getallenlijn", "📌", "Getallen en getallenlijn"],
+	["gelijkheid", "⚖", "Het =-teken"],
+	["schatten", "🫙", "Schatten"],
+	["geld", "💶", "Geld"],
+	["klok", "🕒", "Klok en kalender"],
+	["meten", "📏", "Meten en wegen"],
+	["ruimte", "🧱", "Ruimte en vormen"],
+	["breuken", "🍰", "Breuken"],
+	["verhoudingen", "🥚", "Verhoudingen"],
+	["patronen", "🔁", "Patronen en regels"],
+	["tabellen", "📋", "Turven en tabellen"],
+	["overig", "✨", "Overig"],
+]
+const OUDERS_OORDEEL := {
+	"weinig": "nog te weinig gespeeld",
+	"goed": "gaat goed",
+	"oefent": "oefent nog",
+	"lastig": "lastig — samen bekijken?",
+}
+const OUDERS_NIET := "nog niet gespeeld"
+const OUDERS_ONGEMETEN := "nog niet gemeten"
+const OUDERS_NOG_NIET := "Nog niet gespeeld: %s"
+const OUDERS_NOG_NIET_GEMETEN := "Gespeeld, nog niet gemeten: %s"
+const OUDERS_SPELLEN := "Spellen: %s"
+const OUDERS_UITLEG := "Goed = in één keer het juiste antwoord. Dit overzicht verandert niets aan het spel en blijft op dit apparaat."
+static func ouders_hotel(n: int, dag: int, gasten: int) -> String:
+	return "%s %s · dag %d · %s" % [HOTEL_ICOON[clampi(n, 1, HOTEL_ICOON.size()) - 1],
+		hotel_naam(n), dag, "1 gast" if gasten == 1 else "%d gasten" % gasten]
+static func ouders_wissel(n: int) -> String:
+	return "%s %s" % [HOTEL_ICOON[clampi(n, 1, HOTEL_ICOON.size()) - 1], hotel_naam(n)]
+## `State.band()`: 4 is the end of groep 4, 5 is groep 5 (AGENTS.md §1 rule 1).
+static func ouders_niveau(band: int) -> String:
+	if band >= 5:
+		return "Speelt nu op: groep 5"
+	if band == 4:
+		return "Speelt nu op: eind groep 4"
+	return "Speelt nu op: groep %d" % band
+## How much was measured: the turns, over the hotel days since the logbook began.
+static func ouders_gedaan(beurten: int, dagen: int, sinds: int) -> String:
+	if beurten <= 0:
+		return "Nog geen sommen-beurten gemeten."
+	var b := "1 sommen-beurt" if beurten == 1 else "%d sommen-beurten" % beurten
+	var d := "1 speeldag" if dagen == 1 else "%d speeldagen" % dagen
+	if sinds > 1:
+		return "%s in %s (sinds dag %d)" % [b, d, sinds]
+	return "%s in %s" % [b, d]
+static func ouders_keer(n: int) -> String:
+	return "%d keer" % n
+static func ouders_procent(p: int) -> String:
+	return "%d %%" % p

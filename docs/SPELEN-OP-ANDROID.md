@@ -30,6 +30,16 @@ Het hotel (de dieren, de munten, de sterren) wordt in de browser op het toestel 
 Chrome bewaart het extra goed als het hotel op het beginscherm staat.  Een reservekopie maak je
 met **💾 Bewaar** op het startblad; met **📂 Open** zet je hem terug.
 
+## Wat heeft mijn kind geoefend?
+
+Tik op het startblad (of tijdens het spelen via **🏨 Hotels**) op **📊 Voor ouders**.  Per
+rekenonderdeel (tafels, delen, geld, klok, …) zie je hoe vaak je kind het speelde en welk deel
+**in één keer goed** was, met een korte uitleg: *gaat goed*, *oefent nog* of *lastig — samen
+bekijken?* (onder de 5 keer staat er *nog te weinig gespeeld*).  Daaronder staan de spelletjes
+zelf, zodat je ziet wélk spel lastig is.  Het spel geeft je kind nooit een cijfer en dit
+overzicht verandert niets aan het spel; de getallen blijven op het toestel, in het hotel zelf
+(en gaan mee in **💾 Bewaar**).  Spelen er meer kinderen, dan wissel je bovenin van hotel.
+
 ## De terugknop
 
 De terugknop of terugveeg van Android doet hetzelfde als **⬅ Terug** in het spel:

@@ -82,7 +82,7 @@ func som_ok(n: Variant) -> void:
 		_hint("☝", "tik een getal")
 		return
 	if int(n) == int(r["totaal"]):
-		State.tel(int(r["pogingen"]) == 0, Time.get_ticks_msec() - int(r["t0"]))
+		State.tel(int(r["pogingen"]) == 0, Time.get_ticks_msec() - int(r["t0"]), "rekening")
 		r["stap"] = 2
 		Snd.ja()
 		State.bewaar()
@@ -175,7 +175,7 @@ func wissel_ok(n: Variant) -> void:
 		return
 	if int(n) == goed:
 		var t0 := int(r["tw"]) if int(r["tw"]) > 0 else int(r["t0"])
-		State.tel(int(r["wisselPog"]) == 0, Time.get_ticks_msec() - t0)
+		State.tel(int(r["wisselPog"]) == 0, Time.get_ticks_msec() - t0, "rekening")
 		await _gelukt(goed)
 		return
 	r["wisselPog"] = int(r["wisselPog"]) + 1
