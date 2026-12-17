@@ -260,6 +260,43 @@ func test_het_bord_verklapt_niets() -> void:
 					"%s: het pakje draagt wat kaart 1 vond" % wat)
 				gelijk((v2["tags"] as Array).size(), 2, "%s: en rechts een kaartje of bordje" % wat)
 
+## The needle never covers a number on the dial (speeltest 2026-12-17: near
+## 10 kg it ran through the "10"): for every weight on the plate, every face
+## size from a phone to a tablet, no point of the needle or its tip lies in the
+## digits of a number, and every number stays on the white face.
+func test_de_naald_bedekt_geen_getal() -> void:
+	var bord := WeegpostBord.new()
+	for band in [3, 4, 5]:
+		for binnen: float in [40.0, 60.0, 90.0, 140.0]:
+			_naald_vrij(bord, binnen, band, "groep %d, %d px" % [band, binnen])
+	bord.free()
+
+func _naald_vrij(bord: WeegpostBord, binnen: float, band: int, wat: String) -> void:
+	var plaat: Dictionary = Beurt.PLAAT[band]
+	var hoogste := float(int(plaat["max"]))
+	var wm := bord.wijzer_maten(binnen, band)
+	var punt := float(wm["punt"])
+	waar(punt > binnen * 0.25, "%s: de naald is lang genoeg (%.1f)" % [wat, punt])
+	for g in wm["getallen"]:
+		var vak: Rect2 = g[1]
+		for hoekpunt in [vak.position, vak.end, Vector2(vak.position.x, vak.end.y),
+				Vector2(vak.end.x, vak.position.y)]:
+			waar((hoekpunt as Vector2).length() <= binnen + 1.0,
+				"%s: %s blijft op de plaat" % [wat, g[0]])
+	var w := 0.0
+	while w <= hoogste:
+		var a := WeegpostBord.hoek(w, hoogste)
+		var rich := Vector2(cos(a), sin(a))
+		var dwars: Vector2 = rich.orthogonal() * binnen * 0.06
+		for i in 41:
+			var d := lerpf(-binnen * 0.15, punt, float(i) / 40.0)
+			for pt in [rich * d, rich * d + dwars, rich * d - dwars]:
+				for g in wm["getallen"]:
+					if (g[1] as Rect2).grow(1.0).has_point(pt):
+						fout("%s, %s: de naald bedekt %s" % [wat, w, g[0]])
+						return
+		w += float(plaat["kort"])
+
 ## Does text `t` contain the number `n` as a whole number?
 func _noemt(t: String, n: int) -> bool:
 	var re := RegEx.new()
@@ -904,6 +941,10 @@ func _keur_bord(wat: String) -> void:
 		return
 	var br: Rect2 = dbg[BORD]["rect"]
 	var c := WeegpostBord.cellen(_bord().p)
+	var u := minf(br.size.x / c.x, br.size.y / c.y)
+	var straal := WeegpostBord.WIJZER_R * u
+	var binnen := straal - maxf(2.0, u * 0.06)
+	_naald_vrij(_bord(), binnen, int(_bord().p.get("band", 4)), "%s: de wijzer" % wat)
 	waar(br.size.x / c.x >= Spel.CEL_MIN - 0.5 and br.size.y / c.y >= Spel.CEL_MIN - 0.5,
 		"%s: het bord is groot genoeg (%s)" % [wat, str(br)])
 	if dier.size.x > 0.0:

@@ -53,7 +53,7 @@ const VOET := 0.25
 const LIJF_W := 3.6
 const LIJF_H := 3.9         ## the body, from the floor up
 const WIJZER_Y := 2.15      ## the dial's middle, above the floor
-const WIJZER_R := 1.55
+const WIJZER_R := 1.65
 const PLANK_W := 4.0
 const PLANK_H := 0.22
 const KAR_N := 5            ## the steps of the stamp and the cart (spel.gd)
@@ -190,7 +190,39 @@ func _weger(cx: float, y0: float, u: float, beladen: bool) -> void:
 		Vector2(plank.size.x, maxf(1.5, u * 0.05))), KL_METAAL_D)
 	_wijzerplaat(Vector2(cx, y0 - WIJZER_Y * u), WIJZER_R * u, u, beladen)
 
-## The dial: the white face, the marks, the numbers, the unit, the needle.
+## The dial's layout around its middle (0, 0), in pixels, for face radius
+## `binnen`: the numbers sit in a ring OUTSIDE the marks, against the rim, and
+## the needle ends where the marks begin, so whatever it points at it never
+## crosses a number.  {fs, getallen: [[text, Rect2 of the digits]], tik: the
+## outer radius of the marks, punt: the needle's tip radius}.
+func wijzer_maten(binnen: float, band: int) -> Dictionary:
+	var f := _lettertype()
+	var plaat: Dictionary = WeegpostBeurt.PLAAT[clampi(band, 3, 5)]
+	var hoogste := float(int(plaat["max"]))
+	var getal := float(plaat["getal"])
+	var fs := clampf(binnen * (0.2 if hoogste < 100.0 else 0.14), 9.0, 28.0)
+	var maat := maxi(10, int(fs))
+	var rand := binnen * 0.05
+	var getallen: Array = []
+	var tik := binnen
+	var v := 0.0
+	while v <= hoogste + 0.001:
+		var t := str(roundi(v))
+		var b := (f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, maat).x if f != null
+			else fs * 0.6 * t.length())
+		var h := fs * 0.78
+		var a := hoek(v, hoogste)
+		var rich := Vector2(cos(a), sin(a))
+		# how far the digits reach along the radius: the rect's support
+		var uit := b * 0.5 * absf(rich.x) + h * 0.5 * absf(rich.y)
+		var c := rich * (binnen - rand - uit)
+		getallen.append([t, Rect2(c - Vector2(b, h) * 0.5, Vector2(b, h))])
+		tik = minf(tik, binnen - rand - 2.0 * uit)
+		v += getal
+	tik -= binnen * 0.04
+	return {"fs": fs, "getallen": getallen, "tik": tik, "punt": tik - binnen * 0.01}
+
+## The dial: the white face, the numbers, the marks, the unit, the needle.
 func _wijzerplaat(m: Vector2, r: float, u: float, beladen: bool) -> void:
 	var f := _lettertype()
 	draw_circle(m, r + maxf(2.0, u * 0.08), KL_ROOD_D)
@@ -204,42 +236,43 @@ func _wijzerplaat(m: Vector2, r: float, u: float, beladen: bool) -> void:
 	var kort := float(plaat["kort"])
 	var alles := fijn(p)
 	var binnen := r - maxf(2.0, u * 0.06)
+	var wm := wijzer_maten(binnen, band)
+	var fs := float(wm["fs"])
+	var tik := float(wm["tik"])
 	var n := roundi(hoogste / kort)
-	var fs := clampf(r * (0.2 if hoogste < 100.0 else 0.15), 9.0, 28.0)
-	var getallen: Array = []          ## [text, rect]: drawn over the needle
 	for i in n + 1:
 		var v := float(i) * kort
 		var lang := is_equal_approx(fmod(v, getal), 0.0)
 		var mid := is_equal_approx(fmod(v, streep), 0.0)
 		if not lang and not alles:
 			continue
-		var l := binnen * (0.2 if lang else (0.13 if mid else 0.07))
+		var l := binnen * (0.17 if lang else (0.11 if mid else 0.06))
 		var dik := maxf(1.0, u * (0.06 if lang else (0.04 if mid else 0.025)))
 		var a := hoek(v, hoogste)
 		var rich := Vector2(cos(a), sin(a))
-		draw_line(m + rich * binnen, m + rich * (binnen - l), KL_INKT, dik)
-		if lang:
-			var t := str(roundi(v))
-			var c := m + rich * binnen * 0.62
-			getallen.append([t, Rect2(c - Vector2(fs * 1.6, fs), Vector2(fs * 3.2, fs * 2.0))])
+		draw_line(m + rich * tik, m + rich * (tik - l), KL_INKT, dik)
+	for g in wm["getallen"]:
+		var vak: Rect2 = g[1]
+		# _tekst centres the digits in a box of 2·fs high around the same middle
+		var mid_g := m + vak.get_center()
+		_tekst(f, str(g[0]), Rect2(mid_g - Vector2(fs * 1.6, fs), Vector2(fs * 3.2, fs * 2.0)),
+			fs, KL_INKT)
 	# the unit under the hub
 	var eenheid := str(plaat["eenheid"])
-	_tekst(f, eenheid, Rect2(m + Vector2(-r * 0.4, r * 0.28), Vector2(r * 0.8, r * 0.36)),
-		clampf(r * 0.2, 9.0, 26.0), KL_ZACHT)
-	# the needle: at the parcel's weight while it stands on the scale
+	_tekst(f, eenheid, Rect2(m + Vector2(-r * 0.4, r * 0.24), Vector2(r * 0.8, r * 0.32)),
+		clampf(r * 0.18, 9.0, 26.0), KL_ZACHT)
+	# the needle: at the parcel's weight while it stands on the scale; its tip
+	# reaches into the marks and stops before the numbers
 	var w := float(int(p.get("W", 0))) if beladen else 0.0
 	var a := hoek(w, hoogste)
 	var rich := Vector2(cos(a), sin(a))
-	draw_line(m - rich * r * 0.16, m + rich * binnen * 0.86, KL_ROOD, maxf(2.0, u * 0.08))
-	draw_colored_polygon(PackedVector2Array([m + rich * binnen * 0.92,
-		m + rich * binnen * 0.74 + rich.orthogonal() * u * 0.09,
-		m + rich * binnen * 0.74 - rich.orthogonal() * u * 0.09]), KL_ROOD)
-	draw_circle(m, maxf(3.0, u * 0.13), KL_ROOD_D)
-	draw_circle(m, maxf(1.5, u * 0.06), KL_PLAAT)
-	# the numbers last, with a halo of the face: a needle just past "1500"
-	# never hides the number it is read from
-	for g in getallen:
-		_tekst(f, str(g[0]), g[1], fs, KL_INKT, HORIZONTAL_ALIGNMENT_CENTER, maxi(3, int(fs * 0.35)))
+	var punt := float(wm["punt"])
+	draw_line(m - rich * r * 0.14, m + rich * punt * 0.9, KL_ROOD, maxf(2.0, u * 0.06))
+	draw_colored_polygon(PackedVector2Array([m + rich * punt,
+		m + rich * punt * 0.8 + rich.orthogonal() * u * 0.08,
+		m + rich * punt * 0.8 - rich.orthogonal() * u * 0.08]), KL_ROOD)
+	draw_circle(m, maxf(3.0, u * 0.12), KL_ROOD_D)
+	draw_circle(m, maxf(1.5, u * 0.05), KL_PLAAT)
 
 ## A parcel standing with its bottom middle on `voet`: the box, its lid, the
 ## tape, a tag on its front, a stamp in its corner.
