@@ -1475,3 +1475,157 @@ func test_r2_oude_beurt_houdt_oude_prijzen() -> void:
 	gelijk(int(_stand("hoeden").get("regel", 0)), Beurt.REGEL, "een nieuwe beurt gebruikt regel 2")
 	_af()
 	gelijk(Beurt.GELD[4], [50, 20, 10, 5, 2, 1], "groep 4: briefjes tot €50")
+
+# ------------------------------------------------------------ de beloning
+
+## The payoff (2026-12-17, "levendig"): the right money is paid, so the coins
+## hop from the animal onto the counter where the thing stood and the till
+## rings; once they are in, the animal hops with sparkles on its new piece.
+## Never after a wrong answer, nothing of the game stays after `stop()`, and
+## with levendig off the turn ends exactly as before.
+func _munten() -> Array:
+	var uit: Array = []
+	for q in World.sfeer.deeltjes:
+		if str(q.get("soort", "")) == "munt":
+			uit.append(q)
+	return uit
+
+## A groep-4 turn in `winkel` up to its last sum: the thing chosen, every sum
+## before the last answered right.  `levendig` on: the animal walks up first.
+func _tot_de_laatste_som(winkel: String, levendig: bool) -> void:
+	_op()
+	if levendig:
+		Ui.zet_rust_modus(false)
+		World.sfeer.aan = true
+	_wereld(4, 4)
+	waar(Games.start(winkel), "%s start" % winkel)
+	var eind := Time.get_ticks_msec() + 9000
+	while Time.get_ticks_msec() < eind and _knoop(STROOK) == null:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	_kies(_keuzes()[0])
+	await _wacht(0.2)
+	var stappen := Beurt.stappen(winkel, 4)
+	while str(_stand(winkel).get("stap", "")) != str(stappen.back()):
+		var st := _stand(winkel)
+		var s := Beurt.sommen(_opzet_van(winkel, st), str(st["waar"]),
+			str(State.gast_van(str(st["gast"])).get("kind", "hond")))
+		var stap := str(st["stap"])
+		_kies(("g%d" if stap == "betaal" else "n%d") % Beurt.goed(stap, s))
+		await _wacht_kaart()
+	gelijk(int(_spel(winkel).feest_n()), 0, "%s: voor het laatste antwoord geen betaling" % winkel)
+
+## The right keuze of the step the turn stands in.
+func _goede_keuze(winkel: String) -> String:
+	var st := _stand(winkel)
+	var stap := str(st["stap"])
+	var s := Beurt.sommen(_opzet_van(winkel, st), str(st["waar"]),
+		str(State.gast_van(str(st["gast"])).get("kind", "hond")))
+	return ("g%d" if stap == "betaal" else "n%d") % Beurt.goed(stap, s)
+
+func _spel(winkel: String) -> Node:
+	for k in Games.get_children():
+		if not k.is_queued_for_deletion() and k.has_method("feest_n") and k.get("ctx") != null \
+				and str(k.ctx.id) == winkel:
+			return k
+	return null
+
+func test_beloning_betaald_aan_de_toonbank() -> void:
+	for winkel in WINKELS:
+		await _tot_de_laatste_som(winkel, true)
+		var spel := _spel(winkel)
+		var st := _stand(winkel)
+		var gast := str(st["gast"])
+		var naam := str(st["waar"])
+		var w := _winkel(winkel)
+		var plek: Vector2 = Vector2(float(w["x"]), float(w["z"])) + (w["plekken"] as Array)[int(st.get("plek", 0))]
+		var t0 := Time.get_ticks_msec()
+		_kies(_goede_keuze(winkel))
+		gelijk(str(_stand(winkel).get("stap", "")), "af", "%s: goed betaald" % winkel)
+		gelijk(int(spel.feest_n()), 1, "%s: de munten gaan" % winkel)
+		var munten := _munten()
+		waar(munten.size() > 0, "%s: munten springen van het dier" % winkel)
+		var d = World.dier(gast)
+		for q in munten:
+			gelijk(q["naar"], Vector3(plek.x, float(w["top"]), plek.y),
+				"%s: op de toonbank, waar het ding stond" % winkel)
+			waar(d != null and Vector2((q["van"] as Vector3).x - d.x, (q["van"] as Vector3).z - d.z).length() < 3.0,
+				"%s: uit de poten van het dier" % winkel)
+			break
+		var kassa := false
+		while Time.get_ticks_msec() - t0 < int(WinkelSpel.FEEST_TOON_S * 1000.0) + 300:
+			kassa = kassa or World.sfeer.geluiden.has("kassa")
+			await (Engine.get_main_loop() as SceneTree).process_frame
+		waar(kassa, "%s: de kassa rinkelt" % winkel)
+		gelijk(int(spel.toon_n()), 1, "%s: dan laat het dier zien wat het kocht" % winkel)
+		waar(World.accessoires(gast).has(naam), "%s: het draagt %s" % [winkel, naam])
+		var fonkel := false
+		for q in World.sfeer.deeltjes:
+			fonkel = fonkel or str(q.get("soort", "")) == "fonkel"
+		waar(fonkel, "%s: met fonkels" % winkel)
+		await _wacht(WinkelSpel.AF_S - WinkelSpel.FEEST_TOON_S - 0.6)
+		gelijk(Games.actief(), winkel, "%s: nog niet dicht voor AF_S" % winkel)
+		await _wacht(0.9)
+		gelijk(Games.actief(), "", "%s: dicht wanneer het altijd dichtging" % winkel)
+		World.sfeer_voor_test()
+		_af()
+
+func test_beloning_niet_na_een_fout() -> void:
+	await _tot_de_laatste_som("hoeden", true)
+	var spel := _spel("hoeden")
+	_kies(_fout_keuze("hoeden"))
+	gelijk(int(_stand("hoeden").get("weg", 0)), 1, "een fout: de winkel uit")
+	await _wacht(WinkelSpel.FEEST_TOON_S + 0.2)
+	gelijk(int(spel.feest_n()), 0, "geen betaling na een fout")
+	gelijk(int(spel.toon_n()), 0, "en niets om te laten zien")
+	gelijk(_munten().size(), 0, "geen munt")
+	World.sfeer_voor_test()
+	_af()
+
+func test_beloning_stop_laat_niets_achter() -> void:
+	await _tot_de_laatste_som("sjaals", true)
+	var spel := _spel("sjaals")
+	var gast := str(_stand("sjaals")["gast"])
+	_kies(_goede_keuze("sjaals"))
+	await _wacht(0.3)
+	waar(_munten().size() > 0, "de munten zijn onderweg")
+	var fonkels := func() -> int:
+		var n := 0
+		for q in World.sfeer.deeltjes:
+			if str(q.get("soort", "")) == "fonkel":
+				n += 1
+		return n
+	Games.stop()
+	await _wacht(0.05)
+	# (the hop itself is not read: with the game gone the room's own life may
+	# let a free guest hop any moment — the fonkels are the payoff's alone)
+	var voor: int = fonkels.call()
+	var meer := false
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < int(WinkelSpel.FEEST_TOON_S * 1000.0) + 200:
+		meer = meer or int(fonkels.call()) > voor
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	waar(not is_instance_valid(spel) or int(spel.toon_n()) == 0, "na de stop toont het dier niets meer")
+	waar(not meer, "er komen geen fonkels op %s meer" % gast)
+	gelijk(World.decor_lijst(KAMER).filter(func(q): return q["door"] == "sjaals").size(), 0,
+		"geen eigen decor blijft achter")
+	for id in Hits.lijst():
+		var s = Hits.spot(id)
+		waar(s == null or s.door != "sjaals", "hotspot %s is opgeruimd" % id)
+	World.sfeer_voor_test()
+	_af()
+
+func test_beloning_niet_levendig_zoals_vroeger() -> void:
+	await _tot_de_laatste_som("kraam", false)
+	waar(not World.levendig(), "niet levendig")
+	var spel := _spel("kraam")
+	_kies(_goede_keuze("kraam"))
+	gelijk(str(_stand("kraam").get("stap", "")), "af", "goed betaald")
+	await _wacht(WinkelSpel.FEEST_TOON_S + 0.2)
+	gelijk(int(spel.feest_n()), 0, "geen munten")
+	gelijk(int(spel.toon_n()), 0, "geen sprongetje")
+	gelijk(_munten().size(), 0, "geen munt in de wereld")
+	await _wacht(WinkelSpel.AF_S - WinkelSpel.FEEST_TOON_S - 0.6)
+	gelijk(Games.actief(), "kraam", "nog niet dicht")
+	await _wacht(0.9)
+	gelijk(Games.actief(), "", "dicht zoals vroeger")
+	_af()

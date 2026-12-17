@@ -45,6 +45,19 @@ const WEG_MAX := 12.0     ## never wait longer than this for the walk out
 const BLIJF_S := 1.5      ## how often the customer is kept at the counter
 const KAART_BOVEN := 22.0 ## the card's aim over the counter top
 const TAG_Y := [9.0, 15.0]  ## the price tags, alternately low and high
+## The payoff (2026-12-17, "levendig"; docs/onderzoek/2026-12-17-beloning-per-
+## spel.md, the next round's first): the money the sums were about changes
+## hands — the coins hop from the animal onto the counter where the thing
+## stood and the till rings when the first one lands (`World.betaal`, as the
+## nota and the bill at the desk) — and once the last coin is in, the animal
+## shows what it bought: a hop and sparkles on the new piece (`World.juich`).
+## Only after the last right answer, inside AF_S (the game closes when it
+## always did); particles in the room's own sfeer, nothing that stays; with
+## `World.levendig()` off nothing of it happens.
+const FEEST_TOON_S := 1.7
+## Where on the animal a piece of each slot sits, in voxels over the floor:
+## the sparkles of the payoff land on it.
+const STUK_Y := {"hoofd": 24.0, "ogen": 18.0, "nek": 12.0, "poten": 3.0, "speel": 5.0}
 
 ## The turn.  Lives in `ctx.data()["stand"]`, so it survives a reload and the
 ## walk out of the shop; every number is read back through `int()`.
@@ -55,6 +68,8 @@ var O: Dictionary = {}
 var _kaart = null         ## Ui.Kaart
 var _kaart_stap := ""
 var _t0 := 0
+var _feest_n := 0         ## payoffs begun in this game: coins on the counter (test hook)
+var _toon_n := 0          ## ... and the animal showing off its piece (test hook)
 
 # ------------------------------------------------------------- de winkel
 
@@ -624,11 +639,41 @@ func _klaar() -> void:
 		ctx.ui.wolk({"id": "wk_blij", "kamer": KAMER, "volg": _volg_dier(id), "hoog": 46.0,
 			"icoon": str((ArtGasten.KLEDING.get(naam, {}) as Dictionary).get("icoon", "✨")),
 			"tekst": Beurt.T_BLIJ, "klas": "goed", "prio": 12})
+		_feest(id, naam)
 	if not await na(AF_S):
 		return
 	if S.is_empty() or _stap() != "af":
 		return
 	ctx.sluit()
+
+## The payoff (see FEEST_TOON_S): the coins onto the counter, then the hop and
+## the sparkles on the piece.  A stop on the way (`actief`) or a turn that is no
+## longer "af" ends it: nothing of it comes after.
+func _feest(id: String, naam: String) -> void:
+	if not World.levendig() or World.dier(id) == null:
+		return
+	_feest_n += 1
+	var p := _plek(int(S.get("plek", 0)))
+	World.betaal(id, p.x, p.y, float(_w("top", 10.0)))
+	ctx.wereld.vuil()
+	if not await na(FEEST_TOON_S):
+		return
+	if S.is_empty() or _stap() != "af":
+		return
+	var d = World.dier(id)
+	if d == null or d.kamer != KAMER:
+		return
+	_toon_n += 1
+	World.juich(id)
+	var slot := str((ArtGasten.KLEDING.get(naam, {}) as Dictionary).get("slot", "hoofd"))
+	World.sfeer.fonkel(d.x, d.z, float(STUK_Y.get(slot, 14.0)))
+	ctx.wereld.vuil()
+
+func feest_n() -> int:
+	return _feest_n
+
+func toon_n() -> int:
+	return _toon_n
 
 ## A wrong answer: out of the shop, slowly (see the header).  The step stays
 ## where it was, so the same question waits for him when he comes back.
