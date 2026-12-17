@@ -633,11 +633,17 @@ const midden = (l) => {
       const k = r && r.match(/knop=(\[P: [^\]]*\])/);
       return k ? `[probe] ${id}=${k[1]}` : null;
     };
-    const zoek = () => laatste(`[probe] ${soort} ${id}=`)
-      || (chip ? null : (laatste(`[probe] bladknop ${id}=`) || laatste(`[probe] ${id}=`)
-        || laatste(`[probe] vk knop ${id}=`) || doel()
+    // De JONGSTE melding wint: een strook die opnieuw opkwam (de kamervraag na
+    // een som) meldt zich kaal als `<id>=`, terwijl de `knop <id>=`-regel van
+    // de kamerlijst nog de oude rechthoek draagt.
+    const jongste = (...regels) => regels.filter(Boolean)
+      .sort((a, b) => logs.lastIndexOf(b) - logs.lastIndexOf(a))[0] || null;
+    const zoek = () => chip ? laatste(`[probe] ${soort} ${id}=`)
+      : (jongste(laatste(`[probe] ${soort} ${id}=`), laatste(`[probe] bladknop ${id}=`),
+        laatste(`[probe] ${id}=`), laatste(`[probe] vk knop ${id}=`))
+        || doel()
         // a sum card reports itself as `kaart <id>=` (`id@0.5,0.15`: its sentence)
-        || laatste(`[probe] kaart ${id}=`)));
+        || laatste(`[probe] kaart ${id}=`));
     const regel = await wacht(zoek, 8000);
     if (!regel) {
       const nu = idsSinds(merk, soort);
@@ -651,7 +657,14 @@ const midden = (l) => {
       const k = +vak[2], n = +vak[3];
       // De zijbalk van een liggende telefoon zet de strook in twee rijen van
       // twee (`kolommen=2` op de probe-regel): het k-de vakje in leesvolgorde.
-      const kol = regel.match(/ kolommen=(\d+)/);
+      // De `knop <id>=`-regel van de kamerlijst draagt geen kolommen; dan
+      // telt de kale strookregel `<id>=… kolommen=2` (na een herlaad of
+      // `Verder spelen` staat de knopregel als laatste, en tikte #4/4 tussen
+      // de twee rijen in).
+      const vlak = (regel.match(/\[P: [^\]]*\]/) || [''])[0];
+      const kol = regel.match(/ kolommen=(\d+)/)
+        || (([...logs].reverse().find((l) => l.includes(`[probe] ${id}=${vlak} kolommen=`))
+          || '').match(/ kolommen=(\d+)/));
       const c = kol ? Math.max(1, +kol[1]) : n;
       const rijen = Math.ceil(n / c);
       p = { x: +rh[1] + (+rh[3]) * (((k - 1) % c) + 0.5) / Math.min(c, n),
