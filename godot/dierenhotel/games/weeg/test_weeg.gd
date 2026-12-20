@@ -995,6 +995,11 @@ func _tot_het_wegen(levendig: bool) -> Dictionary:
 	World.naar(KAMER)
 	waar(Games.start(SPEL), "het spel start")
 	var o := Beurt.opzet(4, 4, 2)
+	# levendig: the weigher walks up to the balance first, then the card comes
+	# (he need not stand there still from the test before this one)
+	var eind := Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < eind and _knoop(STROOK) == null:
+		await (Engine.get_main_loop() as SceneTree).process_frame
 	_kies(int(o["gewicht1"]))
 	await _wacht_kaart()
 	gelijk(_stand().get("stap", ""), "leg", "nu zelf wegen")
