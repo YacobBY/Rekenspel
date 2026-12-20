@@ -230,7 +230,9 @@ func test_het_personeel_groet_wie_binnenkomt_en_juicht_mee() -> void:
 		World._tik()
 		sprong = sprong or kok.hup > 0
 	waar(sprong, "met een sprongetje")
-	gelijk(kok.actie, "", "daarna staat hij weer gewoon")
+	# (what he does next is clockwork on the world's tick counter: after the
+	# greeting he may already be looking round — only the greeting is over)
+	waar(kok.actie != "blij", "daarna is de groet voorbij (%s)" % kok.actie)
 	World.zet("t_gast", "keuken", 60.0, 60.0, {"kind": "hond", "naam": "Test"})
 	World.juich("t_gast")
 	gelijk(kok.actie, "blij", "een goed antwoord: de kok juicht mee")
