@@ -136,6 +136,10 @@ func _draai_bestand(pad: String) -> void:
 		var wereld := root.get_node_or_null(^"World")
 		if wereld != null and wereld.has_method("sfeer_voor_test"):
 			wereld.call("sfeer_voor_test")
+		# ... and the staff (`World.personeel`, `WereldPersoneel`): nobody
+		# stands behind a counter in a test about something else.
+		if wereld != null and wereld.has_method("personeel_voor_test"):
+			wereld.call("personeel_voor_test")
 		var voor := _teller.aantal
 		_teller.neem()
 		# `await` is mandatory here, also for a test without one.  A test method

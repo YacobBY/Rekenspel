@@ -294,7 +294,8 @@ func _pol_fn(n: int) -> Callable:
 func _gast_fn(kind: String) -> Callable:
 	return func(params := {}):
 		return ArtGasten.bouw(kind, params.get("pose", "rust"),
-			ArtGasten.acc_sleutel(params.get("acc", null)))
+			ArtGasten.acc_sleutel(params.get("acc", null)),
+			str(params.get("pak", "")), str(params.get("vacht", "")))
 
 # --------------------------------------------------------------- het bakken
 

@@ -221,6 +221,8 @@ godot/dierenhotel/        THE GAME (Godot 4.7.2, GDScript). Everything you edit 
   hotel/leerlijnen.gd     game id → leerlijn (tafels, delen, geld, klok, meten, …), one table;  hotel/rekening.gd  the checkout bill
   scenes/main.gd          the shell (boots the world, owns the `[probe] …` lines)
   scenes/kamer.gd dier.gd vloer.gd wereldobject.gd   the room in view
+  wereld/personeel.gd     the STAFF: who stands where (§4 "Het personeel"); art/personeel.gd =
+                          their coats and costumes
   art/                    voxel models (decor, gasten + the wardrobe, vorm, vloer, effect);
                           decor_<thema>.gd per room theme, appended in `ArtDecor._extra()`:
                           keuken wasserij slaapkamer hotel speelzaal buiten kas winkels, and
@@ -377,6 +379,50 @@ slept: they lie in bed a beat and get up one by one with a stretch and a hop
 (`World.sta_op`, `Hotel.OPSTA_EERST`/`OPSTA_NA`) as "☀️ Dag N" fades, then go to
 their wish, and after `Hotel.OCHTEND_S` the lift takes the camera down to the
 desk unless the child went elsewhere.
+
+**Het personeel** (owner 2026-12-20: "kan je misschien wat dieren bij elke kamer
+toevoegen het voelt allemaal erg leeg. Dus dieren achter balies die dingen
+verkopen of badmeester dier etcetera" — "Dat zijn niet de dieren van de speler
+maar extra dieren allemaal met een passend kostuum voor de kamer";
+`wereld/personeel.gd` = `WereldPersoneel`, `art/personeel.gd` = `ArtPersoneel`,
+`tests/test_personeel.gd`): twenty-two staff animals, one or more in every room
+but the two bedrooms — the receptionist behind the desk and a bellhop at the
+front door, a maid in the gang, the cook and a kitchen help, the baker, the
+gardener, the pool attendant on his watch stand and the ranja seller, the
+grower in the kas, the postman, a vendor at each of the four stalls, the luxe
+shop's butler behind his counter and a photographer, the play leader, the
+conductor at the music stand, the star gazer and the waiter on the roof, the
+laundry worker at the ironing board.  A staff animal is one of the six guest
+kinds in another COAT (`ArtPersoneel.VACHT`, a palette per kind) and a COSTUME
+(`ArtPersoneel.PAK`: jacket, apron, chef's hat, pillbox, top hat, headscarf,
+whistle, postbag, camera …; `ArtGasten.bouw(kind, pose, acc, pak, vacht)`, both
+empty = a guest exactly as before, nothing of it in `ACC_NAMEN` or `KLEDING`).
+`WereldPersoneel.LIJST` is the one table: id, kamer, kind, vacht, pak, acc, x, z,
+`kijk`, and optionally `hoog`, `d`, `doet`, `prop` (his own things: the watch
+stand `personeel_uitkijk`, a watering can) and `spel` (the games that need his
+place).  They are DECORATION, as
+the sfeer is: `World.personeel(kamer)` / `personeel_dier(id)`, never in
+`World.dieren()` / `dier(id)` / `sync`, not in N, no name plate, no hotspot, no
+save, no room data changed (they are no obstacle either: they stand behind a
+counter, against a wall, beside their own thing; a guest's wander place within
+`WereldPersoneel.AFSTAND` of one is skipped).  Clockwork on the tick counter
+(`World._staf_tik`, only the room in view): breathing and a blink, something of
+the job every 5–9 s (`doet`: kijk, tril, snuif, hap, kwispel, blij), and — only
+with `World.levendig()` — a happy wiggle and a hop when the camera comes into
+the room (`_personeel_groet`) and when a guest there hops for a right answer
+(`_personeel_juicht`).  **A market stall hides whoever stands in it** (the
+awning covers the inside from where the camera looks), so a stall's vendor
+stands in FRONT of it, at its right corner, and fades behind the counter while
+his own game runs (`spel`, `World.staf_weg`): the customer of the turn has the
+front of the stall to himself.  The same `spel` lets five others step aside for
+a game that puts its animal where they stand (the maid for `kegels`, the
+postman for `nota` and `route`, the play leader for `sjoel`, the star gazer for
+`sterren` and `groepsfoto`, the waiter for `feesttafel`) — found by playing
+every game with the staff on (`tmp/pers/kiek_spellen.sh` took a picture of each);
+a new game near a member of staff needs the same look.  The test runner switches the staff OFF before
+every test (`World.personeel_voor_test()`); `World.zet_personeel(true)` in a test
+about them.  To look at them without an export:
+`godot --headless --path godot/dierenhotel --script res://tools/bak_dieren.gd -- --personeel --uit ../../tmp/staf.png --poses rust,blijA,snuif`.
 
 **Het plakboek** (2026-12-17, `.fanout/specs/godot/plakboek.md`,
 `tests/test_plakboek.gd`): the sticker album behind the ⭐ badge (now a Button,
@@ -712,6 +758,9 @@ after a nap they too show new wrong choices).
   test (`Ui.dutje_voor_test()`): a test about something else taps wrong
   answers quickly on purpose.  `tests/test_dutje.gd` switches it on with a clock
   of its own (`Ui.dutje.klok`).
+- ... and the staff (`World.personeel_voor_test()`): nobody stands behind a
+  counter in a test about something else; `World.zet_personeel(true)` brings
+  them back for one test.
 - ... and takes away any (pretended) Dutch voice (`Ui.voorlezen_voor_test()`):
   no card shows the 🔊; `Proef.doe_alsof_stem()` pretends one.
 
@@ -756,6 +805,14 @@ after a nap they too show new wrong choices).
   headers say how).
 
 ## 9. Current state and backlog (2026-09-16; updated 2026-12-17)
+
+- 2026-12-20: **het personeel** (§4) — the rooms are no longer empty: twenty-two
+  staff animals in costume, at least one in every room but the bedrooms.  Left
+  open: a tap on one does nothing (a hop and his sound would be a free tap for
+  the Rekenwacht — not built); the bedrooms have nobody (bought furniture goes
+  anywhere there); the stall vendors stand in front of their stalls because the
+  awnings hide the inside; they are no obstacle, so a wandering guest can walk
+  through one who stands on open floor (gardener, play leader, postman).
 
 - 2026-12-17 (Fable lead, Opus children in worktrees via `delegate_task`): the
   maths bar's side column for phones held sideways (`zij`, §5), the room bar's

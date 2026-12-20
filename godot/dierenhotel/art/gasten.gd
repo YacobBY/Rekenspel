@@ -264,7 +264,7 @@ static func duwen(stap: int) -> Array:
 # --------------------------------------------------------------- de vier dieren
 
 static func hond(p: Dictionary) -> Array:
-	var C: Dictionary = PAL["hond"]
+	var C: Dictionary = p.get("pal", PAL["hond"])
 	var v: Array = []
 	var hx: int = p["hx"]
 	var hy: int = p["hy"]
@@ -309,7 +309,7 @@ static func hond(p: Dictionary) -> Array:
 	return v
 
 static func poes(p: Dictionary) -> Array:
-	var C: Dictionary = PAL["poes"]
+	var C: Dictionary = p.get("pal", PAL["poes"])
 	var v: Array = []
 	var hx: int = p["hx"]
 	var hy: int = p["hy"]
@@ -356,7 +356,7 @@ static func poes(p: Dictionary) -> Array:
 	return v
 
 static func konijn(p: Dictionary) -> Array:
-	var C: Dictionary = PAL["konijn"]
+	var C: Dictionary = p.get("pal", PAL["konijn"])
 	var v: Array = []
 	var hx: int = p["hx"]
 	var hy: int = p["hy"]
@@ -403,7 +403,7 @@ static func konijn(p: Dictionary) -> Array:
 	return v
 
 static func gans(p: Dictionary) -> Array:
-	var C: Dictionary = PAL["gans"]
+	var C: Dictionary = p.get("pal", PAL["gans"])
 	var v: Array = []
 	var hx := JsGetal.rond(float(p["hx"]) * 2.5)
 	var hy: int = JsGetal.rond(float(p["hy"]) * 2.2) if int(p["hy"]) < 0 else int(p["hy"])
@@ -452,7 +452,7 @@ static func gans(p: Dictionary) -> Array:
 ## muzzle, tall pointed ears with dark tips, dark socks and a bushy tail with a
 ## white tip.  No HTML original: no golden plate in `tests/gouden`.
 static func vos(p: Dictionary) -> Array:
-	var C: Dictionary = PAL["vos"]
+	var C: Dictionary = p.get("pal", PAL["vos"])
 	var v: Array = []
 	var hx: int = p["hx"]
 	var hy: int = p["hy"]
@@ -502,7 +502,7 @@ static func vos(p: Dictionary) -> Array:
 ## `Art.DIER_ANKER` holds; the head sits two voxels lower than the dog's
 ## (`ankers`, `_kop_vrij` and `_ogen_van` carry its own numbers).
 static func varken(p: Dictionary) -> Array:
-	var C: Dictionary = PAL["varken"]
+	var C: Dictionary = p.get("pal", PAL["varken"])
 	var v: Array = []
 	var hx: int = p["hx"]
 	var hy: int = p["hy"]
@@ -1090,12 +1090,21 @@ static func acc_sleutel(lijst) -> String:
 	return ",".join(uit)
 
 ## The finished voxel list of one guest: species, pose and outfit.
-static func bouw(kind: String, pose: String, sleutel: String) -> Array:
+##
+## `pak` and `vacht` are the STAFF's (`ArtPersoneel`, 2026-12-20): a costume
+## over the outfit and another coat.  Both empty = a guest, exactly as before.
+static func bouw(kind: String, pose: String, sleutel: String, pak := "", vacht := "") -> Array:
 	var p: Dictionary = pose_van(pose)
+	var pal := ArtPersoneel.vacht(vacht)
+	if not pal.is_empty():
+		p = p.duplicate()
+		p["pal"] = pal
 	var v := soort(kind, p)
 	var buk := float(p.get("buk", 0))
 	var acc := sleutel.split(",") if not sleutel.is_empty() else PackedStringArray()
-	if acc.is_empty():
+	if not ArtPersoneel.heeft_pak(pak):
+		pak = ""
+	if acc.is_empty() and pak.is_empty():
 		if p["lig"]:
 			return liggen(v)
 		if p["zit"]:
@@ -1154,6 +1163,8 @@ static func bouw(kind: String, pose: String, sleutel: String) -> Array:
 		bloem(v, a["kop"], hoed_y + 1)
 	if acc.has("tiara"):
 		kroon(v, a["kop"], hoed_y + 1, TIARA_KL, TIARA_BAND, SAFFIER)
+	if not pak.is_empty():
+		ArtPersoneel.kleed(v, kind, p, a, pak, hoed_y)
 	# Hat and scarf sit on the animal and sink with the pose; the ball goes on
 	# AFTER, against the skin of the already-squashed model.
 	if p["lig"]:
@@ -1162,6 +1173,8 @@ static func bouw(kind: String, pose: String, sleutel: String) -> Array:
 		v = zitten(v)
 	elif buk > 0.0:
 		v = bukken(v, buk)
+	if not pak.is_empty():
+		ArtPersoneel.kleed(v, kind, p, a, pak, hoed_y, true)
 	if acc.has("bal"):
 		bal(v, a["hals"], BAL_KL_VARKEN if kind == "varken" else BAL_KL)
 	if acc.has("pompoen"):

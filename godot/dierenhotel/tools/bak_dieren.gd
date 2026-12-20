@@ -44,6 +44,9 @@ func _initialize() -> void:
 				i += 1
 		i += 1
 	var art = root.get_node("Art")
+	if args.has("--personeel"):
+		_personeel(art, uit, g, poses)
+		return
 	var platen: Array = []
 	var cel := Vector2i(0, 0)
 	var kolommen: Array = []
@@ -80,4 +83,43 @@ func _initialize() -> void:
 		else ProjectSettings.globalize_path("res://").path_join(uit)
 	img.save_png(pad)
 	print("dieren: ", pad, " ", img.get_width(), "x", img.get_height())
+	quit(0)
+
+## `--personeel`: the STAFF (`WereldPersoneel.LIJST`) instead of the guests, one
+## row each in his coat and costume, the columns the poses of `--poses`.
+func _personeel(art, uit: String, g: int, poses: Array) -> void:
+	var platen: Array = []
+	var cel := Vector2i(0, 0)
+	for def in WereldPersoneel.LIJST:
+		var rij: Array = []
+		for pose in poses:
+			var p = art.plaat("gast_" + str(def["kind"]), g, {"pose": str(pose),
+				"acc": ArtGasten.acc_sleutel(def.get("acc", [])),
+				"pak": str(def.get("pak", "")), "vacht": str(def.get("vacht", ""))})
+			rij.append(p)
+			if p != null:
+				cel.x = maxi(cel.x, p.w)
+				cel.y = maxi(cel.y, p.h)
+		platen.append(rij)
+	cel += Vector2i(8, 8)
+	var per_rij := 2                       # two staff side by side per row
+	var rijen := int(ceil(platen.size() / float(per_rij)))
+	var img := Image.create_empty(cel.x * poses.size() * per_rij, cel.y * rijen, false,
+		Image.FORMAT_RGBA8)
+	img.fill(Color("#FFF7EC"))
+	for r in platen.size():
+		for c in (platen[r] as Array).size():
+			var p = platen[r][c]
+			if p == null:
+				continue
+			var beeld: Image = p.tex.get_image()
+			beeld.convert(Image.FORMAT_RGBA8)
+			var kol: int = (r % per_rij) * poses.size() + c
+			var dst := Vector2i(kol * cel.x + (cel.x - p.w) / 2,
+				(r / per_rij) * cel.y + cel.y - p.h - 4)
+			img.blend_rect(beeld, Rect2i(0, 0, p.w, p.h), dst)
+	var pad := uit if uit.begins_with("user://") or uit.begins_with("/") \
+		else ProjectSettings.globalize_path("res://").path_join(uit)
+	img.save_png(pad)
+	print("personeel: ", pad, " ", img.get_width(), "x", img.get_height())
 	quit(0)

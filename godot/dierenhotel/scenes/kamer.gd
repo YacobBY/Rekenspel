@@ -21,6 +21,7 @@ const Proefwereld := preload("res://wereld/proefwereld.gd")
 ## back half sorted after them and hid their heads behind the rim.
 const KOM_ACHTER := -20.0
 const KOM_VOOR := 0.2
+const STAF_VERVAAG := 0.12   ## alpha per redraw: a vendor steps behind his counter
 
 @onready var vloer: Node2D = $Vloer
 @onready var ver: Node2D = $Ver
@@ -36,6 +37,8 @@ var _dieren: Dictionary = {}       ## gast id -> Dierbeeld
 var _bed_nodes: Dictionary = {}    ## slot-id -> WereldObject van een bed hier
 var _bedden_verborgen := false     ## de kamer leeg voor de vraag (zie verberg_bedden)
 var _dingen: Dictionary = {}       ## ding id -> WereldObject
+var _personeel: Dictionary = {}    ## staf id -> Dierbeeld (`World.personeel`)
+var _personeel_prop: Dictionary = {}   ## staf id -> [WereldObject]: his own things
 var _ingang: WereldObject = null   ## the front door, drawn open while a guest comes in
 var _proefwereld = null            ## only with --demo / ?demo=1
 
@@ -87,6 +90,8 @@ func bouw(kamer_id: String) -> void:
 	_ingang = null
 	_los.clear()
 	_dieren.clear()
+	_personeel.clear()
+	_personeel_prop.clear()
 	_bed_nodes.clear()
 	if Ui.naamlaag != null:
 		Ui.naamplaten_leeg()      # plates of guests in another room are hidden
@@ -113,6 +118,7 @@ func bouw(kamer_id: String) -> void:
 	_zet_bedden(not _bedden_verborgen)
 	_ververs_dingen()
 	_ververs_dieren()
+	_ververs_personeel()
 	_ververs_los()
 	if vloer != null and vloer.has_method("herbouw"):
 		vloer.herbouw()
@@ -198,6 +204,9 @@ func _op_kader(_rect: Rect2, _schaal: Dictionary) -> void:
 		o.ververs()
 	for o in _dingen.values():
 		o.ververs()
+	for lijst in _personeel_prop.values():
+		for o in lijst:
+			o.ververs()
 	if vloer != null and vloer.has_method("herbouw"):
 		vloer.herbouw()
 	queue_redraw()
@@ -232,6 +241,49 @@ func _ververs_dieren() -> void:
 			_dieren.erase(id)
 			if Ui.naamlaag != null:
 				Ui.naamplaat_weg(id)
+
+## The staff of this room (`World.personeel`, `WereldPersoneel`): one sprite
+## each, like a guest's but without a name plate, and his own things beside
+## him.  Nobody when the staff is switched off.
+func _ververs_personeel() -> void:
+	var gezien := {}
+	for d in World.personeel(_kamer):
+		gezien[d.id] = true
+		var beeld: Dierbeeld = _personeel.get(d.id)
+		if beeld == null:
+			beeld = Dierbeeld.maak_dier(d.id)
+			beeld.name = "staf_" + d.id
+			beeld.personeel = true
+			objecten.add_child(beeld)
+			_personeel[d.id] = beeld
+			var dingen: Array = []
+			for prop in d.def.get("prop", []):
+				var o := WereldObject.maak("prop_%s_%s" % [d.id, prop["n"]])
+				o.diepte_bias = float(prop.get("d", 0.0))
+				objecten.add_child(o)
+				o.zet_model(str(prop["n"]), {})
+				o.plaats(d.x + float(prop.get("dx", 0.0)), d.z + float(prop.get("dz", 0.0)),
+					float(prop.get("y", 0.0)))
+				dingen.append(o)
+			_personeel_prop[d.id] = dingen
+		beeld.volg()
+		# behind his counter while a customer is served there: he fades out
+		var doel := 0.0 if World.staf_weg(d) else 1.0
+		beeld.modulate.a = doel if World.rust() \
+			else move_toward(beeld.modulate.a, doel, STAF_VERVAAG)
+		beeld.visible = beeld.modulate.a > 0.01
+		for o in _personeel_prop.get(d.id, []):
+			o.ververs()
+	for id in _personeel.keys():
+		if not gezien.has(id):
+			_personeel[id].queue_free()
+			_personeel.erase(id)
+			for o in _personeel_prop.get(id, []):
+				o.queue_free()
+			_personeel_prop.erase(id)
+
+func staf_beeld(id: String) -> Node2D:
+	return _personeel.get(id)
 
 ## The two movable things (the desk lamp, the food trolley) — world.md §1.3.
 func _ververs_dingen() -> void:
@@ -294,6 +346,7 @@ func _ververs() -> void:
 		vloer.scale = Vector2(sch["g"], sch["g"])
 		vloer.queue_redraw()
 	_ververs_dieren()
+	_ververs_personeel()
 	_ververs_dingen()
 	_ververs_los()
 	# a bed the beds game hides or gives back (`World.verberg_bed`)

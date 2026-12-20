@@ -191,6 +191,7 @@ func registreer_viewport(vp: SubViewport, scene: Node2D) -> void:
 func _ready() -> void:
 	_kamer_nu = "receptie" if Rooms.bestaat("receptie") else ""
 	_bouw_dingen()
+	_bouw_personeel()
 	_luister_naar_tabblad()
 	# a hotel begun or read: nobody is hidden in it (`verstop`)
 	State.veranderd.connect(_toon_alle)
@@ -707,6 +708,7 @@ func naar(kamer_id: String) -> void:
 		_reis_zij = Vector2((REIS_ZIJ if later else -REIS_ZIJ) * float(_viewport.size.x), 0.0)
 		_cam = _cam_doel + _reis_zij
 	_vuil = true
+	_personeel_groet(kamer_id)
 	kamer_veranderd.emit(kamer_id)
 
 func reist() -> bool:
@@ -1791,6 +1793,7 @@ func juich(id: String) -> void:
 		return
 	d.hup = HUP_TIKKEN
 	sfeer.fonkel(d.x, d.z, 14.0)
+	_personeel_juicht()
 	vuil()
 
 ## The sounds of the room's sfeer (`wereld/sfeer.gd`): a bird, a bubble, a
@@ -1900,6 +1903,7 @@ func _tik() -> void:
 	_verstop_tik()
 	_vertrek_tik()
 	_opsta_tik()
+	_personeel_tik()
 	sfeer.tik(_kamer_nu, rust(), str(State.s.get("ronde", "")) == "avond", int(State.s.get("dag", 1)),
 		_winter)
 	var nat := sfeer.aan and sfeer.regent()
@@ -2850,7 +2854,7 @@ func _vrije_plek(d: Dier) -> Vector2:
 	var n: int = r.plekken.size()
 	var start := int(d.rnd.volgende() * n)
 	var beste := Vector2(r.plekken[start][0], r.plekken[start][1])
-	if not _plek_haalbaar(rooster, hier, beste):
+	if not _plek_haalbaar(rooster, hier, beste) or _bij_personeel(d.kamer, beste):
 		beste = hier
 	var beste_af := -1.0
 	for i in n:
@@ -2858,6 +2862,8 @@ func _vrije_plek(d: Dier) -> Vector2:
 		var kand := Vector2(p[0], p[1])
 		if not _plek_haalbaar(rooster, hier, kand):
 			continue
+		if _bij_personeel(d.kamer, kand):
+			continue            # a member of staff stands there (`WereldPersoneel`)
 		var bezet := false
 		for ander in _dieren.values():
 			if ander == d or ander.kamer != d.kamer:
@@ -2996,3 +3002,196 @@ func _verstop_tik() -> void:
 			vuil()
 			continue
 		d.tikken = maxi(d.tikken, 2)
+
+# -------------------------------------------------------------- het personeel
+
+## The hotel's STAFF (owner 2026-12-20: "wat dieren bij elke kamer ... dieren
+## achter balies die dingen verkopen of badmeester dier etcetera"): the animals
+## of `WereldPersoneel.LIJST`, each in the coat and costume of his job
+## (`ArtPersoneel`), standing at his own place in his own room.  Decoration, as
+## the sfeer is: they are not in `_dieren` (so not in `dieren()`, `dier(id)`,
+## `sync`, N, the name plates or `Hits`), they have no state worth saving and no
+## generator — what one does is clockwork on the tick counter.  Only the staff
+## of the room in view is moved.  A staff animal
+##   * breathes and blinks like a guest standing still,
+##   * does something of his job every five to nine seconds (`doet`),
+##   * greets with a happy wiggle and a hop when the camera comes into his room,
+##   * and cheers along when a guest of his room hops for a right answer
+## — the last two only while `levendig()`.  Off under the test runner
+## (`personeel_voor_test`).
+class Staf extends Dier:
+	var def: Dictionary = {}
+	var actie := ""             ## what he is doing now ("" = just standing)
+	var actie_t := 0            ## ticks left of it
+
+const STAF_ACTIE := 14          ## ticks one thing of his job lasts
+const STAF_GROET := 18          ## ticks of the greeting and of cheering along
+
+var _personeel: Dictionary = {}         ## id -> Staf
+var _personeel_orde: Array[String] = []
+var _personeel_aan := true
+
+func _bouw_personeel() -> void:
+	var eigen := WereldPersoneel.modellen()
+	for naam in eigen:
+		if not Art.heeft_model(naam):
+			Art.registreer_wereldmodel(naam, eigen[naam])
+	_personeel.clear()
+	_personeel_orde.clear()
+	for def in WereldPersoneel.LIJST:
+		if not Rooms.bestaat(str(def["kamer"])):
+			continue
+		var d := Staf.new()
+		d.def = def
+		d.id = str(def["id"])
+		d.kind = str(def["kind"])
+		d.kamer = str(def["kamer"])
+		d.nr = _personeel_orde.size()
+		d.x = float(def["x"])
+		d.z = float(def["z"])
+		d.px = d.x
+		d.pz = d.z
+		d.face = int(def.get("kijk", 1))
+		d.hoogte = float(def.get("hoog", 0.0))
+		d.acc = def.get("acc", [])
+		d.fase = fmod(float(d.nr) * 2.399, TAU)
+		d.model = gast_model(d.kind)
+		_staf_beeld(d, "rust")
+		_personeel[d.id] = d
+		_personeel_orde.append(d.id)
+
+func _staf_beeld(d: Staf, pose: String) -> void:
+	d.pose = "rust"
+	d.beeld = "" if pose == "rust" else pose
+	d.params = {"pose": pose, "acc": ArtGasten.acc_sleutel(d.acc),
+		"pak": str(d.def.get("pak", "")), "vacht": str(d.def.get("vacht", ""))}
+
+## The staff of one room (of the whole hotel for ""), in the table's order;
+## nobody while the staff is switched off.
+func personeel(kamer_id := "") -> Array:
+	var uit: Array = []
+	if not _personeel_aan:
+		return uit
+	for id in _personeel_orde:
+		var d: Staf = _personeel[id]
+		if kamer_id.is_empty() or d.kamer == kamer_id:
+			uit.append(d)
+	return uit
+
+func personeel_dier(id: String) -> Dier:
+	return _personeel.get(id) if _personeel_aan else null
+
+func personeel_aan() -> bool:
+	return _personeel_aan
+
+## Staff on or off: a parent's or a test's switch, nothing is saved.
+func zet_personeel(aan: bool) -> void:
+	if aan == _personeel_aan:
+		return
+	_personeel_aan = aan
+	vuil()
+
+## The test runner switches the staff OFF before every test: a test about
+## something else counts the animals in its room and compares its screenshots.
+func personeel_voor_test() -> void:
+	zet_personeel(false)
+	for d in _personeel.values():
+		d.actie = ""
+		d.actie_t = 0
+		d.hup = 0
+		d.hup_wacht = 0
+
+## Has he stepped aside, out of sight?  While one of the games of his line
+## (`spel`) runs: a stall's vendor is behind his counter then, another makes
+## room for the animal of the turn.
+func staf_weg(d: Dier) -> bool:
+	if not (d is Staf):
+		return false
+	var nu := Games.actief()
+	return not nu.is_empty() and ((d as Staf).def.get("spel", []) as Array).has(nu)
+
+## Does a member of staff stand within `WereldPersoneel.AFSTAND` of this place?
+func _bij_personeel(kamer_id: String, p: Vector2) -> bool:
+	if not _personeel_aan:
+		return false
+	for id in _personeel_orde:
+		var d: Staf = _personeel[id]
+		if d.kamer == kamer_id and Vector2(d.x, d.z).distance_to(p) < WereldPersoneel.AFSTAND:
+			return true
+	return false
+
+func _personeel_tik() -> void:
+	if not _personeel_aan:
+		return
+	for id in _personeel_orde:
+		var d: Staf = _personeel[id]
+		if d.kamer == _kamer_nu:
+			_staf_tik(d)
+
+func _staf_tik(d: Staf) -> void:
+	d.bob = sin(_tikken * 0.085 + d.fase) * 0.8 - 0.4
+	if d.hup > 0:
+		d.hup -= 1
+	if d.hup_wacht > 0:
+		d.hup_wacht -= 1
+		if d.hup_wacht == 0:
+			d.hup = HUP_TIKKEN
+	var pose := "rust"
+	if d.actie_t > 0:
+		d.actie_t -= 1
+		pose = _staf_pose(d)
+		if d.actie_t == 0:
+			d.actie = ""
+	elif not rust():
+		var periode := 75 + (d.nr * 17) % 60
+		var t := (_tikken + int(d.fase * 40.0)) % periode
+		var doet: Array = d.def.get("doet", ["kijk", "tril"])
+		if t == 0 and not doet.is_empty():
+			d.actie = str(doet[(_tikken / periode + d.nr) % doet.size()])
+			d.actie_t = STAF_ACTIE
+			pose = _staf_pose(d)
+		elif (_tikken + int(d.fase * 10.0)) % (48 + (d.nr * 13) % 30) < 2:
+			pose = "knipper"
+	_staf_beeld(d, pose)
+	vuil()
+
+## The frame of what he is doing now.
+func _staf_pose(d: Staf) -> String:
+	match d.actie:
+		"blij":
+			return "blijA" if (_tikken / 5) % 2 == 0 else "blijB"
+		"kwispel":
+			return "kwispelA" if (_tikken / 3) % 2 == 0 else "kwispelB"
+		"hap":
+			return "hap1" if (_tikken / 4) % 2 == 0 else "hap2"
+		"snuif", "kijk", "tril":
+			return d.actie
+	return "rust"
+
+## The camera comes into a room: its staff says hello, one after the other.
+func _personeel_groet(kamer_id: String) -> void:
+	if not _personeel_aan or not levendig():
+		return
+	var i := 0
+	for id in _personeel_orde:
+		var d: Staf = _personeel[id]
+		if d.kamer != kamer_id:
+			continue
+		d.actie = "blij"
+		d.actie_t = STAF_GROET + i * 4
+		d.hup_wacht = 6 + i * 5
+		i += 1
+
+## A guest hops for a right answer (`juich`): the staff of the room is glad too.
+func _personeel_juicht() -> void:
+	if not _personeel_aan:
+		return
+	var i := 0
+	for id in _personeel_orde:
+		var d: Staf = _personeel[id]
+		if d.kamer != _kamer_nu:
+			continue
+		d.actie = "blij"
+		d.actie_t = STAF_GROET
+		d.hup_wacht = 3 + i * 3
+		i += 1

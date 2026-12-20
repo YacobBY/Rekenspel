@@ -12,6 +12,9 @@ extends WereldObject
 ## thinks at 15 Hz and still draws smoothly.
 
 var gast_id := ""
+## A member of the STAFF (`World.personeel`) instead of a guest: the same
+## sprite, shadow and gliding, read from the staff's own list.
+var personeel := false
 var _nat := false
 var _schaduw := true
 var _staat := ""
@@ -31,12 +34,14 @@ static func maak_dier(id: String) -> Dierbeeld:
 
 ## Take over everything that changed about the guest this frame.
 func volg() -> void:
-	var d := World.dier(gast_id)
+	var d := World.personeel_dier(gast_id) if personeel else World.dier(gast_id)
 	if d == null:
 		return
 	var f := World.glij()
 	face = d.face
 	diepte_bias = 0.5 if d.staat == "slaap" else 0.0
+	if personeel:
+		diepte_bias = float((d as World.Staf).def.get("d", 0.0))
 	model = World.gast_model(d.kind)
 	params = d.params
 	_schaduw = d.staat != "slaap"
