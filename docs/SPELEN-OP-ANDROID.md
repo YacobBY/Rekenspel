@@ -66,7 +66,12 @@ terug drukt zonder tussendoor iets aan te tikken, komt ook buiten de pagina.
   Tekst-naar-spraak, en installeer daar de Nederlandse stem van Google.
 - Knijpen, dubbeltikken en lang drukken doen op het speelveld niets: er zoomt niets in en er
   springt geen menu open.  Naar beneden trekken ververst de pagina niet.
-- Kantelen mag altijd: rechtop en liggend passen allebei.
+- Kantelen mag altijd.  Rechtop heeft een telefoon een eigen indeling: boven de kamer, onder de
+  spellen en de som, bij de duim.  Liggend staat de som in een kolom rechts.
+- **⬆ Volledig scherm** op het beginscherm (alleen in een browsertab op een telefoon) haalt de
+  adresbalk weg: dan is er een zesde meer plek.  De eerste keer terugvegen sluit het volledige
+  scherm, daarna is terugvegen weer **⬅ Terug**.  Als app op het beginscherm geïnstalleerd is
+  die knop er niet, want daar is geen adresbalk.
 
 ## Werkt het niet?
 

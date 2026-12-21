@@ -33,7 +33,9 @@ func _start_puls() -> void:
 	_stop_puls()
 	pivot_offset = size * 0.5
 	_puls_tw = create_tween().set_loops()
-	_puls_tw.tween_property(self, "scale", Vector2(1.09, 1.09), 0.45) \
+	# a tile as wide as the phone breathes less, or it would leave the glass
+	var groei := 1.09 if size.x < 200.0 else 1.025
+	_puls_tw.tween_property(self, "scale", Vector2(groei, groei), 0.45) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_puls_tw.tween_property(self, "scale", Vector2.ONE, 0.45) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -177,7 +179,9 @@ func zet_tegel(maat: Vector2, beeld: Texture2D, letter: int) -> void:
 	custom_minimum_size = maat
 	size = maat
 	if badge_label != null:
-		badge_label.position = Vector2(-22, 4)
+		_badge_op(Vector2(-28, 6))
+	if pulseert():
+		_start_puls()            # over again, now that the width is known
 
 ## The side of the picture in a wide tile.
 static func _beeld_kant(maat: Vector2) -> float:
@@ -196,7 +200,15 @@ func geen_tegel() -> void:
 	custom_minimum_size = Vector2(_tap, _tap)
 	size = Vector2.ZERO
 	if badge_label != null:
-		badge_label.position = Vector2(-6, -6)
+		_badge_op(Vector2(-6, -6))
+
+## The badge's corner, counted from the button's own top right corner.
+func _badge_op(van_hoek: Vector2) -> void:
+	var m := badge_label.get_combined_minimum_size()
+	badge_label.offset_left = van_hoek.x
+	badge_label.offset_top = van_hoek.y
+	badge_label.offset_right = van_hoek.x + m.x
+	badge_label.offset_bottom = van_hoek.y + m.y
 
 ## `badge` is the waiting-guest counter; `null` or 0 hides it.
 func zet_badge(n: Variant) -> void:

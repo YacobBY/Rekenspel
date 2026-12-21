@@ -29,7 +29,18 @@ SSH=(ssh -o BatchMode=yes -o ConnectTimeout=8 "$DOOS_SSH")
 if [ "${1:-}" = "--klaarzetten" ]; then
   PW="${PLAYWRIGHT_PAD:-/home/pc/work/ergomouse/node_modules/playwright}"
   "${SSH[@]}" "mkdir -p $GER/bin $GER/node_modules $GER/browsers" || exit 1
-  rsync -aL "$(command -v node)" "$DOOS_SSH:$GER/bin/node" || exit 1
+  # `node` on the box is a queue in front of the real one: at most 12 browsers
+  # (kiek, speel, probe) at a time over ALL checkouts, at a lower priority, so
+  # seven agents with screenshots do not make each other's tests time out
+  rsync -aL "$(command -v node)" "$DOOS_SSH:$GER/bin/node.echt" || exit 1
+  "${SSH[@]}" "cat > $GER/bin/node && chmod +x $GER/bin/node" <<'RIJ' || exit 1
+#!/usr/bin/env bash
+E=$(dirname "$(readlink -f "$0")")/node.echt
+case "$*" in *kiek.js*|*speel.js*|*probe.js*) ;; *) exec "$E" "$@";; esac
+MAX=${BROWSERS:-12}; D=/run/user/$(id -u)/rekenspel-slots; mkdir -p "$D"
+while :; do for i in $(seq $MAX); do exec 9>"$D/$i"
+  if flock -n 9; then exec nice -n 8 "$E" "$@"; fi; done; sleep 0.$((RANDOM % 8 + 2)); done
+RIJ
   rsync -a "$PW" "$(dirname "$PW")/playwright-core" "$DOOS_SSH:$GER/node_modules/" || exit 1
   rsync -a ~/.cache/ms-playwright/ "$DOOS_SSH:$GER/browsers/" || exit 1
   "${SSH[@]}" "$GER/bin/node -v; ls $GER/browsers"
