@@ -111,6 +111,7 @@ func definitie() -> Dictionary:
 	return {
 		"naam": "Pakje doorgeven",
 		"kamer": KAMER,
+		"namen": true,          # every guest keeps his name plate on an upright phone
 		"stub": false,
 		"hotspot": {"obj": HOEK, "dx": 0, "dz": 0, "icoon": Beurt.ICOON,
 			"label": Beurt.T_KNOP, "hoog": 22, "rust": RUST_PAKJE},

@@ -268,6 +268,19 @@ main.py                   PyCharm leftover, ignore
 | `node tools/speel.js --gasten 4 --nachten 1 --prijs 8 --profiel tmp/prof --doe "chroom:Avond; av_morgen; lamp; av_boef"` | PLAY the checkout: `--nachten N` (default 100 = never leave), `--prijs N` (€ per night, default 1), `--munten N` (default 4); `--vers` seeds nothing (a fresh hotel); `--profiel MAP` keeps the browser and its saved hotels in MAP on a fixed port, so the next run with the same MAP continues where this one stopped (play a long loop run by run). The prikbord's notes are `Taak0..2`, a sheet's buttons `K<id>` | ≈ 20–60 s |
 | `node tools/speel.js --viewport galaxy-a --band 4 --doe "bel; wacht 4500; terug; herlaad; Kverder; draai"` | PLAY on an Android profile; browser steps `terug` (the browser back button/gesture), `herlaad` (reload WITHOUT the seeded `?opslag=`: the saved game must come back), `draai` (rotate: width and height swap) | ≈ 60 s |
 
+**Heavy work runs on the AMD box** (owner 2026-12-21: "i see a lot of work is
+done on the host pc cant you use the amd box"): `tools/amd.sh '<command>'`
+mirrors this checkout (or worktree: each gets its own folder there) to
+`pc@192.168.100.1:~/Documents/xnw/<folder>`, runs the command and returns its
+output and exit code; `HAAL=tmp/uit` copies a folder back; `DOOS=<name>` picks
+another folder, so a suite and an export can run side by side.  An export there
+takes 15 s.  `tools/amd.sh tools/suite.sh` = the whole suite in about six
+minutes (one process per file, slow files in parts, a failing part once more);
+`tools/amd.sh 'tools/suite.sh zwembad'` = the files with that in their path.
+`HAAL=tmp/staand/x tools/amd.sh 'tools/export.sh && LIJST="tuin tuin:tobbe"
+tools/staand.sh tmp/staand/x 360x660@2:chroom'` = upright pictures.  Take a
+`cshare` claim on `amd-cpu` for a long run (skill compute-sharing).
+
 Android profiles (2026-10-09), the same table in `kiek.js`, `speel.js` and
 `probe.js`: `--viewport pixel7` (412×915), `pixel7-land` (915×412), `galaxy-a`
 (360×800), `galaxy-tab` (1280×800), `galaxy-tab-staand` (800×1280) — touch, an
@@ -423,6 +436,46 @@ a new game near a member of staff needs the same look.  The test runner switches
 every test (`World.personeel_voor_test()`); `World.zet_personeel(true)` in a test
 about them.  To look at them without an export:
 `godot --headless --path godot/dierenhotel --script res://tools/bak_dieren.gd -- --personeel --uit ../../tmp/staf.png --poses rust,blijA,snuif`.
+
+**Staand** (owner 2026-12-21: "Is het mogelijk om een verticale versie voor de
+telefoon te maken nu is het enkel geoptimaliseerd voor tablet formaat";
+`tests/test_staand.gd`): an upright PHONE has a layout of its own; a tablet
+either way up and a phone on its side keep theirs to the unit.  One authority:
+`UiThema.is_staand(kader)` on the world FRAME (< 486 wide, ≥ 456 high, ratio
+≥ 1.2); `Ui.staand()` asks it.  The frame runs from edge to edge and is cut in
+two by a border that stands still: the ROOM on top (`Ui.kamer_deel()`, always
+6 + n × 52, whole button bands) and the PANEL under it (`Ui.paneel_rect()`),
+in the paper of the maths bar.  To the world the panel IS a maths bar that never
+goes away (`Ui.balk_kost()` is its height also without a card, `balk_aan()` is
+true), so what stays clear of a docked card stays clear of the panel, and no
+card ever rescales the room or sends `kader_veranderd`.  Two borders: walking
+(room 318 on a 360 wide phone) and in a game (`Ui.zet_staand_spel`, set by
+`Games.start`/`stop` BEFORE the game lays itself out: 318 in a Chrome tab, 422
+full screen; the room gets the height for a big board).
+*Walking*: the panel holds this room's games as TILES — the same hotspots
+`spel_<id>` (and the bell, and any `Hits.maak({... "paneel": true})`), placed by
+`Hits._leg_paneel` with op `"paneel"`: a picture of the THING the entry hangs on
+and its word; in the room a small round pictogram marks that thing (`Spot.pip`)
+and the thing itself takes the tap too.  A pulsing one stands first over the
+whole width; "➕ Rekenen" has the panel to itself.  *A sum*: every card docks,
+never floats: `Ui._bepaal_staand` walks down the rungs `UiThema.STAAND_TRAPPEN`
+until card and answers fit (only down within one card).  Four short answers
+stand in ONE row, wide words two by two with their whole word (`UiKeuzes.
+_bouw_staand`); a choice with `rij: true` on its first item keeps one row.  One
+card at a time: another card of the room waits off the glass; a card without
+answers leaves the foot of the panel to the game's own `paneel: true` buttons.
+*Waiting*: `ui/wachtpaneel.gd` shows the animal the game waits for ("Muis komt
+eraan"), else the game's name, so the panel is never empty.  *Closer*: a game
+whose numbers lie in the ROOM names its part — `definitie().dichtbij = {"van":
+Vector2, "tot": Vector2, "hoog": voxels}` — and the camera stands up to 2 ×
+closer there while it runs (`World.zet_dichtbij`), upright only; `namen: true`
+keeps every guest's name plate (else only the animal of the turn has one).
+*Chrome*: one row of badges, and `ui/tabbalk.gd` at the thumb: 🗺 Kaart,
+📋 Prikbord, 🌙 Avond, 🏨 Hotels (the chrome's own buttons, moved, same names)
+instead of the room chips; the game bar takes its place.  The start sheet offers
+"⬆ Volledig scherm" in a browser tab on a phone.  `UiThema.staand_aan = false`
+gives the old phone layout.  Look at it with `tools/staand.sh` (every room and
+every game's first card; judge 360x660 first: the S23 in a Chrome tab).
 
 **Het plakboek** (2026-12-17, `.fanout/specs/godot/plakboek.md`,
 `tests/test_plakboek.gd`): the sticker album behind the ⭐ badge (now a Button,

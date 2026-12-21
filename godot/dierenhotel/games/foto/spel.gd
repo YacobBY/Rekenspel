@@ -122,6 +122,7 @@ func definitie() -> Dictionary:
 	return {
 		"naam": "Fotohokje",
 		"kamer": KAMER,
+		"namen": true,          # every guest keeps his name plate on an upright phone
 		"stub": false,
 		"hotspot": {"obj": HOKJE, "icoon": Beurt.ICOON, "label": Beurt.T_KNOP, "hoog": 46},
 		"unlock": func(n: int, _band: int) -> bool: return n >= 2,

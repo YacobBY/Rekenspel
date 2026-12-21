@@ -459,6 +459,8 @@ func plaats() -> void:
 	# the rekenwacht has shut the gate: the ways out of the room dim (below)
 	var dim_nu := Reken.dimt()
 	var staand_nu := Ui.staand()
+	var speler_nu := Games.speler() if staand_nu \
+		and not bool(Games.definitie(Games.actief()).get("namen", false)) else ""
 	var strook_nu := staand_nu and Ui.balk_strook_node() != null
 	var lijstje: Array[Spot] = []
 	for id in _volgorde.duplicate():
@@ -506,6 +508,13 @@ func plaats() -> void:
 		# game entry tapped there left the sum).  A game hides them itself (above).
 		if som_nu and _voorrang == "" and s.zichtbaar and s.geleend_door == "" \
 				and _wijkt_voor_som(s):
+			s.zichtbaar = false
+		# On an upright phone the name plates of the guests who only stand around
+		# cover half of what has to be counted: while a game has an animal of the
+		# turn, his is the only one.  A game that asks about the names themselves
+		# (the parcel in the circle, the photo) says `namen: true`.
+		if staand_nu and s.zichtbaar and s.kind == "naam" and _voorrang != "" \
+				and speler_nu != "" and s.id != Ui.PLAAT + speler_nu:
 			s.zichtbaar = false
 		# An upright phone: a card in the panel has the panel to itself.  The
 		# tiles go (also for a card that is no sum: the check-in's rooms), and so
