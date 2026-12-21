@@ -64,6 +64,7 @@ function hulp() {
 const APPARATEN = {
   pixel7: [412, 915, 2.625, true],
   'pixel7-land': [915, 412, 2.625, true],
+  s23: [360, 780, 3, true],
   'galaxy-a': [360, 800, 3, true],
   'galaxy-tab': [1280, 800, 1.5, false],
   'galaxy-tab-staand': [800, 1280, 1.5, false],

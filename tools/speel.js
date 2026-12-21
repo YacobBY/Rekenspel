@@ -95,6 +95,7 @@ function hulp() {
 const APPARATEN = {
   pixel7: [412, 915, 2.625, true],
   'pixel7-land': [915, 412, 2.625, true],
+  s23: [360, 780, 3, true],
   'galaxy-a': [360, 800, 3, true],
   'galaxy-tab': [1280, 800, 1.5, false],
   'galaxy-tab-staand': [800, 1280, 1.5, false],
@@ -429,7 +430,14 @@ const midden = (l) => {
 
   // ------------------------------------------------------------- spelen
   let nr = 2;
-  for (const stap of STAPPEN) {
+  for (let si = 0; si < STAPPEN.length; si++) {
+    // Een staande telefoon heeft geen rij kamers (2026-12-22): `chip:<kamer>`
+    // wordt daar de kaart openen en de kamer op het blad tikken.
+    const kamerchip = STAPPEN[si].match(/^chip[:\s]+(?!kaart$)(\S+)$/i);
+    if (kamerchip && logs.some((l) => l.includes('[probe] staand=true'))) {
+      STAPPEN.splice(si, 1, 'chip:kaart', 'wacht 500', `kamer_${kamerchip[1]}`);
+    }
+    const stap = STAPPEN[si];
     nr++;
     noteer(`stap: ${stap}`);
     const pauze = stap.match(/^wacht[:\s]+(\d+)$/i);

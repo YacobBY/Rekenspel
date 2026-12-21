@@ -107,6 +107,14 @@ func _draai_bestand(pad: String) -> void:
 	if namen.is_empty():
 		_mis(pad.get_file(), "geen enkele test_-methode — parseerfout?", [])
 		return
+	# `DH_TEST_DEEL=2/4` runs the second quarter of every file's tests, in order
+	# (`tools/suite.sh` cuts the slow files up); the parts together are the file.
+	var deel := OS.get_environment("DH_TEST_DEEL").split("/")
+	if deel.size() == 2:
+		var n := maxi(1, int(deel[1]))
+		var k := clampi(int(deel[0]), 1, n)
+		var alle := namen.size()
+		namen = namen.slice(alle * (k - 1) / n, alle * k / n)
 	for naam in namen:
 		var proef = scr.new()
 		if proef == null:
