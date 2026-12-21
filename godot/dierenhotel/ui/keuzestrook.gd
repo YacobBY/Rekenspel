@@ -62,7 +62,7 @@ func zet_balk_stand(aan: bool) -> void:
 
 func _bouw(keuzes: Array, kader_breed: float, mt: Dictionary, balk: bool) -> void:
 	in_balk = balk
-	_balk = UiThema.balk_maten(World.kader_rect().size) if balk else {}
+	_balk = Ui.balk_maten_nu() if balk else {}
 	for kind in get_children():
 		remove_child(kind)
 		kind.queue_free()
@@ -76,6 +76,9 @@ func _bouw(keuzes: Array, kader_breed: float, mt: Dictionary, balk: bool) -> voi
 	# One row of buttons — or, in the side column of a phone on its side
 	# (`zij`), two rows of two: four buttons do not fit beside each other in a
 	# column of 216–280 units.  The node keeps its name either way.
+	if balk and str(_balk.get("vorm", "hoog")) == "staand":
+		_bouw_staand(keuzes, mt)
+		return
 	var zij := balk and str(_balk.get("vorm", "hoog")) == "zij"
 	var rij: Container
 	if zij:
@@ -118,6 +121,44 @@ func _bouw(keuzes: Array, kader_breed: float, mt: Dictionary, balk: bool) -> voi
 		_maat_balk = get_combined_minimum_size()
 		_maat_voor = _balk
 
+## The strip in the panel of an upright phone: a grid over the whole width with
+## buttons of one size.  Up to three answers stand beside each other; four in one
+## row where the rung says so and their words fit, else two rows of two (the
+## ladder of `Ui._bepaal_staand` steps on when this reports itself too wide).
+## The whole words first: "half 12" in two rows is read, "11:30" in one is not
+## what was asked.  A strip whose order is the point (`rij: true` on its first
+## choice: the holes of the post shelf) keeps one row and takes the short words.
+func _bouw_staand(keuzes: Array, mt: Dictionary) -> void:
+	var k := World.kader_rect().size
+	var n := keuzes.size()
+	var kol := int(_balk["kolommen"])
+	var een_rij := n > 0 and bool((keuzes[0] as Dictionary).get("rij", false))
+	var pogingen: Array = []            # [columns, short words]
+	if een_rij:
+		pogingen = [[n, false], [n, true]]
+	elif n <= 3:
+		pogingen = [[maxi(1, n), false], [maxi(1, n), true], [2, false]]
+	elif kol >= 4:
+		pogingen = [[4, false]]
+	else:
+		pogingen = [[2, false], [2, true]]
+	var vrij := k.x - 2.0 * UiThema.PANEEL_ZIJ
+	for i in pogingen.size():
+		var rooster := GridContainer.new()
+		rooster.name = "Rij"
+		rooster.columns = int(pogingen[i][0])
+		rooster.add_theme_constant_override("h_separation", 6)
+		rooster.add_theme_constant_override("v_separation", 6)
+		add_child(rooster)
+		kort_gekozen = bool(pogingen[i][1])
+		_vul(rooster, keuzes, kort_gekozen, mt)
+		if i == pogingen.size() - 1 or get_combined_minimum_size().x <= vrij:
+			break
+		remove_child(rooster)
+		rooster.queue_free()
+	_maat_balk = get_combined_minimum_size()
+	_maat_voor = _balk
+
 ## The minimum size this strip would have in the bar, whether or not it is
 ## drawn there now (B4).  Mirrors `UiSomkaart.maat_balk()`.
 func maat_balk() -> Vector2:
@@ -139,7 +180,7 @@ func maat_balk() -> Vector2:
 	return m
 
 func _maten_nu() -> Dictionary:
-	return UiThema.balk_maten(World.kader_rect().size)
+	return Ui.balk_maten_nu()
 
 # ------------------------------------------------------------------ slepen
 
@@ -179,6 +220,11 @@ func _vul(rij: Container, keuzes: Array, kort: bool, mt: Dictionary) -> void:
 			# The bar's own button size: never under the tap floor, and the
 			# width and height come straight from the table (B4).
 			b.custom_minimum_size = Vector2(float(_balk["knop_breed"]), float(_balk["knop_hoog"]))
+			if rij is GridContainer and str(_balk.get("vorm", "")) == "staand":
+				# never under the tap floor, never wider than its share
+				b.custom_minimum_size.x = float(UiThema.staand_knop_breed(
+					World.kader_rect().size, (rij as GridContainer).columns))
+				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			if zij:
 				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.add_theme_font_size_override("font_size", int(_balk["knop"]))

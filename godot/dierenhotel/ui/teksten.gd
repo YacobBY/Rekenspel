@@ -43,10 +43,9 @@ static func schoolteken(tekst: String) -> String:
 ## Dutch voice is known, the sound is on and the parent's switch is on; the
 ## switch itself is on the start sheet.
 const SPREEK_TEKEN := "🔊"
-## On a phone held upright the room is as wide as the screen and fills less
-## than half of it; held sideways it fills the screen (2026-12-17).  One line on
-## the start sheet, for the grown-up who hands the phone over.
-const DRAAI_TIP := "🔄 Tip: draai je telefoon"
+## The start sheet on a phone in a browser tab: without the address bar the room
+## and the sums are a sixth bigger (2026-12-22).
+const VOL_SCHERM := "⬆ Volledig scherm"
 const VOORLEZEN_AAN := "🔊 Voorlezen aan"
 const VOORLEZEN_UIT := "🔇 Voorlezen uit"
 
@@ -181,6 +180,8 @@ static func start_v5_regel(gasten: int) -> String:
 
 # ---------------------------------------------------------- §7.3 plattegrond
 const KAART_TITEL := "🗺️ De plattegrond"
+const KAART_KNOP := "🗺️ Kaart"          ## the tab bar of an upright phone
+const KOMT_ERAAN := "%s komt eraan"     ## ... and its panel while a game waits
 const KAART_HINT := "Tik op een ruimte om er naartoe te gaan."
 const SLUITEN := "✖ Sluiten"          ## pictogram AND word (design contract rule 4)
 

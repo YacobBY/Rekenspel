@@ -168,10 +168,18 @@ func test_tijdens_de_incheck_wijken_de_hotelknoppen() -> void:
 		gelijk(int(v["stap"]), 3, "%s: nu de kamer" % wat)
 		waar(not Ui.som_in_beeld(), "%s: de kamervraag is geen som" % wat)
 		var terug: Array[String] = []
+		var tegels: Array[String] = []
 		for id in voor:
-			if id != "bel":
+			if id == "bel":
+				continue
+			# on an upright phone that question stands in the panel, where the
+			# game entries are: they wait until it is answered
+			if Ui.staand() and id.begins_with("spel_"):
+				tegels.append(id)
+			else:
 				terug.append(id)
 		_keur_terug(terug, "%s, na de som" % wat)
+		_keur_weg(tegels, "%s, bij de kamervraag" % wat)
 		_af()
 
 ## The bill in the evening: from its first card to its last coin the ways out

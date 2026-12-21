@@ -24,6 +24,7 @@ const TELEFOON := 520          ## portrait under this width is the phone shell
 @onready var kolom: VBoxContainer = $Scherm/Kolom
 @onready var chroom: UiHud = $Scherm/Kolom/Chroom
 @onready var middenrij: HBoxContainer = $Scherm/Kolom/Middenrij
+@onready var kaderdoos: PanelContainer = $Scherm/Kolom/Middenrij/Kaderdoos
 @onready var kader: Control = $Scherm/Kolom/Middenrij/Kaderdoos/Kader
 @onready var beeld: TextureRect = $Scherm/Kolom/Middenrij/Kaderdoos/Kader/Beeld
 @onready var vanglaag: Control = $Scherm/Kolom/Middenrij/Kaderdoos/Kader/Vanglaag
@@ -47,6 +48,13 @@ var _geluid_klaar := false
 var _bak_repaint := false         ## a bowl repaint is already queued (V5)
 var _compact := false
 var _telefoon := false
+## An upright phone (`Ui.staand`, 2026-12-21): one row of badges, the frame over
+## the whole width with the room on top and the panel under it, and a tab bar at
+## the thumb instead of the chrome's buttons and the room chips.
+var _staand := false
+var tabbalk: UiTabbalk = null
+var _kader_vorm: StyleBox = null      ## the frame's own border, put back outside `_staand`
+var _kader_kaal: StyleBoxFlat = null
 ## The intro of a fresh game while it is on the glass, or null (ui/intro.gd).
 var intro: UiIntro = null
 ## The start sheet with the hotels, when there was a hotel to come back to.
@@ -74,6 +82,13 @@ func _ready() -> void:
 	spelbalk.visible = false
 	kolom.add_child(spelbalk)
 	kolom.move_child(spelbalk, kamerbalk.get_index() + 1)
+	tabbalk = UiTabbalk.new()
+	kolom.add_child(tabbalk)
+	kolom.move_child(tabbalk, kamerbalk.get_index() + 1)
+	tabbalk.kaart_gevraagd.connect(_plattegrond)
+	chroom.tabbalk = tabbalk
+	_kader_vorm = kaderdoos.get_theme_stylebox("panel")
+	Ui.strook_verlegd.connect(_meld_strook)
 	Games.spel_gestart.connect(_spel_aan)
 	Games.spel_gestopt.connect(_spel_uit)
 	# ... and the animal of the turn beside it (owner, 2026-09-23)
@@ -297,6 +312,7 @@ func _bouw_chroom() -> void:
 	chroom.prikbord_knop.pressed.connect(_poort.bind(chroom.prikbord_knop, Hotel.bord_open))
 	chroom.avond_knop.pressed.connect(_poort.bind(chroom.avond_knop, Hotel.avondronde))
 	chroom.hotels_knop.pressed.connect(_poort.bind(chroom.hotels_knop, _hotels))
+	tabbalk.bouw(Ui.maten)
 	kamerbalk.bouw(Ui.maten)
 	if not kamerbalk.kamer_gekozen.is_connected(_naar_kamer):
 		kamerbalk.kamer_gekozen.connect(_naar_kamer)
@@ -455,6 +471,9 @@ func _toren(titel: String, hint: String) -> void:
 			return
 		Ui.blad_dicht()
 		Hotel.naar_kamer(id))
+	# a short upright phone needs the hint's line for the tower itself
+	if _staand and Ui.scherm_maat().y < 700.0:
+		hint = ""
 	Ui.blad_open({"titel": titel, "hint": hint,
 		"inhoud": [kaart], "knoppen": [{"id": "sluit", "tekst": UiTekst.SLUITEN}]})
 	if OS.has_feature("web"):
@@ -536,6 +555,13 @@ func _pas_shell() -> void:
 	var rechts := maxi(min_l, int(veilig.size.x))
 	var boven := maxi(min_t, int(veilig.position.y))
 	var onder := maxi(min_b, int(veilig.size.y))
+	_staand = telefoon and UiThema.is_staand(Vector2(breed - veilig.position.x - veilig.size.x,
+		hoog - boven - maxi(6, int(veilig.size.y)) - UiThema.HOT - UiTabbalk.HOOG - 8.0))
+	if _staand:
+		links = int(veilig.position.x)
+		rechts = int(veilig.size.x)
+		onder = maxi(6, int(veilig.size.y))
+	_zet_kadervorm(_staand)
 	# On a wide tablet the reading width is capped and centred, so the child
 	# does not have to sweep an arm across 1280 units.
 	if landschap and breed >= BREED_ZIJ and breed - links - rechts > APP_MAX:
@@ -550,13 +576,13 @@ func _pas_shell() -> void:
 	# every chip reachable while costing width instead of height.
 	var rail_aan := compact
 	voet.visible = breed >= VOET_UIT and not compact
-	chroom.zet_vorm(compact, telefoon)
+	chroom.zet_vorm(compact, telefoon, _staand)
 	_zet_balk(rail_aan, breed - links - rechts,
 		hoog - boven - onder - chroom.get_combined_minimum_size().y - 8.0, telefoon)
 	if _kader_hoog(hoog, boven, onder, rail_aan) < KADER_MIN and voet.visible:
 		voet.visible = false
 	if _kader_hoog(hoog, boven, onder, rail_aan) < KADER_MIN and not compact:
-		chroom.zet_vorm(true, telefoon)
+		chroom.zet_vorm(true, telefoon, _staand)
 	if _kader_hoog(hoog, boven, onder, rail_aan) < KADER_MIN and not rail_aan:
 		rail_aan = true
 		_zet_balk(true, breed - links - rechts,
@@ -568,7 +594,8 @@ func _pas_shell() -> void:
 func _kader_hoog(hoog: float, boven: int, onder: int, rail_aan: bool) -> float:
 	var vrij := hoog - boven - onder - chroom.get_combined_minimum_size().y
 	if not rail_aan:
-		vrij -= (spelbalk if spel_balk_aan() else kamerbalk).get_combined_minimum_size().y
+		vrij -= (spelbalk if spel_balk_aan() else (tabbalk if _staand else kamerbalk)) \
+			.get_combined_minimum_size().y
 	if voet.visible:
 		vrij -= voet.get_combined_minimum_size().y
 	return vrij - 8.0        # the column separations between the three rows
@@ -594,11 +621,23 @@ func _zet_balk(rail_aan: bool, breed: float, hoogte: float = 0.0, strook: bool =
 			kolom.move_child(spelbalk, voet.get_index())
 		if spel and (spelbalk.get_child_count() == 0 or (spelbalk.get_child(0) is VBoxContainer) != rail_aan):
 			_bouw_spelbalk()
-		var voetafdruk := kamerbalk.get_combined_minimum_size()
+		var voetafdruk := (tabbalk if _staand else kamerbalk).get_combined_minimum_size()
 		spelbalk.neem_maat(Vector2(voetafdruk.x, 0.0) if rail_aan else Vector2(0.0, voetafdruk.y),
 			voetafdruk.x if rail_aan else breed)
 		spelbalk.visible = spel
-		kamerbalk.visible = not spel
+		kamerbalk.visible = not spel and not _staand
+		tabbalk.visible = not spel and _staand
+
+## The frame of an upright phone has no border and no round corners: it runs
+## from edge to edge, and its lower half is the panel.
+func _zet_kadervorm(aan: bool) -> void:
+	if aan and _kader_kaal == null:
+		_kader_kaal = StyleBoxFlat.new()
+		_kader_kaal.bg_color = UiThema.PAPIER
+		_kader_kaal.set_content_margin_all(0.0)
+	var wil: StyleBox = _kader_kaal if aan else _kader_vorm
+	if wil != null and kaderdoos.get_theme_stylebox("panel") != wil:
+		kaderdoos.add_theme_stylebox_override("panel", wil)
 
 func _marge(l: int, t: int, r: int, b: int) -> void:
 	for paar in [["margin_left", l], ["margin_top", t], ["margin_right", r], ["margin_bottom", b]]:
@@ -697,6 +736,14 @@ func _meld_kaart(id: String) -> void:
 	# ... and its answer strip, bare as `<id>_keuzes=`, the way `tools/speel.js`
 	# looks for a strip (`ci_som_keuzes#2/4`): the check-in's strip was never
 	# reported, so a played run could not answer the desk's questions
+	_meld_strook_nu(id)
+
+## An answer strip was laid out again (another rung of the panel).
+func _meld_strook(id: String) -> void:
+	await _na_plaatsing()
+	_meld_strook_nu(id)
+
+func _meld_strook_nu(id: String) -> void:
 	var st := Hits.spot(id + "_keuzes")
 	if st != null and is_instance_valid(st.knoop) and (st.knoop as Control).visible:
 		# in the side column of a phone on its side the strip is two rows of
@@ -724,6 +771,7 @@ func _meld_later() -> void:
 		" emoji=", chroom_font != null and chroom_font.has_char(0x1F4C5))
 	print("[probe] shell=", "compact" if _compact else ("telefoon" if _telefoon else "gewoon"),
 		" basis=", Ui.basis_maat(), " tap=", Ui.tap_maat(), " voet=", voet.visible)
+	print("[probe] staand=", _staand, " kamer=", Ui.kamer_deel().size, " paneel=", Ui.paneel_rect().size)
 	print("[probe] balk=", kamerbalk.size, " kolommen=", kamerbalk.kolommen(),
 		" chroom=", chroom.size, " midden=", middenrij.size)
 	print("[probe] kamers=", Rooms.lijst().size(), " kamer=", World.kamer_nu())
@@ -794,7 +842,9 @@ func _meld_knoppen() -> void:
 				spelbalk.speler_knop.get_global_rect())
 	# the room bar, so a probe can tap a room or the map ("kaart") by name —
 	# not while a sum has made the chips step aside: they cannot be tapped then
-	if kamerbalk != null and not kamerbalk.verstopt():
+	if _staand and tabbalk.is_visible_in_tree() and not Ui.som_in_beeld():
+		print("[probe] chip kaart=", tabbalk.kaart_knop.get_global_rect())
+	elif kamerbalk != null and not kamerbalk.verstopt():
 		for id in kamerbalk.chips():
 			var b: Control = kamerbalk.chips()[id]
 			if is_instance_valid(b) and b.visible:

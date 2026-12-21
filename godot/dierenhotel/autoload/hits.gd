@@ -110,6 +110,11 @@ class Spot extends RefCounted:
 	## game runs.  Everything else is "spel".
 	var reken := false
 	var vrij := false
+	## The upright phone (`Ui.staand`): this button is a TILE in the panel under
+	## the room instead of a label over its thing — the hotel's game entries and
+	## the bell, and whatever a game or the bill asks for with `paneel: true`.
+	var paneel := false
+	var pip: Label = null             ## a tile's pictogram over its thing in the room
 	var eigen_reken := false          ## what a borrowed button was before (`leen`)
 	var eigen_vrij := false
 
@@ -151,6 +156,7 @@ func maak(o: Dictionary) -> String:
 	s.tik_vlak = bool(o.get("tik_vlak", false))
 	s.reken = bool(o.get("reken", false))
 	s.vrij = bool(o.get("vrij", false))
+	s.paneel = bool(o.get("paneel", s.door == "registry" and s.klas.begins_with("hotgame")))
 	s.knoop = Ui.maak_knop(s.kind, o)
 	# Always connected, also when the hotspot has no handler yet: that is what
 	# lets a game BORROW one of the hotel's buttons (`ctx.hotspots.pak`).
@@ -174,6 +180,11 @@ func maak(o: Dictionary) -> String:
 		s.vangvlak.val = _drop_poort(s)
 		s.vangvlak.knop = s.knoop as BaseButton if s.tik_vlak else null
 		Ui.vanglaag.add_child(s.vangvlak)
+	# A new card stands on the glass at (0, 0) until the first placement.  Over a
+	# panel that never goes away that flash is a strip of answers in the corner of
+	# an empty paper: it waits outside the frame.
+	if (s.kind == "kaart" or s.kind == "keuzes") and Ui.staand():
+		s.knoop.position = Vector2(-4096.0, -4096.0)
 	_spots[id] = s
 	_volgorde.append(id)
 	return id
@@ -188,6 +199,8 @@ func weg(id: String) -> void:
 		s.knoop.queue_free()
 	if s.vangvlak != null and is_instance_valid(s.vangvlak):
 		s.vangvlak.queue_free()
+	if s.pip != null and is_instance_valid(s.pip):
+		s.pip.queue_free()
 	_spots.erase(id)
 	_volgorde.erase(id)
 	_laatste.erase(id)
@@ -445,6 +458,8 @@ func plaats() -> void:
 			break
 	# the rekenwacht has shut the gate: the ways out of the room dim (below)
 	var dim_nu := Reken.dimt()
+	var staand_nu := Ui.staand()
+	var strook_nu := staand_nu and Ui.balk_strook_node() != null
 	var lijstje: Array[Spot] = []
 	for id in _volgorde.duplicate():
 		var s: Spot = _spots[id]
@@ -492,6 +507,18 @@ func plaats() -> void:
 		if som_nu and _voorrang == "" and s.zichtbaar and s.geleend_door == "" \
 				and _wijkt_voor_som(s):
 			s.zichtbaar = false
+		# An upright phone: a card in the panel has the panel to itself.  The
+		# tiles go (also for a card that is no sum: the check-in's rooms), and so
+		# does every other card of this room with its strip — there is no place
+		# left for a loose card — until the panel is free again.
+		if staand_nu and s.zichtbaar and Ui.balk_kaart() != "":
+			if s.kind == "kaart" or s.kind == "keuzes":
+				var kaart_id := s.id if s.kind == "kaart" else s.kleef_aan
+				if kaart_id != "" and kaart_id != Ui.balk_kaart() and not Ui.kaart_los(kaart_id):
+					s.zichtbaar = false
+			elif s.paneel and s.geleend_door == "" and (s.door == "registry" or s.door == "hotel" \
+					or strook_nu):
+				s.zichtbaar = false
 		if s.zichtbaar:
 			lijstje.append(s)
 		else:
@@ -543,7 +570,7 @@ func plaats() -> void:
 	# for here: "dat geeft de keuken meteen twee plaatsen terug".
 	var geteld := 0
 	for s in lijstje:
-		if _op_van(s) == "balk":
+		if _op_van(s) == "balk" or (staand_nu and _is_tegel(s)):
 			continue
 		if geteld >= MAX_PER_KAMER:
 			s.zichtbaar = false
@@ -578,6 +605,13 @@ func plaats() -> void:
 	var ingang := World.vlak_van_ingang(World.kamer_nu())
 	if ingang.size.x > 0.0 and ingang.size.y > 0.0:
 		_vakken.append(ingang)
+	# the tiles of the panel on an upright phone, before a card asks for its place
+	var tegels := _leg_paneel(lijstje) if staand_nu else {}
+	_paneel_bezet = not tegels.is_empty()
+	var letter_nu := 24
+	for tid in tegels:
+		letter_nu = mini(letter_nu, ((_spots[tid] as Spot).knoop as UiHotKnop).tegel_letter(
+			(tegels[tid] as Rect2).size, _tegel_beeld(_spots[tid]) != null))
 	# the door signs of this room, chosen as one set before anything is placed
 	_kies_deurborden(lijstje, kader)
 	# place front-most first inside each layer
@@ -588,8 +622,12 @@ func plaats() -> void:
 			_verberg(s)
 			continue
 		s.knoop.visible = true
-		var maat := _maat_van(s)
 		var mik := World.mik_punt(s.x, s.z, s.y)
+		if tegels.has(s.id):
+			_zet_tegel(s, tegels[s.id], mik, letter_nu)
+			continue
+		_geen_tegel(s)
+		var maat := _maat_van(s)
 		# The counter is a thing too (owner, 2026-09-14: the board's cards and
 		# the 📋 button lay over it).  A game with priority keeps its own
 		# plates on the desk (the key board's hooks, I2); everything of the
@@ -651,6 +689,183 @@ func _plaatjes_achter_borden(lijstje: Array) -> void:
 				break
 		s.knoop.visible = not weg
 
+# ----------------------------------------------------- het paneel (staand)
+
+const TEGEL_GAT := 8.0
+const TEGEL_RAND := 10.0
+const TEGEL_LAAG := 56.0     ## a row under this takes another column first
+const TEGEL_HOOG := 112.0    ## and it never gets higher than this
+const PIP := 28.0
+
+## Did the last pass put a button on this piece of the frame?
+func staat_iets(r: Rect2) -> bool:
+	for id in _laatste:
+		if (_laatste[id]["rect"] as Rect2).intersects(r):
+			return true
+	return false
+
+## Does a tile stand in the panel right now (last pass)?
+func paneel_bezet() -> bool:
+	return _paneel_bezet
+
+var _paneel_bezet := false
+
+## Does this button stand in the panel of an upright phone?  A button a game
+## borrowed is that game's tool and stays on its thing.
+func _is_tegel(s: Spot) -> bool:
+	return s.geleend_door == "" and s.knoop is UiHotKnop \
+		and (s.paneel or s.klas.contains("hotreken"))
+
+## The places of the tiles, id -> Rect2: a function of the panel, how many there
+## are and the order they were made in — never of where their things are, so a
+## trolley that is pushed swaps no two tiles.  The big "➕ Rekenen" button has the
+## panel to itself; a button that asks to be pressed (the bell in the morning)
+## stands first, over the whole width; under a card without answers (the coins
+## of the bill) the tiles are one strip at the foot, where the answers would be.
+func _leg_paneel(lijstje: Array) -> Dictionary:
+	var uit := {}
+	var vak := Ui.paneel_rect()
+	var groot: Spot = null
+	var eerst: Array[Spot] = []
+	var rest: Array[Spot] = []
+	for id in _volgorde:
+		var s: Spot = _spots[id]
+		if not s.zichtbaar or not lijstje.has(s) or not _is_tegel(s):
+			continue
+		if s.klas.contains("hotreken"):
+			groot = s
+		elif (s.knoop as UiHotKnop).pulseert():
+			eerst.append(s)
+		else:
+			rest.append(s)
+	var binnen := Rect2(vak.position + Vector2(TEGEL_RAND, TEGEL_RAND),
+		vak.size - Vector2(2.0 * TEGEL_RAND, 2.0 * TEGEL_RAND))
+	if groot != null:
+		for s in eerst + rest:
+			s.zichtbaar = false
+		var h := minf(96.0, binnen.size.y)
+		uit[groot.id] = Rect2(Vector2(binnen.position.x, binnen.get_center().y - h * 0.5),
+			Vector2(binnen.size.x, h))
+		Ui.zet_paneel_voet(0.0)
+		return uit
+	if eerst.is_empty() and rest.is_empty():
+		Ui.zet_paneel_voet(0.0)
+		return uit
+	if Ui.balk_kaart() != "":
+		var alles := eerst + rest
+		var hoog := 60.0
+		var rij := Rect2(Vector2(binnen.position.x, vak.end.y - UiThema.PANEEL_VOET - hoog),
+			Vector2(binnen.size.x, hoog))
+		_vul_rooster(uit, alles, rij, mini(3, alles.size()))
+		Ui.zet_paneel_voet(hoog)
+		return uit
+	Ui.zet_paneel_voet(0.0)
+	var over := binnen
+	if not eerst.is_empty():
+		# half of the panel while there is nothing else, a row over the rest
+		var h := minf(TEGEL_HOOG, over.size.y) if rest.is_empty() else 64.0
+		if rest.is_empty():
+			over = Rect2(over.position + Vector2(0.0, (over.size.y - h) * 0.5), Vector2(over.size.x, h))
+		_vul_rooster(uit, eerst, Rect2(over.position, Vector2(over.size.x, h)), eerst.size())
+		over = over.grow_individual(0.0, -(h + TEGEL_GAT), 0.0, 0.0)
+	if rest.is_empty():
+		return uit
+	var kol := 1 if rest.size() == 1 else 2
+	for k in range(kol, 5):
+		kol = k
+		var rijen := ceili(rest.size() / float(k))
+		if (over.size.y - (rijen - 1) * TEGEL_GAT) / rijen >= TEGEL_LAAG:
+			break
+	_vul_rooster(uit, rest, over, kol)
+	return uit
+
+func _vul_rooster(uit: Dictionary, stukken: Array, vlak: Rect2, kol: int) -> void:
+	var rijen := ceili(stukken.size() / float(kol))
+	var breed := floorf((vlak.size.x - (kol - 1) * TEGEL_GAT) / kol)
+	var hoog := floorf(minf(TEGEL_HOOG, (vlak.size.y - (rijen - 1) * TEGEL_GAT) / rijen))
+	var top := floorf(vlak.position.y + (vlak.size.y - rijen * hoog - (rijen - 1) * TEGEL_GAT) * 0.5)
+	for i in stukken.size():
+		var rij := i / kol
+		var in_rij := mini(kol, stukken.size() - rij * kol)
+		# a last row that is not full stands in the middle
+		var links := vlak.position.x + (vlak.size.x - in_rij * breed - (in_rij - 1) * TEGEL_GAT) * 0.5
+		uit[(stukken[i] as Spot).id] = Rect2(
+			floorf(links + (i % kol) * (breed + TEGEL_GAT)), top + rij * (hoog + TEGEL_GAT), breed, hoog)
+
+## One tile: the button in its cell with a picture of its thing, a small round
+## pictogram over that thing in the room, and the thing itself starts the game
+## too (owner, 2026-09-23: "Dan hangt elk spel aan iets wat je echt ziet";
+## 2026-09-25 about the bowls: "wanneer ik op het bakje tik gebeurt er niks").
+func _zet_tegel(s: Spot, cel: Rect2, mik: Vector2, letter: int) -> void:
+	var knop := s.knoop as UiHotKnop
+	knop.zet_tegel(cel.size, _tegel_beeld(s), letter)
+	knop.size = cel.size
+	knop.position = cel.position
+	_laatste[s.id] = {"id": s.id, "op": "paneel", "laag": s.laag, "prio": s.prio,
+		"rect": cel, "vlak": s.vlak_nu, "krap": false, "mik": mik, "gestapeld": true,
+		"dekking": 0.0, "deurplek": ""}
+	var aan_ding := s.vlak_nu.size.x > 0.0 and s.vlak_nu.size.y > 0.0 and s.door == "registry"
+	if aan_ding and s.vangvlak == null and Ui.vanglaag != null and is_instance_valid(Ui.vanglaag):
+		s.vangvlak = UiVangvlak.new()
+		s.vangvlak.name = "V" + s.id
+		s.vangvlak.knop = knop
+		s.tik_vlak = true
+		Ui.vanglaag.add_child(s.vangvlak)
+	if s.vangvlak != null and is_instance_valid(s.vangvlak):
+		s.vangvlak.visible = aan_ding
+		s.vangvlak.position = s.vlak_nu.position
+		s.vangvlak.size = s.vlak_nu.size
+	if not aan_ding or knop.icoon().is_empty():
+		if s.pip != null and is_instance_valid(s.pip):
+			s.pip.visible = false
+		return
+	if s.pip == null or not is_instance_valid(s.pip):
+		s.pip = _maak_pip(knop.icoon())
+		Ui.laag_voor("naam").add_child(s.pip)
+	s.pip.visible = true
+	var kamer := Ui.kamer_deel()
+	s.pip.position = Vector2(clampf(s.vlak_nu.get_center().x - PIP * 0.5, 2.0, kamer.size.x - PIP - 2.0),
+		clampf(s.vlak_nu.position.y - PIP * 0.6, 2.0, kamer.size.y - PIP - 2.0)).floor()
+
+func _maak_pip(icoon: String) -> Label:
+	var l := Label.new()
+	l.name = "Pip"
+	l.text = icoon
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_stylebox_override("normal", UiThema.vlak(UiThema.KAART, 999, 2, UiThema.KNOP_RAND))
+	l.clip_text = true
+	l.size = Vector2(PIP, PIP)
+	return l
+
+## Not a tile this pass (another layout, a borrowed button): back to a label.
+func _geen_tegel(s: Spot) -> void:
+	if s.knoop is UiHotKnop and (s.knoop as UiHotKnop).is_tegel():
+		(s.knoop as UiHotKnop).geen_tegel()
+		if s.door == "registry" and s.drop == "" and s.vangvlak != null:
+			if is_instance_valid(s.vangvlak):
+				s.vangvlak.queue_free()
+			s.vangvlak = null
+			s.tik_vlak = false
+	if s.pip != null and is_instance_valid(s.pip):
+		s.pip.visible = false
+
+func _tegel_beeld(s: Spot) -> Texture2D:
+	if (s.door == "registry" or s.door == "hotel") and not s._voorwerp.is_empty():
+		return _beeld_van(s._voorwerp)
+	return null
+
+## The thing a game hangs on, as a picture for its tile.
+func _beeld_van(stuk: Dictionary) -> Texture2D:
+	var model := str(stuk.get("model", stuk.get("n", "")))
+	if model.is_empty() or not Art.heeft_model(model):
+		return null
+	var params = stuk.get("params", {})
+	var plaat := Art.plaat(model, 2, params if typeof(params) == TYPE_DICTIONARY else {})
+	return plaat.tex if plaat != null else null
+
 ## Stay put (owner, 2026-09-14: opening the board reshuffled half the buttons).
 ## A band-placed element keeps last frame's rectangle when its aim point has
 ## not moved, the rectangle is the same size, still inside the frame, at most
@@ -674,7 +889,7 @@ func _blijf_staan(s: Spot, mik: Vector2, maat: Vector2, kader: Rect2) -> Diction
 	# `balk` is in this list because its place is the bar, and the bar moves:
 	# a card that kept last frame's rectangle would keep standing where the
 	# paper used to be after the paper shrank or went away.
-	if op in ["voet", "midden", "kleef", "rand", "aan", "balk"] or bool(l["krap"]):
+	if op in ["voet", "midden", "kleef", "rand", "aan", "balk", "paneel"] or bool(l["krap"]):
 		return {}
 	var r: Rect2 = l["rect"]
 	if not r.size.is_equal_approx(maat) or (l["mik"] as Vector2).distance_to(mik) > BLIJF_MIK:
@@ -706,6 +921,8 @@ func _verberg(s: Spot) -> void:
 		s.knoop.visible = false
 	if s.vangvlak != null and is_instance_valid(s.vangvlak):
 		s.vangvlak.visible = false
+	if s.pip != null and is_instance_valid(s.pip):
+		s.pip.visible = false
 	_laatste.erase(s.id)
 
 ## The catch area is the union of the button and its object, so dragging onto
@@ -881,7 +1098,7 @@ func _plek_stilstaand(s: Spot, mik: Vector2, maat: Vector2, kader: Rect2, rijen:
 ## reserved when it is handed back.
 func _houd_vorige(s: Spot, mik: Vector2, maat: Vector2, kader: Rect2) -> Dictionary:
 	var l: Dictionary = _laatste.get(s.id, {})
-	if l.is_empty() or not l.has("mik") or bool(l.get("krap", false)):
+	if l.is_empty() or not l.has("mik") or bool(l.get("krap", false)) or str(l.get("op", "")) == "paneel":
 		return {}
 	var r: Rect2 = l["rect"]
 	if not r.size.is_equal_approx(maat) or (l["mik"] as Vector2).distance_to(mik) > BLIJF_MIK:

@@ -211,6 +211,95 @@ static func balk_maten(kader: Vector2) -> Dictionary:
 	m["knop_breed"] = floori(float(m["knop_breed"]))
 	return m
 
+# ------------------------------------------------------------- staand (telefoon)
+
+## The upright PHONE (owner 2026-12-21: "Is het mogelijk om een verticale versie
+## voor de telefoon te maken nu is het enkel geoptimaliseerd voor tablet
+## formaat").  There the world frame is cut in two with a border that stands
+## still: the ROOM on top and under it the PANEL, always there, in the paper of
+## the maths bar.  While the child walks around the panel holds this room's games
+## as tiles (`Hits._leg_paneel`); a sum stands in it with its answers under the
+## thumb.  To the world the panel is simply a maths bar that never goes away
+## (`Ui.balk_kost`), so everything that already stayed clear of a docked card
+## stays clear of the panel.
+##
+## This deliberately breaks two rules of 2026-09-19 that hold everywhere else:
+## the bar takes at most a third of the frame, and nothing while no card stands
+## in it.  On an upright phone the room is limited by its WIDTH: the height the
+## bar gave back was empty paper.
+##
+## One authority: the size of the world FRAME.  The numbers keep every tablet
+## (734 wide and more), every phone on its side and the small old phones
+## (under 456 high) out.
+const STAAND_BREED := 486.0
+const STAAND_HOOG := 456.0
+const STAAND_RATIO := 1.2
+## The room never gets higher than this times its width: the widest room is
+## fitted to the width, and what is over it is only air for its signs.
+const STAAND_KAMER := 1.05
+## The least the panel may be, and what it wants while the child walks around.
+const PANEEL_MIN := 190.0
+const PANEEL_RUIM := 326.0
+## In a game the big board stands over the room and needs the height more than
+## the paper does: the panel is one sum and one row of answers.
+const PANEEL_SPEL := 232.0
+## The room is cut in whole bands of the button grid (`Hits.RIJ`, `Hits.RAND`):
+## a border halfway a band would lose that band for every button.
+const BAND := 52.0
+const BAND_RAND := 6.0
+
+## Off = the phone layout as it was (`?staand=0` in the browser, to compare).
+static var staand_aan := true
+
+static func is_staand(k: Vector2) -> bool:
+	return staand_aan and k.x < STAAND_BREED and k.y >= STAAND_HOOG and k.y >= k.x * STAAND_RATIO
+
+## The height of the room part, always a whole number of bands.  `spel`: a game
+## runs.
+static func kamer_hoog(k: Vector2, spel := false) -> float:
+	var past := func(paneel: float) -> int: return floori((k.y - paneel - BAND_RAND) / BAND)
+	var meest := floori((STAAND_KAMER * k.x - BAND_RAND) / BAND)
+	var minst: int = past.call(PANEEL_MIN)
+	var n: int
+	if spel:
+		n = maxi(past.call(PANEEL_SPEL), mini(meest, minst))
+	else:
+		n = mini(meest, maxi(past.call(PANEEL_RUIM), mini(meest - 1, minst)))
+	return BAND_RAND + BAND * float(n)
+
+## The rungs of the panel, big to small: letters of the sentence, the sum and the
+## answers, the height of an answer button and how many stand beside each other.
+## A card takes the first rung that fits (`Ui._bepaal_staand`).  Four answers in
+## ONE row comes first — a sorted strip reads as a number line, and a 79 x 64
+## button is a fingertip and a half — and two rows of two when the words are too
+## wide for that (money, clock times, names), so the KIND of question decides
+## where its answers are, not the height that happened to be left.
+const STAAND_TRAPPEN := [
+	{"zin": 22, "som": 36, "knop": 25, "knop_hoog": 72, "kolommen": 4},
+	{"zin": 21, "som": 32, "knop": 23, "knop_hoog": 64, "kolommen": 4},
+	{"zin": 21, "som": 32, "knop": 26, "knop_hoog": 56, "kolommen": 2},
+	{"zin": 19, "som": 28, "knop": 22, "knop_hoog": 58, "kolommen": 4},
+	{"zin": 18, "som": 26, "knop": 23, "knop_hoog": 50, "kolommen": 2},
+	{"zin": 17, "som": 24, "knop": 20, "knop_hoog": 52, "kolommen": 4},
+	{"zin": 16, "som": 22, "knop": 19, "knop_hoog": 48, "kolommen": 2},
+	{"zin": 15, "som": 20, "knop": 17, "knop_hoog": 48, "kolommen": 4},
+	{"zin": 14, "som": 19, "knop": 17, "knop_hoog": 48, "kolommen": 2},
+]
+const PANEEL_ZIJ := 12.0       ## air left and right of what stands in the panel
+const PANEEL_VOET := 12.0      ## ... and under the answers, before the game bar
+
+## The measures of `balk_maten` for the panel, plus `kolommen`.
+static func staand_maten(k: Vector2, trap: int, spel := false) -> Dictionary:
+	var m: Dictionary = (STAAND_TRAPPEN[clampi(trap, 0, STAAND_TRAPPEN.size() - 1)] as Dictionary).duplicate()
+	m["vorm"] = "staand"
+	m["hoog"] = int(k.y - kamer_hoog(k, spel))
+	m["nu"] = int(m["zin"]) - 1
+	m["knop_breed"] = staand_knop_breed(k, int(m["kolommen"]))
+	return m
+
+static func staand_knop_breed(k: Vector2, kolommen: int) -> int:
+	return floori((k.x - 2.0 * PANEEL_ZIJ - 6.0 * (kolommen - 1)) / float(kolommen))
+
 ## The height an autowrapping Label really needs at this width.
 ##
 ## `Label.get_minimum_size()` reports ONE line for an autowrapping label — it

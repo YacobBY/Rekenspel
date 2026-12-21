@@ -32,6 +32,33 @@ const VOET := 4.0        ## the ruling stops this far above the frame's bottom
 var _kaart := Rect2()    ## where the card docks; `B5` draws the pointer from here
 var _nu: Button = null   ## the `Nu` chip of `B6`; hidden until it has words
 var _vlak: StyleBoxFlat = null
+var _wacht: UiWachtpaneel = null   ## the panel of an upright phone without a card or a tile
+
+## The name of the room, over it, on an upright phone: the row of room chips that
+## said where you are is not there.  Quiet, it only says something, and it lies
+## under every button.
+var _naam: Label = null
+
+func _process(delta: float) -> void:
+	_wacht.ververs(Ui.paneel_rect(), delta)
+	var toon := Ui.staand() and Games.actief() == "" and Ui.balk_kaart() == ""
+	if toon != _naam.visible:
+		_naam.visible = toon
+	if not toon:
+		return
+	var r := Rooms.get_kamer(World.kamer_nu())
+	var tekst := "" if r == null else "%s %s" % [r.icoon, r.naam]
+	if tekst != _naam.text:
+		_naam.text = tekst
+		_naam.reset_size()
+	# in the middle, else in the corner where no sign hangs
+	for x in [floorf((size.x - _naam.size.x) * 0.5), 6.0, size.x - _naam.size.x - 6.0]:
+		_naam.position = Vector2(x, 6.0)
+		if not Hits.staat_iets(Rect2(_naam.position, _naam.size)):
+			break
+
+func kamernaam() -> Label:
+	return _naam
 var _vlak_zij: StyleBoxFlat = null
 
 func _init() -> void:
@@ -49,6 +76,16 @@ func _ready() -> void:
 	# node keeps no size of its own to compare against.
 	World.kader_veranderd.connect(_op_kader)
 	resized.connect(queue_redraw)
+	_wacht = UiWachtpaneel.new()
+	add_child(_wacht)
+	_naam = Label.new()
+	_naam.name = "Kamernaam"
+	_naam.visible = false
+	_naam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_naam.add_theme_font_size_override("font_size", 15)
+	_naam.add_theme_color_override("font_color", UiThema.INKT)
+	_naam.add_theme_stylebox_override("normal", UiThema.vulling(UiThema.info_vlak(), 10, 3))
+	add_child(_naam)
 	queue_redraw()
 
 func _op_kader(_rect: Rect2, _schaal: Dictionary) -> void:
@@ -101,6 +138,10 @@ func _draw() -> void:
 		draw_style_box(_vlak_zij, r)
 	else:
 		draw_style_box(_vlak, r)
+	# The panel of an upright phone is only ruled while a card is written on it:
+	# lines behind the tiles are noise.
+	if Ui.staand() and Ui.balk_kaart() == "":
+		return
 	# Ruled paper in the same pale blue as the card standing on it, so the two
 	# read as one sheet torn from the same pad.
 	for y in lijnen():

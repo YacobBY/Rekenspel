@@ -290,6 +290,8 @@ func meet(rect: Rect2) -> void:
 
 ## Scale, canvas and camera again for the frame as it stands right now.
 func _herbouw() -> void:
+	var cam_was := _cam
+	var schaal_was := _schaal.duplicate()
 	_bereken_schaal()
 	if _viewport != null:
 		var canvas := Vector2i(
@@ -300,7 +302,23 @@ func _herbouw() -> void:
 	_cam_doel = cam_doel(Rooms.get_kamer(_kamer_nu))
 	if _reis >= 1.0:
 		_cam = _cam_doel
+		_wissel_zacht(cam_was, schaal_was)
 	_vuil = true
+
+## An upright phone moves the border between room and panel when a game starts or
+## ends, and may step closer: the room glides there, or — another scale — fades in.
+func _wissel_zacht(cam_was: Vector2, schaal_was: Dictionary) -> void:
+	if not UiThema.is_staand(_kader.size) or not levendig() \
+			or str(schaal_was.get("kamer", "")) != _kamer_nu:
+		return
+	var zelfde := is_equal_approx(float(schaal_was.get("k", 0.0)), float(_schaal["k"])) \
+		and is_equal_approx(float(schaal_was.get("dicht", 0.0)), float(_schaal["dicht"]))
+	if zelfde and cam_was.is_equal_approx(_cam_doel):
+		return
+	_reis = 0.0
+	_reis_duur = WISSEL_S
+	_reis_zij = cam_was - _cam_doel if zelfde else Vector2.ZERO
+	_cam = _cam_doel + _reis_zij
 
 ## PLAN.md §3.1 — the units at the bottom of the frame the maths bar takes.
 ## The world gives way: the room is re-fitted in what is left and the camera
@@ -349,6 +367,45 @@ func speel_rect() -> Rect2:
 func hermeet() -> void:
 	meet(_kader)
 
+# ------------------------------------------------------------ dichtbij (staand)
+
+## On an upright phone the whole room is 360 units wide, and a punnet of ten
+## strawberries in it is three millimetres.  A game whose numbers lie IN the room
+## (no big board of its own) names the part it plays on — `definitie().dichtbij`
+## = {"van": Vector2(x, z), "tot": Vector2(x, z), "hoog": voxels} — and while it
+## runs the camera stands closer there: fitted to that part, at most
+## `DICHTBIJ_MAX` times the room's own scale, never so that the floor's edge is
+## pulled over the panel.  One place for the whole game: a camera that followed
+## the animal would move the buttons under the finger.  Everything that asks
+## `scherm`/`mik_punt` follows.  Empty, or any other frame: the whole room.
+const DICHTBIJ_MAX := 2.0
+const WISSEL_S := 0.3
+var _dichtbij: Dictionary = {}
+var _dichtbij_kamer := ""         ## only there: a child may follow his animal elsewhere
+
+func zet_dichtbij(vak: Dictionary, kamer_id := "") -> void:
+	if vak == _dichtbij and kamer_id == _dichtbij_kamer:
+		return
+	_dichtbij = vak
+	_dichtbij_kamer = kamer_id
+	if UiThema.is_staand(_kader.size) and _kader.size.x >= 1.0:
+		_herbouw()
+		kader_veranderd.emit(_kader, _schaal)
+
+## The part of the room the camera shows, in voxel-px of the room's own box:
+## [left, right, top, bottom].  Empty = the whole room.
+func _dichtbij_box() -> Array:
+	if _dichtbij.is_empty() or _dichtbij_kamer != _kamer_nu or not UiThema.is_staand(_kader.size):
+		return []
+	var van: Vector2 = _dichtbij["van"]
+	var tot: Vector2 = _dichtbij["tot"]
+	var hoog := float(_dichtbij.get("hoog", 30.0)) * Art.HG
+	return [(van.x - tot.y) * Art.S, (tot.x - van.y) * Art.S,
+		(van.x + van.y) * Art.S * 0.5 - hoog, (tot.x + tot.y) * Art.S * 0.5]
+
+func kijkt_dichtbij() -> bool:
+	return not _dichtbij_box().is_empty()
+
 ## `World.schaal()` — {g, dicht, k, q, pxPerVoxelX, pxPerVoxelY, pxPerHoogte}.
 func schaal() -> Dictionary:
 	return _schaal.duplicate()
@@ -381,6 +438,10 @@ func _bereken_schaal() -> void:
 	var q := minf((maxf(240.0, _kader.size.x - _zij) - 4.0) / box_w,
 			maxf(120.0, _kader.size.y - 4.0 - _balk) / nodig_h)
 	q = maxf(q, 0.01)
+	var dichtbij := _dichtbij_box()
+	if not dichtbij.is_empty():
+		q = clampf(minf((_kader.size.x - 8.0) / maxf(1.0, dichtbij[1] - dichtbij[0]),
+			(_kader.size.y - _balk - 12.0) / maxf(1.0, dichtbij[3] - dichtbij[2])), q, q * DICHTBIJ_MAX)
 	var ng := clampi(JsGetal.rond(q * d), 2, 4)
 	if float(ng) / d < q * 0.9:
 		ng = clampi(JsGetal.plafond(q * d), 2, 4)
@@ -415,6 +476,19 @@ func cam_doel(r: Rooms.Kamer) -> Vector2:
 	# bar, with the same four pixels of air the old bottom edge had.
 	var laagst := h - 4.0 - _balk * dicht - float(box[3]) * g
 	var cy := laagst
+	# The upright phone: the room stands ON the panel and everything it leaves
+	# free is over it, in one piece, for its signs and a game's big board.
+	if UiThema.is_staand(_kader.size):
+		var vak := _dichtbij_box()
+		if vak.is_empty():
+			return Vector2(cx, laagst)
+		# the part the game plays on in the middle of what is over the panel, but
+		# never air under the floor, nor (indoors) beside the walls
+		var kx: float = w * 0.5 - (vak[0] + vak[1]) * 0.5 * g
+		if not r.erf and float(box[1] - box[0]) * g > w:
+			kx = clampf(kx, w - 2.0 - float(box[1]) * g, 2.0 - float(box[0]) * g)
+		var ky: float = (h - _balk * dicht) * 0.5 - (vak[2] + vak[3]) * 0.5 * g
+		return Vector2(kx, maxf(ky, laagst))
 	if over >= 0.0:
 		# It does fit: centre it in what is left, minus the strip the camera
 		# keeps free underneath.  But `over` is measured on the WHOLE box

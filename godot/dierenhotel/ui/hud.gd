@@ -24,9 +24,16 @@ var logo: Label
 
 ## Safe to call again: the breakpoint moved and every label wants a new size.
 func bouw(mt: Dictionary) -> void:
+	_maten = mt
 	for k in get_children():
 		remove_child(k)
 		k.queue_free()
+	# on an upright phone the three buttons hang in the tab bar, not in here
+	for k in [prikbord_knop, avond_knop, hotels_knop]:
+		if k != null and is_instance_valid(k) and not k.is_queued_for_deletion():
+			k.get_parent().remove_child(k)
+			k.queue_free()
+	_in_tabbalk = false
 	name = "Chroom"
 	add_theme_constant_override("h_separation", 6)
 	add_theme_constant_override("v_separation", 4)
@@ -105,6 +112,24 @@ func _knop(naam: String, tekst: String, mt: Dictionary) -> Button:
 	add_child(b)
 	return b
 
+## The tab bar of an upright phone (`UiTabbalk`, made by the shell): Prikbord,
+## Avond and Hotels stand in it there — the same nodes, the same names.
+var tabbalk: UiTabbalk = null
+var _in_tabbalk := false
+var _maten: Dictionary = {}
+
+func _zet_tabbalk(aan: bool) -> void:
+	if tabbalk == null or aan == _in_tabbalk:
+		return
+	_in_tabbalk = aan
+	alignment = FlowContainer.ALIGNMENT_CENTER if aan else FlowContainer.ALIGNMENT_BEGIN
+	for b in [prikbord_knop, avond_knop, hotels_knop]:
+		b.reparent(tabbalk if aan else self, false)
+		if aan:
+			UiTabbalk.maak_tab(b, _maten)
+		else:
+			UiTabbalk.geen_tab(b, _maten)
+
 var _munten_was := -1
 var _sterren_was := -1
 ## The album's stickers and rims (`Plakboek.punten`) of the hotel `_plak_s`:
@@ -158,7 +183,8 @@ func ververs() -> void:
 ## short and wrapped, and a second chrome row there costs the world frame 52 of
 ## its 289 units.  The round name is the one item without a number or an
 ## action; the evening button and the pulsing bell still say which round it is.
-func zet_vorm(compact: bool, telefoon: bool = false) -> void:
+func zet_vorm(compact: bool, telefoon: bool = false, staand: bool = false) -> void:
+	_zet_tabbalk(staand)
 	logo.visible = not compact and not telefoon
 	ronde_label.visible = not telefoon and not compact
 

@@ -156,6 +156,10 @@ func start(id: String) -> bool:
 	Hotel.stop_volgen()
 	Hotel.bord_dicht()
 	Hits.voorrang(id)
+	# an upright phone gives a game's board more room (`Ui.zet_staand_spel`):
+	# before the camera moves and the game lays itself out
+	Ui.zet_staand_spel(true)
+	World.zet_dichtbij(def.get("dichtbij", {}), _actieve_kamer)
 	# world.md §5.2 step 4: the loose decor of every OTHER game goes
 	for ander in _defs.keys():
 		if ander != id:
@@ -172,6 +176,8 @@ func start(id: String) -> bool:
 		_actief = ""
 		_actieve_kamer = ""
 		Hits.voorrang("")
+		Ui.zet_staand_spel(false)
+		World.zet_dichtbij({})
 		Ui.toast(UiTekst.SPEL_MIS, "kind")
 		return false
 	add_child(_knoop)
@@ -212,6 +218,8 @@ func stop() -> void:
 	Hits.wis_eigenaar(id)          # returns every borrowed button as well
 	World.decor_wis_eigenaar(id)
 	Hits.voorrang("")
+	Ui.zet_staand_spel(false)
+	World.zet_dichtbij({})
 	Hotel.render()
 	hersteek()
 	spel_gestopt.emit(id)
@@ -309,6 +317,14 @@ func verwacht(gast_id: String, beurt_nr: int, aan: bool) -> void:
 ## runs, and `Hotel.volg` may walk along with him (world.md §5.8, §6.3).
 func verwacht_dier(gast_id: String) -> bool:
 	return _actief != "" and int(_verwacht.get(gast_id, -1)) == _beurt
+
+## The animal the running game waits for before it can ask anything, "" when it
+## waits for nobody (the first one when it waits for more).
+func wacht_op_gast() -> String:
+	for id in _verwacht:
+		if verwacht_dier(str(id)):
+			return str(id)
+	return ""
 
 # ------------------------------------------------------------- de ingangen
 

@@ -194,7 +194,9 @@ func test_kaart_en_antwoorden_staan_samen() -> void:
 			"vlak": bureau, "op": "aan"})
 		var kaart := Ui.somkaart({"x": 24.0, "z": 20.0}, "4 × 5", {
 			"id": "pr", "door": "test", "kamer": World.kamer_nu(), "goed": 20,
-			"balk": false, "icoon": "🥄", "regel": "Voer voor 4 dagen: elke dag 5 scheppen",
+			# on an upright phone no card floats: the pair stands in the panel
+			"balk": UiThema.is_staand(kader),
+			"icoon": "🥄", "regel": "Voer voor 4 dagen: elke dag 5 scheppen",
 			"regel2": "📦 In de kast: 40 scheppen. Genoeg?"})
 		Hits.plaats()
 		var dbg := Hits.debug()
@@ -203,6 +205,14 @@ func test_kaart_en_antwoorden_staan_samen() -> void:
 		if dbg.has("pr") and dbg.has("pr_keuzes"):
 			var kr: Rect2 = dbg["pr"]["rect"]
 			var sr: Rect2 = dbg["pr_keuzes"]["rect"]
+			if UiThema.is_staand(kader):
+				gelijk(str(dbg["pr_keuzes"]["op"]), "balk", "%s: de strook staat in het paneel" % wat)
+				waar(Ui.paneel_rect().encloses(kr) and Ui.paneel_rect().encloses(sr),
+					"%s: kaart %s en strook %s binnen het paneel" % [wat, str(kr), str(sr)])
+				waar(kr.end.y <= sr.position.y + 0.01, "%s: de kaart boven de strook" % wat)
+				kaart.weg()
+				_af()
+				continue
 			waar(_tegen(kr, sr), "%s: de strook %s hangt tegen de kaart %s" % [wat, str(sr), str(kr)])
 			gelijk(str(dbg["pr_keuzes"]["op"]), "kleef", "%s: aan de kaart, niet op de voet" % wat)
 			var hart := kr.get_center().y
@@ -623,8 +633,17 @@ func test_kaart_laat_de_balie_vrij() -> void:
 				waar(r.end.y <= balk.position.y + 0.01,
 					"%s: %s wijkt boven de balk uit, niet weg van haar voorwerp (%s, balk %s)"
 						% [str(maat), id, str(r), str(balk)])
-		waar(tweede >= 1, "%s: er stond een tweede kaart bij haar voorwerp (%d)"
-			% [str(maat), tweede])
+		if Ui.staand():
+			# one card has the panel, the other waits off the glass until it is free
+			gelijk(tweede, 0, "%s: één kaart tegelijk in beeld" % str(maat))
+			var ander := "ci_som" if winnaar == "rek_som" else "rek_som"
+			waar(Hits.spot(ander) != null, "%s: %s is er nog" % [str(maat), ander])
+			Hits.weg(winnaar)
+			Hits.plaats()
+			gelijk(Ui.balk_kaart(), ander, "%s: en krijgt het paneel" % str(maat))
+		else:
+			waar(tweede >= 1, "%s: er stond een tweede kaart bij haar voorwerp (%d)"
+				% [str(maat), tweede])
 		Econ.rekening_stop()
 		await _hotel_af(h)
 	State.s = bewaard
@@ -1194,6 +1213,9 @@ func test_elk_bordje_op_zijn_deur_en_elke_knop_aan_zijn_ding() -> void:
 				var gat_y := maxf(0.0, maxf(vlak.position.y - r.end.y, r.position.y - vlak.end.y))
 				if s.klas.contains("hotdeur"):
 					continue          # the door signs: `_keur_deurbordjes` below
+				if str(d["op"]) == "paneel":
+					waar(Ui.paneel_rect().encloses(r), "%s %s: tegel %s in het paneel" % [str(maat), kamer, id])
+					continue
 				# touching its thing; on a phone, where the bands fill up, at
 				# most one band away from it
 				var mag := Hits.GAT + 1.0 if not telefoon else float(Hits.RIJ) + Hits.GAT

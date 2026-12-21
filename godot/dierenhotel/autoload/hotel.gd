@@ -1783,6 +1783,16 @@ func toon_avond() -> void:
 		# architecture.md §13 Q-X1-9: the desk lamp and the bar button must
 		# agree, so with nobody to check out the lamp offers the next day.
 		var lp := decor_plek("receptie", "balielamp")
+		if Ui.staand():
+			# an upright phone: the one thing left to do today stands first in the
+			# panel, over the whole width
+			Hits.maak({"id": "av_morgen", "door": AVOND, "kamer": "receptie",
+				"x": lp.get("x", 0), "z": lp.get("z", 0), "y": 24, "prio": 11,
+				"icoon": "🌙", "label": "Morgen ▸", "op": "aan", "paneel": true, "puls": -1.0,
+				"titel": "Naar de volgende dag", "klas": "hotmorgen",
+				"aan": func(_s) -> void: morgen()})
+			World.vuil()
+			return
 		Ui.wolk({"id": "av_morgen", "door": AVOND, "kamer": "receptie",
 			"x": lp.get("x", 0), "z": lp.get("z", 0), "hoog": 24, "prio": 11,
 			"icoon": "🌙", "tekst": "Morgen ▸",
@@ -2174,6 +2184,7 @@ func hotspots() -> void:
 				"op": "aan", "badge": "!",
 				"puls": -1.0 if (str(State.s["ronde"]) == "ochtend" and not spel) else 0.0,
 				"titel": "Bel voor de volgende gast", "klas": "hotbel vrij", "prio": 10,
+				"paneel": true,
 				"aan": func(_s): bel()})
 		var pp := decor_plek("receptie", "prikbord")
 		if not pp.is_empty():

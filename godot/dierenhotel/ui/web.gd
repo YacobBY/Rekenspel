@@ -36,6 +36,24 @@ extends Node
 ## The insets changed (rotation, a cutout, the gesture bar): lay the shell out.
 signal randen_veranderd()
 
+## Full screen (2026-12-22): can this page still win the address bar?  Not in the
+## installed app, not where the browser has no such thing (an iPhone), not when it
+## is full screen already.  Leaving it is the browser's own: Android's back
+## gesture leaves full screen first and is `⬅ Terug` after that.
+static func kan_vol_scherm() -> bool:
+	if not OS.has_feature("web"):
+		return false
+	return bool(JavaScriptBridge.eval("""!!(document.fullscreenEnabled && !document.fullscreenElement
+		&& !matchMedia('(display-mode: standalone)').matches
+		&& !matchMedia('(display-mode: fullscreen)').matches)""", true))
+
+## Asked from a tap (the browser wants one just before it); refused = nothing.
+static func vol_scherm() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("""(function () { try { var b = document.documentElement
+			.requestFullscreen({navigationUI: 'hide'}); if (b && b.catch) b.catch(function () {}); }
+			catch (e) {} })()""", true)
+
 ## Buttons on a sheet that mean "back" when the sheet cannot simply be closed:
 ## the hotels sheet's `⬅ Terug` and the questions' `⬅ Nee, terug`.
 const TERUG_KNOPPEN: Array[String] = ["Kterug", "Knee"]

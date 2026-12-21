@@ -181,7 +181,7 @@ func balk_hoog() -> float:
 	var k := World.kader_rect()
 	if k.size.x < 1.0 or k.size.y < 1.0:
 		return 0.0
-	return float(UiThema.balk_maten(k.size)["hoog"])
+	return float(balk_maten_nu()["hoog"])
 
 ## `hoog` stacks the card over its strip along the bottom; `zij` stacks them in
 ## a column along the right edge of a frame that is short in the tall direction
@@ -190,10 +190,12 @@ func balk_vorm() -> String:
 	var k := World.kader_rect()
 	if k.size.x < 1.0 or k.size.y < 1.0:
 		return "hoog"
-	return str(UiThema.balk_maten(k.size)["vorm"])
+	return "staand" if staand() else UiThema.balk_vorm(k.size)
 
 ## The most the bar may ever take of this frame.
 func balk_dak() -> float:
+	if staand():
+		return paneel_rect().size.y
 	return floorf(World.kader_rect().size.y * BALK_DAK)
 
 ## The most the bar may take AND leave the room able to place its own
@@ -202,6 +204,105 @@ func balk_dak() -> float:
 ## frame the two disagree, and this one wins — the bar lets go.
 func balk_ruimte() -> float:
 	return maxf(0.0, World.kader_rect().size.y - float(WERELD_BANDEN * Hits.RIJ))
+
+# ... on an upright phone (`UiThema.is_staand`) the bar is a PANEL that never
+# goes away: the frame under the room, with a border that stands still.  To the
+# world it is a bar with a constant cost, so nothing rescales when a card comes
+# or goes and no `kader_veranderd` is sent for one.
+
+## A game runs: the panel is one sum high and the room part gets the rest, for
+## the game's big board (`UiThema.PANEEL_SPEL`).  Set by `Games` BEFORE the
+## game lays itself out, never from `spel_gestart`.
+var _staand_spel := false
+var _trap := 0                    ## the rung of `UiThema.STAAND_TRAPPEN` in use
+var _trap_kaart := 0              ## ... chosen for this `Kaart` (its instance id)
+var _trap_kader := Vector2.ZERO   ## ... on a panel of this size
+var _strook_hoog := 0.0           ## the strip's height, kept after its card is ticked
+
+## An answer strip was laid out again after it opened (another rung): the probe
+## has to hear where its buttons are now.
+signal strook_verlegd(kaart_id: String)
+
+func staand() -> bool:
+	return UiThema.is_staand(World.kader_rect().size)
+
+func zet_staand_spel(aan: bool) -> void:
+	if aan == _staand_spel:
+		return
+	_staand_spel = aan
+	if staand():
+		_balk_herstel()
+
+## The panel under the room, and the room above it.  Outside `staand` there is
+## no panel and the room is the whole frame.
+func paneel_rect() -> Rect2:
+	var k := World.kader_rect()
+	if not UiThema.is_staand(k.size):
+		return Rect2()
+	var h := UiThema.kamer_hoog(k.size, _staand_spel)
+	return Rect2(k.position + Vector2(0.0, h), Vector2(k.size.x, k.size.y - h))
+
+## The height of the buttons `Hits` put at the foot of the panel under a card
+## that has no answer strip (`paneel: true`): the card is centred over them.
+var _paneel_voet := 0.0
+
+func zet_paneel_voet(h: float) -> void:
+	_paneel_voet = h
+
+## A card that asked to stay by its own thing (`balk: false`).
+func kaart_los(id: String) -> bool:
+	var k = _kaarten.get(id)
+	return k != null and (k as Kaart).geen_balk
+
+func kamer_deel() -> Rect2:
+	var k := World.kader_rect()
+	return Rect2(k.position, Vector2(k.size.x, k.size.y - paneel_rect().size.y))
+
+## The measures a card and its strip take in the bar of the frame as it stands:
+## the table of §3.1, or the rung of the panel.
+func balk_maten_nu() -> Dictionary:
+	var k := World.kader_rect().size
+	return UiThema.staand_maten(k, _trap, _staand_spel) if UiThema.is_staand(k) \
+		else UiThema.balk_maten(k)
+
+## The panel of an upright phone: which card owns it and on which rung.  The
+## card always docks: the ladder goes down until card and answers fit, and the
+## last rung stands there whatever happens.  Within one card it only goes DOWN
+## (a help line, a second sentence), so letters never flicker back and forth.
+func _bepaal_staand() -> float:
+	var k := World.kader_rect().size
+	var oud := _balk_kaart
+	_balk_kaart = balk_kandidaat()
+	_balk_zij = 0.0
+	_balk_kost = paneel_rect().size.y
+	var kaart = _kaarten.get(_balk_kaart)
+	# the instance, not the id: a game asks its next question under the same id
+	var wie: int = 0 if kaart == null else int((kaart as RefCounted).get_instance_id())
+	var vak := Vector2(k.x, _balk_kost)
+	var trap_was := _trap
+	var zelfde := wie == _trap_kaart and vak == _trap_kader
+	if not zelfde:
+		_trap = 0
+		_strook_hoog = 0.0
+		_trap_kaart = wie
+		_trap_kader = vak
+	if oud != _balk_kaart:
+		_zet_balk_render(oud, false)
+	if _balk_kaart != "":
+		while true:
+			_zet_balk_render(_balk_kaart, true)
+			var sm := _strook_mat()
+			if sm.y > 0.0:
+				_strook_hoog = sm.y
+			if _trap >= UiThema.STAAND_TRAPPEN.size() - 1 or (balk_nodig() <= _balk_kost \
+					and balk_breed_nodig() <= k.x - 2.0 * BALK_LUCHT):
+				break
+			_trap += 1
+		if zelfde and _trap != trap_was and balk_strook_node() != null:
+			strook_verlegd.emit(_balk_kaart)
+	if balklaag != null and is_instance_valid(balklaag):
+		balklaag.queue_redraw()
+	return _balk_kost
 
 ## The card that owns the bar: the open card with the highest `prio`, newest
 ## first among equals.  `""` while nothing is docked.
@@ -298,6 +399,11 @@ func balk_nodig() -> float:
 		return INF
 	var km := k.maat_balk()
 	var sm := _strook_mat()
+	if staand():
+		# the air of the panel: over the card and between the answers and the
+		# game bar, where a finger that lands a little low must hit nothing
+		var gat := _balk_gat() if sm.y > 0.0 else 0.0
+		return UiThema.PANEEL_ZIJ * 0.5 + km.y + gat + sm.y + UiThema.PANEEL_VOET
 	if sm.y <= 0.0:
 		return km.y + 2.0 * BALK_LUCHT
 	return km.y + _balk_gat() + sm.y + 2.0 * BALK_LUCHT
@@ -351,6 +457,19 @@ func balk_plek(kind: String, maat: Vector2) -> Rect2:
 		return Rect2()
 	var bodem := b.end.y - BALK_LUCHT
 	var strook := _strook_mat()
+	if staand():
+		# The answers always end at the same height, over the thumb; the card is
+		# centred in the paper above them, also after its strip went (ticked): it
+		# stays where it was.
+		var onder := b.end.y - UiThema.PANEEL_VOET
+		var px := b.position.x + (b.size.x - maat.x) * 0.5
+		if kind == "keuzes":
+			return Rect2(Vector2(px, onder - maat.y), maat)
+		var onder_kaart := maxf(_strook_hoog, _paneel_voet)
+		if onder_kaart > 0.0:
+			onder -= onder_kaart + _balk_gat()
+		return Rect2(Vector2(px, b.position.y + maxf(BALK_LUCHT,
+			(onder - b.position.y - maat.y) * 0.5)), maat)
 	if _balk_zij > 0.0:
 		# The column: the card over its strip, the pair centred in the height
 		# of the frame — a phone on its side is held at both ends, and the
@@ -395,6 +514,8 @@ func _balk_kaart_hoog() -> float:
 ## afterwards would mean two `kader_veranderd` per resize, the first one
 ## carrying a scale that is already wrong.
 func balk_bepaal() -> float:
+	if staand():
+		return _bepaal_staand()
 	# The owner is written down FIRST: `balk_nodig()` asks the card and the
 	# strip what they measure, and both of them look up `_balk_kaart` to find
 	# the strip.  Deciding after measuring would measure nothing.
@@ -518,6 +639,10 @@ func balk_kandidaat() -> String:
 			continue
 		if (k as Kaart).geen_balk:
 			continue          # this card stays by its own thing (`balk: false`)
+		# the panel is always there, so it must never hold (or stay empty for) the
+		# card of a room the child is not in
+		if staand() and str(s.kamer) != World.kamer_nu():
+			continue
 		# A lying frame too narrow for the side column (470–590 units wide,
 		# under 440 high) had the LOW bar until 2026-12-17, and a card with a
 		# second sentence was no candidate for it.  The low bar is gone; such a
@@ -666,7 +791,7 @@ func tap_maat() -> int:
 ## True below a 360 unit frame: the card shrinks to ~170 units and every
 ## sentence wraps (art-sound-rules.md §16.6).
 func smal() -> bool:
-	return World.kader_rect().size.x < 360.0
+	return World.kader_rect().size.x < 360.0 or staand()
 
 # ---------------------------------------------------------------- knoppen
 

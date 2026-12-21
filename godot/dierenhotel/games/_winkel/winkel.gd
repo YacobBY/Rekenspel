@@ -91,6 +91,14 @@ func winkel() -> Dictionary:
 func _w(sleutel: String, terug = null):
 	return winkel().get(sleutel, terug)
 
+## The stall and its customer: what an upright phone shows of the arcade.
+static func _dichtbij(w: Dictionary) -> Dictionary:
+	var klant: Vector2 = w.get("klant", Vector2(w.get("x", 0.0), 34.0))
+	var x := float(w.get("x", 0.0))
+	var z := float(w.get("z", 0.0))
+	return {"van": Vector2(minf(x, klant.x) - 24.0, maxf(0.0, minf(z, klant.y) - 24.0)),
+		"tot": Vector2(maxf(x, klant.x) + 24.0, maxf(z, klant.y) + 14.0), "hoog": 34.0}
+
 func definitie() -> Dictionary:
 	var w := winkel()
 	# none of these may touch `self`: the registry reads `definitie()` from a
@@ -113,6 +121,8 @@ func definitie() -> Dictionary:
 		"naam": str(w.get("naam", name)),
 		"kamer": KAMER,
 		"stub": false,
+		# an upright phone stands closer to this one shop (`World.zet_dichtbij`)
+		"dichtbij": _dichtbij(w),
 		"rust": rust,
 		"rust_nu": rust_nu,
 		"hotspot": {"obj": str(w.get("decor", "")), "icoon": str(w.get("icoon", "🛍️")),

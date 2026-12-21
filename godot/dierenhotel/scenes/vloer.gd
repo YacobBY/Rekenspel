@@ -27,6 +27,9 @@ const VIGNET := Color(120.0 / 255.0, 96.0 / 255.0, 70.0 / 255.0, 0.18)
 const WAND_DIK := 3      ## voxels of wall top cap
 const SCHADUW_BREED := 4 ## voxels of shadow where a wall meets the floor
 const ERF_RAND := 120    ## voxel-px of lawn beyond the garden frame
+## ... on an upright phone, where the room stands at the foot of a tall frame and
+## the lawn has to fill what is over it.
+const ERF_RAND_STAAND := 330
 
 ## The view through a door (owner, 2026-09-23: "geen mooie overgang die
 ## sprekend is").  A door used to be one dark hole, the same for every room;
@@ -170,7 +173,7 @@ func _draw() -> void:
 	var r := Rooms.get_kamer(World.kamer_nu())
 	if r == null:
 		return
-	if _mesh == null or _kamer != r.id:
+	if _mesh == null or _kamer != r.id or (r.erf and _rand != _erf_rand()):
 		_bouw(r)
 	if r.nacht:
 		_teken_nachtlucht()
@@ -179,6 +182,19 @@ func _draw() -> void:
 	else:
 		draw_mesh(_mesh, null)
 	_teken_vignet(r)
+
+var _rand := ERF_RAND             ## the lawn `_mesh` was built with
+
+static func _erf_rand() -> int:
+	return ERF_RAND_STAAND if Ui.staand() else ERF_RAND
+
+## The view the vignette and the night sky fill: on an upright phone the room
+## part, without what lies under the panel.
+func _zicht() -> Rect2:
+	var zicht := get_viewport_rect()
+	if Ui.staand():
+		zicht.size.y = maxf(1.0, zicht.size.y - World.balk_hoog() * float(World.schaal()["dicht"]))
+	return zicht
 
 ## Rebuild after a furniture change (the door frames and the mats move along).
 func herbouw() -> void:
@@ -245,8 +261,10 @@ func _vloer(r: Rooms.Kamer, v: PackedVector2Array, k: PackedColorArray,
 	# the lawn runs on well past the frame, so it fills the viewport at every
 	# scale; underneath it one flat quad, so no gap can ever show through
 	var kader := Rooms.kader(r)
+	_rand = _erf_rand()
+	# only upwards: beside and under the room the old margin is plenty
 	var box := PackedInt32Array([kader[0] - ERF_RAND, kader[1] + ERF_RAND,
-		kader[2] - ERF_RAND, kader[3] + ERF_RAND])
+		kader[2] - _rand, kader[3] + ERF_RAND])
 	_vlak(v, k, i, [Vector2(box[0], box[2]), Vector2(box[1], box[2]),
 		Vector2(box[1], box[3]), Vector2(box[0], box[3])], ArtVloer.GRAS[1])
 	var u0 := int(floor(float(box[0]) / Art.S)) - 8
@@ -818,7 +836,7 @@ func _rasteriseer(v: PackedVector2Array, k: PackedColorArray, i: PackedInt32Arra
 func _teken_vignet(_r: Rooms.Kamer) -> void:
 	if _vignet == null:
 		_vignet = _maak_vignet()
-	var zicht := get_viewport_rect()
+	var zicht := _zicht()
 	var inv := get_global_transform().affine_inverse()
 	var s: float = maxf(0.001, scale.x)
 	draw_texture_rect(_vignet, Rect2(inv * zicht.position, zicht.size / s), false)
@@ -841,7 +859,7 @@ func _maak_vignet() -> ImageTexture:
 ## sparkle, and a crescent moon with a soft glow.  It hangs on the view, not on
 ## the room — the sky is far away: the room slides, the sky stays.
 func _teken_nachtlucht() -> void:
-	var zicht := get_viewport_rect()
+	var zicht := _zicht()
 	var inv := get_global_transform().affine_inverse()
 	var s: float = maxf(0.001, scale.x)
 	var o: Vector2 = inv * zicht.position

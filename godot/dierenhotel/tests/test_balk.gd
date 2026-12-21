@@ -260,6 +260,15 @@ func test_zonder_kaart_kost_de_balk_niets() -> void:
 	for kader in KADERS:
 		_op(kader)
 		var wat := "leeg %s" % str(kader)
+		if UiThema.is_staand(kader):
+			# an upright phone (2026-12-22): the panel is there without a card too
+			gelijk(Ui.balk_kost(), Ui.paneel_rect().size.y, "%s: het paneel staat er altijd" % wat)
+			gelijk(Ui.balk_rect(), Ui.paneel_rect(), "%s: het papier is het paneel" % wat)
+			gelijk(World.balk_hoog(), Ui.balk_kost(), "%s: de wereld houdt het vrij" % wat)
+			gelijk(Ui.balk_kaart(), "", "%s: geen eigenaar" % wat)
+			waar(World.schaal()["k"] > 0.0, "%s: er wordt wél getekend" % wat)
+			_af()
+			continue
 		gelijk(Ui.balk_kost(), 0.0, "%s: de kost is nul" % wat)
 		waar(not Ui.balk_aan(), "%s: de balk staat uit" % wat)
 		gelijk(Ui.balk_rect(), Rect2(), "%s: geen papier" % wat)
@@ -316,8 +325,11 @@ func test_de_balk_geeft_zijn_ruimte_weer_vrij() -> void:
 		var kost := Ui.balk_kost()
 		Hits.weg("k1")
 		var wat := "sluiten %s" % str(kader)
-		gelijk(Ui.balk_kost(), 0.0, "%s: de kost gaat naar nul" % wat)
-		waar(not Ui.balk_aan(), "%s: de balk staat uit" % wat)
+		if UiThema.is_staand(kader):
+			gelijk(Ui.balk_kost(), kost, "%s: het paneel blijft staan" % wat)
+		else:
+			gelijk(Ui.balk_kost(), 0.0, "%s: de kost gaat naar nul" % wat)
+			waar(not Ui.balk_aan(), "%s: de balk staat uit" % wat)
 		gelijk(Ui.balk_kaart(), "", "%s: de eigenaar is weg" % wat)
 		gelijk(float(World.schaal()["k"]), zonder,
 			"%.1f: de wereld staat op de maat van vóór de kaart" % kost)
@@ -634,7 +646,9 @@ func test_zijbalk_na_draaien_en_terug() -> void:
 				"%s: weer twee rijen van twee" % str(kader))
 		else:
 			gelijk(Ui.balk_kaart(), "k1", "%s: de kaart staat in de balk" % str(kader))
-			waar(rij is HBoxContainer, "%s: één rij langs de onderkant" % str(kader))
+			# upright is the panel now: a grid too, four beside each other for numbers
+			waar(rij is GridContainer and (rij as GridContainer).columns == 4,
+				"%s: één rij langs de onderkant" % str(kader))
 	_af()
 
 ## No button of the hotel or of a game stands on the column's paper.

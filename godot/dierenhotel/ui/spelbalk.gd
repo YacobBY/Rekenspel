@@ -45,6 +45,10 @@ func bouw(icoon: String, titel: String, mt: Dictionary, tap: int, terug: Callabl
 	_doos = VBoxContainer.new() if rail else HBoxContainer.new()
 	_doos.name = "Doos"
 	_doos.add_theme_constant_override("separation", 6 if rail else 10)
+	# on an upright phone the shell has no side margin of its own
+	if Ui.staand() and not rail:
+		add_theme_stylebox_override("panel",
+			UiThema.vulling(UiThema.vlak(Color(0, 0, 0, 0), 0, 0), 8, 0))
 	_doos.alignment = BoxContainer.ALIGNMENT_BEGIN
 	add_child(_doos)
 

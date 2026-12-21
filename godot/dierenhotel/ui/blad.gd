@@ -223,13 +223,20 @@ func _laat_vegen(k: Node) -> void:
 func _meet(breed: float, kader: Vector2) -> void:
 	var binnen := breed - 2 * VULLING
 	_wrap(_kolom, binnen)
-	var maxi_h := maxf(120.0, kader.y * HOOG_DEEL - 2 * VULLING - 2 * RAND)
+	var maxi_h := _hoogst(kader)
 	# Two units of slack: without them the content is exactly as tall as the box
 	# and a scrollbar appears on a sheet that fits.  Vertical scrolling stays on
 	# (turning it off would let the column's pre-layout minimum — thousands of
 	# units, one character per line — reach the panel again).
 	var nodig := _inhoud_hoogte(binnen)
 	_rol.custom_minimum_size = Vector2(binnen, minf(nodig + 2.0, maxi_h))
+
+## The most the sheet's content may take: 92 % of the screen, and on an upright
+## phone all of it but a hair — there is no room to show anything beside it.
+static func _hoogst(kader: Vector2) -> float:
+	if kader.x < UiThema.STAAND_BREED and kader.y >= kader.x * UiThema.STAAND_RATIO:
+		return maxf(120.0, kader.y - 12.0 - 2 * VULLING)
+	return maxf(120.0, kader.y * HOOG_DEEL - 2 * VULLING - 2 * RAND)
 
 ## And how tall it turned out to be.  The estimate above is made before the
 ## first layout pass, and a `Button` reports a smaller minimum then than the one
@@ -243,7 +250,7 @@ func _hermeet(breed: float, kader: Vector2) -> void:
 	if not is_instance_valid(_rol) or not is_instance_valid(_kolom):
 		return
 	_laat_vegen(_kolom)       # and what the sheet's owner added in that frame
-	var maxi_h := maxf(120.0, kader.y * HOOG_DEEL - 2 * VULLING - 2 * RAND)
+	var maxi_h := _hoogst(kader)
 	var echt := _kolom.get_combined_minimum_size().y + 2.0
 	_rol.custom_minimum_size.y = clampf(echt, _rol.custom_minimum_size.y, maxi_h)
 

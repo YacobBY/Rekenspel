@@ -80,6 +80,8 @@ func definitie() -> Dictionary:
 		"naam": "Aardbeien plukken",
 		"kamer": KAMER,
 		"stub": false,
+		# an upright phone stands closer to the table: the punnets are counted
+		"dichtbij": {"van": Vector2(24, 26), "tot": Vector2(78, 56), "hoog": 26},
 		# The table only exists as a resting prop (and during a turn), so the
 		# entry is anchored to the planter, the nearest FIXED piece, and slid onto
 		# the table; while the resting table stands it hangs ON it.

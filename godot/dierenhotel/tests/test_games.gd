@@ -160,7 +160,8 @@ func test_de_spelbalk_neemt_de_rij_van_de_kamerbalk() -> void:
 		Hotel.start()
 		for _f in 3:
 			await boom.process_frame
-		var kb: Control = shell.kamerbalk
+		# on an upright phone the tab bar has that row (2026-12-22)
+		var kb: Control = shell.tabbalk if Ui.staand() else shell.kamerbalk
 		var kader: Control = shell.kader
 		waar(kb.visible, "%s: zonder spel staat de kamerbalk er" % str(maat))
 		var kader_voor := kader.get_global_rect()

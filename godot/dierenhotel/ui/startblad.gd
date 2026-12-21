@@ -99,17 +99,12 @@ func toon(stil := false) -> void:
 				Ui.voorlezen.zet_aan(not Ui.voorlezen.aan)
 				toon(true)})
 	var inhoud: Array = [tegels]
-	# a phone held upright: the hotel is bigger when the phone lies down
+	# in a browser tab on a phone the address bar takes a sixth of the screen:
+	# one tap gives it to the hotel (not in the installed app, which has none)
 	var scherm := Ui.scherm_maat()
-	if scherm.x < scherm.y and scherm.x < 520.0:
-		var tip := Label.new()
-		tip.name = "DraaiTip"
-		tip.text = UiTekst.DRAAI_TIP
-		tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tip.add_theme_font_size_override("font_size", maxi(UiThema.VLOER, int(Ui.maten.get("klein", 13))))
-		tip.add_theme_color_override("font_color", UiThema.INKT2)
-		inhoud.append(tip)
+	if minf(scherm.x, scherm.y) < 520.0 and UiWeb.kan_vol_scherm():
+		knoppen.append({"id": "vol", "tekst": UiTekst.VOL_SCHERM, "klein": true,
+			"dicht": false, "aan": UiWeb.vol_scherm})
 	var b := Ui.blad_open({
 		"titel": UiTekst.HOTELS_TITEL if in_spel else UiTekst.START_TERUG,
 		"hint": _melding, "inhoud": inhoud,

@@ -82,6 +82,121 @@ func bouw(o: Dictionary, mt: Dictionary, tap: int) -> void:
 	focus_mode = Control.FOCUS_ALL
 	zet_badge(o.get("badge", null))
 	puls = float(o.get("puls", 0.0))
+	_tap = tap
+	_letter = int(mt["wereld"])
+
+func icoon() -> String:
+	return _icoon
+
+# ------------------------------------------------------- een tegel (staand)
+
+## On an upright phone the hotel's game entries stand as tiles in the panel
+## under the room (`Hits._leg_paneel`): a picture of the THING the game hangs on
+## — two games can share a pictogram, never a thing — and its word, beside it in
+## a wide tile and under it in a narrow one.  Called every pass, so it only
+## works when the cell or the picture changed.
+var _tap := 48
+var _letter := 14
+var _tegel := Vector2.ZERO
+var _tegel_beeld: Texture2D = null
+var _tegel_letter := 0
+var _plaatje: TextureRect = null
+
+func is_tegel() -> bool:
+	return _tegel != Vector2.ZERO
+
+## The biggest letter with which no word of this tile is broken (a word never is):
+## `Hits` takes the smallest over the panel, so all tiles are written alike.
+func tegel_letter(maat: Vector2, met_beeld: bool) -> int:
+	if theme_type_variation == &"KnopActief":
+		return 24            # "➕ Rekenen" has the panel to itself
+	var letter := 18
+	var f := get_theme_font("font")
+	if f == null:
+		return letter
+	var vrij := maat.x - 14.0
+	if met_beeld and _naast(maat):
+		vrij -= _beeld_kant(maat) + 4.0
+	while letter > UiThema.VLOER:
+		var past := true
+		for w in _label.split(" ", false):
+			past = past and f.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, letter).x <= vrij
+		if past:
+			break
+		letter -= 1
+	return letter
+
+## A low wide tile has its word beside the picture, every other one under it.
+static func _naast(maat: Vector2) -> bool:
+	return maat.y < 84.0 and maat.x >= 150.0
+
+func zet_tegel(maat: Vector2, beeld: Texture2D, letter: int) -> void:
+	if maat == _tegel and beeld == _tegel_beeld and letter == _tegel_letter:
+		return
+	_tegel = maat
+	_tegel_beeld = beeld
+	_tegel_letter = letter
+	autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_theme_font_size_override("font_size", letter)
+	if _plaatje == null:
+		_plaatje = TextureRect.new()
+		_plaatje.name = "Beeld"
+		_plaatje.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_plaatje.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_plaatje.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_plaatje.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		add_child(_plaatje)
+	_plaatje.visible = beeld != null
+	_plaatje.texture = beeld
+	var links := 6
+	var boven := 4
+	text = ("%s %s" % [_icoon, _label]).strip_edges()
+	if beeld != null:
+		var hoog := maat.y - UiThema.KNOP_LIP
+		text = _label
+		if _naast(maat):
+			var kant := _beeld_kant(maat)
+			_plaatje.position = Vector2(6.0, (hoog - kant) * 0.5)
+			_plaatje.size = Vector2(kant, kant)
+			links = int(kant) + 10
+		else:
+			# room for the word under it, two lines when it has two that do not fit
+			var f := get_theme_font("font")
+			var regels := 1
+			if f != null and f.get_string_size(_label, HORIZONTAL_ALIGNMENT_LEFT, -1, letter).x > maat.x - 14.0:
+				regels = 2
+			var kant := maxf(20.0, hoog - regels * letter * 1.4 - 10.0)
+			_plaatje.position = Vector2(6.0, 5.0)
+			_plaatje.size = Vector2(maat.x - 12.0, kant)
+			boven = int(kant) + 4
+	if theme_type_variation == &"Hotknop":
+		var staten := UiThema.knop_staten(UiThema.vulling(
+			UiThema.knop_vlak(UiThema.WIT, 18), links, boven, 6, 4))
+		for toestand in staten:
+			add_theme_stylebox_override(toestand, staten[toestand])
+	custom_minimum_size = maat
+	size = maat
+	if badge_label != null:
+		badge_label.position = Vector2(-22, 4)
+
+## The side of the picture in a wide tile.
+static func _beeld_kant(maat: Vector2) -> float:
+	return minf(maat.y - UiThema.KNOP_LIP - 8.0, maat.x * 0.36)
+
+func geen_tegel() -> void:
+	_tegel = Vector2.ZERO
+	_tegel_beeld = null
+	if _plaatje != null:
+		_plaatje.visible = false
+	autowrap_mode = TextServer.AUTOWRAP_OFF
+	text = ("%s %s" % [_icoon, _label]).strip_edges()
+	add_theme_font_size_override("font_size", _letter)
+	for toestand in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
+		remove_theme_stylebox_override(toestand)
+	custom_minimum_size = Vector2(_tap, _tap)
+	size = Vector2.ZERO
+	if badge_label != null:
+		badge_label.position = Vector2(-6, -6)
 
 ## `badge` is the waiting-guest counter; `null` or 0 hides it.
 func zet_badge(n: Variant) -> void:

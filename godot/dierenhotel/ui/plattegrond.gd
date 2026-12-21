@@ -79,6 +79,7 @@ var _lijnen := 1
 var _naam_max := 0
 var _cel := Vector2(CEL_MAX, CEL_MAX * CEL_HOOG)
 var _gat := float(GAT)
+var _hoog_min := float(CEL_HOOG_MIN)
 var _schacht := float(SCHACHT)
 var _lucht := LUCHT
 var _bezig := false
@@ -369,9 +370,10 @@ func _leg_uit() -> void:
 	_gat = float(gekozen["gat"])
 	_lucht = float(gekozen["lucht"])
 	_naam_max = int(gekozen["naam"])
+	_hoog_min = float(gekozen.get("hoog_min", CEL_HOOG_MIN))
 	cel_w = _cel_met(breedte, gekozen)
 	var nodig := _tekst_hoogte(cel_w)
-	_cel = Vector2(cel_w, maxf(maxf(float(CEL_HOOG_MIN), round(cel_w * CEL_HOOG)),
+	_cel = Vector2(cel_w, maxf(maxf(_hoog_min, round(cel_w * CEL_HOOG)),
 		ceilf(nodig + 2.0 * _lucht)))
 	var maat := Vector2(_breedte(), _hoogte(_cel.y))
 	if custom_minimum_size != maat:
@@ -443,6 +445,9 @@ func _hoogte_trappen() -> Array:
 	uit.append({"gat": gat, "lucht": lucht, "naam": klein})
 	for maat in range(klein - 1, UiThema.VLOER - 1, -1):
 		uit.append({"gat": gat, "lucht": lucht, "naam": maat})
+	# the last step, for a phone upright with an address bar (660 units): the
+	# whole tower without scrolling, its cells one tap target high
+	uit.append({"gat": gat, "lucht": lucht, "naam": UiThema.VLOER, "hoog_min": UiThema.HOT})
 	return uit
 
 ## The cell width of a height step: a tighter gap gives the cells its units.
@@ -454,15 +459,18 @@ func _plan_hoogte(cel_w: float, trap: Dictionary) -> float:
 	var oud_gat := _gat
 	var oud_lucht := _lucht
 	var oud_naam := _naam_max
+	var oud_hoog := _hoog_min
+	_hoog_min = float(trap.get("hoog_min", CEL_HOOG_MIN))
 	_gat = float(trap["gat"])
 	_lucht = float(trap["lucht"])
 	_naam_max = int(trap["naam"])
-	var cel_h := maxf(maxf(float(CEL_HOOG_MIN), round(cel_w * CEL_HOOG)),
+	var cel_h := maxf(maxf(_hoog_min, round(cel_w * CEL_HOOG)),
 		ceilf(_tekst_hoogte(cel_w) + 2.0 * _lucht))
 	var uit := _hoogte(cel_h)
 	_gat = oud_gat
 	_lucht = oud_lucht
 	_naam_max = oud_naam
+	_hoog_min = oud_hoog
 	return uit
 
 ## The word is measured BEFORE the height is fixed: a cell that cannot show

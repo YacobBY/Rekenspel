@@ -119,14 +119,14 @@ func bouw(o: Dictionary, mt: Dictionary, smal: bool) -> void:
 ## the bar when it takes or releases the card, so the look always matches the
 ## dock state: a docked card is big and bare, a floating card keeps its paper.
 func zet_balk_stand(aan: bool) -> void:
-	if aan == in_balk:
+	if aan == in_balk and not (aan and Ui.staand() and _balk != Ui.balk_maten_nu()):
 		return
 	_bouw(aan)
 
 func _bouw(balk: bool) -> void:
 	in_balk = balk
 	var kader := World.kader_rect().size
-	_balk = UiThema.balk_maten(kader) if balk else {}
+	_balk = Ui.balk_maten_nu() if balk else {}
 	# The sentence is written at the world's size, not at the 14 px of the
 	# chrome's little labels (owner, 2026-09-23: "de tekst is er klein").  The
 	# bar has room of its own and goes bigger still; a floating card shares
@@ -287,7 +287,7 @@ func _bouw(balk: bool) -> void:
 		# than the column at the bar's size: it steps down, two points at a
 		# time, until it fits or reaches the sentence's own size.  The tall bar
 		# has the whole frame and never needs this.
-		if str(_balk.get("vorm", "hoog")) == "zij":
+		if str(_balk.get("vorm", "hoog")) in ["zij", "staand"]:
 			var maat := som_grootte
 			while maat > zin_grootte and rij.get_combined_minimum_size().x > float(breed):
 				maat -= 2
@@ -345,6 +345,13 @@ func _meet_balk() -> void:
 	if rij != null and rij.visible:
 		breedte = maxf(w, rij.get_combined_minimum_size().x)
 	_maat_balk = Vector2(breedte, inhoud_hoogte(w))
+	# In the panel of an upright phone the answer box of a number card without a
+	# sum line is counted before it is there: it comes with the tapped answer,
+	# and the letters must not shrink at that moment.
+	if str(_balk.get("vorm", "")) == "staand" and rij != null and not rij.visible \
+			and vak_label != null and (_o.get("keuzes", []) as Array).size() > 0 \
+			and bool(_o.get("vak", false)):
+		_maat_balk.y += vak_label.get_combined_minimum_size().y
 
 ## The width a docked card is drawn at: the whole frame minus a 24 unit gutter
 ## in the tall bar, the column minus its air in the side bar.

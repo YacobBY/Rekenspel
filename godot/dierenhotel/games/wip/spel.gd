@@ -69,6 +69,7 @@ func definitie() -> Dictionary:
 	return {
 		"naam": "De wip",
 		"kamer": KAMER,
+		"dichtbij": {"van": Vector2(14, 14), "tot": Vector2(84, 68), "hoog": 34},   # an upright phone (`World.zet_dichtbij`)
 		"stub": false,
 		"hotspot": {"obj": RUST_WIP, "icoon": Beurt.ICOON, "label": Beurt.T_KNOP,
 			"hoog": KNOP_HOOG, "rust": RUST_WIP},
