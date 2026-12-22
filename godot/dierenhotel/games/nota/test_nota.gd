@@ -7,6 +7,7 @@ extends Proef
 ## and the groep-5 total line, every sentence within the card rules and the font.
 
 const SPEL := "nota"
+const Telefoonproef := preload("res://tests/telefoonproef.gd")
 const Beurt := preload("res://games/nota/beurt.gd")
 
 func _zin_ok(zin: String) -> bool:
@@ -894,3 +895,23 @@ func test_beloning_niet_levendig_zoals_vroeger() -> void:
 	await _wacht(Spel.AF_S + 0.1)
 	gelijk(Games.actief(), "", "het spel sluit zoals vroeger")
 	_af()
+
+# ------------------------------------------------------- de staande telefoon
+
+## An upright phone (2026-12-22): the bill has the whole width and stands over the
+## animal and the desk, in letters of 18 and more, and a miss does not move it.
+func test_staande_telefoon() -> void:
+	for band in [4, 5]:
+		for maat in Telefoonproef.SCHERMEN:
+			await Telefoonproef.speel(self, SPEL, maat, func() -> void: _wereld(8 if band == 5 else 4, band), func(wat: String) -> void:
+				var w := "%s groep %d" % [wat, band]
+				Telefoonproef.bord_vrij(self, BLAD, str(_stand().get("gast", "")), w)
+				var r := Telefoonproef.vak(BLAD)
+				waar(r.size.x >= Ui.kamer_deel().size.x - 14.0, "%s: de nota neemt de hele breedte (%s)" % [w, str(r)])
+				waar(r.size.y / (float(NotaBlad.rijen(_beurt())) + 1.0) * 0.52 >= 18.0,
+					"%s: de regels zijn groot (%s)" % [w, str(r)])
+				var p := Spel.desk_plek()
+				waar(not Telefoonproef.raakt(r, World.vlak_van(Spel.MODEL, p.x, p.y, 0.0, {})), "%s: de lessenaar is te zien" % w)
+				_druk(_fout_knop())
+				await Telefoonproef.frames(6)
+				gelijk(Telefoonproef.vak(BLAD), r, "%s: na een misser hangt de nota waar hij hing" % w))

@@ -33,6 +33,19 @@ const KAART_B := 1.45      ## one arrow card
 const KAART_H := 1.9
 const LUS_B := 1.7         ## the "k ×" of the loop card
 
+## An upright phone (`Ui.staand`) shows the view in two pieces, each its own
+## `RouteKaart` (`p.deel`): the mat over the whole width (MAT) and the arrow
+## cards under it, beside the courier (KAARTEN) — there an arrow and its number
+## stand beside each other, big, in rows of at most KOLOMMEN.
+const MAT := "mat"
+const KAARTEN := "kaarten"
+const MAT_PAD := 0.28
+const KOLOMMEN := 4
+const LOS_B := 3.0         ## one card of KAARTEN, in cells of that piece
+const LOS_H := 2.0
+const LOS_LUS := 2.4       ## ... and the "k ×" of the loop
+const LOS_PAD := 0.3
+
 var p: Dictionary = {}
 var meet: Callable = Callable()
 var _font: Font = null
@@ -62,8 +75,23 @@ static func rij_breed(q: Dictionary) -> float:
 
 ## The size of the whole view in cells.
 static func cellen(q: Dictionary) -> Vector2:
+	match str(q.get("deel", "")):
+		MAT:
+			return Vector2(float(RouteBeurt.BREED), float(RouteBeurt.HOOG)) \
+				+ 2.0 * Vector2(MAT_PAD, MAT_PAD)
+		KAARTEN:
+			var r := rooster(q)
+			var lus := LOS_LUS if bool(q.get("lus", false)) else 0.0
+			return Vector2(float(r.x) * LOS_B + lus, float(r.y) * LOS_H) + 2.0 * Vector2(LOS_PAD, LOS_PAD)
 	var w := maxf(float(RouteBeurt.BREED), rij_breed(q)) + 2.0 * PAD
 	return Vector2(w, float(RouteBeurt.HOOG) + 2.0 * PAD + KAART_H + 0.3)
+
+## Columns and rows of the arrow cards in the piece KAARTEN.
+static func rooster(q: Dictionary) -> Vector2i:
+	var n := maxi(1, (q.get("kaarten", []) as Array).size())
+	if n <= KOLOMMEN:
+		return Vector2i(n, 1)
+	return Vector2i(ceili(n / 2.0), 2)
 
 static func maat_bij(cel: float, q: Dictionary) -> Vector2:
 	return (cellen(q) * cel).floor()
@@ -79,13 +107,24 @@ func mat_vak() -> Rect2:
 	var o := (size - heel) * 0.5
 	var b := float(RouteBeurt.BREED) * cel
 	var x := o.x + (heel.x - b) * 0.5
-	return Rect2(Vector2(x, o.y + PAD * cel), Vector2(b, float(RouteBeurt.HOOG) * cel))
+	var rand := MAT_PAD if str(p.get("deel", "")) == MAT else PAD
+	return Rect2(Vector2(x, o.y + rand * cel), Vector2(b, float(RouteBeurt.HOOG) * cel))
 
 ## Where card `i` of the row lies, in pixels (the loop's "k ×" is card -1).
 func kaart_vak(i: int) -> Rect2:
 	var cel := _cel()
 	var heel := cellen(p) * cel
 	var o := (size - heel) * 0.5
+	if str(p.get("deel", "")) == KAARTEN:
+		o += Vector2(LOS_PAD, LOS_PAD) * cel
+		if bool(p.get("lus", false)):
+			if i < 0:
+				return Rect2(o, Vector2(LOS_LUS, LOS_H) * cel)
+			o.x += LOS_LUS * cel
+		var kol := rooster(p).x
+		@warning_ignore("integer_division")
+		return Rect2(o + Vector2(float(maxi(i, 0) % kol) * LOS_B, float(maxi(i, 0) / kol) * LOS_H) * cel,
+			Vector2(LOS_B, LOS_H) * cel)
 	var rij := rij_breed(p) * cel
 	var x := o.x + (heel.x - rij) * 0.5
 	var y := mat_vak().end.y + (PAD + 0.3) * cel
@@ -104,6 +143,13 @@ func _draw() -> void:
 	draw_style_box(_vlak(KL_SCHADUW, cel * 0.45), heel.grow_individual(0, 0, 0, cel * 0.1))
 	draw_style_box(_vlak(KL_PAPIER_D, cel * 0.4), heel)
 	draw_style_box(_vlak(KL_PAPIER, cel * 0.35), heel.grow_individual(0, 0, 0, -cel * 0.1))
+	var deel := str(p.get("deel", ""))
+	if deel != KAARTEN:
+		_teken_mat(cel)
+	if deel != MAT:
+		_teken_kaarten(cel, deel == KAARTEN)
+
+func _teken_mat(cel: float) -> void:
 	var mat := mat_vak()
 	draw_rect(mat.grow(cel * 0.16), KL_HOUT_D)
 	var pad: Array = p.get("pad", [])
@@ -136,7 +182,10 @@ func _draw() -> void:
 	var kar: Array = p.get("kar", [start.x, start.y])
 	var km := mat.position + (Vector2(float(kar[0]), float(kar[1])) + Vector2(0.5, 0.5)) * cel
 	_teken_kar(km, cel)
-	# the arrow cards
+
+## The arrow cards; `los`: the piece KAARTEN, arrow and number beside each other.
+func _teken_kaarten(cel: float, los: bool) -> void:
+	var f := _lettertype()
 	var kaarten: Array = p.get("kaarten", [])
 	var lit := int(p.get("licht", -1))
 	if bool(p.get("lus", false)) and not kaarten.is_empty():
@@ -145,13 +194,18 @@ func _draw() -> void:
 		var haak := Rect2(Vector2(a.end.x + cel * 0.1, a.position.y - cel * 0.12),
 			Vector2(z.end.x - a.end.x, a.size.y + cel * 0.24))
 		draw_style_box(_rand(KL_PIJL, cel * 0.3, maxf(2.0, cel * 0.08)), haak)
-		_tekst(f, "%d ×" % int(p.get("k", 1)), a, cel * 0.8)
+		_tekst(f, "%d ×" % int(p.get("k", 1)), a, cel * (1.2 if los else 0.8))
 	for i in kaarten.size():
 		var r := kaart_vak(i).grow(-cel * 0.08)
 		var aan := i == lit
 		draw_style_box(_vlak(KL_LICHT if aan else KL_WIT, cel * 0.18), r)
 		draw_style_box(_rand(KL_INKT, cel * 0.18, maxf(1.0, cel * 0.04)), r)
 		var s: Dictionary = kaarten[i]
+		if los:
+			_teken_pijl(str(s.get("r", "rechts")), r.position + r.size * Vector2(0.32, 0.5), cel * 0.62)
+			_tekst(f, str(int(s.get("n", 1))), Rect2(r.position + Vector2(r.size.x * 0.56, 0.0),
+				Vector2(r.size.x * 0.4, r.size.y)), cel * 1.3)
+			continue
 		var boven := Rect2(r.position, Vector2(r.size.x, r.size.y * 0.55))
 		_teken_pijl(str(s.get("r", "rechts")), boven.get_center(), cel * 0.42)
 		var onder := Rect2(r.position + Vector2(0, r.size.y * 0.5), Vector2(r.size.x, r.size.y * 0.5))

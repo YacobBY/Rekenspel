@@ -41,6 +41,11 @@ const DESK_X := 71.0
 const DESK_Z := 64.0
 const GAST_X := 64.0
 const GAST_Z := 78.0
+## An upright phone (`Ui.staand`): the bill takes the whole width and stands over
+## the two of them, so they move a little to the left, out from behind the plant,
+## and the camera brings them just over the panel (`dichtbij`).
+const DESK_STAAND := Vector2(60, 66)
+const GAST_STAAND := Vector2(47, 79)
 const PLEK_VRIJ := 14.0
 
 const KNOP_HOOG := 18
@@ -66,6 +71,7 @@ var B: Dictionary = {}
 var _kaart = null
 var _t0 := 0
 var _bezig := false
+var _staand := false        ## the desk stands where an upright phone wants it
 var _feest_n := 0           ## payoffs shown in this game (test hook)
 
 # ------------------------------------------------------------- aanmelding
@@ -74,6 +80,8 @@ func definitie() -> Dictionary:
 	return {
 		"naam": "Stip en de nota",
 		"kamer": KAMER,
+		# worked out so that desk and animal stand just over the panel
+		"dichtbij": {"van": Vector2(-8.2, 0.3), "tot": Vector2(69.3, 69.5), "hoog": 50.3},
 		"stub": false,
 		"hotspot": {"obj": RUST, "icoon": Beurt.ICOON, "label": Beurt.T_KNOP,
 			"hoog": KNOP_HOOG, "rust": RUST},
@@ -145,7 +153,8 @@ func _maak_plek() -> void:
 			continue
 		if not d.route.is_empty():
 			continue
-		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) < PLEK_VRIJ:
+		var plek := gast_plek()
+		if absf(d.x - plek.x) + absf(d.z - plek.y) < PLEK_VRIJ:
 			World.solo(id)
 
 func stop() -> void:
@@ -174,7 +183,7 @@ func spelers() -> Array:
 
 func _meld_leeg() -> void:
 	ctx.ui.wolk({"id": LEEG_ID, "kamer": KAMER, "op": "aan",
-		"x": DESK_X, "z": DESK_Z, "hoog": 24.0,
+		"x": desk_plek().x, "z": desk_plek().y, "hoog": 24.0,
 		"icoon": "🛏", "tekst": Beurt.T_LEEG, "prio": 12})
 	if not await na(LEEG_S):
 		return
@@ -216,8 +225,15 @@ func _bewaar() -> void:
 
 # ------------------------------------------------------------ de gast halen
 
+## Where the animal of the turn and the desk stand.
+static func gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
+
+static func desk_plek() -> Vector2:
+	return DESK_STAAND if Ui.staand() else Vector2(DESK_X, DESK_Z)
+
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()
 		return
@@ -228,18 +244,35 @@ func _begin() -> void:
 	_houd_bij_de_lessenaar()
 
 func _houd_bij_de_lessenaar() -> void:
+	var tel := 0
 	while actief and not S.is_empty():
 		if not await na(BLIJF_S):
 			return
 		if S.is_empty() or _stap() == "af":
 			return
+		if _staand != Ui.staand():
+			_zet_desk(false)        # the phone was turned
 		var d = World.dier(_gast_id())
 		if d == null or d.kamer != KAMER or not d.route.is_empty():
 			continue
+		var plek := gast_plek()
+		tel += 1
+		if Ui.staand():
+			# there he and the desk are all that is left of the room under the
+			# bill: he is told to wait again before he starts to wander (sixteen
+			# seconds, world.md §2.6), and called back while he strolls away
+			if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
+				continue
+			var doel: Vector2 = plek if (d.punten as Array).is_empty() else d.punten[(d.punten as Array).size() - 1]
+			var thuis: bool = absf(d.x - plek.x) + absf(d.z - plek.y) <= 2.0
+			if doel.distance_to(plek) > 2.0 or (not thuis and d.staat != "loop") \
+					or (thuis and d.staat == "wacht" and tel % 8 == 0):
+				ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+			continue
 		if d.staat in ["sip", "blij", "eet", "slaap", "pose", "loop"]:
 			continue
-		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) > 2.0:
-			ctx.wereld.ga(_gast_id(), GAST_X, GAST_Z, "wacht")
+		if absf(d.x - plek.x) + absf(d.z - plek.y) > 2.0:
+			ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
 
 # ------------------------------------------------------------------ de beurt
 
@@ -392,8 +425,9 @@ func _feest() -> void:
 	if not World.levendig():
 		return
 	_feest_n += 1
-	World.sfeer.fonkel(DESK_X, DESK_Z, DESK_TOP + 2.0)
-	World.betaal(_gast_id(), DESK_X, DESK_Z, DESK_TOP)
+	var p := desk_plek()
+	World.sfeer.fonkel(p.x, p.y, DESK_TOP + 2.0)
+	World.betaal(_gast_id(), p.x, p.y, DESK_TOP)
 	ctx.wereld.vuil()
 
 func feest_n() -> int:
@@ -411,7 +445,8 @@ func _klaar() -> void:
 # ------------------------------------------------------------------ tekenen
 
 func _zet_desk(af: bool) -> void:
-	ctx.wereld.decor(KAMER, {"id": DESK_ID, "model": MODEL, "x": DESK_X, "z": DESK_Z,
+	_staand = Ui.staand()
+	ctx.wereld.decor(KAMER, {"id": DESK_ID, "model": MODEL, "x": desk_plek().x, "z": desk_plek().y,
 		"params": {"af": af}})
 
 func _blad_neer() -> void:
@@ -461,6 +496,8 @@ func _blad_plek() -> Dictionary:
 		onder -= _kaart_ruimte()
 	var links := float(Hits.RAND)
 	var rechts := kader.x - float(Hits.RAND)
+	if Ui.staand():
+		return _blad_staand(Rect2(links, boven, rechts - links, onder - boven))
 	var opzij := rechts
 	var erboven := onder
 	var eronder := boven
@@ -492,8 +529,24 @@ func _blad_plek() -> Dictionary:
 	return {"mid": Vector2(x, float(beste["top"]) + maat.y * 0.5), "maat": maat,
 		"waar": str(beste["waar"])}
 
+## An upright phone: over the whole width, from the top down to the name plate
+## of the animal.  Measured on his box AT HIS PLACE standing still, so a sulk or
+## a hop does not make the bill jump; a row is never higher than RIJ_STAAND.
+const RIJ_STAAND := 58.0
+
+func _blad_staand(vrij: Rect2) -> Dictionary:
+	var plek := gast_plek()
+	var top := vrij.end.y
+	for vlak in [World.vlak_in_rust(_gast_id(), plek.x, plek.y), _desk_vlak()]:
+		if (vlak as Rect2).size.x > 0.0:
+			top = minf(top, (vlak as Rect2).position.y)
+	var hoog := clampf(top - 28.0 - float(Hits.GAT) - vrij.position.y, 96.0,
+		RIJ_STAAND * (float(NotaBlad.rijen(B)) + 1.0))
+	var maat := Vector2(vrij.size.x, hoog).floor()
+	return {"mid": vrij.position + maat * 0.5, "maat": maat, "waar": "boven"}
+
 func _desk_vlak() -> Rect2:
-	return World.vlak_van(MODEL, DESK_X, DESK_Z, 0.0, {})
+	return World.vlak_van(MODEL, desk_plek().x, desk_plek().y, 0.0, {})
 
 func _kaart_ruimte() -> float:
 	var h := 0.0

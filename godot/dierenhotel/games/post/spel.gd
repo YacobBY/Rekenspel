@@ -76,6 +76,11 @@ const KAR_X := 40
 const KAR_Z := 44
 const GAST_X := 22.0
 const GAST_Z := 64.0
+## An upright phone (`Ui.staand`) stands closer to the shelf (`dichtbij`): the
+## cart rolls under the middle of the shelf and the postbode beside it, so the
+## four holes, the letter and the animal fill the width together.
+const KAR_STAAND := Vector2(57, 43)
+const GAST_STAAND := Vector2(40, 56)
 ## The resting cart: the morning's pile waits for somebody to sort it.
 const RUST_BRIEVEN := 4
 
@@ -107,6 +112,7 @@ var _kaart = null            ## Ui.Kaart
 var _kaart_sleutel := ""     ## the step and letter the card on screen was built for
 var _t0 := 0
 var _bezig := false          ## a letter is on its way into its hole
+var _staand := false         ## the cart stands where an upright phone wants it
 var _klein_letter: FontVariation = null   ## the small plates' font (`_klein_font`)
 
 # ------------------------------------------------------------- aanmelding
@@ -117,6 +123,7 @@ func definitie() -> Dictionary:
 	return {
 		"naam": "De post sorteren",
 		"kamer": KAMER,
+		"dichtbij": {"van": Vector2(30.5, -29.6), "tot": Vector2(59.8, 58.5), "hoog": 40.3},
 		"stub": false,
 		# The entry hangs ON the resting cart (`hotspot.rust`); the cart only
 		# goes while a game runs, and then no entry of this room is wanted.
@@ -347,7 +354,7 @@ func _haal_postbode() -> void:
 	if World.dier(gast) == null:
 		_zonder_postbode()
 		return
-	var plek := Vector2(GAST_X, GAST_Z)
+	var plek := gast_plek()
 	_stuur_postbode(gast)
 	var er: bool = ctx.is_er(gast, plek)
 	if er:
@@ -359,6 +366,9 @@ func _haal_postbode() -> void:
 			return
 		if S.is_empty() or _gast_id() != gast:
 			return
+		if _staand != Ui.staand():
+			_teken()                # the phone was turned: the cart moves along
+			plek = gast_plek()
 		var d = World.dier(gast)
 		if d == null:
 			_zonder_postbode()
@@ -387,21 +397,21 @@ func _haal_postbode() -> void:
 		var doel := plek
 		if not d.punten.is_empty():
 			doel = d.punten[d.punten.size() - 1]
-		var thuis: bool = absf(d.x - GAST_X) + absf(d.z - GAST_Z) <= 2.0
+		var thuis: bool = absf(d.x - plek.x) + absf(d.z - plek.y) <= 2.0
 		if doel.distance_to(plek) > 2.0 or (not thuis and d.staat != "loop") \
 				or (thuis and d.staat == "wacht" and tel % 8 == 0):
-			ctx.wereld.ga(gast, GAST_X, GAST_Z, "wacht")
+			ctx.wereld.ga(gast, gast_plek().x, gast_plek().y, "wacht")
 
 ## Send him to his place at the cart — through the doors with `World.reis`,
 ## inside the room with `World.ga` — unless he stands there or is on his way.
 ## The save says where he is going (`waar`), as `ctx.wacht_op` writes it.
 func _stuur_postbode(gast: String) -> void:
 	var d = World.dier(gast)
-	if d == null or ctx.is_er(gast, Vector2(GAST_X, GAST_Z)) \
+	if d == null or ctx.is_er(gast, gast_plek()) \
 			or (_komt_eraan(d) and not World.rust()):
 		return
 	if str(d.kamer) != KAMER:
-		ctx.wereld.reis(gast, KAMER, {"x": GAST_X, "z": GAST_Z, "na": "wacht"})
+		ctx.wereld.reis(gast, KAMER, {"x": gast_plek().x, "z": gast_plek().y, "na": "wacht"})
 		var g: Dictionary = ctx.state.gast_van(gast)
 		if not g.is_empty():
 			g["waar"] = KAMER
@@ -409,7 +419,7 @@ func _stuur_postbode(gast: String) -> void:
 		# reduced motion walks the doors at once and leaves the last leg
 		if d == null or str(d.kamer) != KAMER or not World.rust():
 			return
-	ctx.wereld.ga(gast, GAST_X, GAST_Z, "wacht")
+	ctx.wereld.ga(gast, gast_plek().x, gast_plek().y, "wacht")
 
 ## On his way to the cart: through the doors into the postkamer, or inside it
 ## with the cart's place at the end of his walk.
@@ -420,7 +430,7 @@ func _komt_eraan(d) -> bool:
 	if punten.is_empty():
 		return false
 	var laatste: Vector2 = punten[punten.size() - 1]
-	return laatste.distance_to(Vector2(GAST_X, GAST_Z)) <= SpelCtx.WACHT_MARGE
+	return laatste.distance_to(gast_plek()) <= SpelCtx.WACHT_MARGE
 
 ## He left the hotel on his way (or is not in the world): the post stays and
 ## the child sorts on alone; the game bar shows nobody.
@@ -479,7 +489,7 @@ func _kaart_neer() -> void:
 ## the shelf as one rectangle, measured every frame from their drawn plates.
 func _volg_kaart() -> Callable:
 	return func() -> Dictionary:
-		var uit := {"x": float(KAR_X), "z": float(KAR_Z), "kamer": KAMER}
+		var uit := {"x": kar_plek().x, "z": kar_plek().y, "kamer": KAMER}
 		var vlak := Rect2()
 		for id in [KAR_ID, KAST_ID]:
 			var stuk := World.decor_plek(id, KAMER)
@@ -505,6 +515,9 @@ func _vak_keuzes() -> Array:
 		# OVER the numbers instead of beside them (`Beurt.knop_kort`)
 		uit.append({"id": "vak%d" % j, "icoon": "", "tekst": Beurt.knop(vk),
 			"kort": Beurt.knop_kort(vk), "titel": Beurt.plaat(vk), "kies": _kies_knop(j)})
+	# in the panel of an upright phone they stay ONE row, as the holes are
+	if not uit.is_empty():
+		uit[0]["rij"] = true
 	return uit
 
 ## The strip calls a choice with its id and the card (`Ui.roep`); the hole it
@@ -587,6 +600,13 @@ func _klaar() -> void:
 
 # ------------------------------------------------------------------ tekenen
 
+## Where the postbode and the cart stand.
+static func gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
+
+static func kar_plek() -> Vector2:
+	return KAR_STAAND if Ui.staand() else Vector2(KAR_X, KAR_Z)
+
 ## Letters still on the cart.
 func _over() -> int:
 	return maxi(0, (O.get("brieven", []) as Array).size() - int(S.get("i", 0)))
@@ -599,6 +619,7 @@ static func vak_plek(j: int) -> Vector2:
 ## The shelf with the letters sorted so far, the counter, and the cart with what
 ## is left.  Re-issuing an id replaces the piece: that is how a letter moves.
 func _zet_decor() -> void:
+	_staand = Ui.staand()
 	var brieven: Array = O.get("brieven", [])
 	var klaar := int(S.get("i", 0))
 	ctx.wereld.decor(KAMER, {"id": KAST_ID, "model": "post_kast",
@@ -606,7 +627,7 @@ func _zet_decor() -> void:
 	ctx.wereld.decor(KAMER, {"id": BALIE_ID, "model": "post_balie",
 		"x": float(BALIE_X), "z": float(BALIE_Z), "params": {}})
 	ctx.wereld.decor(KAMER, {"id": KAR_ID, "model": "post_kar",
-		"x": float(KAR_X), "z": float(KAR_Z), "params": {"brieven": _over()}})
+		"x": kar_plek().x, "z": kar_plek().y, "params": {"brieven": _over()}})
 
 ## Every hole's plate, as a number on the board over it (world.md §5.6): they
 ## stay the whole turn, and the strip under the card says the same words.  A

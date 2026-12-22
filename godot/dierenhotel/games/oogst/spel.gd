@@ -45,6 +45,11 @@ const TAFEL_X := 30
 const TAFEL_Z := 38
 const GAST_X := 64.0
 const GAST_Z := 32.0
+## ... but on an upright phone (`Ui.staand`) the table is the big one
+## (`Modellen.GROOT`), a little further from the planter, and the guest stands
+## in front of its right corner: beside it there is no width left.
+const TAFEL_STAAND := Vector2(40, 45)
+const GAST_STAAND := Vector2(92, 60)
 ## The resting table (world.md §5.1): five empty punnets waiting in the left
 ## column, so the entry hangs on something that says "strawberries go here".
 const RUST_BAKJES := [0, 0, 0, 0, 0]
@@ -69,6 +74,7 @@ var O: Dictionary = {}
 var _kaart = null            ## Ui.Kaart
 var _kaart_stap := ""        ## the step the card on screen was built for
 var _t0 := 0
+var _staand := false         ## drawn for an upright phone (`_houd_bij_de_tafel`)
 var _plukt := false          ## the guest is picking (`_pluk_vanzelf`)
 
 # ------------------------------------------------------------- aanmelding
@@ -81,7 +87,7 @@ func definitie() -> Dictionary:
 		"kamer": KAMER,
 		"stub": false,
 		# an upright phone stands closer to the table: the punnets are counted
-		"dichtbij": {"van": Vector2(24, 26), "tot": Vector2(78, 56), "hoog": 26},
+		"dichtbij": {"van": Vector2(20, 33), "tot": Vector2(86, 71), "hoog": 25},
 		# The table only exists as a resting prop (and during a turn), so the
 		# entry is anchored to the planter, the nearest FIXED piece, and slid onto
 		# the table; while the resting table stands it hangs ON it.
@@ -234,6 +240,13 @@ func _bewaar() -> void:
 
 # ------------------------------------------------------------ de gast halen
 
+## Where the guest of the turn stands, and where the table.
+static func gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
+
+static func tafel_plek() -> Vector2:
+	return TAFEL_STAAND if Ui.staand() else Vector2(TAFEL_X, TAFEL_Z)
+
 ## The picker first, then the counting question (owner, 2026-09-23: "Zorg dat
 ## de minigame pas begint wanneer het dier er is").  The table with its punnets
 ## stands there at once; the card comes the moment the guest of the turn stands
@@ -241,7 +254,7 @@ func _bewaar() -> void:
 ## bubble and its `👀 Volg` at the kas door when he comes from another room
 ## (`ctx.wacht_op`, games-c.md §2.6).
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()      # the picker is gone
 		return
@@ -264,19 +277,22 @@ func _houd_bij_de_tafel() -> void:
 			return
 		if S.is_empty():
 			return
+		if _staand != Ui.staand():
+			_teken()                # the phone was turned: the other table
 		var d = World.dier(_gast_id())
 		if d == null or d.kamer != KAMER or not d.route.is_empty():
 			continue
 		if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
 			continue
 		tel += 1
-		var doel := Vector2(GAST_X, GAST_Z)
+		var plek := gast_plek()
+		var doel := plek
 		if not d.punten.is_empty():
 			doel = d.punten[d.punten.size() - 1]
-		var thuis: bool = absf(d.x - GAST_X) + absf(d.z - GAST_Z) <= 2.0
-		if doel.distance_to(Vector2(GAST_X, GAST_Z)) > 2.0 or (not thuis and d.staat != "loop") \
+		var thuis: bool = absf(d.x - plek.x) + absf(d.z - plek.y) <= 2.0
+		if doel.distance_to(plek) > 2.0 or (not thuis and d.staat != "loop") \
 				or (thuis and d.staat == "wacht" and tel % 8 == 0):
-			ctx.wereld.ga(_gast_id(), GAST_X, GAST_Z, "wacht")
+			ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
 
 # ------------------------------------------------------------------ de kaart
 
@@ -423,8 +439,8 @@ func pluk() -> void:
 	ctx.snd.pluk()
 	for i in 10:
 		if int(na_b[i]) != int(voor[i]):
-			var p := Modellen.plek(i)
-			ctx.wereld.spetter(KAMER, float(TAFEL_X + p.x), float(TAFEL_Z + p.y), 4,
+			var p := tafel_plek() + Vector2(Modellen.plek(i, Ui.staand()))
+			ctx.wereld.spetter(KAMER, p.x, p.y, 4,
 				ArtDecorKas.AARDBEI, true, float(Modellen.TOP + 2))
 	if _nog() <= 0:
 		_klaar()
@@ -461,11 +477,16 @@ func _klaar() -> void:
 ## The table as it stands, as ONE piece of loose decor.  Re-issuing the same id
 ## replaces the piece: that is how a berry lands in its punnet.
 func _zet_tafel() -> void:
+	_staand = Ui.staand()
+	var p := tafel_plek()
 	ctx.wereld.decor(KAMER, {"id": TAFEL_ID, "model": "oogst_tafel",
-		"x": float(TAFEL_X), "z": float(TAFEL_Z), "params": _tafel_params()})
+		"x": p.x, "z": p.y, "params": _tafel_params()})
 
 func _tafel_params() -> Dictionary:
-	return {"b": Beurt.bakjes(O, int(S["geplukt"])), "k": Beurt.kisten(O, int(S["geplukt"]))}
+	var uit := {"b": Beurt.bakjes(O, int(S["geplukt"])), "k": Beurt.kisten(O, int(S["geplukt"]))}
+	if Ui.staand():
+		uit["groot"] = true
+	return uit
 
 ## Everything on the table and around it, but never the card (see `_kaart_neer`).
 func _teken() -> void:

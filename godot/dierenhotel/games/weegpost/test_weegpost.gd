@@ -14,6 +14,7 @@ const STROOK := "wp_kaart_keuzes"
 const BORD := "wp_bord"
 const WEGER := "wp_weger"
 const LEEG := "wp_leeg"
+const Telefoonproef := preload("res://tests/telefoonproef.gd")
 const Beurt := preload("res://games/weegpost/beurt.gd")
 const Modellen := preload("res://games/weegpost/modellen.gd")
 const Spel := preload("res://games/weegpost/spel.gd")
@@ -942,7 +943,7 @@ func _keur_bord(wat: String) -> void:
 	var br: Rect2 = dbg[BORD]["rect"]
 	var c := WeegpostBord.cellen(_bord().p)
 	var u := minf(br.size.x / c.x, br.size.y / c.y)
-	var straal := WeegpostBord.WIJZER_R * u
+	var straal := WeegpostBord.straal(_bord().p) * u
 	var binnen := straal - maxf(2.0, u * 0.06)
 	_naald_vrij(_bord(), binnen, int(_bord().p.get("band", 4)), "%s: de wijzer" % wat)
 	waar(br.size.x / c.x >= Spel.CEL_MIN - 0.5 and br.size.y / c.y >= Spel.CEL_MIN - 0.5,
@@ -1032,3 +1033,27 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+# ------------------------------------------------------- de staande telefoon
+
+## An upright phone (2026-12-22): the scale stands beside the clerk over the whole
+## height, its dial more than twice as big as before; a kilo on it is a step
+## of a finger's width and a miss does not make the board jump.
+func test_staande_telefoon() -> void:
+	for band in [4, 5]:
+		for maat in Telefoonproef.SCHERMEN:
+			await Telefoonproef.speel(self, SPEL, maat, func() -> void: _wereld(8, band), func(wat: String) -> void:
+				var w := "%s groep %d" % [wat, band]
+				var gast := str(_stand().get("gast", ""))
+				Telefoonproef.bord_vrij(self, BORD, gast, w)
+				var r := Telefoonproef.vak(BORD)
+				var u := r.size.x / WeegpostBord.cellen(_bord().p).x
+				var straal := WeegpostBord.straal(_bord().p) * u
+				waar(straal >= 85.0, "%s: de wijzerplaat is groot (%.1f px)" % [w, straal])
+				var tik := float(_bord().wijzer_maten(straal - 2.0, band)["tik"])
+				var plaat: Dictionary = Beurt.PLAAT[band]
+				var stap := deg_to_rad(270.0) * tik * float(plaat["streep"]) / float(plaat["max"])
+				waar(stap >= 12.0, "%s: van streep naar streep is te tellen (%.1f px)" % [w, stap])
+				_druk(_foute_knop(int(Beurt.maak(8, band, 2)["vragen"][0]["goed"])))
+				await Telefoonproef.frames(6)
+				gelijk(Telefoonproef.vak(BORD), r, "%s: na een misser staat het bord waar het stond" % w))

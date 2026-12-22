@@ -16,6 +16,7 @@ const ADRES := "po_adres"
 const RUST_KAST := "rust_po_kast"
 const RUST_KAR := "rust_po_kar"
 const RUST_BALIE := "rust_po_balie"
+const Telefoonproef := preload("res://tests/telefoonproef.gd")
 const Beurt := preload("res://games/post/beurt.gd")
 const Spel := preload("res://games/post/spel.gd")
 const Modellen := preload("res://art/decor_post.gd")
@@ -1063,7 +1064,10 @@ func test_op_vier_schermen() -> void:
 		# the big plates stand over their holes on a tablet and a desktop; on a
 		# phone, both ways round, the small ones do (W5e: the portrait phone
 		# showed no plates at all, only the strip had the numbers)
-		var vorm: String = Spel.VORM_GROOT if maat.x >= 700 and maat.y >= 700 else Spel.VORM_KLEIN
+		# ... and since 2026-12-22 the big ones on an upright phone too: there the
+		# camera stands closer to the shelf (`definitie().dichtbij`)
+		var vorm: String = Spel.VORM_GROOT if (maat.x >= 700 and maat.y >= 700) or Ui.staand() \
+			else Spel.VORM_KLEIN
 		_platen_op_volgorde("%s" % str(maat), vorm)
 		if maat.y >= 400:
 			gelijk(Ui.balk_kaart(), KAART, "%s: de vraag staat in de rekenbalk" % str(maat))
@@ -1424,3 +1428,34 @@ func test_regel_2_raad_niet_op_de_kast() -> void:
 		waar(float(beste) / float(tot) <= 0.35, "groep %d: 'dit teken → dat vakje' sorteert %.0f %%" % [band, 100.0 * beste / tot])
 		waar(gok * 3 < plusmin, "groep %d: 'eerste getal ±1' sorteert < 1/3 van de +/−-brieven (%d/%d)" % [band, gok, plusmin])
 		waar(gok0 * 3 < plusmin, "groep %d: 'het vakje van het eerste getal' < 1/3 (%d/%d)" % [band, gok0, plusmin])
+
+# ------------------------------------------------------- de staande telefoon
+
+## An upright phone (2026-12-22): the camera stands closer to the shelf, the big
+## plates hang over the holes, and neither the cart nor the postbode stands in
+## front of a hole.  The four holes are one row of answers, as on the shelf.
+func test_staande_telefoon() -> void:
+	for band in [4, 5]:
+		for maat in Telefoonproef.SCHERMEN:
+			await Telefoonproef.speel(self, SPEL, maat, func() -> void: _wereld(8 if band == 5 else 4, band), func(wat: String) -> void:
+				var w := "%s groep %d" % [wat, band]
+				_platen_op_volgorde(w, Spel.VORM_GROOT)
+				var spel := _spel()
+				var gast := str(_stand().get("gast", ""))
+				var dier := World.vlak_van_dier(gast)
+				waar(Ui.kamer_deel().grow(4.0).encloses(dier), "%s: de postbode is heel in beeld (%s)" % [w, str(dier)])
+				var kar := World.decor_plek(KAR, KAMER)
+				var kar_vlak := World.vlak_van("post_kar", float(kar["x"]), float(kar["z"]), 0.0, kar["params"])
+				waar(Ui.kamer_deel().encloses(kar_vlak), "%s: de kar is heel in beeld (%s)" % [w, str(kar_vlak)])
+				for j in 4:
+					var gat: Rect2 = spel.vak_vlak(j)
+					waar(Ui.kamer_deel().encloses(gat), "%s: vakje %d is in beeld (%s)" % [w, j, str(gat)])
+					waar(gat.size.x >= 48.0, "%s: vakje %d is groot (%s)" % [w, j, str(gat)])
+					for p in [gat.get_center(), Vector2(gat.position.x + 4.0, gat.get_center().y)]:
+						waar(not dier.has_point(p) and not kar_vlak.has_point(p), "%s: niets staat voor vakje %d" % [w, j])
+				var rij := (_knoop(STROOK) as Control).get_node("Rij")
+				var y := -1.0
+				for k in rij.get_children():
+					var r := (k as Control).get_global_rect()
+					waar(y < 0.0 or absf(r.position.y - y) < 1.0, "%s: de vier vakjes staan in een rij" % w)
+					y = r.position.y)

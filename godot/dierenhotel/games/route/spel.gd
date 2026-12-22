@@ -35,12 +35,17 @@ const MAT_Z := 76
 ## The courier stands right of the mat, never in front of it.
 const GAST_X := 55.0
 const GAST_Z := 78.0
+## ... but on an upright phone (`Ui.staand`) in the lower left corner of what
+## the camera shows (`dichtbij`): the mat has everything over him on the whole
+## width, the arrow cards stand beside him.
+const GAST_STAAND := Vector2(24, 64)
 
 const MAT_ID := "ro_mat"
 const RUST_MAT := "rust_ro_mat"
 const KAART_ID := "ro_kaart"
 const STROOK_ID := "ro_kaart_keuzes"
 const PLAN_ID := "ro_plan"
+const PIJL_ID := "ro_pijlen"     ## the arrow cards on their own (an upright phone)
 const LEEG_ID := "ro_leeg"
 const MODEL_MAT := "route_mat"
 
@@ -84,6 +89,7 @@ func definitie() -> Dictionary:
 	return {
 		"naam": "De bezorgroute",
 		"kamer": KAMER,
+		"dichtbij": {"van": Vector2(-22.8, -29.7), "tot": Vector2(61.2, 33.0), "hoog": 50.3},
 		"stub": false,
 		"hotspot": {"obj": RUST_MAT, "icoon": Beurt.ICOON_KNOP, "label": Beurt.KNOP,
 			"hoog": 6, "rust": RUST_MAT},
@@ -242,8 +248,12 @@ func _kar_eind() -> Vector2i:
 
 # ------------------------------------------------------------- de bezorger
 
+## Where the courier stands for the whole turn.
+static func gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
+
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()
 		return
@@ -276,7 +286,7 @@ func _houd_bij() -> void:
 			continue
 		if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
 			continue
-		var plek := Vector2(GAST_X, GAST_Z)
+		var plek := gast_plek()
 		var doel := plek
 		if not (d.punten as Array).is_empty():
 			doel = d.punten[(d.punten as Array).size() - 1]
@@ -574,7 +584,8 @@ func plan_params() -> Dictionary:
 	var merken: Array = []
 	for t in doelen():
 		merken.append(_paar(t))
-	return {"start": _paar(B["start"]), "kar": [_kar.x, _kar.y], "merken": merken,
+	return {"deel": RouteKaart.MAT if Ui.staand() else "",
+		"start": _paar(B["start"]), "kar": [_kar.x, _kar.y], "merken": merken,
 		"pad": pad, "spoor": spoor, "kaarten": Beurt.kaarten(B), "lus": bool(B["lus"]),
 		"k": int(B["k"]), "licht": _licht}
 
@@ -582,12 +593,14 @@ func _teken() -> void:
 	if not actief or ctx == null or S.is_empty() or B.is_empty():
 		return
 	_zet_mat()
-	if _stap() == "af":
+	if _stap() == "af" and not Ui.staand():
 		# the trail stays lit on the mat in the world; the large view makes room
-		# for the end card (a landscape phone has no room for both)
+		# for the end card (a landscape phone has no room for both; on an upright
+		# one the card has its panel and the trail stays lit here)
 		Hits.weg(PLAN_ID)
 	else:
 		_groot_plan()
+	_losse_pijlen()
 	ctx.wereld.vuil()
 
 func _groot_plan() -> void:
@@ -597,11 +610,59 @@ func _groot_plan() -> void:
 		(s.knoop as RouteKaart).zet(p)
 		return
 	var plan := RouteKaart.new()
-	plan.meet = _plan_maat
+	plan.meet = func() -> Vector2:
+		if (str(plan.p.get("deel", "")) != "") != Ui.staand():
+			_teken.call_deferred()      # the phone was turned: one piece or two
+		return _plan_maat()
 	plan.zet(p)
 	ctx.hotspots.maak({"id": PLAN_ID, "kind": "eigen", "knoop": plan, "kamer": KAMER,
 		"x": float(MAT_X), "z": float(MAT_Z), "y": PLAN_HOOG, "op": "midden",
 		"geen_vlak": true, "vast": true, "prio": 20, "volg": _volg_plan()})
+
+## The arrow cards as a piece of their own, only on an upright phone.
+func _losse_pijlen() -> void:
+	var s := Hits.spot(PIJL_ID)
+	if not Ui.staand():
+		if s != null:
+			Hits.weg(PIJL_ID)
+		return
+	var p := plan_params()
+	p["deel"] = RouteKaart.KAARTEN
+	if s != null and is_instance_valid(s.knoop) and s.knoop is RouteKaart:
+		(s.knoop as RouteKaart).zet(p)
+		return
+	var pijlen := RouteKaart.new()
+	pijlen.name = "RoutePijlen"
+	pijlen.meet = func() -> Vector2:
+		var c := RouteKaart.cellen(pijlen.p)
+		var vak := _pijl_regio()
+		return RouteKaart.maat_bij(minf(minf(vak.size.x / c.x, vak.size.y / c.y), 30.0), pijlen.p)
+	pijlen.zet(p)
+	ctx.hotspots.maak({"id": PIJL_ID, "kind": "eigen", "knoop": pijlen, "kamer": KAMER,
+		"x": float(MAT_X), "z": float(MAT_Z), "y": PLAN_HOOG, "op": "midden",
+		"geen_vlak": true, "vast": true, "prio": 20,
+		"volg": func() -> Dictionary:
+			return _punt_op(_pijl_regio().get_center()) if Ui.staand() \
+				else {"x": 0.0, "z": 0.0, "kamer": ""}})
+
+## The two places of an upright phone, measured on the courier's box AT HIS
+## PLACE standing still (a sulk or a hop does not make them jump): the mat over
+## his name plate, the cards from there down to the panel, right of him.
+func _gast_rust() -> Rect2:
+	var plek := gast_plek()
+	return World.vlak_in_rust(_gast_id(), plek.x, plek.y)
+
+func _mat_regio(vrij: Rect2) -> Rect2:
+	var dier := _gast_rust()
+	if dier.size.x > 0.0:
+		vrij.size.y = clampf(dier.position.y - 26.0 - float(Hits.GAT) - vrij.position.y, 0.0, vrij.size.y)
+	return vrij
+
+func _pijl_regio() -> Rect2:
+	var vrij := _plan_vrij()
+	var links := maxf(vrij.position.x, _gast_rust().end.x + 2.0 * float(Hits.GAT))
+	var boven := _mat_regio(vrij).end.y + float(Hits.GAT)
+	return Rect2(Vector2(links, boven), Vector2(maxf(0.0, vrij.end.x - links), maxf(0.0, vrij.end.y - boven)))
 
 func _volg_plan() -> Callable:
 	return func() -> Dictionary:
@@ -609,6 +670,8 @@ func _volg_plan() -> Callable:
 		var maat := _plan_maat()
 		if vak.size.x <= 0.0 or maat.x <= 0.0:
 			return {}
+		if Ui.staand():
+			return _punt_op(vak.get_center())
 		var mat: Vector2 = World.mik_punt(float(MAT_X), float(MAT_Z), PLAN_HOOG)
 		var x := clampf(mat.x, vak.position.x + maat.x * 0.5,
 			maxf(vak.position.x + maat.x * 0.5, vak.end.x - maat.x * 0.5))
@@ -650,6 +713,8 @@ func _kaart_ruimte() -> float:
 
 func _plan_regio() -> Rect2:
 	var vrij := _plan_vrij()
+	if Ui.staand():
+		return _mat_regio(vrij)
 	var dier := World.vlak_van_dier(_gast_id())
 	if dier.size.x <= 0.0 or not vrij.intersects(dier):
 		return vrij
@@ -679,6 +744,8 @@ func _plan_maat() -> Vector2:
 	var p := plan_params()
 	var c := RouteKaart.cellen(p)
 	var vak := _plan_regio()
+	if Ui.staand():
+		return RouteKaart.maat_bij(minf(vak.size.x / c.x, vak.size.y / c.y), p)
 	var cel := minf(vak.size.x * 0.96 / c.x, vak.size.y * 0.96 / c.y)
 	cel = clampf(cel, CEL_MIN, CEL_MAX)
 	return RouteKaart.maat_bij(floorf(cel), p)

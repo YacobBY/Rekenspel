@@ -42,6 +42,10 @@ const LAT_Z := 2
 ## sight beside the flower, never in front of it.
 const GAST_X := 18.0
 const GAST_Z := 18.0
+## ... but on an upright phone (`Ui.staand`) out on the floor: the camera puts
+## that spot in the lower left corner of the room part (`dichtbij`), and the
+## board has everything right of him, over the whole height.
+const GAST_STAAND := Vector2(35, 65)
 
 const LAT_ID := "gr_lat"
 const KAART_ID := "gr_kaart"
@@ -84,6 +88,9 @@ func definitie() -> Dictionary:
 	return {
 		"naam": "De zonnebloem",
 		"kamer": KAMER,
+		# an upright phone: worked out so that GAST_STAAND lands in the lower left
+		# corner, the animals 1.6 times as big as in the whole room
+		"dichtbij": {"van": Vector2(-10.8, -29.7), "tot": Vector2(71.2, 35.0), "hoog": 50.3},
 		"stub": false,
 		# the button hangs on the pot of sunflowers itself
 		"hotspot": {"obj": ANKER, "icoon": Beurt.ICOON, "label": Beurt.KNOP, "hoog": 30},
@@ -215,10 +222,14 @@ func _bewaar() -> void:
 
 # ---------------------------------------------------------------- de tuinier
 
+## Where the gardener stands for the whole turn.
+static func gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
+
 ## The gardener first, then the question: the stick stands there at once; the
 ## card comes the moment the gardener stands beside the pot.
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()
 		return
@@ -245,7 +256,7 @@ func _houd_bij() -> void:
 			continue
 		if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
 			continue
-		var plek := Vector2(GAST_X, GAST_Z)
+		var plek := gast_plek()
 		var doel := plek
 		if not (d.punten as Array).is_empty():
 			doel = d.punten[(d.punten as Array).size() - 1]
@@ -412,7 +423,7 @@ func bord_params() -> Dictionary:
 	if B.is_empty() or S.is_empty():
 		return {"band": 4, "lat": Beurt.LAT_KLEIN, "H": 0, "stap": "v1"}
 	return {"band": int(B["band"]), "lat": int(B["lat"]), "H": int(B["H"]), "G": int(B["G"]),
-		"K": int(B["K"]), "stap": _stap(), "giet": int(S["giet"])}
+		"K": int(B["K"]), "stap": _stap(), "giet": int(S["giet"]), "hoog": _paneel_hoog()}
 
 func _teken() -> void:
 	if not actief or ctx == null or S.is_empty() or B.is_empty():
@@ -429,7 +440,11 @@ func _groot_bord() -> void:
 		(s.knoop as GroeiBord).zet(p)
 		return
 	var bord := GroeiBord.new()
-	bord.meet = _bord_maat
+	bord.meet = func() -> Vector2:
+		# the frame turned (a phone upright or on its side): another shape
+		if float(bord.p.get("hoog", 0.0)) != _paneel_hoog():
+			bord.zet(bord_params())
+		return _bord_maat()
 	bord.zet(p)
 	ctx.hotspots.maak({"id": BORD_ID, "kind": "eigen", "knoop": bord, "kamer": KAMER,
 		"x": float(ZON_X), "z": float(ZON_Z), "y": BORD_HOOG, "op": "midden",
@@ -441,6 +456,8 @@ func _volg_bord() -> Callable:
 		var maat := _bord_maat()
 		if vak.size.x <= 0.0 or maat.x <= 0.0:
 			return {}
+		if Ui.staand():
+			return _punt_op(Vector2(vak.end.x - maat.x * 0.5, vak.end.y - maat.y * 0.5))
 		var bij: Vector2 = World.mik_punt(float(ZON_X), float(ZON_Z), BORD_HOOG)
 		var x := clampf(bij.x, vak.position.x + maat.x * 0.5,
 			maxf(vak.position.x + maat.x * 0.5, vak.end.x - maat.x * 0.5))
@@ -486,6 +503,8 @@ func _kaart_ruimte() -> float:
 ## of him, over him or under him — whichever gives the largest board.
 func _bord_regio() -> Rect2:
 	var vrij := _bord_vrij()
+	if Ui.staand():
+		return _regio_staand(vrij)
 	var dier := World.vlak_van_dier(_gast_id())
 	if dier.size.x <= 0.0 or not vrij.intersects(dier):
 		return vrij
@@ -511,10 +530,32 @@ func _bord_regio() -> Rect2:
 			beste_cel = cel
 	return beste if beste_cel > 0.0 else vrij
 
+## An upright phone: everything right of the gardener.  Measured on his box AT
+## HIS PLACE standing still, so a sulk or a hop does not make the board jump;
+## its foot stands level with his feet.
+func _regio_staand(vrij: Rect2) -> Rect2:
+	var plek := gast_plek()
+	var dier := World.vlak_in_rust(_gast_id(), plek.x, plek.y)
+	var links := maxf(vrij.position.x, dier.end.x + 2.0 * float(Hits.GAT))
+	return Rect2(Vector2(links, vrij.position.y), Vector2(maxf(0.0, vrij.end.x - links),
+		minf(vrij.size.y, dier.end.y + 2.0 * float(Hits.GAT) - vrij.position.y)))
+
+## The height (in u) of the panel on an upright phone: the board is as wide as
+## its place, and the stick takes the height there is.  0 = not upright.
+func _paneel_hoog() -> float:
+	if not Ui.staand():
+		return 0.0
+	var vak := _bord_regio()
+	var u := floorf(vak.size.x / (GroeiBord.STAAND_W + 2.0 * GroeiBord.STAAND_PAD))
+	return clampf(vak.size.y / maxf(1.0, u) - 2.0 * GroeiBord.STAAND_PAD,
+		GroeiBord.STAAND_HOOG_MIN, GroeiBord.STAAND_HOOG_MAX)
+
 func _bord_maat() -> Vector2:
 	var p := bord_params()
 	var c := GroeiBord.cellen(p)
 	var vak := _bord_regio()
+	if Ui.staand():
+		return GroeiBord.maat_bij(floorf(minf(vak.size.x / c.x, vak.size.y / c.y) + 0.001), p)
 	var cel := minf(vak.size.x * 0.96 / c.x, vak.size.y * 0.96 / c.y)
 	cel = clampf(cel, CEL_MIN, CEL_MAX)
 	return GroeiBord.maat_bij(floorf(cel), p)

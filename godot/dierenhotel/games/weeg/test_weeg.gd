@@ -17,6 +17,7 @@ const AF := "wg_af"
 const LEEG := "wg_leeg"
 const SCHAAL := "wg_schaal"
 const RUST := "rust_wg_schaal"
+const Telefoonproef := preload("res://tests/telefoonproef.gd")
 const Beurt := preload("res://games/weeg/beurt.gd")
 const Modellen := preload("res://games/weeg/modellen.gd")
 const Spel := preload("res://games/weeg/spel.gd")
@@ -1085,3 +1086,19 @@ func test_beloning_niet_levendig_zoals_vroeger() -> void:
 	await _wacht(Spel.AF_S - Spel.FEEST_EERST - Spel.FEEST_TEL * oplossing.size())
 	gelijk(Games.actief(), "", "het spel sluit zoals vroeger")
 	_af()
+
+# ------------------------------------------------------- de staande telefoon
+
+## An upright phone (2026-12-22): the camera stands closer; both pans, the row of
+## weights and the guest are in sight and he stands in front of none of them.
+func test_staande_telefoon() -> void:
+	for maat in Telefoonproef.SCHERMEN:
+		await Telefoonproef.speel(self, SPEL, maat, func() -> void: _wereld(4, 4), func(wat: String) -> void:
+			waar(World.kijkt_dichtbij(), "%s: de camera staat dichterbij" % wat)
+			var s := _schaal()
+			var schaal := World.vlak_van(str(s["model"]), float(s["x"]), float(s["z"]), 0.0, s["params"])
+			waar(Ui.kamer_deel().encloses(schaal), "%s: de weegschaal is heel in beeld (%s)" % [wat, str(schaal)])
+			waar(schaal.size.x >= 200.0, "%s: en groot (%s)" % [wat, str(schaal)])
+			var dier := World.vlak_van_dier(str(_stand().get("gast", "")))
+			waar(Ui.kamer_deel().encloses(dier), "%s: de weger is heel in beeld (%s)" % [wat, str(dier)])
+			waar(not Telefoonproef.raakt(schaal, dier), "%s: hij staat naast de weegschaal (%s, %s)" % [wat, str(schaal), str(dier)]))

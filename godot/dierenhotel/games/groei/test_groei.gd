@@ -14,6 +14,7 @@ const STROOK := "gr_kaart_keuzes"
 const BORD := "gr_bord"
 const LAT := "gr_lat"
 const LEEG := "gr_leeg"
+const Telefoonproef := preload("res://tests/telefoonproef.gd")
 const Beurt := preload("res://games/groei/beurt.gd")
 const Modellen := preload("res://games/groei/modellen.gd")
 const Spel := preload("res://games/groei/spel.gd")
@@ -886,3 +887,27 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+# ------------------------------------------------------- de staande telefoon
+
+## An upright phone (2026-12-22): the board stands beside the gardener over the
+## whole height.  A centimetre in the magnifier can be counted, every ten on the
+## stick has its number, and a miss does not make the board jump.
+func test_staande_telefoon() -> void:
+	for maat in Telefoonproef.SCHERMEN:
+		await Telefoonproef.speel(self, SPEL, maat, func() -> void: _wereld(4, 4), func(wat: String) -> void:
+			var gast := str(_stand().get("gast", ""))
+			Telefoonproef.bord_vrij(self, BORD, gast, wat)
+			var r := Telefoonproef.vak(BORD)
+			waar(r.size.x >= 230.0, "%s: het bord neemt de breedte naast het dier (%s)" % [wat, str(r)])
+			var m := GroeiBord.maten(_bord().p)
+			var u := r.size.x / GroeiBord.cellen(_bord().p).x
+			var cm := (float(m["ov_h"]) - 2.0 * float(m["loep_rand"]) - 0.2) * u / float(Beurt.VENSTER)
+			waar(cm >= 7.8, "%s: een centimeter is te tellen (%.1f px)" % [wat, cm])
+			var tien := (float(m["ov_h"]) - GroeiBord.TOP - GroeiBord.GROND4) * u / 10.0
+			waar(tien >= float(m["fs"]) * u * 1.1, "%s: elk tiental heeft zijn getal (%.1f px)" % [wat, tien])
+			waar(float(m["fs"]) * u >= 12.0, "%s: de cijfers zijn leesbaar" % wat)
+			var v: Dictionary = Beurt.maak(4, 4, 2)["vragen"][0]
+			_druk(_foute_knop(int(v["goed"])))
+			await Telefoonproef.frames(6)
+			gelijk(Telefoonproef.vak(BORD), r, "%s: na een misser staat het bord waar het stond" % wat))

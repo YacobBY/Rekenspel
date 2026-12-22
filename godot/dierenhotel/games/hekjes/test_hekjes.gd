@@ -18,6 +18,7 @@ const LEKKER := "hk_lekker"
 const LEEG := "hk_leeg"
 const TAG_A := "hk_maat_a"
 const TAG_B := "hk_maat_b"
+const Telefoonproef := preload("res://tests/telefoonproef.gd")
 const Beurt := preload("res://games/hekjes/beurt.gd")
 const Modellen := preload("res://games/hekjes/modellen.gd")
 const Spel := preload("res://games/hekjes/spel.gd")
@@ -1140,3 +1141,26 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+# ------------------------------------------------------- de staande telefoon
+
+## An upright phone (2026-12-22): the plan stands over the whole width, the
+## gardener, the bed and the rabbit under it; a miss does not make it jump.
+func test_staande_telefoon() -> void:
+	for band in [4, 5]:
+		for maat in Telefoonproef.SCHERMEN:
+			await Telefoonproef.speel(self, SPEL, maat, func() -> void: _wereld(8 if band == 5 else 5, band, 1), func(wat: String) -> void:
+				var w := "%s groep %d" % [wat, band]
+				Telefoonproef.bord_vrij(self, PLAN, str(_stand().get("gast", "")), w)
+				var r := Telefoonproef.vak(PLAN)
+				var c := HekjesPlan.cellen(_plan().p)
+				var cel := r.size.x / c.x
+				var vak := Ui.kamer_deel().size
+				waar(cel >= minf(Spel.CEL_MAX - 1.0, minf((vak.x - 14.0) / c.x, vak.y * 0.55 / c.y)),
+					"%s: het plan neemt de breedte of de bovenste helft (%.1f px)" % [w, cel])
+				waar(cel >= 22.0, "%s: een tegel is te tellen (%.1f px)" % [w, cel])
+				var bak := World.mik_punt(float(Spel.BAK_X), float(Spel.BAK_Z))
+				waar(Ui.kamer_deel().has_point(bak) and not r.has_point(bak), "%s: de bak ligt onder het plan (%s)" % [w, str(bak)])
+				_druk(_foute_knop(int(Beurt.maak(8 if band == 5 else 5, band, 1)["omtrek"])))
+				await Telefoonproef.frames(6)
+				gelijk(Telefoonproef.vak(PLAN), r, "%s: na een misser staat het plan waar het stond" % w))

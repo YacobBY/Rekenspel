@@ -61,6 +61,30 @@ const KOP4 := 0.42
 const KOP5 := 0.34
 const GIET_MAX := 4
 
+## An upright phone (`Ui.staand`): the board stands beside the gardener over the
+## whole height of the room part, so there it is narrow and high: the stick gets
+## every pixel of the height (`p.hoog`: the panel's height in u, 0 = elsewhere),
+## the magnifier nestles against it, letters and tags are bigger.
+const STAAND_W := 6.2         ## panel (+ magnifier) in u
+const STAAND_PAD := 0.15
+const STAAND_HOOG_MIN := 6.4
+const STAAND_HOOG_MAX := 9.6
+
+## The measures in u for these params.
+static func maten(q: Dictionary) -> Dictionary:
+	var groot := int(q.get("band", 4)) >= 5
+	var hoog := float(q.get("hoog", 0.0))
+	if hoog <= 0.0:
+		return {"pad": PAD, "ov_h": OV_H, "ov_w": OV_W5 if groot else OV_W4, "gat": GAT, "zw": ZW,
+			"lat_x": LAT_X, "bloem4": BLOEM4, "a5": BLOEM5_A, "b5": BLOEM5_B, "fs": 0.32,
+			"fs_tag": 0.32, "loep_rand": 0.4}
+	var gat := 0.25
+	var zw := 2.95
+	return {"pad": STAAND_PAD, "ov_h": hoog, "gat": gat, "zw": zw,
+		"ov_w": STAAND_W - gat - zw if loep(q) else STAAND_W,
+		"lat_x": 1.05, "bloem4": 2.3 if loep(q) else 2.7, "a5": 2.6, "b5": 4.95, "fs": 0.36,
+		"fs_tag": 0.46, "loep_rand": 0.27}
+
 var p: Dictionary = {}
 var meet: Callable = Callable()
 var _font: Font = null
@@ -76,7 +100,7 @@ func inhoud_maat() -> Vector2:
 		custom_minimum_size = Vector2.ZERO
 	return Vector2(maxf(48.0, m.x), maxf(48.0, m.y))
 
-## Show this (`spel.gd:bord_params`): band, lat, H, G, K, stap, giet.
+## Show this (`spel.gd:bord_params`): band, lat, H, G, K, stap, giet, hoog.
 func zet(params: Dictionary) -> void:
 	p = params.duplicate(true)
 	queue_redraw()
@@ -109,11 +133,11 @@ static func inhoud(q: Dictionary) -> Dictionary:
 
 ## The size of the board in units for these params.
 static func cellen(q: Dictionary) -> Vector2:
-	var band := int(q.get("band", 4))
-	var w := 2.0 * PAD + (OV_W5 if band >= 5 else OV_W4)
+	var m := maten(q)
+	var w: float = 2.0 * float(m["pad"]) + float(m["ov_w"])
 	if loep(q):
-		w += GAT + ZW
-	return Vector2(w, 2.0 * PAD + OV_H)
+		w += float(m["gat"]) + float(m["zw"])
+	return Vector2(w, 2.0 * float(m["pad"]) + float(m["ov_h"]))
 
 static func maat_bij(cel: float, q: Dictionary) -> Vector2:
 	return (cellen(q) * cel).floor()
@@ -132,11 +156,12 @@ func _draw() -> void:
 	draw_style_box(_vlak(KL_PAPIER, u * 0.24), heel.grow_individual(0, 0, 0, -u * 0.08))
 	var o := (size - cellen(p) * u) * 0.5
 	var band := int(p.get("band", 4))
-	var ov := Rect2(o + Vector2(PAD, PAD) * u,
-		Vector2(OV_W5 if band >= 5 else OV_W4, OV_H) * u)
+	var m := maten(p)
+	var ov := Rect2(o + Vector2(m["pad"], m["pad"]) * u, Vector2(m["ov_w"], m["ov_h"]) * u)
 	_paneel(ov, u, band)
 	if loep(p):
-		var z := Rect2(Vector2(ov.end.x + GAT * u, ov.position.y), Vector2(ZW, OV_H) * u)
+		var z := Rect2(Vector2(ov.end.x + float(m["gat"]) * u, ov.position.y),
+			Vector2(m["zw"], m["ov_h"]) * u)
 		_loep(ov, z, u)
 
 ## Where c centimetres stand on the panel.
@@ -149,6 +174,10 @@ func _y(ov: Rect2, u: float, band: int, c: float) -> float:
 
 func _paneel(ov: Rect2, u: float, band: int) -> void:
 	var f := _lettertype()
+	var mt := maten(p)
+	var bloem4: float = mt["bloem4"]
+	var bloem5_a: float = mt["a5"]
+	var bloem5_b: float = mt["b5"]
 	var lat := int(p.get("lat", GroeiBeurt.LAT_GROOT if band >= 5 else GroeiBeurt.LAT_KLEIN))
 	var stap := str(p.get("stap", "v1"))
 	var h := int(p.get("H", 0))
@@ -158,7 +187,7 @@ func _paneel(ov: Rect2, u: float, band: int) -> void:
 	draw_style_box(_vlak(KL_GROND, u * 0.14), grond)
 	draw_rect(Rect2(grond.position, Vector2(grond.size.x, maxf(2.0, u * 0.08))), KL_GROND_D)
 	# the stick: a pale band per other ten, ticks, numbers on the left
-	var lx := ov.position.x + LAT_X * u
+	var lx: float = ov.position.x + float(maten(p)["lat_x"]) * u
 	var lw := LAT_W * u
 	var ytop := _y(ov, u, band, float(lat))
 	draw_rect(Rect2(Vector2(lx - 1.0, ytop - 1.0), Vector2(lw + 2.0, y0 - ytop + 2.0)), KL_LAT_RAND)
@@ -168,7 +197,7 @@ func _paneel(ov: Rect2, u: float, band: int) -> void:
 			var a := _y(ov, u, band, float(t + 10))
 			var b := _y(ov, u, band, float(t))
 			draw_rect(Rect2(Vector2(lx, a), Vector2(lw, b - a)), KL_LAT_B)
-	var fs := clampf(u * 0.32, 10.0, 24.0)
+	var fs := clampf(u * float(mt["fs"]), 10.0, 24.0)
 	var stap10 := 10
 	if band <= 4 and absf(_y(ov, u, band, 0.0) - _y(ov, u, band, 10.0)) < fs * 1.1:
 		stap10 = 20
@@ -192,7 +221,7 @@ func _paneel(ov: Rect2, u: float, band: int) -> void:
 	var giet := clampi(int(p.get("giet", 0)), 0, GIET_MAX)
 	var groei := 1.0 + 0.07 * float(giet)
 	if band <= 4:
-		var bx := ov.position.x + BLOEM4 * u
+		var bx := ov.position.x + bloem4 * u
 		var r := KOP4 * u
 		if stap != "v1":
 			var g := int(p.get("G", 0))
@@ -210,23 +239,26 @@ func _paneel(ov: Rect2, u: float, band: int) -> void:
 			# the two tags: "eerst 47" low, "nu 63" high, never on top of each other
 			var tx := bx + r * 1.35
 			var tw := ov.end.x - tx - u * 0.08
-			var th := fs * 1.5
+			var ft := clampf(u * float(mt["fs_tag"]), 10.0, 24.0)
+			var th := ft * 1.5
+			if float(p.get("hoog", 0.0)) > 0.0:
+				tw = minf(tw, ft * 5.4)       # a tag, not a bar over the whole panel
 			var yh := _y(ov, u, band, float(h))
 			var yg := _y(ov, u, band, float(int(p.get("G", 0))))
 			var ty_h := yh - th * 0.5
 			var ty_g := maxf(yg - th * 0.5, ty_h + th + 2.0)
-			_label(f, GroeiBeurt.T_NU % h, Rect2(Vector2(tx, ty_h), Vector2(tw, th)), fs, KL_INKT)
+			_label(f, GroeiBeurt.T_NU % h, Rect2(Vector2(tx, ty_h), Vector2(tw, th)), ft, KL_INKT)
 			_label(f, GroeiBeurt.T_EERST % int(p.get("G", 0)), Rect2(Vector2(tx, ty_g), Vector2(tw, th)),
-				fs, KL_ZACHT)
+				ft, KL_ZACHT)
 		_gieter(bx, _y(ov, u, band, float(h)), r * groei, giet, u)
 	else:
 		var r := KOP5 * u
-		var ax := ov.position.x + BLOEM5_A * u
-		var bx2 := ov.position.x + BLOEM5_B * u
+		var ax := ov.position.x + bloem5_a * u
+		var bx2 := ov.position.x + bloem5_b * u
 		var tekst_a := GroeiBeurt.maat(h) if stap == "v1" else "%d cm" % h
 		_wijzer(Vector2(lx + lw, _y(ov, u, band, float(h))), ax, u)
 		_bloem(ax, y0, _y(ov, u, band, float(h)), r, groei, u)
-		var bw := (BLOEM5_B - BLOEM5_A) * u - u * 0.15
+		var bw := (bloem5_b - bloem5_a) * u - u * 0.15
 		_bordje(f, tekst_a, Vector2(ax, y0), bw, u)
 		if stap != "v1":
 			var k := int(p.get("K", 0))
@@ -234,7 +266,7 @@ func _paneel(ov: Rect2, u: float, band: int) -> void:
 			_bordje(f, GroeiBeurt.maat(k), Vector2(bx2, y0), minf(bw, (ov.end.x - bx2) * 2.0 - u * 0.1), u)
 		_gieter(ax, _y(ov, u, band, float(h)), r * groei, giet, u)
 	if stap == "af":
-		var hx := ov.position.x + (BLOEM4 if band <= 4 else BLOEM5_A) * u
+		var hx := ov.position.x + (bloem4 if band <= 4 else bloem5_a) * u
 		var hy := _y(ov, u, band, float(h))
 		for i in 6:
 			var hoek := TAU * float(i) / 6.0 + 0.3
@@ -306,7 +338,7 @@ func _loep(ov: Rect2, z: Rect2, u: float) -> void:
 	var v := GroeiBeurt.venster(h, lat)
 	var f := _lettertype()
 	# the two lines from the frame on the stick to the magnifier
-	var lx := ov.position.x + LAT_X * u
+	var lx: float = ov.position.x + float(maten(p)["lat_x"]) * u
 	var lw := LAT_W * u
 	var a := _y(ov, u, band, float(v.y))
 	var b := _y(ov, u, band, float(v.x))
@@ -315,13 +347,14 @@ func _loep(ov: Rect2, z: Rect2, u: float) -> void:
 	draw_style_box(_vlak(KL_LOEP, u * 0.3), z)
 	var binnen := z.grow(-maxf(3.0, u * 0.09))
 	draw_style_box(_vlak(KL_LAT, u * 0.24), binnen)
-	var y1 := binnen.position.y + u * 0.4
-	var y0 := binnen.end.y - u * 0.4
+	var rand: float = float(maten(p)["loep_rand"]) * u
+	var y1 := binnen.position.y + rand
+	var y0 := binnen.end.y - rand
 	var sx := binnen.position.x + u * 0.95
 	var sw := u * 0.5
 	var yc := func(c: float) -> float: return y0 - (y0 - y1) * (c - float(v.x)) / float(GroeiBeurt.VENSTER)
-	draw_rect(Rect2(Vector2(sx - 1.0, y1 - u * 0.2), Vector2(sw + 2.0, y0 - y1 + u * 0.4)), KL_LAT_RAND)
-	draw_rect(Rect2(Vector2(sx, y1 - u * 0.2), Vector2(sw, y0 - y1 + u * 0.4)), KL_LAT)
+	draw_rect(Rect2(Vector2(sx - 1.0, y1 - rand * 0.5), Vector2(sw + 2.0, y0 - y1 + rand)), KL_LAT_RAND)
+	draw_rect(Rect2(Vector2(sx, y1 - rand * 0.5), Vector2(sw, y0 - y1 + rand)), KL_LAT)
 	for t in range(v.x, v.y, 10):
 		if t % 20 >= 10:
 			draw_rect(Rect2(Vector2(sx, yc.call(float(t + 10))), Vector2(sw, yc.call(float(t)) - yc.call(float(t + 10)))), KL_LAT_B)
@@ -351,6 +384,9 @@ func _gieter(x: float, ytop: float, r: float, giet: int, u: float) -> void:
 	if giet <= 0:
 		return
 	var c := Vector2(x + r + u * 0.55, ytop - u * 0.35)
+	if float(p.get("hoog", 0.0)) > 0.0:
+		# clear of the tag beside the head ("nu 63"), but never out of the panel
+		c.y = maxf(u * 0.45, ytop - u * 0.72)
 	var lijf := Rect2(c - Vector2(u * 0.3, u * 0.22), Vector2(u * 0.6, u * 0.44))
 	draw_style_box(_vlak(KL_GIETER, u * 0.08), lijf)
 	draw_line(lijf.position + Vector2(0, u * 0.3), lijf.position + Vector2(-u * 0.38, u * 0.12),

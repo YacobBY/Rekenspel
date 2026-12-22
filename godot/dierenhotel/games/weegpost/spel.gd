@@ -43,6 +43,10 @@ const WEGER_Z := 24
 ## The clerk stands left of the scale, never in front of its dial.
 const GAST_X := 56.0
 const GAST_Z := 28.0
+## ... but on an upright phone (`Ui.staand`) out on the floor: the camera puts
+## that spot in the lower left corner of the room part (`dichtbij`), and the
+## board has everything right of him, over the whole height.
+const GAST_STAAND := Vector2(24, 64)
 
 const RUST := "rust_wp_weger"
 const WEGER_ID := "wp_weger"
@@ -87,6 +91,9 @@ func definitie() -> Dictionary:
 	return {
 		"naam": "De pakjesweger",
 		"kamer": KAMER,
+		# an upright phone: worked out so that GAST_STAAND lands in the lower left
+		# corner, a little bigger than in the whole room
+		"dichtbij": {"van": Vector2(-22.8, -29.7), "tot": Vector2(61.2, 33.0), "hoog": 50.3},
 		"stub": false,
 		# the button hangs on the resting scale itself
 		"hotspot": {"obj": RUST, "icoon": Beurt.ICOON, "label": Beurt.KNOP, "hoog": KNOP_HOOG,
@@ -221,10 +228,14 @@ func _bewaar() -> void:
 
 # ---------------------------------------------------------------- de klerk
 
+## Where the clerk stands for the whole turn.
+static func gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
+
 ## The clerk first, then the question: the scale stands there at once; the
 ## card comes the moment the clerk stands beside it.
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()
 		return
@@ -251,7 +262,7 @@ func _houd_bij() -> void:
 			continue
 		if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
 			continue
-		var plek := Vector2(GAST_X, GAST_Z)
+		var plek := gast_plek()
 		var doel := plek
 		if not (d.punten as Array).is_empty():
 			doel = d.punten[(d.punten as Array).size() - 1]
@@ -440,8 +451,9 @@ func weger_params() -> Dictionary:
 func bord_params() -> Dictionary:
 	if B.is_empty() or S.is_empty():
 		return {"band": 4, "eenheid": "kg", "max": 20, "W": 0, "stap": "v1", "kar": 0}
-	var p := {"stap": _stap(), "kar": int(S["kar"]) if _stap() == "kar" else 0,
-		"soort": str(B["soort"]), "eenheid": str(B["eenheid"])}
+	var p := {"stap": _stap(),
+		"kar": KAR_N if _stap() == "af" else (int(S["kar"]) if _stap() == "kar" else 0),
+		"soort": str(B["soort"]), "eenheid": str(B["eenheid"]), "staand": Ui.staand()}
 	for k in ["band", "max", "W", "Q", "doel", "uitkomst"]:
 		p[k] = int(B[k])
 	return p
@@ -457,10 +469,10 @@ func _teken() -> void:
 func _groot_bord() -> void:
 	var p := bord_params()
 	var s := Hits.spot(BORD_ID)
-	if _stap() == "af":
+	if _stap() == "af" and not Ui.staand():
 		# the parcel is on its way (in the world on the cart beside the scale):
 		# the board goes, the end card has the frame (a landscape phone has no
-		# room for both)
+		# room for both; an upright one has its panel for the card)
 		if s != null:
 			ctx.hotspots.weg(BORD_ID)
 		return
@@ -468,7 +480,11 @@ func _groot_bord() -> void:
 		(s.knoop as WeegpostBord).zet(p)
 		return
 	var bord := WeegpostBord.new()
-	bord.meet = _bord_maat
+	bord.meet = func() -> Vector2:
+		# the frame turned (a phone upright or on its side): another shape
+		if bool(bord.p.get("staand", false)) != Ui.staand():
+			bord.zet(bord_params())
+		return _bord_maat()
 	bord.zet(p)
 	ctx.hotspots.maak({"id": BORD_ID, "kind": "eigen", "knoop": bord, "kamer": KAMER,
 		"x": float(WEGER_X), "z": float(WEGER_Z), "y": BORD_HOOG, "op": "midden",
@@ -480,6 +496,8 @@ func _volg_bord() -> Callable:
 		var maat := _bord_maat()
 		if vak.size.x <= 0.0 or maat.x <= 0.0:
 			return {}
+		if Ui.staand():
+			return _punt_op(Vector2(vak.end.x - maat.x * 0.5, vak.end.y - maat.y * 0.5))
 		var bij: Vector2 = World.mik_punt(float(WEGER_X), float(WEGER_Z), BORD_HOOG)
 		var x := clampf(bij.x, vak.position.x + maat.x * 0.5,
 			maxf(vak.position.x + maat.x * 0.5, vak.end.x - maat.x * 0.5))
@@ -525,6 +543,8 @@ func _kaart_ruimte() -> float:
 ## him, over him or under him — whichever gives the largest board.
 func _bord_regio() -> Rect2:
 	var vrij := _bord_vrij()
+	if Ui.staand():
+		return _regio_staand(vrij)
 	var dier := World.vlak_van_dier(_gast_id())
 	if dier.size.x <= 0.0 or not vrij.intersects(dier):
 		return vrij
@@ -550,10 +570,22 @@ func _bord_regio() -> Rect2:
 			beste_cel = cel
 	return beste if beste_cel > 0.0 else vrij
 
+## An upright phone: everything right of the clerk.  Measured on his box AT HIS
+## PLACE standing still, so a sulk or a hop does not make the board jump; its
+## foot stands level with his feet.
+func _regio_staand(vrij: Rect2) -> Rect2:
+	var plek := gast_plek()
+	var dier := World.vlak_in_rust(_gast_id(), plek.x, plek.y)
+	var links := maxf(vrij.position.x, dier.end.x + 2.0 * float(Hits.GAT))
+	return Rect2(Vector2(links, vrij.position.y), Vector2(maxf(0.0, vrij.end.x - links),
+		minf(vrij.size.y, dier.end.y + 2.0 * float(Hits.GAT) - vrij.position.y)))
+
 func _bord_maat() -> Vector2:
 	var p := bord_params()
 	var c := WeegpostBord.cellen(p)
 	var vak := _bord_regio()
+	if Ui.staand():
+		return WeegpostBord.maat_bij(minf(vak.size.x / c.x, vak.size.y / c.y), p)
 	var cel := minf(vak.size.x * 0.96 / c.x, vak.size.y * 0.96 / c.y)
 	cel = clampf(cel, CEL_MIN, CEL_MAX)
 	return WeegpostBord.maat_bij(floorf(cel), p)

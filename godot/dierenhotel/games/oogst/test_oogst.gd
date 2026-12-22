@@ -14,6 +14,7 @@ const LEKKER := "og_lekker"
 const LEEG := "og_leeg"
 const TAFEL := "og_tafel"
 const RUST := "rust_og_tafel"
+const Telefoonproef := preload("res://tests/telefoonproef.gd")
 const Beurt := preload("res://games/oogst/beurt.gd")
 const Modellen := preload("res://games/oogst/modellen.gd")
 const Spel := preload("res://games/oogst/spel.gd")
@@ -1262,3 +1263,68 @@ func test_een_tweede_beurt_op_een_dag() -> void:
 	gelijk(int(_stand().get("nr", -1)), 1, "de tweede beurt van de dag")
 	gelijk(str(_spel().opzet()), str(Beurt.opzet(4, 4, 2, Beurt.REGEL, 1)), "met de tafel van beurt 2")
 	_af()
+
+# ------------------------------------------------------- de staande telefoon
+
+## An upright phone (2026-12-22): the camera stands closer, the table is the big
+## one, every punnet is in sight and the guest stands in front of none of them.
+func test_staande_telefoon() -> void:
+	for band in [4, 5]:
+		for maat in Telefoonproef.SCHERMEN:
+			await Telefoonproef.speel(self, SPEL, maat, func() -> void: _wereld(8 if band == 5 else 4, band), func(wat: String) -> void:
+				var w := "%s groep %d" % [wat, band]
+				var tafel := _tafel()
+				waar(bool(tafel["params"].get("groot", false)), "%s: de grote tafel" % w)
+				var p := Vector2(float(tafel["x"]), float(tafel["z"]))
+				var a := World.mik_punt(p.x, p.y, 0.0)
+				var b := World.mik_punt(p.x + float(Modellen.GROOT["b"]), p.y, 0.0)
+				waar(a.distance_to(b) >= 9.0, "%s: een aardbei is te tellen (%.1f px)" % [w, a.distance_to(b)])
+				var dier := World.vlak_van_dier(str(_stand().get("gast", "")))
+				waar(Ui.kamer_deel().encloses(dier), "%s: de plukker is heel in beeld (%s)" % [w, str(dier)])
+				for i in 10:
+					var m := p + Vector2(Modellen.plek(i, true))
+					for hoek in [Vector2(-8, -4), Vector2(8, -4), Vector2(-8, 4), Vector2(8, 4)]:
+						var punt := World.mik_punt(m.x + hoek.x, m.y + hoek.y, float(Modellen.TOP + 2))
+						waar(Ui.kamer_deel().has_point(punt), "%s: bakje %d is in beeld (%s)" % [w, i, str(punt)])
+						waar(not dier.has_point(punt), "%s: de plukker staat niet voor bakje %d" % [w, i]))
+
+## ... nor in front of a crate of a hundred (groep 5): every crate that stands
+## there is counted, so every crate is in sight.
+func test_staande_telefoon_kisten() -> void:
+	var gezien := 0
+	for dag in range(2, 12):
+		var o := Beurt.opzet(8, 5, dag, Beurt.REGEL, 0)
+		if Beurt.kisten(o, 0) < 1 or gezien >= 3:
+			continue
+		gezien += 1
+		await Telefoonproef.speel(self, SPEL, Vector2i(360, 660), func() -> void: _wereld(8, 5, dag), func(wat: String) -> void:
+			var tafel := _tafel()
+			var kisten := int(tafel["params"]["k"])
+			gelijk(kisten, Beurt.kisten(o, 0), "%s dag %d: de kisten van vandaag" % [wat, dag])
+			var gast := str(_stand().get("gast", ""))
+			var dier := World.vlak_van_dier(gast)
+			var plaat := Telefoonproef.vak(Ui.PLAAT + gast)
+			for k in kisten:
+				var kp := Modellen.kist_plek(k, true)
+				for h in [Vector3(0, 3, 0), Vector3(10, 3, 0), Vector3(0, 3, 9), Vector3(10, 3, 9), Vector3(10, 0, 9)]:
+					var punt := World.mik_punt(float(tafel["x"]) + kp.x + h.x, float(tafel["z"]) + kp.z + h.z, kp.y + h.y)
+					waar(Ui.kamer_deel().has_point(punt), "%s dag %d: kist %d is in beeld (%s)" % [wat, dag, k, str(punt)])
+					waar(not dier.has_point(punt) and not plaat.has_point(punt),
+						"%s dag %d: niemand staat voor kist %d" % [wat, dag, k]))
+	waar(gezien >= 2, "er zijn dagen met kisten (%d)" % gezien)
+
+## The big table is the same table: ten places, and as many berries.
+func test_de_grote_tafel() -> void:
+	var tel := func(v: Array) -> int:
+		var n := 0
+		for x in v:
+			n += 1 if x["k"] == Modellen.KROON else 0
+		return n
+	for n in [1, 4, 10]:
+		gelijk(int(tel.call(Modellen.tafel({"b": [n], "groot": true}))), 2 * n, "%d kroontjes" % n)
+		gelijk(int(tel.call(Modellen.tafel({"b": [n]}))), n, "%d kroontjes op de gewone tafel" % n)
+	for i in 10:
+		var p := Modellen.plek(i, true)
+		var g: Dictionary = Modellen.GROOT
+		waar(p.x - 8 >= int(g["x"]) and p.x + 8 < int(g["x"]) + int(g["br"]) and p.y - 4 >= int(g["z"])
+			and p.y + 3 < int(g["z"]) + int(g["dp"]), "bakje %d staat op het blad" % i)

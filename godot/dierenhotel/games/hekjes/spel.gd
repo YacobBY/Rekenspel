@@ -125,6 +125,9 @@ func definitie() -> Dictionary:
 		"naam": "Hekjes om de aardbeien",
 		"kamer": KAMER,
 		"stub": false,
+		# an upright phone: the plan over the whole width, and the gardener, the
+		# bed and the rabbit just under it, bigger than in the whole room
+		"dichtbij": {"van": Vector2(-29.7, 2.6), "tot": Vector2(59.9, 66.0), "hoog": 52.5},
 		"hotspot": {"obj": ANKER, "dx": BAK_X - ANKER_X, "dz": BAK_Z - ANKER_Z,
 			"icoon": Beurt.ICOON_ZET, "label": Beurt.KNOP, "hoog": 8, "rust": RUST_BAK},
 		"modellen": Modellen.tabel(),
@@ -684,6 +687,10 @@ func _teken() -> void:
 func _maten() -> void:
 	if not bool(B.get("stro", false)):
 		return
+	# they never change during a turn; made anew with every fence piece they flash
+	# at (0, 0) for a frame, on an upright phone right beside the plan
+	if Ui.staand() and Hits.spot(TAG_A) != null and Hits.spot(TAG_B) != null:
+		return
 	var a := int(B["a"])
 	var b := int(B["b"])
 	var x1 := float(Modellen.x0(b) + Modellen.TEGEL * b)
@@ -719,6 +726,8 @@ func _volg_plan() -> Callable:
 		var maat := _plan_maat()
 		if vak.size.x <= 0.0 or maat.x <= 0.0:
 			return {}
+		if Ui.staand():
+			return _punt_op(vak.get_center())
 		var bak: Vector2 = World.mik_punt(float(BAK_X), float(BAK_Z), PLAN_HOOG)
 		var x := clampf(bak.x, vak.position.x + maat.x * 0.5,
 			maxf(vak.position.x + maat.x * 0.5, vak.end.x - maat.x * 0.5))
@@ -768,6 +777,15 @@ func _kaart_ruimte() -> float:
 ## him, over him or under him — whichever gives the largest tiles.
 func _plan_regio() -> Rect2:
 	var vrij := _plan_vrij()
+	if Ui.staand():
+		# over the gardener and his name plate, on the whole width; measured on
+		# his box AT HIS PLACE standing still, so a sulk or a hop does not make
+		# the plan jump
+		var rust := World.vlak_in_rust(_gast_id(), GAST_X, GAST_Z)
+		if rust.size.x > 0.0:
+			vrij.size.y = clampf(rust.position.y - 28.0 - float(Hits.GAT) - vrij.position.y,
+				0.0, vrij.size.y)
+		return vrij
 	var dier := World.vlak_van_dier(_gast_id())
 	if dier.size.x <= 0.0 or not vrij.intersects(dier):
 		return vrij
@@ -800,6 +818,8 @@ func _plan_maat() -> Vector2:
 	var c := HekjesPlan.cellen(p)
 	var vak := _plan_regio()
 	var cel := minf(vak.size.x * 0.96 / c.x, vak.size.y * 0.96 / c.y)
+	if Ui.staand():
+		cel = minf(vak.size.x / c.x, vak.size.y / c.y)
 	cel = clampf(cel, CEL_MIN, CEL_MAX)
 	return HekjesPlan.maat_bij(floorf(cel), p)
 

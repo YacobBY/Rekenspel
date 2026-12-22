@@ -6,6 +6,7 @@ extends Proef
 ## dutje en de tekstregels (HOTEL.md §9).
 
 const SPEL := "route"
+const Telefoonproef := preload("res://tests/telefoonproef.gd")
 const Beurt := preload("res://games/route/beurt.gd")
 
 func _stuk(paren: Array) -> Array:
@@ -812,3 +813,49 @@ func test_rekenaandeel() -> void:
 		waar(int(rb["goed"]) >= 2, "%s: twee goede antwoorden betaalden terug" % wat)
 		waar(Reken.budget() > budget_voor, "%s: het budget steeg" % wat)
 		_af()
+
+# ------------------------------------------------------- de staande telefoon
+
+## An upright phone (2026-12-22): the mat over the whole width with tiles of
+## more than 20, the arrow cards big beside the courier; nothing on top of
+## anything, also at the end, where the trail stays lit.
+func test_staande_telefoon() -> void:
+	for band in [4, 5]:
+		for maat in Telefoonproef.SCHERMEN:
+			await Telefoonproef.speel(self, SPEL, maat, func() -> void: _wereld(8, band), func(wat: String) -> void:
+				var w := "%s groep %d" % [wat, band]
+				_keur_telefoon(w)
+				var r := Telefoonproef.vak(PLAN)
+				_druk(_merk(false))
+				await Telefoonproef.frames(6)
+				gelijk(Telefoonproef.vak(PLAN), r, "%s: na een misser ligt de mat waar hij lag" % w)
+				if band == 5 or maat.y > 700:
+					return
+				await _wacht(Ui.MIS_PAUZE + 0.1)
+				_druk(_merk(true))
+				await _wacht_op_stap("stappen", 25.0)
+				_druk("Kn%d" % int(Beurt.maak(8, band, 2)["stappen"]))
+				await _wacht_op_stap("af", 25.0)
+				await Telefoonproef.frames(3)
+				_keur_telefoon(w + " af")
+				gelijk(int(_plan().p["spoor"]), (_plan().p["pad"] as Array).size(), "%s: het spoor blijft liggen" % w))
+
+func _keur_telefoon(wat: String) -> void:
+	var gast := str(_stand().get("gast", ""))
+	Telefoonproef.bord_vrij(self, PLAN, gast, wat)
+	Telefoonproef.bord_vrij(self, Spel.PIJL_ID, gast, wat)
+	var mat := Telefoonproef.vak(PLAN)
+	var pijlen := Telefoonproef.vak(Spel.PIJL_ID)
+	waar(not Telefoonproef.raakt(mat, pijlen), "%s: de pijlkaarten liggen naast de mat (%s, %s)" % [wat, str(mat), str(pijlen)])
+	var cel := mat.size.x / RouteKaart.cellen(_plan().p).x
+	waar(cel >= 20.0, "%s: een tegel is te tellen (%.1f px)" % [wat, cel])
+	var los := _knoop(Spel.PIJL_ID) as RouteKaart
+	waar(los != null, "%s: de pijlen staan er" % wat)
+	if los == null:
+		return
+	var n := (los.p["kaarten"] as Array).size()
+	gelijk(n, (_plan().p["kaarten"] as Array).size(), "%s: alle pijlkaarten" % wat)
+	for i in n:
+		var k := los.kaart_vak(i)
+		waar(k.size.x >= 48.0 and k.size.y >= 32.0 and Rect2(Vector2.ZERO, los.size).grow(0.5).encloses(k),
+			"%s: pijlkaart %d is groot en ligt op het papier (%s)" % [wat, i, str(k)])

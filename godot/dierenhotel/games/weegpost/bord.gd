@@ -59,6 +59,24 @@ const PLANK_H := 0.22
 const KAR_N := 5            ## the steps of the stamp and the cart (spel.gd)
 const ZAKT := 3             ## from this cart step on the parcel is off the scale
 
+## The measures in u: the lying board everywhere, and the high one of an upright
+## phone (`p.staand`), where the board stands beside the clerk: the dial takes the
+## whole width, and what comes beside the scale (the second parcel, the postage
+## sign, the cart) stands on a shelf beside the platform, `zij_y` over the floor.
+const LIGGEND := {"pad": PAD, "ov": Vector2(OV_W, OV_H), "weger": WEGER_X, "zij": ZIJ_X,
+	"zij_y": 0.0, "vloer": VLOER, "lijf_w": LIJF_W, "lijf_h": LIJF_H, "y": WIJZER_Y,
+	"r": WIJZER_R, "plank_w": PLANK_W, "plank_x": WEGER_X, "tag": 0.3, "kar": 1.0}
+const STAAND := {"pad": 0.2, "ov": Vector2(7.1, 8.1), "weger": 3.55, "zij": 5.75,
+	"zij_y": 6.32, "vloer": 0.2, "lijf_w": 6.4, "lijf_h": 5.95, "y": 3.05,
+	"r": 2.75, "plank_w": 4.0, "plank_x": 2.3, "tag": 0.37, "kar": 0.7}
+
+static func maten(q: Dictionary) -> Dictionary:
+	return STAAND if bool(q.get("staand", false)) else LIGGEND
+
+## The radius of the dial in u.
+static func straal(q: Dictionary) -> float:
+	return float(maten(q)["r"])
+
 var p: Dictionary = {}
 var meet: Callable = Callable()
 var _font: Font = null
@@ -75,7 +93,7 @@ func inhoud_maat() -> Vector2:
 	return Vector2(maxf(48.0, m.x), maxf(48.0, m.y))
 
 ## Show this (`spel.gd:bord_params`): band, eenheid, max, W, soort, Q, doel,
-## stap, kar.
+## stap, kar, staand.
 func zet(params: Dictionary) -> void:
 	p = params.duplicate(true)
 	queue_redraw()
@@ -116,8 +134,9 @@ static func inhoud(q: Dictionary) -> Dictionary:
 		"fijn": fijn(q)}
 
 ## The size of the board in units (the same for every step: it never jumps).
-static func cellen(_q: Dictionary = {}) -> Vector2:
-	return Vector2(2.0 * PAD + OV_W, 2.0 * PAD + OV_H)
+static func cellen(q: Dictionary = {}) -> Vector2:
+	var m := maten(q)
+	return Vector2(2.0 * float(m["pad"]), 2.0 * float(m["pad"])) + (m["ov"] as Vector2)
 
 static func maat_bij(cel: float, q: Dictionary) -> Vector2:
 	return (cellen(q) * cel).floor()
@@ -140,31 +159,38 @@ func _draw() -> void:
 	draw_style_box(_vlak(KL_PAPIER_D, u * 0.28), heel)
 	draw_style_box(_vlak(KL_PAPIER, u * 0.24), heel.grow_individual(0, 0, 0, -u * 0.08))
 	var o := (size - cellen(p) * u) * 0.5
-	var ov := Rect2(o + Vector2(PAD, PAD) * u, Vector2(OV_W, OV_H) * u)
+	var m := maten(p)
+	var ov := Rect2(o + Vector2(m["pad"], m["pad"]) * u, (m["ov"] as Vector2) * u)
 	draw_style_box(_vlak(KL_MUUR, u * 0.18), ov)
-	var y0 := ov.end.y - VLOER * u
+	var y0 := ov.end.y - float(m["vloer"]) * u
 	var vloer := Rect2(Vector2(ov.position.x, y0), Vector2(ov.size.x, ov.end.y - y0))
 	draw_style_box(_vlak(KL_VLOER, u * 0.14), vloer)
 	draw_rect(Rect2(vloer.position, Vector2(vloer.size.x, maxf(2.0, u * 0.06))), KL_VLOER_D)
 	var kar := clampi(int(p.get("kar", 0)), 0, KAR_N)
 	var stap := str(p.get("stap", "v1"))
-	var cx := ov.position.x + WEGER_X * u
+	var cx := ov.position.x + float(m["weger"]) * u
 	_weger(cx, y0, u, kar < ZAKT)
+	cx = ov.position.x + float(m["plank_x"]) * u       # the middle of the platform
 	# the parcel on the platform, until it goes onto the cart
-	var plank_top := y0 - (LIJF_H + PLANK_H + 0.25) * u
+	var plank_top := y0 - (float(m["lijf_h"]) + PLANK_H + 0.25) * u
 	var maat := _doos_maat(int(p.get("W", 0)), u)
 	if kar < ZAKT:
 		_doos(Vector2(cx, plank_top), maat, u, tag_pakje(p) if stap != "v1" else "", kar >= 1)
 	# the right-hand side
-	var sx := ov.position.x + ZIJ_X * u
+	var sx := ov.position.x + float(m["zij"]) * u
+	if float(m["zij_y"]) > 0.0:
+		_zijplank(Rect2(Vector2(sx - 1.2 * u, y0 - float(m["zij_y"]) * u),
+			Vector2(ov.end.x - sx + 1.2 * u, 0.2 * u)), u)
+		y0 -= float(m["zij_y"]) * u
 	if kar >= 2:
 		var dx := float(maxi(0, kar - ZAKT)) * 0.25 * u
-		_kar(Vector2(sx + dx, y0), u, maat if kar >= ZAKT else Vector2.ZERO,
+		var ku := u * float(m["kar"])
+		_kar(Vector2(sx + dx, y0), ku, _doos_maat(int(p.get("W", 0)), ku) if kar >= ZAKT else Vector2.ZERO,
 			tag_pakje(p) if kar >= ZAKT else "")
 	elif stap != "v1":
 		var soort := str(p.get("soort", ""))
 		if soort == WeegpostBeurt.TOT:
-			_bordje(Vector2(sx, y0), tag_zij(p), u)
+			_bordje(Vector2(sx, y0), tag_zij(p), u, 0.4 if float(m["zij_y"]) > 0.0 else 1.35)
 		else:
 			var q := int(p.get("Q", 0))
 			_doos(Vector2(sx, y0), _doos_maat(q, u), u, tag_zij(p), false)
@@ -176,19 +202,32 @@ func _doos_maat(w: int, u: float) -> Vector2:
 
 ## The scale: feet, the red body, the platform on its neck, the dial.
 func _weger(cx: float, y0: float, u: float, beladen: bool) -> void:
-	draw_rect(Rect2(Vector2(cx - LIJF_W * 0.55 * u, y0 - VOET * u), Vector2(LIJF_W * 1.1 * u, VOET * u)),
+	var m := maten(p)
+	var lijf_w: float = m["lijf_w"]
+	var lijf_h: float = m["lijf_h"]
+	var plank_w: float = m["plank_w"]
+	var px := cx + (float(m["plank_x"]) - float(m["weger"])) * u
+	draw_rect(Rect2(Vector2(cx - lijf_w * 0.55 * u, y0 - VOET * u), Vector2(lijf_w * 1.1 * u, VOET * u)),
 		KL_METAAL_D)
-	var lijf := Rect2(Vector2(cx - LIJF_W * 0.5 * u, y0 - LIJF_H * u), Vector2(LIJF_W * u, (LIJF_H - VOET) * u))
+	var lijf := Rect2(Vector2(cx - lijf_w * 0.5 * u, y0 - lijf_h * u), Vector2(lijf_w * u, (lijf_h - VOET) * u))
 	draw_style_box(_vlak(KL_ROOD_D, u * 0.4), lijf.grow(maxf(1.5, u * 0.05)))
 	draw_style_box(_vlak(KL_ROOD, u * 0.36), lijf)
 	# the neck and the platform
-	draw_rect(Rect2(Vector2(cx - 0.25 * u, y0 - (LIJF_H + 0.25) * u), Vector2(0.5 * u, 0.3 * u)), KL_METAAL_D)
-	var plank := Rect2(Vector2(cx - PLANK_W * 0.5 * u, y0 - (LIJF_H + 0.25 + PLANK_H) * u),
-		Vector2(PLANK_W * u, PLANK_H * u))
+	draw_rect(Rect2(Vector2(px - 0.25 * u, y0 - (lijf_h + 0.25) * u), Vector2(0.5 * u, 0.3 * u)), KL_METAAL_D)
+	var plank := Rect2(Vector2(px - plank_w * 0.5 * u, y0 - (lijf_h + 0.25 + PLANK_H) * u),
+		Vector2(plank_w * u, PLANK_H * u))
 	draw_style_box(_vlak(KL_METAAL, u * 0.08), plank)
 	draw_rect(Rect2(Vector2(plank.position.x, plank.end.y - maxf(1.5, u * 0.05)),
 		Vector2(plank.size.x, maxf(1.5, u * 0.05))), KL_METAAL_D)
-	_wijzerplaat(Vector2(cx, y0 - WIJZER_Y * u), WIJZER_R * u, u, beladen)
+	_wijzerplaat(Vector2(cx, y0 - float(m["y"]) * u), float(m["r"]) * u, u, beladen)
+
+## The shelf beside the platform (an upright phone): a plank on two brackets.
+func _zijplank(r: Rect2, u: float) -> void:
+	for x in [r.position.x + 0.35 * u, r.end.x - 0.45 * u]:
+		draw_rect(Rect2(Vector2(x, r.end.y), Vector2(0.12 * u, 0.24 * u)), KL_KARTON_D)
+	draw_style_box(_vlak(KL_VLOER, u * 0.06), r)
+	draw_rect(Rect2(Vector2(r.position.x, r.end.y - maxf(1.5, u * 0.06)), Vector2(r.size.x, maxf(1.5, u * 0.06))),
+		KL_VLOER_D)
 
 ## The dial's layout around its middle (0, 0), in pixels, for face radius
 ## `binnen`: the numbers sit in a ring OUTSIDE the marks, against the rim, and
@@ -292,7 +331,9 @@ func _doos(voet: Vector2, maat: Vector2, u: float, tag: String, zegel: bool) -> 
 		draw_circle(zr.get_center(), z * 0.22, KL_LABEL)
 	if not tag.is_empty():
 		var f := _lettertype()
-		var fs := clampf(u * 0.3, 10.0, 26.0)
+		var fs := clampf(u * float(maten(p)["tag"]), 10.0, 26.0)
+		if bool(p.get("staand", false)):
+			fs = maxf(12.0, fs)
 		var bw := maxf(r.size.x * 0.92, f.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1,
 			maxi(10, int(fs))).x + u * 0.25)
 		var th := fs * 1.45
@@ -301,13 +342,13 @@ func _doos(voet: Vector2, maat: Vector2, u: float, tag: String, zegel: bool) -> 
 		draw_style_box(_vlak(KL_LABEL, th * 0.25), tr)
 		_tekst(f, tag, tr, fs, KL_INKT)
 
-## The postage sign on a little stand: "tot 2 kg".
-func _bordje(voet: Vector2, tekst: String, u: float) -> void:
+## The postage sign on a little stand: "tot 2 kg", its foot `paal` u high.
+func _bordje(voet: Vector2, tekst: String, u: float, paal := 1.35) -> void:
 	var f := _lettertype()
-	var fs := clampf(u * 0.32, 10.0, 26.0)
+	var fs := clampf(u * (float(maten(p)["tag"]) + 0.02), 10.0, 26.0)
 	var bw := f.get_string_size(tekst, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(10, int(fs))).x + u * 0.4
-	draw_rect(Rect2(Vector2(voet.x - u * 0.05, voet.y - u * 1.4), Vector2(u * 0.1, u * 1.4)), KL_KARTON_D)
-	var r := Rect2(Vector2(voet.x - bw * 0.5, voet.y - u * 2.2), Vector2(bw, u * 0.85))
+	draw_rect(Rect2(Vector2(voet.x - u * 0.05, voet.y - u * (paal + 0.05)), Vector2(u * 0.1, u * (paal + 0.05))), KL_KARTON_D)
+	var r := Rect2(Vector2(voet.x - bw * 0.5, voet.y - u * (paal + 0.85)), Vector2(bw, u * 0.85))
 	draw_style_box(_vlak(KL_ROOD_D, u * 0.12), r.grow(maxf(1.5, u * 0.05)))
 	draw_style_box(_vlak(KL_LABEL, u * 0.12), r)
 	# a stamp-like edge of little red dots on top
