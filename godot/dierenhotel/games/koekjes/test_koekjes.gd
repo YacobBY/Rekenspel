@@ -977,7 +977,10 @@ func test_op_vier_schermen() -> void:
 			if dier.size.x > 0.0:
 				waar(not r.has_point(dier.get_center()),
 					"%s: %s staat niet over de bakker (%s, %s)" % [str(maat), id, str(r), str(dier)])
-			if tafel.size.x > 0.0:
+			# (an upright phone since 2026-12-21: the big board shows the table, so
+			# the camera stands over the baker and the little table runs on under
+			# the panel; `test_staand_de_tafel_boven_de_bakker`)
+			if tafel.size.x > 0.0 and not Ui.staand():
 				waar(not r.intersects(tafel),
 					"%s: %s staat niet over de tafel (%s, %s)" % [str(maat), id, str(r), str(tafel)])
 		# the big board: large enough to count on, inside the frame, and over
@@ -1157,3 +1160,63 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+# ------------------------------------------- de staande telefoon (2026-12-21)
+
+## An upright phone (`Ui.staand`): the camera stands so that the baker is at the
+## foot of the room part (`DICHTBIJ`) and the table has the whole width over him.
+func test_staand_de_tafel_boven_de_bakker() -> void:
+	alleen_spellen([SPEL])
+	var bewaard: Dictionary = State.s.duplicate(true)
+	var scherm_terug = Ui.get("_scherm")
+	var rust_voor := Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	var boom := Engine.get_main_loop() as SceneTree
+	for geval in [[Vector2i(360, 660), 4, 4, 1], [Vector2i(360, 660), 8, 5, 2], [Vector2i(360, 660), 8, 5, 3], [Vector2i(360, 780), 7, 5, 3]]:
+		var maat: Vector2i = geval[0]
+		var wat := "%s, %d gasten, groep %d, dag %d" % [str(maat), geval[1], geval[2], geval[3]]
+		var vp := SubViewport.new()
+		vp.size = maat
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		boom.root.add_child(vp)
+		var shell = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+		shell.set_meta("geen_start", true)
+		vp.add_child(shell)
+		for _f in 4:
+			await boom.process_frame
+		_wereld(geval[1], geval[2], geval[3])
+		Hotel.start()
+		for _f in 4:
+			await boom.process_frame
+		waar(Games.start(SPEL), "%s: het spel start" % wat)
+		for _f in 8:
+			await boom.process_frame
+		waar(Ui.staand(), "%s: een staande telefoon" % wat)
+		var kamer := Ui.kamer_deel().size
+		var gast := str(_stand().get("gast", ""))
+		var dier := World.vlak_van_dier(gast)
+		waar(dier.size.x > 0.0 and dier.position.x >= 0.0 and dier.end.x <= kamer.x
+			and dier.end.y <= kamer.y + 2.0, "%s: het dier staat heel in het kamerdeel (%s)" % [wat, str(dier)])
+		var dbg := Hits.debug()
+		waar(dbg.has(BORD), "%s: het grote bord staat er" % wat)
+		if dbg.has(BORD):
+			var r: Rect2 = dbg[BORD]["rect"]
+			waar(r.position.x >= -0.01 and r.position.y >= -0.01 and r.end.x <= kamer.x + 0.01
+				and r.end.y <= kamer.y + 0.01, "%s: het bord blijft boven het paneel (%s)" % [wat, str(r)])
+			waar(not r.intersects(dier), "%s: het bord ligt niet over het dier (%s, %s)" % [wat, str(r), str(dier)])
+			var c := KoekjesBord.cellen(_bord().p)
+			var cel := minf(r.size.x / c.x, r.size.y / c.y)
+			print("[probe] koekjes staand ", wat, " cel=%.1f bord=%s dier=%s" % [cel, str(r), str(dier)])
+			waar(cel >= 17.0, "%s: een koekje is te tellen (%.1f)" % [wat, cel])
+		var plaatje: Rect2 = dbg.get(Ui.PLAAT + gast, {}).get("rect", Rect2())
+		waar(not plaatje.has_point(dier.get_center()), "%s: zijn naam staat niet over zijn snuit" % wat)
+		Games.stop()
+		Ui.naamplaten_leeg()
+		Hits.wis_alles()
+		vp.queue_free()
+		await boom.process_frame
+		Ui.registreer_lagen(null, null, null)
+	State.s = bewaard
+	Ui.set("_scherm", scherm_terug)
+	Ui.zet_rust_modus(rust_voor)
+	Games.hersteek()

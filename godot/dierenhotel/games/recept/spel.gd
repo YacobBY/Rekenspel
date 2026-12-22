@@ -34,6 +34,12 @@ const BORD_Z := 66
 const GAST_X := 14.0
 const GAST_Z := 70.0
 
+## Een staande telefoon (`World.zet_dichtbij`): de camera staat zo dat de bakker
+## onderaan het kamerdeel staat, vlak boven het paneel, en alles boven hem is
+## voor de grote tabel (`_bord_regio`): het vak eindigt vlak voor zijn poten en
+## is zo hoog als de hele kamer, dus niets wordt kleiner dan bij het rondlopen.
+const DICHTBIJ := {"van": Vector2(-29, -29), "tot": Vector2(50.5, 44.5), "hoog": 119}
+
 const BORD_ID := "rc_bord"
 const RUST_BORD := "rust_rc_bord"
 const KAART_ID := "rc_kaart"
@@ -89,6 +95,7 @@ func definitie() -> Dictionary:
 			"icoon": Beurt.ICOON, "label": Beurt.KNOP, "hoog": ReceptModellen.BOVEN + 4,
 			"rust": RUST_BORD},
 		"modellen": {MODEL_BORD: Callable(ReceptModellen, "bord")},
+		"dichtbij": DICHTBIJ,
 		"rust": [{"id": RUST_BORD, "model": MODEL_BORD, "x": float(BORD_X), "z": float(BORD_Z),
 			"params": {}}],
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
@@ -465,6 +472,11 @@ func _volg_bord() -> Callable:
 			maxf(vak.position.x + maat.x * 0.5, vak.end.x - maat.x * 0.5))
 		var y := clampf(plek.y, vak.position.y + maat.y * 0.5,
 			maxf(vak.position.y + maat.y * 0.5, vak.end.y - maat.y * 0.5))
+		if Ui.staand():
+			# een staande telefoon: over de hele breedte bovenaan; wat overblijft
+			# ligt tussen het bord en de bakker (zijn naamplaatje)
+			x = vak.get_center().x
+			y = vak.position.y + maat.y * 0.5
 		return _punt_op(Vector2(x, y))
 
 func _punt_op(doel: Vector2) -> Dictionary:

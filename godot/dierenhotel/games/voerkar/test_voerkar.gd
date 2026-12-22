@@ -2119,3 +2119,87 @@ func test_na_het_eten_rijdt_de_kar_snel_door() -> void:
 	waar(s <= 6.0, "de volgende som na %.1f s (hooguit 6; de kar ging na %.1f s)" % [s, weg])
 	Ui.zet_rust_modus(rust)
 	_af()
+
+# ------------------------------------------- de staande telefoon (2026-12-21)
+
+## Een staande telefoon (`Ui.staand`): waar gerekend wordt staat de camera
+## dichterbij (`DICHTBIJ`) — bij de kar in de keuken en bij de bedden en het
+## bakje in elke slaapkamer — en alle gasten van de som, het bakje en de kar
+## blijven heel in het kamerdeel, boven het paneel.
+func test_staand_de_kamer_dichterbij() -> void:
+	var boom := Engine.get_main_loop() as SceneTree
+	_onthoud()
+	var rust := Ui.rust_modus()
+	for maat in [Vector2i(360, 660), Vector2i(360, 780)]:
+		var vp := SubViewport.new()
+		vp.size = maat
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		boom.root.add_child(vp)
+		var shell = load("res://scenes/main.tscn").instantiate()
+		shell.set_meta("geen_start", true)
+		vp.add_child(shell)
+		for _f in 4:
+			await boom.process_frame
+		Ui.zet_rust_modus(true)
+		_gasten(8, 8)
+		State.s["dag"] = 2
+		State.herbereken()
+		Hotel.start()
+		World.naar("keuken")
+		for _f in 3:
+			await boom.process_frame
+		waar(Ui.staand(), "%s: een staande telefoon" % str(maat))
+		var schaal := {"keuken": float(World.schaal()["k"])}
+		for kamer in ["kamer1", "kamer2", "keuken"]:
+			World.naar(kamer)
+			schaal[kamer] = float(World.schaal()["k"])
+		Games.start(SPEL)
+		for _f in 4:
+			await boom.process_frame
+		var spel := _spel()
+		_keur_dichterbij("%s keuken" % str(maat), schaal["keuken"], [])
+		waar(_laad(spel), "%s: het goede getal" % str(maat))
+		for ronde in 2:
+			waar(await _wacht_tot(func() -> bool: return _som_kaart() != null, 8.0),
+				"%s: de som van bakje %d" % [str(maat), ronde + 1])
+			for _f in 3:
+				await boom.process_frame
+			var kamer := World.kamer_nu()
+			var wat := "%s %s" % [str(maat), kamer]
+			var bak: Dictionary = Rooms.slots(kamer, "bak")[0]
+			var vakken: Array = [World.vlak_van("kom", float(bak["x"]), float(bak["z"]), 0.0, {}, Art.KOM_ANKER)]
+			var hier: Array = spel._gasten_in(kamer)
+			gelijk(hier.size(), 4, "%s: vier gasten in de som" % wat)
+			for g in hier:
+				vakken.append(World.vlak_van_dier(str(g["id"])))
+			_keur_dichterbij(wat, schaal[kamer], vakken)
+			_beantwoord(spel, kamer)
+			await boom.process_frame
+			if ronde == 0:
+				waar(await _wacht_tot(func() -> bool: return World.kamer_nu() != kamer, 12.0),
+					"%s: de kar rijdt door" % wat)
+		Games.stop()
+		await boom.process_frame
+		waar(not World.kijkt_dichtbij(), "%s: na het spel weer de hele kamer" % str(maat))
+		Hits.wis_alles()
+		World.decor_wis_alles()
+		Ui.naamplaten_leeg()
+		vp.queue_free()
+		await boom.process_frame
+		Ui.registreer_lagen(null, null, null)
+	Ui.zet_rust_modus(rust)
+	_herstel_wereld()
+	State.s = _bewaard
+	_bewaard = {}
+	Rooms.herstel()
+
+func _keur_dichterbij(wat: String, was: float, vakken: Array) -> void:
+	var kamer := Ui.kamer_deel().size
+	var nu := float(World.schaal()["k"])
+	print("[probe] voerkar staand ", wat, " schaal %.2f -> %.2f" % [was, nu])
+	waar(nu >= was * 1.3, "%s: de camera staat dichterbij (%.2f, was %.2f)" % [wat, nu, was])
+	var kar: Dictionary = World.ding("kar")
+	vakken.append(World.vlak_van(str(kar["model"]), float(kar["x"]), float(kar["z"]), 0.0))
+	for v: Rect2 in vakken:
+		waar(v.position.x >= -1.0 and v.end.x <= kamer.x + 1.0 and v.position.y >= -1.0
+			and v.end.y <= kamer.y + 1.0, "%s: heel in het kamerdeel (%s)" % [wat, str(v)])

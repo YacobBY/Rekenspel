@@ -38,10 +38,18 @@ const GAT := 1.6               ## between the tin and the plates
 const BORD := 3.4              ## a plate's diameter
 const BORD_KOL := 2            ## plates per row
 const LABEL := 1.6             ## the label over the tin
+const LABEL_B := 4.0           ## ... this wide
 const DAGRIJ := 1.8            ## the row of day boxes under the tin
 const KOEK_BORD := 0.36        ## a biscuit's radius on a plate
 
+const VOET := 1.6              ## upright phone: the row of day boxes
+const LUCHT := 0.35            ## ... the air round everything
+const WAND := 0.45             ## ... and between the tin and its biscuits
+const TUSSEN := 0.8            ## ... and between the tin and the plates
+
 var meet: Callable = Callable()
+## `func() -> Dictionary`: the layout (`maten`), {} = the tablet's.
+var vormen: Callable = Callable()
 ## Days gone by (0 … D); a float during the time-lapse.
 var dag := 0.0:
 	set(w):
@@ -121,20 +129,64 @@ static func bord_punten(p: int) -> Array:
 		uit.append(Vector2(cos(hoek), sin(hoek)) * straal)
 	return uit
 
-## The size in cells: {w, h}.
-static func cellen(b: Dictionary) -> Vector2:
+## Where everything lies, in cells, for a layout `v`: {} = the tin left, the
+## plates two by two right of it, the days under the tin (the tablet);
+## {"kol": k} = an upright phone, with less air: k plates a row beside the tin,
+## with "onder" under it, with "hoog" beside a tall tin whose label stands over
+## the plates, and the days at the foot over the whole width.
+static func maten(b: Dictionary, v: Dictionary = {}) -> Dictionary:
 	var t := int(b.get("totaal", 10))
 	var n := int(b.get("n", 1))
 	var w_rij := rij(b)
 	var rijen := maxi(1, ceili(float(t) / float(w_rij)))
-	var blik_w := float(w_rij) + (SPLEET if spleet_na(w_rij) > 0 else 0.0) + PAD * 2.0
-	var blik_h := float(rijen) + LABEL + PAD * 2.0
-	var borden_r := ceili(float(n) / float(BORD_KOL))
-	var bord_w := float(BORD_KOL) * BORD + 0.4
-	var bord_h := float(borden_r) * BORD
-	var w := PAD + blik_w + GAT + bord_w + PAD
-	var h := PAD + maxf(blik_h, bord_h) + DAGRIJ + PAD
-	return Vector2(w, h)
+	var wand := PAD if v.is_empty() else WAND
+	var kop := 0.0 if bool(v.get("hoog", false)) else LABEL
+	var blik := Vector2(float(w_rij) + (SPLEET if spleet_na(w_rij) > 0 else 0.0) + wand * 2.0,
+		float(rijen) + kop + wand * 2.0)
+	var kol := int(v.get("kol", BORD_KOL))
+	var borden := Vector2(float(kol), ceilf(float(n) / float(kol))) * BORD
+	if v.is_empty():
+		return {"wand": wand, "blik": blik, "kol": kol, "kop": kop, "blik_op": Vector2(PAD, PAD),
+			"label_op": Vector2(PAD + (blik.x - LABEL_B) * 0.5, PAD),
+			"borden_op": Vector2(PAD + blik.x + GAT, PAD), "dag_y": PAD + blik.y,
+			"heel": Vector2(PAD + blik.x + GAT + borden.x + 0.4 + PAD,
+				PAD + maxf(blik.y, borden.y) + DAGRIJ + PAD)}
+	if bool(v.get("onder", false)):
+		var w := maxf(blik.x, borden.x)
+		return {"wand": wand, "blik": blik, "kol": kol, "kop": kop,
+			"blik_op": Vector2(LUCHT + (w - blik.x) * 0.5, LUCHT),
+			"label_op": Vector2(LUCHT + (w - LABEL_B) * 0.5, LUCHT),
+			"borden_op": Vector2(LUCHT + (w - borden.x) * 0.5, LUCHT + blik.y + LUCHT),
+			"dag_y": LUCHT + blik.y + LUCHT + borden.y,
+			"heel": Vector2(w + 2.0 * LUCHT, 3.0 * LUCHT + blik.y + borden.y + VOET)}
+	var af := LABEL - kop                      # the label over the plates
+	var zij := maxf(borden.x, LABEL_B if af > 0.0 else 0.0)
+	var h := maxf(blik.y, borden.y + af)
+	var zx := LUCHT + blik.x + TUSSEN
+	return {"wand": wand, "blik": blik, "kol": kol, "kop": kop, "blik_op": Vector2(LUCHT, LUCHT),
+		"label_op": Vector2(zx + (zij - LABEL_B) * 0.5 if af > 0.0 else LUCHT + (blik.x - LABEL_B) * 0.5, LUCHT),
+		"borden_op": Vector2(zx + (zij - borden.x) * 0.5, LUCHT + af), "dag_y": LUCHT + h,
+		"heel": Vector2(zx + zij + LUCHT, h + VOET + 2.0 * LUCHT)}
+
+## The upright layout with the biggest biscuits in a place of `vak` units.
+static func vorm_voor(b: Dictionary, vak: Vector2) -> Dictionary:
+	var beste := {"kol": BORD_KOL}
+	var ruw := 0.0
+	for soort in ["", "onder", "hoog"]:
+		for kol in range(1, maxi(1, int(b.get("n", 1))) + 1):
+			var v := {"kol": kol, soort: true}
+			var c := cellen(b, v)
+			var cel := minf(vak.x / c.x, vak.y / c.y)
+			if soort == "hoog":
+				cel -= 0.7           # the label belongs on the tin unless this really helps
+			if cel > ruw + 0.05:
+				ruw = cel
+				beste = v
+	return beste
+
+## The size in cells: {w, h}.
+static func cellen(b: Dictionary, v: Dictionary = {}) -> Vector2:
+	return maten(b, v)["heel"]
 
 static func verhouding(b: Dictionary) -> float:
 	var c := cellen(b)
@@ -165,7 +217,9 @@ func speel_dagen(rust: bool) -> float:
 func _draw() -> void:
 	if _b.is_empty():
 		return
-	var c := cellen(_b)
+	var v: Dictionary = vormen.call() if vormen.is_valid() else {}
+	var m := maten(_b, v)
+	var c: Vector2 = m["heel"]
 	var cel := minf(size.x / c.x, size.y / c.y)
 	if cel <= 0.0:
 		return
@@ -179,15 +233,16 @@ func _draw() -> void:
 	var spleet := SPLEET if na > 0 else 0.0
 	var rijen := maxi(1, ceili(float(t) / float(w_rij)))
 	# --- the tin
-	var bx := o.x + PAD * cel
-	var by := o.y + PAD * cel
-	var bw := (float(w_rij) + spleet + PAD * 2.0) * cel
-	var bh := (float(rijen) + LABEL + PAD * 2.0) * cel
-	draw_rect(Rect2(bx, by + LABEL * cel, bw, bh - LABEL * cel), KL_BLIK)
-	draw_rect(Rect2(bx, by + LABEL * cel, bw, bh - LABEL * cel), KL_BLIK_D, false, maxf(2.0, cel * 0.15))
+	var wand := float(m["wand"])
+	var bx := o.x + (m["blik_op"] as Vector2).x * cel
+	var by := o.y + (m["blik_op"] as Vector2).y * cel
+	var bw := (m["blik"] as Vector2).x * cel
+	var bh := (m["blik"] as Vector2).y * cel
+	var kop := float(m["kop"])
+	draw_rect(Rect2(bx, by + kop * cel, bw, bh - kop * cel), KL_BLIK)
+	draw_rect(Rect2(bx, by + kop * cel, bw, bh - kop * cel), KL_BLIK_D, false, maxf(2.0, cel * 0.15))
 	# the label with T
-	var lw := cel * 4.0
-	var lr := Rect2(bx + (bw - lw) * 0.5, by, lw, LABEL * cel * 0.9)
+	var lr := Rect2(o + (m["label_op"] as Vector2) * cel, Vector2(LABEL_B, LABEL * 0.9) * cel)
 	draw_rect(lr, KL_BAND)
 	draw_rect(lr, KL_TEKST, false, 1.5)
 	var fs := int(clampf(cel * 1.1, 10.0, 40.0))
@@ -195,7 +250,7 @@ func _draw() -> void:
 	var tm := font.get_string_size(tekst, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
 	draw_string(font, Vector2(lr.position.x + (lr.size.x - tm.x) * 0.5, lr.position.y + lr.size.y * 0.5 + fs * 0.35),
 		tekst, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, KL_TEKST)
-	var binnen := Rect2(bx + PAD * cel, by + (LABEL + PAD) * cel, (float(w_rij) + spleet) * cel, float(rijen) * cel)
+	var binnen := Rect2(bx + wand * cel, by + (kop + wand) * cel, (float(w_rij) + spleet) * cel, float(rijen) * cel)
 	if deksel:
 		draw_rect(binnen.grow(cel * 0.4), KL_BLIK_D)
 		draw_rect(Rect2(binnen.get_center() - Vector2(cel, cel * 0.4), Vector2(cel * 2.0, cel * 0.8)), KL_BAND)
@@ -209,27 +264,31 @@ func _draw() -> void:
 			var y := binnen.position.y + (float(regel) + 0.5) * cel
 			_koek(Vector2(x, y), cel * 0.42)
 	# --- the plates, each with its portion of one day
-	var px := bx + bw + GAT * cel
+	var bord_op := o + (m["borden_op"] as Vector2) * cel
+	var bord_kol := int(m["kol"])
 	var n := int(_b["n"])
 	var p := int(_b["per"])
 	for i in n:
-		var kol := i % BORD_KOL
+		var kol := i % bord_kol
 		@warning_ignore("integer_division")
-		var brij := i / BORD_KOL
-		var mid := Vector2(px + (float(kol) + 0.5) * BORD * cel, by + (float(brij) + 0.5) * BORD * cel)
+		var brij := i / bord_kol
+		var mid := bord_op + Vector2(float(kol) + 0.5, float(brij) + 0.5) * BORD * cel
 		draw_circle(mid, BORD * cel * 0.46, KL_BORD_D)
 		draw_circle(mid, BORD * cel * 0.42, KL_BORD)
 		for punt in bord_punten(p):
 			_koek(mid + (punt as Vector2) * cel, cel * KOEK_BORD)
 	# --- the days gone by (only after the right answer)
 	var dagen := dagen_getoond()
-	var dy := by + bh + cel * 0.2
-	var dw := minf(cel * 1.6, (size.x - o.x - bx) / maxf(1.0, float(dagen)) - 2.0)
+	var dx := bx if v.is_empty() else o.x + LUCHT * cel
+	var dy := o.y + float(m["dag_y"]) * cel + cel * 0.2
+	var dw := minf(cel * 1.6, (size.x - o.x - dx) / maxf(1.0, float(dagen)) - 2.0)
+	var dh := (DAGRIJ if v.is_empty() else VOET) * cel * 0.8
+	var fs_min := 8.0 if v.is_empty() else 12.0
 	for i in dagen:
-		var r := Rect2(bx + float(i) * (dw + 2.0), dy, dw, DAGRIJ * cel * 0.8)
+		var r := Rect2(dx + float(i) * (dw + 2.0), dy, dw, dh)
 		draw_rect(r, KL_DAG)
 		draw_rect(r, KL_DAG_D, false, 1.5)
-		var fs2 := int(clampf(dw * 0.5, 8.0, 28.0))
+		var fs2 := int(clampf(dw * 0.5, fs_min, 28.0))
 		var s := str(i + 1)
 		var sm := font.get_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, -1, fs2)
 		draw_string(font, Vector2(r.position.x + (r.size.x - sm.x) * 0.5, r.position.y + r.size.y * 0.5 + fs2 * 0.35),

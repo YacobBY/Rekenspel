@@ -46,6 +46,10 @@ const PLAAT_Y := 11.0
 const GAST_X := 98.0
 const GAST_Z := 84.0
 const PLEK_VRIJ := 14.0
+## An upright phone (`World.zet_dichtbij`): the camera stands so that the animal
+## and the kitchen table are at the foot of the room part, just over the panel,
+## and all the room over him is for the large tray (`_plek_staand`).
+const DICHTBIJ := {"van": Vector2(13, 10), "tot": Vector2(105, 102), "hoog": 122}
 
 const KNOP_HOOG := 16
 const KAART_HOOG := 18.0
@@ -55,6 +59,7 @@ const VIEW_HOOG_DEEL := 0.92
 const VIEW_MIN := 150.0
 const VIEW_MAX := 520.0
 const VIEW_CEL := 34.0
+const PLAATJE := 32.0        ## upright phone: his name plate over his head, and air
 const UIT_S := 2.0           ## the lights are out this long
 const HAP_S := 0.5           ## one nibble in the dark
 const TERUG_S := 0.6
@@ -83,6 +88,7 @@ func definitie() -> Dictionary:
 		"hotspot": {"obj": TAFEL, "icoon": Beurt.ICOON, "label": Beurt.T_KNOP,
 			"hoog": KNOP_HOOG},
 		"modellen": {MODEL: Callable(SnoeperModellen, "plaat")},
+		"dichtbij": DICHTBIJ,
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
 		"taak": {"id": TAAK, "icoon": Beurt.ICOON, "tekst": Beurt.T_TAAK, "kamer": KAMER,
 			"prio": 6},
@@ -262,10 +268,18 @@ func _houd_bij_de_tafel() -> void:
 		var d = World.dier(_gast_id())
 		if d == null or d.kamer != KAMER or not d.route.is_empty():
 			continue
-		if d.staat in ["sip", "blij", "eet", "slaap", "pose", "loop"]:
+		if d.staat in ["sip", "blij", "eet", "slaap", "pose", "loop"] and not _dwaalt(d):
 			continue
 		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) > 2.0:
 			ctx.wereld.ga(_gast_id(), GAST_X, GAST_Z, "wacht")
+
+## On an upright phone the large view hangs right over him: an animal who
+## strolls off disappears behind it.  Is he on his way to somewhere else?
+func _dwaalt(d) -> bool:
+	if not Ui.staand() or str(d.staat) != "loop" or (d.punten as Array).is_empty():
+		return false
+	var doel: Vector2 = d.punten[(d.punten as Array).size() - 1]
+	return doel.distance_to(Vector2(GAST_X, GAST_Z)) > 2.0
 
 # ------------------------------------------------------------------ de beurt
 
@@ -459,6 +473,7 @@ func _view_neer(fase: String, met_bord: bool) -> void:
 		return
 	var v := SnoeperPlaat.new()
 	v.meet = _view_maat
+	v.naast = _bord_naast
 	v.zet(B, fase, met_bord)
 	ctx.hotspots.maak({"id": VIEW_ID, "kind": "eigen", "knoop": v, "kamer": KAMER,
 		"x": PLAAT_X, "z": PLAAT_Z, "y": 30.0, "op": "midden",
@@ -492,6 +507,8 @@ func _wereldpunt(p: Vector2) -> Dictionary:
 func _view_plek() -> Dictionary:
 	if not _plek_vast.is_empty():
 		return _plek_vast
+	if Ui.staand():
+		return _plek_staand()
 	var kader := World.speel_rect().size
 	var boven := float(Hits.RAND)
 	var onder := kader.y - float(Hits.RAND)
@@ -534,6 +551,30 @@ func _view_plek() -> Dictionary:
 		x = (links + rechts) * 0.5
 	return {"mid": Vector2(x, float(beste["top"]) + maat.y * 0.5), "maat": maat,
 		"waar": str(beste["waar"])}
+
+## An upright phone: over the whole width, from the top down to the animal of
+## the turn.  Only HE stays in sight; the little tray on the table is the thing
+## this view shows large, so it may cover that.  The sign with T stands over the
+## tray or beside it, whichever gives the biggest cookies.
+func _plek_staand() -> Dictionary:
+	var vak := Ui.kamer_deel().size - Vector2.ONE * 2.0 * float(Hits.RAND)
+	var dier := World.vlak_van_dier(_gast_id())
+	if dier.size.x > 0.0:
+		vak.y = maxf(VIEW_MIN, dier.position.y - PLAATJE - float(Hits.RAND))
+	var cel := 0.0
+	var naast := false
+	for kant in [false, true]:
+		var c := SnoeperPlaat.cellen(B, kant)
+		var ruw := minf(VIEW_CEL, minf(vak.x / c.x, vak.y / c.y))
+		if ruw > cel + 0.05:
+			cel = ruw
+			naast = kant
+	var maat := (SnoeperPlaat.cellen(B, naast) * cel).floor()
+	return {"mid": Vector2(float(Hits.RAND) + vak.x * 0.5, float(Hits.RAND) + maat.y * 0.5),
+		"maat": maat, "waar": "staand", "naast": naast}
+
+func _bord_naast() -> bool:
+	return not B.is_empty() and bool(_view_plek().get("naast", false))
 
 func _plaat_vlak() -> Rect2:
 	var plek := World.decor_plek(PLAAT_ID, KAMER)

@@ -693,3 +693,67 @@ func test_op_vier_schermen() -> void:
 	Ui.set("_scherm", scherm_terug)
 	Ui.zet_rust_modus(rust_voor)
 	Games.hersteek()
+
+# ------------------------------------------- de staande telefoon (2026-12-21)
+
+## An upright phone (`Ui.staand`): the camera stands so that the animal and the
+## kitchen table are at the foot of the room part (`DICHTBIJ`), the tray has the
+## whole width over him and the sign with T steps beside it when that gives
+## bigger cookies.
+func test_staand_de_plaat_boven_het_dier() -> void:
+	alleen_spellen([SPEL])
+	var bewaard: Dictionary = State.s.duplicate(true)
+	var scherm_terug = Ui.get("_scherm")
+	var rust_voor := Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	var boom := Engine.get_main_loop() as SceneTree
+	for geval in [[Vector2i(360, 660), 4, 4, 1], [Vector2i(360, 660), 8, 5, 2], [Vector2i(360, 780), 8, 5, 3]]:
+		var maat: Vector2i = geval[0]
+		var wat := "%s, %d gasten, groep %d, dag %d" % [str(maat), geval[1], geval[2], geval[3]]
+		var vp := SubViewport.new()
+		vp.size = maat
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		boom.root.add_child(vp)
+		var shell = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+		shell.set_meta("geen_start", true)
+		vp.add_child(shell)
+		for _f in 4:
+			await boom.process_frame
+		_wereld(geval[1], geval[2], geval[3], true)
+		Hotel.start()
+		for _f in 4:
+			await boom.process_frame
+		waar(Games.start(SPEL), "%s: het spel start" % wat)
+		waar(await _tot("plaat" if int(geval[2]) >= 5 else "weg"), "%s: de vraag" % wat)
+		for _f in 8:
+			await boom.process_frame
+		waar(Ui.staand(), "%s: een staande telefoon" % wat)
+		var kamer := Ui.kamer_deel().size
+		var gast := str(_stand().get("gast", ""))
+		var dier := World.vlak_van_dier(gast)
+		waar(dier.size.x > 0.0 and dier.position.x >= 0.0 and dier.end.x <= kamer.x
+			and dier.end.y <= kamer.y + 2.0, "%s: het dier staat heel in het kamerdeel (%s)" % [wat, str(dier)])
+		var dbg := Hits.debug()
+		waar(dbg.has(VIEW), "%s: het grote bord staat er" % wat)
+		if dbg.has(VIEW):
+			var r: Rect2 = dbg[VIEW]["rect"]
+			waar(r.position.x >= -0.01 and r.position.y >= -0.01 and r.end.x <= kamer.x + 0.01
+				and r.end.y <= kamer.y + 0.01, "%s: het bord blijft boven het paneel (%s)" % [wat, str(r)])
+			waar(not r.intersects(dier), "%s: het bord ligt niet over het dier (%s, %s)" % [wat, str(r), str(dier)])
+			var c := SnoeperPlaat.cellen(_beurt(), _spel()._bord_naast())
+			var cel := minf(r.size.x / c.x, r.size.y / c.y)
+			print("[probe] snoeper staand ", wat, " cel=%.1f bord=%s dier=%s" % [cel, str(r), str(dier)])
+			waar(cel >= 15.0, "%s: een koekje is te tellen (%.1f)" % [wat, cel])
+		var plaatje: Rect2 = dbg.get(Ui.PLAAT + gast, {}).get("rect", Rect2())
+		waar(not plaatje.has_point(dier.get_center()), "%s: zijn naam staat niet over zijn snuit" % wat)
+		Games.stop()
+		Ui.naamplaten_leeg()
+		Hits.wis_alles()
+		vp.queue_free()
+		await boom.process_frame
+		Ui.registreer_lagen(null, null, null)
+	State.s = bewaard
+	_bedden_terug()
+	Ui.set("_scherm", scherm_terug)
+	Ui.zet_rust_modus(rust_voor)
+	Games.hersteek()

@@ -142,6 +142,8 @@ func _draw() -> void:
 	var delen: Array = p.get("delen", [])
 	var borden: Array = p.get("borden", [])
 	var bx := o.x + (c.x - (2.0 * BORD + BORD_GAT)) * 0.5 * cel
+	if bool(p.get("staand", false)) and delen.size() == 1:
+		bx = o.x + (c.x - BORD) * 0.5 * cel      # an upright phone: the one plate in the middle
 	var by := py + pl.y * cel + BORD_GAT * cel
 	for i in 2:
 		var deel := str(delen[i]) if i < delen.size() else ""

@@ -884,3 +884,95 @@ func test_op_vier_schermen() -> void:
 	Ui.set("_scherm", scherm_terug)
 	Ui.zet_rust_modus(rust_voor)
 	Games.hersteek()
+
+# ------------------------------------------- de staande telefoon (2026-12-21)
+
+## An upright phone (`Ui.staand`): the camera stands so that the animal and his
+## little table are at the foot of the room part (`DICHTBIJ`) and the tin with
+## the plates has the whole width over him, in the layout with the biggest
+## biscuits (`TrommelBeeld.vorm_voor`).
+func test_staand_de_trommel_boven_het_dier() -> void:
+	alleen_spellen([SPEL])
+	var bewaard: Dictionary = State.s.duplicate(true)
+	var scherm_terug = Ui.get("_scherm")
+	var rust_voor := Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	var boom := Engine.get_main_loop() as SceneTree
+	for geval in [[Vector2i(360, 660), 4, 4, 1], [Vector2i(360, 660), 8, 5, 2], [Vector2i(360, 780), 8, 5, 3]]:
+		var maat: Vector2i = geval[0]
+		var wat := "%s, %d gasten, groep %d, dag %d" % [str(maat), geval[1], geval[2], geval[3]]
+		var vp := SubViewport.new()
+		vp.size = maat
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		boom.root.add_child(vp)
+		var shell = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+		shell.set_meta("geen_start", true)
+		vp.add_child(shell)
+		for _f in 4:
+			await boom.process_frame
+		_wereld(geval[1], geval[2], geval[3], true)
+		Hotel.start()
+		for _f in 4:
+			await boom.process_frame
+		waar(Games.start(SPEL), "%s: het spel start" % wat)
+		for _f in 8:
+			await boom.process_frame
+		waar(Ui.staand(), "%s: een staande telefoon" % wat)
+		var kamer := Ui.kamer_deel().size
+		var gast := str(_stand().get("gast", ""))
+		var dier := World.vlak_van_dier(gast)
+		waar(dier.size.x > 0.0 and dier.position.x >= 0.0 and dier.end.x <= kamer.x
+			and dier.end.y <= kamer.y + 2.0, "%s: het dier staat heel in het kamerdeel (%s)" % [wat, str(dier)])
+		var dbg := Hits.debug()
+		waar(dbg.has(BEELD), "%s: het grote bord staat er" % wat)
+		if dbg.has(BEELD):
+			var r: Rect2 = dbg[BEELD]["rect"]
+			waar(r.position.x >= -0.01 and r.position.y >= -0.01 and r.end.x <= kamer.x + 0.01
+				and r.end.y <= kamer.y + 0.01, "%s: het bord blijft boven het paneel (%s)" % [wat, str(r)])
+			waar(not r.intersects(dier), "%s: het bord ligt niet over het dier (%s, %s)" % [wat, str(r), str(dier)])
+			var c := TrommelBeeld.cellen(_beurt(), _spel()._beeld_vorm())
+			var cel := minf(r.size.x / c.x, r.size.y / c.y)
+			print("[probe] trommel staand ", wat, " cel=%.1f bord=%s dier=%s" % [cel, str(r), str(dier)])
+			waar(cel >= 13.5, "%s: een koekje is te tellen (%.1f)" % [wat, cel])
+		var plaatje: Rect2 = dbg.get(Ui.PLAAT + gast, {}).get("rect", Rect2())
+		waar(not plaatje.has_point(dier.get_center()), "%s: zijn naam staat niet over zijn snuit" % wat)
+		Games.stop()
+		Ui.naamplaten_leeg()
+		Hits.wis_alles()
+		vp.queue_free()
+		await boom.process_frame
+		Ui.registreer_lagen(null, null, null)
+	State.s = bewaard
+	_bedden_terug()
+	Ui.set("_scherm", scherm_terug)
+	Ui.zet_rust_modus(rust_voor)
+	Games.hersteek()
+
+## Every tin of the game in the room an upright phone has over the tallest guest
+## (348 x 205 in a Chrome tab): a biscuit is at least 11 across, on a plate 9,
+## and the tablet's layout is what it was.
+func test_staand_de_indeling_past_altijd() -> void:
+	var vak := Vector2(348.0, 205.0)
+	for band in [4, 5]:
+		for n in range(1, 9):
+			for dag in range(1, 40):
+				var b := Beurt.maak(n, band, dag)
+				var v := TrommelBeeld.vorm_voor(b, vak)
+				var m := TrommelBeeld.maten(b, v)
+				var c := TrommelBeeld.cellen(b, v)
+				var cel := minf(vak.x / c.x, vak.y / c.y)
+				var wat := "groep %d, %d gasten, dag %d %s" % [band, n, dag, str(v)]
+				waar(cel * 0.84 >= 11.0, "%s: een koekje in de trommel (%.1f)" % [wat, cel * 0.84])
+				waar(cel * 2.0 * TrommelBeeld.KOEK_BORD >= 9.0, "%s: een koekje op een bordje" % wat)
+				var blik := Rect2(m["blik_op"], m["blik"])
+				var kol := int(m["kol"])
+				var borden := Rect2(m["borden_op"], Vector2(kol, ceilf(float(n) / float(kol))) * TrommelBeeld.BORD)
+				var label := Rect2(m["label_op"], Vector2(TrommelBeeld.LABEL_B, TrommelBeeld.LABEL * 0.9))
+				waar(not blik.intersects(borden), "%s: de bordjes liggen naast de trommel" % wat)
+				waar(not label.intersects(borden) and Rect2(Vector2.ZERO, c).encloses(label),
+					"%s: het getal ligt vrij" % wat)
+				waar(float(m["dag_y"]) >= maxf(blik.end.y, borden.end.y) - 0.001, "%s: de dagen eronder" % wat)
+				waar(Rect2(Vector2.ZERO, c).encloses(blik.merge(borden)), "%s: alles op het blad" % wat)
+	var zes := Beurt.bouw(4, 4, 2, 9, 0)          # 72 : 8, rows of ten
+	waar(TrommelBeeld.cellen(zes).is_equal_approx(Vector2(22.1, 14.2)),
+		"de tablet houdt zijn indeling (%s)" % str(TrommelBeeld.cellen(zes)))

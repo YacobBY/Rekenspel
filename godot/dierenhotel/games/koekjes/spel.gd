@@ -48,6 +48,12 @@ const BANK_Z := 50
 const GAST_X := 18.0
 const GAST_Z := 50.0
 
+## An upright phone (`World.zet_dichtbij`): the camera stands so that the baker
+## is at the foot of the room part, just over the panel, and all the room over
+## him is for the large table (`_bord_regio`): the box ends just before his feet
+## and is as high as the whole room, so nothing gets smaller than walking.
+const DICHTBIJ := {"van": Vector2(-29, -29), "tot": Vector2(46.5, 32.5), "hoog": 127}
+
 const OVEN_ID := "kk_oven"
 const BANK_ID := "kk_bank"
 const RUST_OVEN := "rust_kk_oven"
@@ -109,6 +115,7 @@ func definitie() -> Dictionary:
 			"hoog": ArtDecorBakkerij.OVEN_TOP + 2, "rust": RUST_OVEN},
 		"modellen": {MODEL_OVEN: Callable(ArtDecorBakkerij, "bakoven"),
 			MODEL_BANK: Callable(ArtDecorBakkerij, "werkbank")},
+		"dichtbij": DICHTBIJ,
 		# the oven and the table always stand in the bakery when nobody plays,
 		# also before the first guest: a bakery without an oven is no bakery
 		"rust": [
@@ -498,6 +505,11 @@ func _volg_bord() -> Callable:
 			maxf(vak.position.x + maat.x * 0.5, vak.end.x - maat.x * 0.5))
 		var y := clampf(tafel.y, vak.position.y + maat.y * 0.5,
 			maxf(vak.position.y + maat.y * 0.5, vak.end.y - maat.y * 0.5))
+		if Ui.staand():
+			# an upright phone: over the whole width at the top, what is left
+			# free lies between the board and the baker (his name plate)
+			x = vak.get_center().x
+			y = vak.position.y + maat.y * 0.5
 		return _punt_op(Vector2(x, y))
 
 ## The world point (in this room, at some height) that `World.mik_punt` puts

@@ -35,6 +35,12 @@ const PLAAT_Y := 12.0          ## the hob of the stove
 const GAST_X := 80.0           ## the cook stands in front of the stove
 const GAST_Z := 24.0
 
+## An upright phone (`World.zet_dichtbij`): the camera stands so that the cook
+## is at the foot of the room part, just over the panel, and all the room over
+## him is for the large tray (`_bord_regio`): the box ends just before his feet
+## and is as high as the whole room, so nothing gets smaller than walking.
+const DICHTBIJ := {"van": Vector2(-27, -28), "tot": Vector2(60, 55), "hoog": 129}
+
 const PLAAT_ID := "ta_plaat"
 const KAART_ID := "ta_kaart"
 const STROOK_ID := "ta_kaart_keuzes"
@@ -81,6 +87,7 @@ func definitie() -> Dictionary:
 		# `test_stop_laat_de_wereld_schoon`); the tray stands there only in a turn
 		"hotspot": {"obj": ANKER, "icoon": Beurt.ICOON, "label": Beurt.KNOP, "hoog": 22},
 		"modellen": {MODEL: Callable(TaartModellen, "plaat")},
+		"dichtbij": DICHTBIJ,
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
 		"kan": kan,
 		"taak": {"id": "taart", "icoon": Beurt.ICOON, "tekst": Beurt.TAAK,
@@ -377,6 +384,8 @@ func bord_params() -> Dictionary:
 		# quarter's number under the half's picture)
 		delen = [Beurt.KWART]
 	p["delen"] = delen
+	if Ui.staand():
+		p["staand"] = true       # one plate stands in the middle (`TaartBord`)
 	return p
 
 func _zet_plaat() -> void:
@@ -416,6 +425,11 @@ func _volg_bord() -> Callable:
 			maxf(vak.position.x + maat.x * 0.5, vak.end.x - maat.x * 0.5))
 		var y := clampf(plaat.y, vak.position.y + maat.y * 0.5,
 			maxf(vak.position.y + maat.y * 0.5, vak.end.y - maat.y * 0.5))
+		if Ui.staand():
+			# an upright phone: over the whole width at the top, what is left
+			# free lies between the board and the cook (his name plate)
+			x = vak.get_center().x
+			y = vak.position.y + maat.y * 0.5
 		return _punt_op(Vector2(x, y))
 
 func _punt_op(doel: Vector2) -> Dictionary:

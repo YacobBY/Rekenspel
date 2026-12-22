@@ -32,8 +32,11 @@ const PAD := 0.6
 const RAND := 0.5          ## the tray's rim
 const BORD := 2.0          ## the sign over the tray (always reserved: the view keeps its size)
 const SPLEET := 0.5        ## the gap after five in a row of ten
+const NAAST := 3.4         ## ... or beside it (an upright phone): this wide
 
 var meet: Callable = Callable()
+## `func() -> bool`: the sign stands right of the tray instead of over it.
+var naast: Callable = Callable()
 var fase := "vol":
 	set(w):
 		fase = w
@@ -92,7 +95,10 @@ static func rij_aantal(beurt: Dictionary) -> int:
 		return maxi(1, int(beurt.get("rijen", 1)))
 	return maxi(maxi(1, int(beurt.get("rijen", 1))), tien)
 
-static func cellen(beurt: Dictionary) -> Vector2:
+static func cellen(beurt: Dictionary, opzij := false) -> Vector2:
+	if opzij:
+		return Vector2(PAD * 2.0 + RAND * 2.0 + kolommen(beurt) + NAAST,
+			PAD * 2.0 + RAND * 2.0 + float(rij_aantal(beurt)))
 	return Vector2(PAD * 2.0 + RAND * 2.0 + kolommen(beurt),
 		PAD * 2.0 + BORD + RAND * 2.0 + float(rij_aantal(beurt)))
 
@@ -167,8 +173,11 @@ func zichtbaar() -> int:
 
 # ------------------------------------------------------------------ tekenen
 
+func _opzij() -> bool:
+	return naast.is_valid() and bool(naast.call())
+
 func _cel() -> float:
-	var c := cellen(_b)
+	var c := cellen(_b, _opzij())
 	return minf(size.x / c.x, size.y / c.y)
 
 func _draw() -> void:
@@ -177,13 +186,14 @@ func _draw() -> void:
 	var cel := _cel()
 	if cel <= 0.5:
 		return
-	var c := cellen(_b) * cel
+	var opzij := _opzij()
+	var c := cellen(_b, opzij) * cel
 	var o := (size - c) * 0.5
 	var heel := Rect2(o, c)
 	draw_rect(Rect2(heel.position + Vector2(3, 4), heel.size), KL_SCHADUW)
 	draw_rect(heel, KL_ACHTER)
 	draw_rect(heel, KL_ACHTER_D, false, maxf(1.5, cel * 0.12))
-	var plaat := Rect2(o + Vector2(PAD, PAD + BORD) * cel,
+	var plaat := Rect2(o + Vector2(PAD, PAD if opzij else PAD + BORD) * cel,
 		Vector2(kolommen(_b) + RAND * 2.0, float(rij_aantal(_b)) + RAND * 2.0) * cel)
 	draw_rect(plaat, KL_PLAAT)
 	draw_rect(plaat, KL_PLAAT_D, false, maxf(2.0, cel * RAND * 0.6))
@@ -192,7 +202,7 @@ func _draw() -> void:
 		var p: Vector2 = begin + ((k["vak"] as Vector2) + Vector2(0.5, 0.5)) * cel
 		_koek(p, cel * 0.42, str(k["soort"]))
 	if bord:
-		_bord(o, cel)
+		_bord(o, cel, opzij)
 	if fase == "donker":
 		draw_rect(heel, KL_DONKER)
 
@@ -209,7 +219,7 @@ func _koek(p: Vector2, r: float, soort: String) -> void:
 		# a bite out of the top right: this one was eaten and came back
 		draw_circle(p + Vector2(r * 0.75, -r * 0.75), r * 0.55, KL_PLAAT)
 
-func _bord(o: Vector2, cel: float) -> void:
+func _bord(o: Vector2, cel: float, opzij := false) -> void:
 	var tekst := str(int(_b.get("totaal", 0)))
 	if _font == null:
 		_font = UiThema.laad_font(true)
@@ -217,8 +227,13 @@ func _bord(o: Vector2, cel: float) -> void:
 	var w := _font.get_string_size(tekst, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x + cel * 1.2
 	var r := Rect2(Vector2(o.x + (cellen(_b).x * cel - w) * 0.5, o.y + PAD * cel * 0.6),
 		Vector2(w, BORD * cel * 0.85))
+	if opzij:
+		var x := (cellen(_b, true).x - NAAST - PAD * 0.5) * cel
+		r = Rect2(o + Vector2(x + (NAAST * cel - w) * 0.5, PAD * cel), r.size)
 	draw_rect(r, KL_BORD)
 	draw_rect(r, KL_BORD_D, false, maxf(1.5, cel * 0.12))
 	var basis := r.position.y + (r.size.y + _font.get_ascent(fs) - _font.get_descent(fs)) * 0.5
+	if Ui.staand():
+		basis = r.get_center().y + fs * 0.35       # the digits themselves in the middle
 	draw_string(_font, Vector2(r.position.x, basis), tekst, HORIZONTAL_ALIGNMENT_CENTER, r.size.x,
 		fs, KL_TEKST)

@@ -79,6 +79,16 @@ extends MiniGame
 const KAMER := "keuken"
 const SMUL_MS := 2.6                          ## nagenieten, games-a.md §7.6
 const LEEG_MS := 1.8                          ## "nog geen gasten"
+## Een staande telefoon (`World.zet_dichtbij`): waar de som over gaat staat de
+## camera dichterbij — in de keuken bij de kar en het aanrecht, in een
+## slaapkamer bij de vier bedden en het bakje (de gasten van de som zijn daar
+## te tellen, en straks eten ze er).  Een gang waar de kar alleen doorheen rijdt
+## blijft heel in beeld.
+const DICHTBIJ := {
+	"keuken": {"van": Vector2(4, -6), "tot": Vector2(82, 62), "hoog": 34},
+	"kamer1": {"van": Vector2(24, 20), "tot": Vector2(98, 100), "hoog": 25},
+	"kamer2": {"van": Vector2(15, 35), "tot": Vector2(90, 105), "hoog": 30},
+}
 
 const SOORT_ICO := {"puppy": "🐶", "poes": "🐱", "konijn": "🐰", "gans": "🦆", "vos": "🦊", "varken": "🐷"}
 const KIND_ICO := {"hond": "🐶", "poes": "🐱", "konijn": "🐰", "gans": "🦆", "vos": "🦊", "varken": "🐷"}
@@ -266,6 +276,7 @@ func definitie() -> Dictionary:
 		"naam": "De voerkar",
 		"kamer": KAMER,
 		"hotspot": {"obj": "kar", "icoon": ICO_KAR, "label": "Voerkar", "hoog": 16},
+		"dichtbij": DICHTBIJ[KAMER],
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
 		# `kan` (world.md §5.1): alleen als er een leeg bakje is in een kamer
 		# waar iemand slaapt — met alles gevuld zei het spel "✅ Alle bakjes
@@ -884,6 +895,7 @@ func duw_naar(kamer_id: String) -> void:
 func _zet_kar_in(kamer_id: String) -> void:
 	var plek := _kar_plek(kamer_id)
 	ctx.wereld.ding_zet("kar", {"kamer": kamer_id, "x": plek.x, "z": plek.y})
+	World.zet_dichtbij(DICHTBIJ.get(kamer_id, {}), kamer_id)
 	ctx.wereld.naar(kamer_id)
 	ctx.state.s["kamerNu"] = kamer_id
 	Hotel.render()
