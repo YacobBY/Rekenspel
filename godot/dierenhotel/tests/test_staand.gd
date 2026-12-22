@@ -474,3 +474,111 @@ func test_het_paneel_is_nooit_leeg() -> void:
 	await _frames(3)
 	waar(not wacht.visible, "en erna staan de tegels er weer")
 	await _af()
+
+# ----------------------------------------------------------- draaien in een spel
+
+## The phone is turned in the middle of a game: the game opens again on its own
+## turn, laid out for the new frame, with the same question and the same answers.
+func test_draaien_midden_in_een_spel() -> void:
+	for id in ["spiegel", "wekker", "hekjes", "taart", "film"]:
+		await _op(Vector2i(360, 740))
+		State.start_gekozen()
+		waar(Games.start(id), "%s start" % id)
+		await _wacht_kaart(id)
+		var vraag := _vraag(id)
+		for maat in [Vector2i(740, 360), Vector2i(360, 740)]:
+			_vp.size = maat
+			await _frames(8)
+			gelijk(Games.actief(), id, "%s %s: het spel draait nog" % [id, str(maat)])
+			await _wacht_kaart(id)
+			gelijk(_vraag(id), vraag, "%s %s: dezelfde vraag met dezelfde antwoorden" % [id, str(maat)])
+			var kader := World.kader_rect().size
+			for spot_id in Hits.debug():
+				var s := Hits.spot(spot_id)
+				if s.door == id and s.kind in ["kaart", "keuzes", "eigen"]:
+					var r: Rect2 = Hits.debug()[spot_id]["rect"]
+					waar(r.position.x >= -1.0 and r.position.y >= -1.0 and r.end.x <= kader.x + 1.0 and r.end.y <= kader.y + 1.0,
+						"%s %s: %s binnen het kader (%s in %s)" % [id, str(maat), spot_id, str(r), str(kader)])
+			var strook: Dictionary = {}
+			for spot_id in Hits.debug():
+				if Hits.spot(spot_id).kind == "keuzes" and Hits.spot(spot_id).door == id:
+					strook = Hits.debug()[spot_id]
+			for spot_id in Hits.debug():
+				if Hits.spot(spot_id).kind == "eigen" and not strook.is_empty():
+					waar(not (Hits.debug()[spot_id]["rect"] as Rect2).intersects((strook["rect"] as Rect2).grow(-2.0)),
+						"%s %s: het bord ligt niet over de antwoorden" % [id, str(maat)])
+		State.set("_start_keuze", false)
+		await _af()
+
+func _wacht_kaart(id: String) -> void:
+	var eind := Time.get_ticks_msec() + 12000
+	while Time.get_ticks_msec() < eind and _vraag(id) == "":
+		await _boom().process_frame
+	await _frames(3)
+
+## The words of the open question of game `id` and of its answers.
+func _vraag(id: String) -> String:
+	for spot_id in Hits.lijst():
+		var s := Hits.spot(spot_id)
+		if s.kind != "keuzes" or s.door != id or not is_instance_valid(s.knoop):
+			continue
+		var k := Hits.spot(s.kleef_aan)
+		if k == null:
+			continue
+		var uit: Array[String] = [(k.knoop as UiSomkaart).som_tekst()]
+		for keuze in (s.knoop as UiKeuzes)._keuzes:
+			uit.append(str(keuze.get("id", "")))
+		return " ".join(uit)
+	return ""
+
+## A long phone turned during a game with a long name: the name wrapped into a
+## column that made the frame twice as high for one pass, and big theme and small
+## theme then built the shell anew without end (found 2026-12-22, much older).
+func test_draaien_op_een_lange_telefoon_blijft_niet_hangen() -> void:
+	for id in ["hekjes", "taart", "knikkers"]:
+		await _op(Vector2i(412, 915))
+		waar(Games.start(id), "%s start" % id)
+		await _frames(3)
+		_vp.size = Vector2i(915, 412)
+		await _frames(6)
+		waar(World.kader_rect().size.y <= 412.0, "%s: het kader is nooit hoger dan het scherm" % id)
+		_vp.size = Vector2i(412, 915)
+		await _frames(6)
+		waar(Ui.staand(), "%s: en weer staand" % id)
+		await _af()
+
+## The floor is built once, on the roof too (it is outdoors without a lawn).
+func test_de_vloer_wordt_niet_elk_beeld_gebouwd() -> void:
+	await _op(Vector2i(360, 660))
+	for kamer in ["dakterras", "tuin", "dakterras", "receptie"]:
+		Hotel.naar_kamer(kamer)
+		await _frames(3)
+		var vloer := _shell.get_node("Wereld/Kamer").find_child("Vloer", true, false)
+		waar(vloer != null, "de vloer is er")
+		if vloer == null:
+			break
+		vloer.queue_redraw()
+		await _frames(2)
+		var mesh = vloer.get("_mesh")
+		for i in 5:
+			vloer.queue_redraw()
+			await _frames(1)
+		waar(is_same(vloer.get("_mesh"), mesh), "%s: dezelfde vloer in elk beeld" % kamer)
+	await _af()
+
+## The one card on the glass is the right one: the running game's before the
+## hotel's, an open question before a ticked one, the newest of equals.
+func test_de_juiste_kaart_heeft_het_paneel() -> void:
+	await _op(Vector2i(360, 660))
+	var o := func(id: String, door: String) -> Dictionary:
+		return {"id": id, "door": door, "goed": 5, "icoon": "🥄", "regel": "Hoeveel samen?"}
+	var een := Ui.somkaart({"x": 60.0, "z": 40.0}, "2 + 3 =", o.call("k1", "test"))
+	var twee := Ui.somkaart({"x": 60.0, "z": 40.0}, "1 + 4 =", o.call("k2", "test"))
+	await _frames(2)
+	gelijk(Ui.balk_kaart(), "k2", "van twee gelijke de nieuwste")
+	twee.klaar()
+	await _frames(2)
+	gelijk(Ui.balk_kaart(), "k1", "een open vraag gaat voor een afgevinkte")
+	een.weg()
+	twee.weg()
+	await _af()

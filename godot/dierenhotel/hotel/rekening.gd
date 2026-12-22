@@ -25,7 +25,7 @@ const NA_SOM_S := 0.5      ## between the ticked sum and the coins on the counte
 
 ## The counting step of an upright phone; the furniture book says the same with
 ## its coin in the middle.
-const T_LEG_MUNTEN := "Leg de munten op de toonbank"
+const T_LEG_MUNTEN := "Leg het geld op de toonbank"
 
 signal veranderd()
 signal klaar(uit: Dictionary)
@@ -354,14 +354,16 @@ func _munten_staand(r: Dictionary, betaald: int) -> void:
 		bank.reken = true
 	var hand: Array = r["hand"]
 	var volgende: int = int(hand[0]) if not hand.is_empty() else 0
-	Hits.maak({"id": "rek_buidel", "door": EIGENAAR, "kamer": "receptie",
-		"x": _boek().get("x", 0.0), "z": _boek().get("z", 0.0), "y": _toonhoog(),
-		"icoon": ("💶" if volgende >= 20 else "🪙") if volgende > 0 else "👍",
-		"label": ("€%d" % volgende) if volgende > 0 else "",
-		"titel": ((("briefje van %d euro" if volgende >= 20 else "munt van %d euro") % volgende)
-			if volgende > 0 else "de buidel is leeg"),
-		"klas": "hotwolk", "op": "aan", "paneel": true, "prio": 10, "reken": true,
-		"aan": func(_s): leg_neer()})
+	if volgende == 0:
+		# an empty purse is no button: a big 👍 beside "klaar" did nothing at all
+		Hits.weg("rek_buidel")
+	else:
+		Hits.maak({"id": "rek_buidel", "door": EIGENAAR, "kamer": "receptie",
+			"x": _boek().get("x", 0.0), "z": _boek().get("z", 0.0), "y": _toonhoog(),
+			"icoon": "💶" if volgende >= 20 else "🪙", "label": "€%d" % volgende,
+			"titel": ("briefje van %d euro" if volgende >= 20 else "munt van %d euro") % volgende,
+			"klas": "hotwolk", "op": "aan", "paneel": true, "prio": 10, "reken": true,
+			"aan": func(_s): leg_neer()})
 	Hits.maak({"id": "rek_ok", "door": EIGENAAR, "kamer": "receptie",
 		"x": _plek(0.775, 0.275).get("x", 0.0), "z": _plek(0.775, 0.275).get("z", 0.0),
 		"y": Rooms.hoogte("receptie", 0.175), "icoon": "✔", "label": "klaar",

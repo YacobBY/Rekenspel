@@ -214,6 +214,8 @@ func _vlak(v: PackedVector2Array, k: PackedColorArray, i: PackedInt32Array,
 
 func _bouw(r: Rooms.Kamer) -> void:
 	_kamer = r.id
+	# every outdoor room, the roof too: it has no lawn to redraw, but `_draw` asks
+	_rand = _erf_rand()
 	var v := PackedVector2Array()
 	var k := PackedColorArray()
 	var i := PackedInt32Array()
@@ -261,7 +263,6 @@ func _vloer(r: Rooms.Kamer, v: PackedVector2Array, k: PackedColorArray,
 	# the lawn runs on well past the frame, so it fills the viewport at every
 	# scale; underneath it one flat quad, so no gap can ever show through
 	var kader := Rooms.kader(r)
-	_rand = _erf_rand()
 	# only upwards: beside and under the room the old margin is plenty
 	var box := PackedInt32Array([kader[0] - ERF_RAND, kader[1] + ERF_RAND,
 		kader[2] - _rand, kader[3] + ERF_RAND])

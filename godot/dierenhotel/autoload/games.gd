@@ -197,6 +197,12 @@ func start(id: String) -> bool:
 	spel_gestart.emit(id)
 	return true
 
+## The running game again from its saved turn (`scenes/main.gd` after a turn of
+## the phone): what a reload does, without the reload.
+func herstart() -> void:
+	if _actief != "":
+		start(_actief)
+
 func stop() -> void:
 	if _actief == "":
 		return

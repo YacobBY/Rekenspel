@@ -510,7 +510,13 @@ func _op_venster() -> void:
 func _op_kader() -> void:
 	if kader == null:
 		return
-	World.meet(Rect2(Vector2.ZERO, kader.size))
+	# Never more than the screen shows.  While a turned phone is laid out again, a
+	# game's long name wraps into a column that makes the frame twice as high for
+	# one pass; that height chose the big theme, which built the shell anew, which
+	# chose the small one — without end, on phones of 850 units and longer
+	# (Hekjes, Taart and four more, found 2026-12-22, older than that).
+	var zicht := scherm.get_viewport_rect().size
+	World.meet(Rect2(Vector2.ZERO, Vector2(minf(kader.size.x, zicht.x), minf(kader.size.y, zicht.y))))
 
 ## The whole breakpoint ladder, in units, on the shell.  Idempotent: it only
 ## writes a value that actually changed, so it cannot feed itself (which is
@@ -557,11 +563,17 @@ func _pas_shell() -> void:
 	var rechts := maxi(min_l, int(veilig.size.x))
 	var boven := maxi(min_t, int(veilig.position.y))
 	var onder := maxi(min_b, int(veilig.size.y))
-	_staand = telefoon and UiThema.is_staand(Vector2(breed - veilig.position.x - veilig.size.x,
+	var was_staand := _staand
+	# A window of 486 to 519 units (a tablet in split screen) is a phone too: its
+	# frame gets the widest width that is upright, with air on both sides, so that
+	# the shell and `Ui.staand()` can never disagree.
+	var vol := breed - veilig.position.x - veilig.size.x
+	var lucht := maxf(0.0, vol - (UiThema.STAAND_BREED - 1.0))
+	_staand = telefoon and UiThema.is_staand(Vector2(vol - lucht,
 		hoog - boven - maxi(6, int(veilig.size.y)) - UiThema.HOT - UiTabbalk.HOOG - 8.0))
 	if _staand:
-		links = int(veilig.position.x)
-		rechts = int(veilig.size.x)
+		links = int(veilig.position.x) + ceili(lucht * 0.5)
+		rechts = int(veilig.size.x) + ceili(lucht * 0.5)
 		onder = maxi(6, int(veilig.size.y))
 	_zet_kadervorm(_staand)
 	# On a wide tablet the reading width is capped and centred, so the child
@@ -591,6 +603,30 @@ func _pas_shell() -> void:
 			hoog - boven - onder - chroom.get_combined_minimum_size().y - 8.0, telefoon)
 	_bezig = false
 	_op_kader()
+	if _staand != was_staand:
+		_na_draaien.call_deferred()
+
+## The phone was turned between its upright layout and the other: a game's board,
+## its things on the floor and the place of its animal were chosen for the old one
+## and most games choose them once, at the start.  So the running game opens again
+## on its own saved turn — the same question with the same answers, exactly as
+## after a reload — and the desk draws its card or its bill again.
+var _draait := false
+func _na_draaien() -> void:
+	if _draait or not State.gestart() or not is_inside_tree():
+		return
+	_draait = true
+	if Games.actief() != "":
+		Games.herstart()
+	else:
+		if Econ.rekening_bezig():
+			Econ.herstel_rekening()
+		elif State.s.get("checkin") != null:
+			Hotel.paint_checkin()
+		elif Hotel.avond_klaar():
+			Hotel.toon_avond()
+		Hotel.render()
+	_draait = false
 
 ## What the world frame is left with, given the chrome as it stands now.
 func _kader_hoog(hoog: float, boven: int, onder: int, rail_aan: bool) -> float:

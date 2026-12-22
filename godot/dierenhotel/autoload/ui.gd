@@ -247,7 +247,13 @@ func paneel_rect() -> Rect2:
 var _paneel_voet := 0.0
 
 func zet_paneel_voet(h: float) -> void:
+	if is_equal_approx(h, _paneel_voet):
+		return
 	_paneel_voet = h
+	# the card over those buttons is written again: they take their height from it
+	_trap_kaart = 0
+	if balk_kaart() != "":
+		_balk_herstel.call_deferred()
 
 ## A card that asked to stay by its own thing (`balk: false`).
 func kaart_los(id: String) -> bool:
@@ -442,8 +448,9 @@ func balk_nodig() -> float:
 	if staand():
 		# the air of the panel: over the card and between the answers and the
 		# game bar, where a finger that lands a little low must hit nothing
-		var gat := _balk_gat() if sm.y > 0.0 else 0.0
-		return UiThema.PANEEL_ZIJ * 0.5 + km.y + gat + sm.y + UiThema.PANEEL_VOET
+		var onder := sm.y if sm.y > 0.0 else _paneel_voet
+		var gat := _balk_gat() if onder > 0.0 else 0.0
+		return UiThema.PANEEL_ZIJ * 0.5 + km.y + gat + onder + UiThema.PANEEL_VOET
 	if sm.y <= 0.0:
 		return km.y + 2.0 * BALK_LUCHT
 	return km.y + _balk_gat() + sm.y + 2.0 * BALK_LUCHT
@@ -694,6 +701,17 @@ func balk_kandidaat() -> String:
 			if kn != null and kn.heeft_regel2():
 				continue
 		var prio := int(s.prio)
+		if staand():
+			# Only one card is on the glass there, so it has to be the right one: a
+			# card of the running game before one of the hotel, an open question
+			# before a ticked one, and of equals the newest (this walks back).
+			var kaart_af := (s.knoop as UiSomkaart) != null and (s.knoop as UiSomkaart).is_af()
+			prio += (10000 if Games.actief() != "" and (k as Kaart).door == Games.actief() else 0) \
+				- (1000 if kaart_af else 0)
+			if beste == "" or prio > beste_prio:
+				beste_prio = prio
+				beste = id
+			continue
 		if prio >= beste_prio:
 			beste_prio = prio
 			beste = id

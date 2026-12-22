@@ -1072,8 +1072,11 @@ func _som_regel() -> String:
 ## "het dier blijft zichtbaar" beats "de zin op één regel").  This is the port's
 ## one central breakpoint (`Ui.smal()`), which replaces hinkel's own 320 px
 ## threshold — architecture.md §1.2 drops the per-game width thresholds.
+##
+## An upright phone writes its sentences over the whole panel, so there both fit —
+## and without the first one "Boef springt 7 per keer" stood nowhere.
 func _krap() -> bool:
-	return Ui.smal()
+	return Ui.smal() and not Ui.staand()
 
 ## The sentences above the sum: one plain sentence, <= 8 words and <= 40
 ## characters, and at most one short second line (games-b.md §3.9, verbatim).

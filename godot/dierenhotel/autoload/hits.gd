@@ -636,6 +636,8 @@ func plaats() -> void:
 			_zet_tegel(s, tegels[s.id], mik, letter_nu)
 			continue
 		_geen_tegel(s)
+		if staand_nu and s.knoop is UiHotKnop:
+			(s.knoop as UiHotKnop).badge_binnen(s.knoop.position.x + s.knoop.size.x > kader.size.x - 14.0)
 		var maat := _maat_van(s)
 		# The counter is a thing too (owner, 2026-09-14: the board's cards and
 		# the 📋 button lay over it).  A game with priority keeps its own
@@ -676,6 +678,20 @@ func plaats() -> void:
 			if not is_equal_approx(s.knoop.modulate.a, alfa):
 				s.knoop.modulate.a = alfa
 	_plaatjes_achter_borden(lijstje)
+	if staand_nu:
+		_pips_wijken()
+
+## A small round pictogram never lies over a guest's name: he walks on.
+func _pips_wijken() -> void:
+	for id in _volgorde:
+		var s: Spot = _spots[id]
+		if s.pip == null or not is_instance_valid(s.pip) or not s.pip.visible:
+			continue
+		var r := Rect2(s.pip.position, s.pip.size)
+		for ander in _laatste:
+			if str(ander).begins_with(Ui.PLAAT) and (_laatste[ander]["rect"] as Rect2).intersects(r):
+				s.pip.visible = false
+				break
 
 ## A game's big picture (`kind: "eigen"`: the board of groei, the clock of the
 ## wekker …) stands in front of the room; the name plate of a guest behind it
@@ -750,9 +766,22 @@ func _leg_paneel(lijstje: Array) -> Dictionary:
 	var binnen := Rect2(vak.position + Vector2(TEGEL_RAND, TEGEL_RAND),
 		vak.size - Vector2(2.0 * TEGEL_RAND, 2.0 * TEGEL_RAND))
 	if groot != null:
+		# ... but the families at the desk: their bill IS a sum, and the rekenwacht
+		# lets them through at this moment (`Reken._altijd`)
+		var families: Array = []
 		for s in eerst + rest:
-			s.zichtbaar = false
+			if s.id.begins_with("av_") and s.id != "av_morgen":
+				families.append(s)
+			else:
+				s.zichtbaar = false
 		var h := minf(96.0, binnen.size.y)
+		if not families.is_empty():
+			h = minf(72.0, (binnen.size.y - TEGEL_GAT) * 0.45)
+			_vul_rooster(uit, families, Rect2(binnen.position + Vector2(0.0, h + TEGEL_GAT),
+				binnen.size - Vector2(0.0, h + TEGEL_GAT)), mini(3, families.size()))
+			uit[groot.id] = Rect2(binnen.position, Vector2(binnen.size.x, h))
+			Ui.zet_paneel_voet(0.0)
+			return uit
 		uit[groot.id] = Rect2(Vector2(binnen.position.x, binnen.get_center().y - h * 0.5),
 			Vector2(binnen.size.x, h))
 		Ui.zet_paneel_voet(0.0)

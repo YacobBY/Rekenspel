@@ -942,6 +942,33 @@ func test_het_rek_is_een_vrije_tik_die_op_het_rekenen_wacht() -> void:
 	gelijk(int(Reken.totaal()["geweigerd"]), geweigerd + 1, "het antwoord is niet geweigerd")
 	_af()
 
+## Played 2026-12-22 (a blind check, on a phone): while the child pours, the size
+## of the handful and "opnieuw" are tools of the sum.  Refused with an empty
+## budget they left 15 + 15 poured, a scoop of 5 in hand and no way to 16 + 16.
+func test_bij_het_scheppen_wordt_geen_gereedschap_geweigerd() -> void:
+	var spel = _begin(OPZET[1], "eerlijk")
+	if spel == null:
+		_af()
+		return
+	waar(_tik_keuze(_juist(spel._s)), "het goede getal")
+	gelijk(str(spel._s["stap"]), "vullen", "nu scheppen")
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.9).timeout     # the rack is drawn again
+	for _i in Reken.BUDGET_MAX * 3:
+		Reken.tik("spel", "test:va")
+	waar(Reken.budget() <= 0, "het budget is op")
+	Hits.plaats()
+	var geweigerd := int(Reken.totaal()["geweigerd"])
+	var hand := int(spel._s["hand"])
+	(Hits.spot("tb_rek").knoop as BaseButton).pressed.emit()
+	waar(int(spel._s["hand"]) != hand, "de hand krijgt een andere maat")
+	(Hits.spot("tb_kuip0").knoop as BaseButton).pressed.emit()
+	Hits.plaats()
+	waar(Hits.spot("tb_opnieuw") != null, "opnieuw staat er")
+	if Hits.spot("tb_opnieuw") != null:
+		(Hits.spot("tb_opnieuw").knoop as BaseButton).pressed.emit()
+	gelijk(int(Reken.totaal()["geweigerd"]), geweigerd, "niets werd geweigerd")
+	_af()
+
 # ------------------------------------------- 8. eind groep 4 (2026-11-15)
 
 ## Owner, 2026-11-15: "groep eind4 niveau".  Band 4 doubles to 50 + 50 and

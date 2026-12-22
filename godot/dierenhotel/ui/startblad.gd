@@ -102,7 +102,7 @@ func toon(stil := false) -> void:
 	# in a browser tab on a phone the address bar takes a sixth of the screen:
 	# one tap gives it to the hotel (not in the installed app, which has none)
 	var scherm := Ui.scherm_maat()
-	if minf(scherm.x, scherm.y) < 520.0 and UiWeb.kan_vol_scherm():
+	if scherm.x < 520.0 and scherm.x < scherm.y and UiWeb.kan_vol_scherm():
 		knoppen.append({"id": "vol", "tekst": UiTekst.VOL_SCHERM, "klein": true,
 			"dicht": false, "aan": UiWeb.vol_scherm})
 	var b := Ui.blad_open({

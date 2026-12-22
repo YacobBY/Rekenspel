@@ -108,6 +108,7 @@ var _tegel_letter := 0
 ## the picture says who, the pictogram what ("👪 Boef").
 var _met_icoon := false
 var _plaatje: TextureRect = null
+var _stempel: Label = null
 
 func is_tegel() -> bool:
 	return _tegel != Vector2.ZERO
@@ -155,6 +156,17 @@ func zet_tegel(maat: Vector2, beeld: Texture2D, letter: int) -> void:
 		add_child(_plaatje)
 	_plaatje.visible = beeld != null
 	_plaatje.texture = beeld
+	# the pictogram as well, small in the corner: it is what marks the thing in the
+	# room (`Spot.pip`), and toy blocks or a window do not say marbles or a balloon
+	if _stempel == null:
+		_stempel = Label.new()
+		_stempel.name = "Stempel"
+		_stempel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_stempel.position = Vector2(8.0, 4.0)
+		_stempel.add_theme_font_size_override("font_size", 17)
+		add_child(_stempel)
+	_stempel.visible = beeld != null and not _met_icoon
+	_stempel.text = _icoon
 	var links := 6
 	var boven := 4
 	text = ("%s %s" % [_icoon, _label]).strip_edges()
@@ -198,6 +210,9 @@ func geen_tegel() -> void:
 	_tegel_beeld = null
 	if _plaatje != null:
 		_plaatje.visible = false
+	if _stempel != null:
+		_stempel.visible = false
+	_badge_in = false
 	autowrap_mode = TextServer.AUTOWRAP_OFF
 	text = ("%s %s" % [_icoon, _label]).strip_edges()
 	add_theme_font_size_override("font_size", _letter)
@@ -207,6 +222,16 @@ func geen_tegel() -> void:
 	size = Vector2.ZERO
 	if badge_label != null:
 		_badge_op(Vector2(-6, -6))
+
+## At the right edge of the glass half of the badge fell off it: there it hangs
+## inside the button's corner.
+func badge_binnen(aan: bool) -> void:
+	if badge_label == null or aan == _badge_in:
+		return
+	_badge_in = aan
+	_badge_op(Vector2(-18, -6) if aan else Vector2(-6, -6))
+
+var _badge_in := false
 
 ## The badge's corner, counted from the button's own top right corner.
 func _badge_op(van_hoek: Vector2) -> void:

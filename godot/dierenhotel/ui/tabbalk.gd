@@ -9,8 +9,8 @@ extends HBoxContainer
 ## chips of which a phone showed four.  A room is reached through its door, the
 ## lift, or the map — the whole tower on one sheet.
 ##
-## While a sum of the hotel is answered the map steps aside as the room chips do
-## elsewhere (owner, 2026-09-24), and while a game runs the game bar has this
+## While a sum of the hotel is answered the map fades and takes no tap, as the
+## room chips step aside elsewhere (owner, 2026-09-24), and while a game runs the game bar has this
 ## place.
 
 signal kaart_gevraagd()
@@ -62,9 +62,10 @@ func _op_kaart() -> void:
 func _process(_delta: float) -> void:
 	if kaart_knop == null or not is_visible_in_tree():
 		return
+	# faded, not gone: three buttons with a hole beside them looked broken
 	var weg := Ui.som_in_beeld()
 	kaart_knop.disabled = weg
-	kaart_knop.modulate.a = 0.0 if weg else (Reken.DIM if Reken.dimt() else 1.0)
+	kaart_knop.modulate.a = Reken.DIM if weg or Reken.dimt() else 1.0
 
 ## A button in the look of this bar: pictogram over word, a quarter of the row.
 static func maak_tab(b: Button, mt: Dictionary) -> void:

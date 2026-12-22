@@ -646,8 +646,9 @@ func _teken() -> void:
 			"op": "onder", "obj": "tobbe", "icoon": "🔄", "label": "opnieuw", "prio": 7,
 			# an upright phone: at the foot of the panel, under the sum
 			"paneel": Ui.staand(),
-			# re-arranging is an in-game free action (wave-2 rule R4)
-			"vrij": true,
+			# never `vrij`: that is refused once the free budget is out, and then a
+			# child with 15 + 15 poured and a scoop of 5 in hand could not finish
+			# the sum it was working on, nor start it again (played 2026-12-22)
 			"titel": "opnieuw beginnen", "aan": func(_spot) -> void: _leeg()})
 	_teken_zeg()
 	World.vuil()
@@ -706,8 +707,10 @@ func _teken_rek() -> void:
 		# empty and a tap on a tub pours it (`_giet`)
 		"aantal": rek, "hand": int(_s["hand"]) if rek > 0 \
 			or (Ui.staand() and str(_s["stap"]) == "vullen") else 0, "prio": 11,
-		# picking the size of a handful is a free action (wave-2 rule R4)
-		"vrij": true,
+		# picking the size of a handful is a free action (wave-2 rule R4) — until
+		# the pouring itself, which is the answer: there it is a tool of the sum, and
+		# refused with a scoop of 5 in hand 16 + 16 can never be poured
+		"vrij": str(_s["stap"]) != "vullen",
 		"titel": "rek met %s, pak %d" % [_mv(rek, "schepje", "schepjes"), int(_s["hand"])],
 		"tik": func(_spot) -> void: _wissel_hand(),
 		"sleep": "tobbe", "data": {"wat": "schep"},
