@@ -47,6 +47,7 @@ var _balk := {}
 ## (a help line that arrived after the bar let go).  `Vector2.ZERO` = unknown;
 ## every content change clears it so the next measure recomputes.
 var _maat_balk := Vector2.ZERO
+var _maat_kader := Vector2.ZERO     ## ... in a frame of this size
 var _o := {}
 var _mt := {}
 var _smal := false
@@ -345,6 +346,7 @@ func _meet_balk() -> void:
 	if rij != null and rij.visible:
 		breedte = maxf(w, rij.get_combined_minimum_size().x)
 	_maat_balk = Vector2(breedte, inhoud_hoogte(w))
+	_maat_kader = World.kader_rect().size
 
 ## How many lines the sentences take in the bar at the letters they have now.
 func zin_regels() -> int:
@@ -377,7 +379,9 @@ func maat_balk() -> Vector2:
 		# again.
 		_meet_balk()
 		return _maat_balk
-	if _maat_balk != Vector2.ZERO:
+	# ... measured for THIS frame: a card that floated for a moment while the phone
+	# was being turned kept the size of a bar it would never stand in, and floated on
+	if _maat_balk != Vector2.ZERO and _maat_kader == World.kader_rect().size:
 		return _maat_balk
 	# Unknown: render bar-mode once, measure, and put the floating stand back
 	# exactly as it was, including the size `Hits` pinned into it.

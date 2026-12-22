@@ -480,18 +480,22 @@ func test_het_paneel_is_nooit_leeg() -> void:
 ## The phone is turned in the middle of a game: the game opens again on its own
 ## turn, laid out for the new frame, with the same question and the same answers.
 func test_draaien_midden_in_een_spel() -> void:
-	for id in ["spiegel", "wekker", "hekjes", "taart", "film"]:
-		await _op(Vector2i(360, 740))
+	for geval in [["spiegel", 360, 740], ["wekker", 412, 915], ["hekjes", 360, 740], ["taart", 412, 915], ["film", 360, 780]]:
+		var id: String = geval[0]
+		var recht := Vector2i(geval[1], geval[2])
+		await _op(recht)
 		State.start_gekozen()
 		waar(Games.start(id), "%s start" % id)
 		await _wacht_kaart(id)
 		var vraag := _vraag(id)
-		for maat in [Vector2i(740, 360), Vector2i(360, 740)]:
+		for maat in [Vector2i(recht.y, recht.x), recht]:
 			_vp.size = maat
 			await _frames(8)
 			gelijk(Games.actief(), id, "%s %s: het spel draait nog" % [id, str(maat)])
 			await _wacht_kaart(id)
 			gelijk(_vraag(id), vraag, "%s %s: dezelfde vraag met dezelfde antwoorden" % [id, str(maat)])
+			if maat.y > maat.x or maat.x >= 900:
+				waar(Ui.balk_kaart() != "", "%s %s: de kaart staat in het paneel of de kolom" % [id, str(maat)])
 			var kader := World.kader_rect().size
 			for spot_id in Hits.debug():
 				var s := Hits.spot(spot_id)
