@@ -358,9 +358,16 @@ func test_de_kaart_groeit_hooguit_het_pictogram() -> void:
 				% [wat, met.x - zonder.x, ruimte])
 			waar(met.y - zonder.y <= 0.5, "%s: niet hoger (%.1f → %.1f)" % [wat, zonder.y, met.y])
 			waar(balk_met.x - balk_zonder.x <= ruimte + 0.5, "%s: in de balk hooguit het pictogram breder" % wat)
-			gelijk(balk_met.y, balk_zonder.y, "%s: in de balk niet hoger" % wat)
-			gelijk(UiThema.wrap_hoogte(k.regel_label, k.breed_max() - ruimte), regels_zonder,
-				"%s: geen extra regel" % wat)
+			if Ui.staand():
+				# in the panel the sentence may step down a rung so that the speaker
+				# fits behind it: never higher, never a line more
+				waar(balk_met.y <= balk_zonder.y + 0.5, "%s: in het paneel niet hoger" % wat)
+				waar(UiThema.wrap_hoogte(k.regel_label, k.breed_max() - ruimte) <= regels_zonder + 0.5,
+					"%s: geen extra regel" % wat)
+			else:
+				gelijk(balk_met.y, balk_zonder.y, "%s: in de balk niet hoger" % wat)
+				gelijk(UiThema.wrap_hoogte(k.regel_label, k.breed_max() - ruimte), regels_zonder,
+					"%s: geen extra regel" % wat)
 			Ui.voorlezen.doe_alsof("")
 			Hits.plaats()
 			await _frames(2)
