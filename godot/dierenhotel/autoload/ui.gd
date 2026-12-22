@@ -294,15 +294,55 @@ func _bepaal_staand() -> float:
 			var sm := _strook_mat()
 			if sm.y > 0.0:
 				_strook_hoog = sm.y
-			if _trap >= UiThema.STAAND_TRAPPEN.size() - 1 or (balk_nodig() <= _balk_kost \
-					and balk_breed_nodig() <= k.x - 2.0 * BALK_LUCHT):
+			if _trap >= UiThema.STAAND_TRAPPEN.size() - 1 or _past_staand(k):
 				break
 			_trap += 1
+		if not zelfde:
+			_zin_op_een_regel(k)
 		if zelfde and _trap != trap_was and balk_strook_node() != null:
 			strook_verlegd.emit(_balk_kaart)
 	if balklaag != null and is_instance_valid(balklaag):
 		balklaag.queue_redraw()
 	return _balk_kost
+
+func _past_staand(k: Vector2) -> bool:
+	return balk_nodig() <= _balk_kost \
+		and balk_breed_nodig() - 2.0 * BALK_LUCHT <= k.x - 2.0 * UiThema.PANEEL_ZIJ + 0.5
+
+## A new card whose sentence breaks with a word or two on a line of their own
+## ("Hoeveel punten in het vak van / 4?") goes one or two rungs down when the
+## sentence then stands on fewer lines: a child reads a line, not a letter size.
+## Only to a rung with the answers in the same form, and never under 18.
+func _zin_op_een_regel(k: Vector2) -> void:
+	var kaart := balk_kaart_node()
+	if kaart == null:
+		return
+	var was := _trap
+	# ... and when only a smaller letter leaves room for the 🔊 after the sentence:
+	# a child who reads slowly needs that more than two points of letter
+	var keur := func() -> int:
+		var kn := balk_kaart_node()
+		return kn.zin_regels() * 2 + (0 if not voorlezen.kan() or kn.toont_spreker() else 1)
+	var laagst: int = keur.call()
+	var beste := was
+	var vorm := int(UiThema.STAAND_TRAPPEN[was]["kolommen"])
+	for t in range(was + 1, UiThema.STAAND_TRAPPEN.size()):
+		var trap: Dictionary = UiThema.STAAND_TRAPPEN[t]
+		if int(trap["zin"]) < 18:
+			break
+		if int(trap["kolommen"]) != vorm:
+			continue
+		_trap = t
+		_zet_balk_render(_balk_kaart, true)
+		if int(keur.call()) < laagst and _past_staand(k):
+			laagst = keur.call()
+			beste = t
+	if _trap != beste:
+		_trap = beste
+		_zet_balk_render(_balk_kaart, true)
+	var st := _strook_mat()
+	if st.y > 0.0:
+		_strook_hoog = st.y
 
 ## The card that owns the bar: the open card with the highest `prio`, newest
 ## first among equals.  `""` while nothing is docked.
@@ -923,6 +963,10 @@ func toast(tekst: String, soort: String = "") -> void:
 		if papier.size.y > 0.0:
 			var boven_papier := papier.position.y - World.kader_rect().position.y
 			y = minf(y, boven_papier - maat.y - 10.0)
+			# On an upright phone that is where the animal of the turn stands, glad,
+			# with his bubble.  After the last answer the foot of the panel is free.
+			if staand() and balk_strook_node() == null and not Hits.paneel_bezet():
+				y = band.size.y - maat.y - 10.0
 	doos.position = band.position + Vector2(band.size.x * 0.5 - maat.x * 0.5, maxf(12.0, y))
 	_toast = doos
 	_toast_tijd = TOAST_MS / 1000.0
@@ -1381,6 +1425,10 @@ func misser(kaart: Kaart, dier: String, door := "") -> void:
 		_dier_zegt(dier, false)
 		o["volg"] = _volg_dier(dier)
 		o["hoog"] = 46.0
+		if staand():
+			# a game's board often stands right over him there: beside him then, on
+			# whichever side is free, never on the board
+			o["op"] = "gast"
 		wolk(o)
 	elif plek != null:
 		# nobody's turn in view — no animal, or one asleep in another room: the
@@ -1476,6 +1524,10 @@ func _dutje_leg_op(kaart: Kaart, dier: String) -> void:
 		o["tekst"] = UiTekst.dutje_zin(str(wie.naam))
 		o["volg"] = _volg_dier(dier)
 		o["hoog"] = 46.0
+		if staand():
+			# a game's board often stands right over him there: beside him then, on
+			# whichever side is free, never on the board
+			o["op"] = "gast"
 		wolk(o)
 	elif plek != null:
 		o["x"] = plek.x
@@ -2031,6 +2083,7 @@ func _ververs_sprekers() -> void:
 		if s != null and is_instance_valid(s.knoop) and s.knoop is UiSomkaart:
 			anders = (s.knoop as UiSomkaart).ververs_spreker() or anders
 	if anders:
+		_trap_kaart = 0           # the panel of an upright phone chooses its rung again
 		_balk_herstel()
 		World.vuil()
 

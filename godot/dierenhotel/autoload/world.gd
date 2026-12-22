@@ -3182,7 +3182,11 @@ func staf_weg(d: Dier) -> bool:
 	if not (d is Staf):
 		return false
 	var nu := Games.actief()
-	return not nu.is_empty() and ((d as Staf).def.get("spel", []) as Array).has(nu)
+	if nu.is_empty():
+		return false
+	var def: Dictionary = (d as Staf).def
+	return (def.get("spel", []) as Array).has(nu) \
+		or (Ui.staand() and (def.get("spel_staand", []) as Array).has(nu))
 
 ## Does a member of staff stand within `WereldPersoneel.AFSTAND` of this place?
 func _bij_personeel(kamer_id: String, p: Vector2) -> bool:

@@ -180,10 +180,10 @@ func maak(o: Dictionary) -> String:
 		s.vangvlak.val = _drop_poort(s)
 		s.vangvlak.knop = s.knoop as BaseButton if s.tik_vlak else null
 		Ui.vanglaag.add_child(s.vangvlak)
-	# A new card stands on the glass at (0, 0) until the first placement.  Over a
-	# panel that never goes away that flash is a strip of answers in the corner of
-	# an empty paper: it waits outside the frame.
-	if (s.kind == "kaart" or s.kind == "keuzes") and Ui.staand():
+	# A new Control stands on the glass at (0, 0) until the first placement.  Over
+	# a panel that never goes away that flash is a strip of answers, or all the
+	# tiles of the room, in the corner of the picture: it waits outside the frame.
+	if Ui.staand():
 		s.knoop.position = Vector2(-4096.0, -4096.0)
 	_spots[id] = s
 	_volgorde.append(id)
@@ -808,12 +808,17 @@ func _vul_rooster(uit: Dictionary, stukken: Array, vlak: Rect2, kol: int) -> voi
 func _zet_tegel(s: Spot, cel: Rect2, mik: Vector2, letter: int) -> void:
 	var knop := s.knoop as UiHotKnop
 	knop.zet_tegel(cel.size, _tegel_beeld(s), letter)
+	# twice: the first one gives the wrapping word its width, only then does the
+	# button know that it is no taller than its cell
+	knop.size = cel.size
+	knop.get_combined_minimum_size()
 	knop.size = cel.size
 	knop.position = cel.position
 	_laatste[s.id] = {"id": s.id, "op": "paneel", "laag": s.laag, "prio": s.prio,
 		"rect": cel, "vlak": s.vlak_nu, "krap": false, "mik": mik, "gestapeld": true,
 		"dekking": 0.0, "deurplek": ""}
-	var aan_ding := s.vlak_nu.size.x > 0.0 and s.vlak_nu.size.y > 0.0 and s.door == "registry"
+	var aan_ding := s.vlak_nu.size.x > 0.0 and s.vlak_nu.size.y > 0.0 \
+		and (s.door == "registry" or s.tik_vlak)
 	if aan_ding and s.vangvlak == null and Ui.vanglaag != null and is_instance_valid(Ui.vanglaag):
 		s.vangvlak = UiVangvlak.new()
 		s.vangvlak.name = "V" + s.id
@@ -862,6 +867,9 @@ func _geen_tegel(s: Spot) -> void:
 		s.pip.visible = false
 
 func _tegel_beeld(s: Spot) -> Texture2D:
+	# a tile may bring its own picture (the family tile shows its animal)
+	if s.data.get("beeld") is Texture2D:
+		return s.data["beeld"]
 	if (s.door == "registry" or s.door == "hotel") and not s._voorwerp.is_empty():
 		return _beeld_van(s._voorwerp)
 	return null
@@ -2065,6 +2073,13 @@ func _plaat_plek(r: Rect2, kader: Rect2, gast: Rect2) -> Rect2:
 			zij = _plaat_rij(q, kader, gast)
 			if zij.size.x > 0.0:
 				return zij
+	if Ui.staand():
+		# a big board over him and the panel under him: beside him, on either side
+		var y := gast.get_center().y - r.size.y * 0.5
+		for x in [gast.end.x + 2.0, gast.position.x - r.size.x - 2.0]:
+			var naast := Rect2(Vector2(x, y), r.size)
+			if x >= KRAP and naast.end.x <= kader.size.x - KRAP and not _botst(naast):
+				return naast
 	return _wijk_omhoog(r, kader)
 
 ## A plate on one row: where it is when that is free, else slid along the row —

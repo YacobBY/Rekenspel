@@ -345,13 +345,14 @@ func _meet_balk() -> void:
 	if rij != null and rij.visible:
 		breedte = maxf(w, rij.get_combined_minimum_size().x)
 	_maat_balk = Vector2(breedte, inhoud_hoogte(w))
-	# In the panel of an upright phone the answer box of a number card without a
-	# sum line is counted before it is there: it comes with the tapped answer,
-	# and the letters must not shrink at that moment.
-	if str(_balk.get("vorm", "")) == "staand" and rij != null and not rij.visible \
-			and vak_label != null and (_o.get("keuzes", []) as Array).size() > 0 \
-			and bool(_o.get("vak", false)):
-		_maat_balk.y += vak_label.get_combined_minimum_size().y
+
+## How many lines the sentences take in the bar at the letters they have now.
+func zin_regels() -> int:
+	var w := _balk_breed()
+	var n := _regels(regel_label, w - spreker_ruimte(regel_label))
+	if regel2_label.visible:
+		n += _regels(regel2_label, w - spreker_ruimte(regel2_label))
+	return n
 
 ## The width a docked card is drawn at: the whole frame minus a 24 unit gutter
 ## in the tall bar, the column minus its air in the side bar.
@@ -365,6 +366,10 @@ func _balk_breed() -> float:
 ## there right now.  The bar measures its candidate in bar-mode so the fit
 ## decision is stable across a float/bar re-render (B4).
 func maat_balk() -> Vector2:
+	if in_balk and _balk != Ui.balk_maten_nu() and (Ui.staand() or str(_balk.get("vorm", "")) == "staand"):
+		# the phone was turned between its panel and its side column: written for
+		# this one first, or the letters of the other decide that it does not fit
+		_bouw(true)
 	if in_balk:
 		# Even a laid-out card is measured by the theme: a help line that
 		# just became visible has not been laid out at the bar width yet,
@@ -410,8 +415,15 @@ func _zet_som_delen() -> void:
 	if som_na_label != null:
 		som_na_label.text = UiTekst.schoolteken(na)
 		som_na_label.visible = not na.is_empty()
-	vak_label.visible = wil_vak and (not _som.is_empty() or not _vak.is_empty())
+	vak_label.visible = wil_vak and (not _som.is_empty() or (not _vak.is_empty() and not _wacht_vak()))
 	_ververs_rij()
+
+## In the panel of an upright phone a number card without a sum line shows the
+## tapped answer only when it is right and the strip is gone: a row that came and
+## went with every tap cost the sentence its letters, or left a strip of empty
+## paper between the question and its answers.
+func _wacht_vak() -> bool:
+	return in_balk and str(_balk.get("vorm", "")) == "staand" and Hits.spot(str(_o.get("id", "")) + "_keuzes") != null
 
 func _ververs_rij() -> void:
 	var r := get_node_or_null("Kolom/Rij")
@@ -695,7 +707,17 @@ func zet_goed(goed: bool) -> void:
 
 func zet_af() -> void:
 	_af = true
-	add_theme_stylebox_override("panel", _papier())
+	var sb := _papier()
+	if in_balk and str(_balk.get("vorm", "")) == "staand":
+		# in the panel of an upright phone the green is drawn AROUND the words: with
+		# margins inside, a sentence that just fitted wrapped at the tick and jumped
+		for kant in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			sb.set_content_margin(kant, 0.0)
+		sb.expand_margin_left = 8.0
+		sb.expand_margin_right = 8.0
+		sb.expand_margin_top = 4.0
+		sb.expand_margin_bottom = 6.0
+	add_theme_stylebox_override("panel", sb)
 
 ## Ticked (`Ui.Kaart.klaar()`): the question on this card has been answered.
 func is_af() -> bool:

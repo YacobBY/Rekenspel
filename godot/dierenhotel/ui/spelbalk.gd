@@ -45,10 +45,6 @@ func bouw(icoon: String, titel: String, mt: Dictionary, tap: int, terug: Callabl
 	_doos = VBoxContainer.new() if rail else HBoxContainer.new()
 	_doos.name = "Doos"
 	_doos.add_theme_constant_override("separation", 6 if rail else 10)
-	# on an upright phone the shell has no side margin of its own
-	if Ui.staand() and not rail:
-		add_theme_stylebox_override("panel",
-			UiThema.vulling(UiThema.vlak(Color(0, 0, 0, 0), 0, 0), 8, 0))
 	_doos.alignment = BoxContainer.ALIGNMENT_BEGIN
 	add_child(_doos)
 
@@ -114,6 +110,13 @@ func zet_speler(icoon: String, naam: String) -> void:
 ## both — the button is the point.
 func neem_maat(maat: Vector2, breed_beschikbaar: float) -> void:
 	custom_minimum_size = maat
+	# on an upright phone the shell has no side margin of its own; set here, on
+	# every layout, because a bar built lying down is turned upright as it is
+	var zij := 8.0 if Ui.staand() and not _rail else 0.0
+	var sb := get_theme_stylebox("panel") as StyleBoxFlat
+	if sb != null and not is_equal_approx(sb.content_margin_left, zij):
+		sb.content_margin_left = zij
+		sb.content_margin_right = zij
 	if titel_label != null:
 		titel_label.visible = true
 		if breed_beschikbaar > 0.0 and get_combined_minimum_size().x > breed_beschikbaar:

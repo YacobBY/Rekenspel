@@ -434,7 +434,9 @@ func _brievenmuur() -> void:
 		l.text = "%s\n%s" % [str(brief.get("titel", "")), str(brief.get("tekst", ""))]
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		regels.append(l)
-	for zin in [UiTekst.BRIEVEN_UITLEG_1, UiTekst.BRIEVEN_UITLEG_2]:
+	# on an upright phone the explanation is for a wall without letters: under them
+	# it pushed "Sluiten" off the sheet
+	for zin in ([] if _staand and not regels.is_empty() else [UiTekst.BRIEVEN_UITLEG_1, UiTekst.BRIEVEN_UITLEG_2]):
 		var l := Label.new()
 		l.text = zin
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

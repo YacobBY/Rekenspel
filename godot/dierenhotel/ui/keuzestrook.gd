@@ -143,6 +143,8 @@ func _bouw_staand(keuzes: Array, mt: Dictionary) -> void:
 	else:
 		pogingen = [[2, false], [2, true]]
 	var vrij := k.x - 2.0 * UiThema.PANEEL_ZIJ
+	if een_rij and _woord_maat(keuzes, true, k, mt) > _woord_maat(keuzes, false, k, mt):
+		pogingen = [[n, true]]         # the short words stand there in bigger letters
 	for i in pogingen.size():
 		var rooster := GridContainer.new()
 		rooster.name = "Rij"
@@ -152,12 +154,56 @@ func _bouw_staand(keuzes: Array, mt: Dictionary) -> void:
 		add_child(rooster)
 		kort_gekozen = bool(pogingen[i][1])
 		_vul(rooster, keuzes, kort_gekozen, mt)
-		if i == pogingen.size() - 1 or get_combined_minimum_size().x <= vrij:
+		# the words of the answers may step down on their own, so that one wide
+		# answer does not cost the sentence and the sum their letters; four numbers
+		# in a row down to 19 — under that two by two is the better form
+		var minst := 15 if i == pogingen.size() - 1 else 17
+		if een_rij:
+			minst = UiThema.VLOER
+		elif int(pogingen[i][0]) >= 4:
+			minst = 19 if int(_balk["knop"]) >= 22 else 16
+		_laat_passen(UiThema.staand_knop_breed(k, int(pogingen[i][0])), minst)
+		if i == pogingen.size() - 1 or get_combined_minimum_size().x <= vrij + 0.5:
 			break
 		remove_child(rooster)
 		rooster.queue_free()
 	_maat_balk = get_combined_minimum_size()
 	_maat_voor = _balk
+
+## The letter size one row of these answers would end at, long or short words.
+func _woord_maat(keuzes: Array, kort: bool, k: Vector2, mt: Dictionary) -> int:
+	var proef := HBoxContainer.new()
+	add_child(proef)
+	_vul(proef, keuzes, kort, mt)
+	_laat_passen(UiThema.staand_knop_breed(k, keuzes.size()), UiThema.VLOER)
+	var maat := _knopen[0].get_theme_font_size("font_size")
+	remove_child(proef)
+	proef.queue_free()
+	return maat
+
+## Every button at one letter size with which none is wider than its share.
+func _laat_passen(breed: int, minst: int) -> void:
+	var maat := int(_balk["knop"])
+	while maat > minst:
+		var past := true
+		for b in _knopen:
+			# its words, not `custom_minimum_size`: that is the share itself
+			past = past and _woord_breed(b) <= float(breed)
+		if past:
+			return
+		maat -= 1
+		for b in _knopen:
+			b.add_theme_font_size_override("font_size", maat)
+
+func _woord_breed(b: Button) -> float:
+	var sb := b.get_theme_stylebox("normal")
+	var zij := 0.0 if sb == null else sb.get_minimum_size().x
+	var f := b.get_theme_font("font")
+	var breed := 0.0
+	for regel in b.text.split("\n"):
+		breed = maxf(breed, f.get_string_size(regel, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			b.get_theme_font_size("font_size")).x)
+	return breed + zij + 2.0
 
 ## The minimum size this strip would have in the bar, whether or not it is
 ## drawn there now (B4).  Mirrors `UiSomkaart.maat_balk()`.

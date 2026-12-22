@@ -70,7 +70,10 @@ static func laad_font(vet := false) -> FontFile:
 		terug.append(sym)
 	if emo != null:
 		terug.append(emo)
-	f.fallbacks = terug
+	# only once: every write marks each Control in this font for a redraw, and one
+	# that asks for the font while it draws would never be done
+	if f.fallbacks.size() != terug.size():
+		f.fallbacks = terug
 	return f
 
 # -------------------------------------------------------------- tekstmaten

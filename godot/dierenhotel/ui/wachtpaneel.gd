@@ -60,7 +60,7 @@ func ververs(vak: Rect2, delta: float) -> void:
 	size = vak.size - Vector2(24.0, 12.0)
 	var spel := Games.actief()
 	var gast := Games.wacht_op_gast()
-	var wie: Dictionary = State.gast_van(gast) if gast != "" else {}
+	var wie: Dictionary = Hotel.gast_bij_id(gast) if gast != "" else {}
 	var icoon := ""
 	var woord := ""
 	if not wie.is_empty():

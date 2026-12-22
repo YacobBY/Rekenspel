@@ -33,8 +33,9 @@ func _start_puls() -> void:
 	_stop_puls()
 	pivot_offset = size * 0.5
 	_puls_tw = create_tween().set_loops()
-	# a tile as wide as the phone breathes less, or it would leave the glass
-	var groei := 1.09 if size.x < 200.0 else 1.025
+	# a tile breathes five units a side, whatever its width: two beside each other
+	# never touch, and one as wide as the phone stays on the glass
+	var groei := 1.09 if not is_tegel() else 1.0 + 8.0 / maxf(80.0, _tegel.x)
 	_puls_tw.tween_property(self, "scale", Vector2(groei, groei), 0.45) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_puls_tw.tween_property(self, "scale", Vector2.ONE, 0.45) \
