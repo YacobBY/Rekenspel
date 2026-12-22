@@ -28,7 +28,7 @@ een() { n=$(echo "$1" | tr / _); s=$SECONDS
 export -f een
 begin=$SECONDS
 printf '%s\n' "${F[@]}" | xargs -P "${TEGELIJK:-20}" -I{} bash -c 'een {} ""'
-goed=$(cat "$L"/*.uit | sed -n 's/.* \([0-9]*\) goed, .*/\1/p' | paste -sd+ | bc)
+goed=$(cat "$L"/*.uit | sed -n 's/.* \([0-9]*\) goed, .*/\1/p' | awk '{s+=$1} END {print s+0}')
 fout=0; wankel=0; M=()
 for f in "${F[@]}"; do read -r rc _ < "$L/$(echo "$f" | tr / _).uit"; [ "$rc" = 0 ] || M+=("$f"); done
 [ ${#M[@]} -eq 0 ] || printf '%s\n' "${M[@]}" | xargs -P 6 -I{} bash -c 'een {} .weer'

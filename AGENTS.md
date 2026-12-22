@@ -254,7 +254,8 @@ main.py                   PyCharm leftover, ignore
 
 | command | does | time |
 |---|---|---|
-| `tools/test.sh` | whole headless suite, own `user://`, fails on ANY engine ERROR line | ≈ 20–30 min (994 tests, 2026-10-09) |
+| `tools/test.sh` | whole headless suite in one process, own `user://`, fails on ANY engine ERROR line | ≈ 80 min (1889 tests, 2026-12-22) |
+| `tools/suite.sh` | the same tests and gate in pieces side by side (`TEGELIJK=20`); what CI runs | ≈ 7 min on the AMD box |
 | `DH_TEST_FILTER=zwembad tools/test.sh` | only test files whose name contains the filter | 5–20 s |
 | `tools/import.sh` | headless import pass, gated on ERROR lines | ≈ 20 s |
 | `tools/export.sh` | release web export → `godot/dierenhotel/build/web/` (≈ 41 MB) | ≈ 60 s |
