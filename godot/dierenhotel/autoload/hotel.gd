@@ -1869,7 +1869,10 @@ func toon_avond() -> void:
 func _familie_tegel(g: Dictionary, i: int) -> void:
 	var id := str(g["id"])
 	var p := _balieplek(i)
+	# the tile shows the animal himself, and he takes the tap at the desk too
+	var foto := Art.dier(str(g.get("kind", "hond")), "rust", 3, g.get("accessoires", []))
 	Hits.maak({"id": "av_" + id, "door": AVOND, "kamer": "receptie",
+		"tik_vlak": true, "data": {"beeld": foto.tex if foto != null else null},
 		"x": p.get("x", 66), "z": p.get("z", 44), "y": 0, "prio": 11, "d": 200.0 - i,
 		"volg": _volg_avond(id, i),
 		"icoon": "👪", "label": str(g["naam"]), "op": "aan", "paneel": true, "puls": 4.0,

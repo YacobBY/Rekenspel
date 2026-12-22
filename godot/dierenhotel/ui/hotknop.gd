@@ -87,6 +87,7 @@ func bouw(o: Dictionary, mt: Dictionary, tap: int) -> void:
 	puls = float(o.get("puls", 0.0))
 	_tap = tap
 	_letter = int(mt["wereld"])
+	_met_icoon = (o.get("data", {}) as Dictionary).get("beeld") is Texture2D
 
 func icoon() -> String:
 	return _icoon
@@ -103,6 +104,9 @@ var _letter := 14
 var _tegel := Vector2.ZERO
 var _tegel_beeld: Texture2D = null
 var _tegel_letter := 0
+## A tile with a picture of its own (`data.beeld`) keeps its pictogram as well:
+## the picture says who, the pictogram what ("👪 Boef").
+var _met_icoon := false
 var _plaatje: TextureRect = null
 
 func is_tegel() -> bool:
@@ -156,7 +160,8 @@ func zet_tegel(maat: Vector2, beeld: Texture2D, letter: int) -> void:
 	text = ("%s %s" % [_icoon, _label]).strip_edges()
 	if beeld != null:
 		var hoog := maat.y - UiThema.KNOP_LIP
-		text = _label
+		if not _met_icoon:
+			text = _label
 		if _naast(maat):
 			var kant := _beeld_kant(maat)
 			_plaatje.position = Vector2(6.0, (hoog - kant) * 0.5)

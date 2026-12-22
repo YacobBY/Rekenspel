@@ -470,6 +470,20 @@ whose numbers lie in the ROOM names its part — `definitie().dichtbij = {"van":
 Vector2, "tot": Vector2, "hoog": voxels}` — and the camera stands up to 2 ×
 closer there while it runs (`World.zet_dichtbij`), upright only; `namen: true`
 keeps every guest's name plate (else only the animal of the turn has one).
+A game may
+also set its part itself when it knows where the turn stands (tobbe).  *What
+worked for the boards* (2026-12-22, every game played upright): give the animal
+of the turn a place of its own upright (`GAST_STAAND`: a corner or the front), so
+that the board gets the rest of the room part in one piece; let the board avoid
+that PLACE (`World.vlak_in_rust` at it), not the walking animal, or it jumps;
+drop the tablet's width caps; use a flatter or a taller form of the same board;
+let an animal who waits renew his wait (`_houd_vast`), or he strolls in front of
+it.  A member of staff steps aside for `spel_staand` games upright only.  At the
+desk the camera stands close from the moment the guest is there until the
+check-in or the bill is over (`Hotel._balie_camera`), the families of the evening
+are tiles, and the bill's coins are laid with tiles (`HotelRekening.
+_munten_staand`).  A game's upright test starts with `tests/telefoonproef.gd`
+(the real shell, one game, any phone size).
 *Chrome*: one row of badges, and `ui/tabbalk.gd` at the thumb: 🗺 Kaart,
 📋 Prikbord, 🌙 Avond, 🏨 Hotels (the chrome's own buttons, moved, same names)
 instead of the room chips; the game bar takes its place.  The start sheet offers
@@ -693,7 +707,8 @@ unchanged (`UiThema.balk_maten`); on a floating card +3 on a frame ≥ 900 wide
 (`UiKeuzes.los_maat`).
 
 **The maths bar has two forms** (`UiThema.balk_vorm(kader)`): `hoog` — a strip
-along the BOTTOM of the frame (tablets, upright phones), the card over one row
+along the BOTTOM of the frame (tablets; an upright phone has the PANEL of §4
+"Staand" instead, `Ui.balk_vorm()` = `staand`), the card over one row
 of four buttons — and `zij` (2026-12-17) — a COLUMN along the right edge of a
 frame that is short in the tall direction (a phone on its side, frame height
 < 440 and width ≥ 590 — `UiThema.BALK_ZIJ_VANAF`; a narrower lying frame, the
@@ -858,6 +873,17 @@ after a nap they too show new wrong choices).
   headers say how).
 
 ## 9. Current state and backlog (2026-09-16; updated 2026-12-17)
+
+- 2026-12-22: **staand** (§4) — an upright phone has its own layout: room on
+  top, a fixed panel under it, a tab bar at the thumb; every one of the 48 games,
+  the check-in, the bill and the furniture book were played and adjusted at
+  360x660 (the S23 in a Chrome tab) and 360x780.  The tablet, the upright tablet
+  and a phone on its side kept their layout.  Left open: with six to eight guests
+  a few games are full at 360x660 (pootjes' back row, pakje's circle, the largest
+  sky of sterren and jar of snoeppot, just under 10 px an item); on a TABLET the
+  first item on every market stall is drawn behind the stall (fixed upright only,
+  the tablet had to stay as it was: `WinkelSpel._zet_op_de_toonbank`); nothing was
+  seen on a real phone yet, only Chromium's emulation.
 
 - 2026-12-20: **het personeel** (§4) — the rooms are no longer empty: twenty-two
   staff animals in costume, at least one in every room but the bedrooms.  Left
