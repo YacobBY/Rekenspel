@@ -132,6 +132,7 @@ func _ready() -> void:
 	# and so is "👀 Volg" — a room change that was not the walk's own ends it
 	World.getekend.connect(_volg_stap)
 	World.getekend.connect(komt_eraan)
+	World.getekend.connect(_balie_camera)
 	World.kamer_veranderd.connect(func(_k: String) -> void:
 		if not _volgt_zelf:
 			stop_volgen()
@@ -1080,6 +1081,65 @@ func _naar_balie(gast_id: String) -> void:
 	if Vector2(d.x, d.z).distance_to(Vector2(float(p["x"]), float(p["z"]))) > 3.0:
 		World.ga(gast_id, float(p["x"]), float(p["z"]), "wacht")
 
+# ------------------------------------------------- dicht bij de balie (staand)
+
+## On an upright phone the lobby is 360 units wide and the guest who asks the
+## question stands in it eight millimetres high.  While a question of the desk is
+## open — the check-in once he stands there, the bill — the camera stands closer:
+## the desk with its till, its book and the guest in front of it, nearly twice as
+## big (`World.zet_dichtbij`).  The beds game asks step 4 from the same place.
+const BALIE_VAK := {"van": Vector2(28, 8), "tot": Vector2(104, 60), "hoog": 34}
+## ... and with a queue of three behind the bill a little wider, so the last one
+## stands in view too, under his own name plate and not beside it.
+const BALIE_RIJ_VAK := {"van": Vector2(20, 8), "tot": Vector2(104, 80), "hoog": 34}
+var _balie_gast := ""          ## the guest checking in who has reached the desk (upright)
+
+## Once per drawn frame.  A running game has the camera (`Games.start`), and any
+## other frame keeps the whole room: then only the guest is let go.
+func _balie_camera() -> void:
+	if not Games.actief().is_empty():
+		_zet_balie_gast("")
+		return
+	var staand := Ui.staand()
+	_zet_balie_gast(_checkin_aan_balie() if staand else "")
+	if not staand:
+		return
+	var rekening := Econ.rekening_bezig() or Hits.spot("rek_af") != null
+	if not rekening and _balie_gast.is_empty():
+		World.zet_dichtbij({})
+		return
+	var rij := rekening and (State.s["uitcheck"] as Array).size() > 2
+	World.zet_dichtbij(BALIE_RIJ_VAK if rij else BALIE_VAK, "receptie")
+
+## The guest checking in, once he has walked in and stands at the desk — and
+## from then on, for as long as his check-in is open; "" before that.
+func _checkin_aan_balie() -> String:
+	var v = State.s.get("checkin", null)
+	if v == null:
+		return ""
+	var gid := str(v["gastId"])
+	if gid == _balie_gast:
+		return gid
+	var d = World.dier(gid)
+	if d == null or d.kamer != "receptie" or World.komt_binnen(gid) or not d.reis_doel.is_empty():
+		return ""
+	var p := _balieplek()
+	return gid if Vector2(d.x, d.z).distance_to(Vector2(float(p["x"]), float(p["z"]))) <= 6.0 else ""
+
+## He stays where the camera looks (`World.balie_wacht`) instead of strolling
+## through the lobby behind it, and the ways out of the room leave the glass:
+## they are not in view, and Kaart and Prikbord stand at the thumb.
+func _zet_balie_gast(gid: String) -> void:
+	if gid == _balie_gast:
+		return
+	# (the beds game keeps him there itself, and lets him go with the answer)
+	if not _balie_gast.is_empty() and Games.actief().is_empty():
+		World.balie_wacht(_balie_gast, false)
+	_balie_gast = gid
+	if not gid.is_empty():
+		World.balie_wacht(gid)
+	hotspots()
+
 # ------------------------------------------------------------ de kamer kiezen
 
 ## A room was chosen for the guest at the desk: step 4, and the beds game
@@ -1764,6 +1824,9 @@ func toon_avond() -> void:
 	if not uit.is_empty():
 		for i in mini(3, uit.size()):
 			var g: Dictionary = uit[i]
+			if Ui.staand():
+				_familie_tegel(g, i)
+				continue
 			Ui.wolk({"id": "av_" + str(g["id"]), "door": AVOND, "kamer": "receptie",
 				# the family waits AT the desk, where its animal comes to be
 				# checked out — not in the middle of the floor
@@ -1798,6 +1861,20 @@ func toon_avond() -> void:
 			"icoon": "🌙", "tekst": "Morgen ▸",
 			"tik": func(): morgen()})
 	World.vuil()
+
+## An upright phone: the families of tonight stand first in the panel, one tile
+## each in the order of the queue, over the thumb — the bill is the one thing
+## left to do.  In the small room three labels lay over the three animals they
+## were about; there each guest keeps his own name plate now.
+func _familie_tegel(g: Dictionary, i: int) -> void:
+	var id := str(g["id"])
+	var p := _balieplek(i)
+	Hits.maak({"id": "av_" + id, "door": AVOND, "kamer": "receptie",
+		"x": p.get("x", 66), "z": p.get("z", 44), "y": 0, "prio": 11, "d": 200.0 - i,
+		"volg": _volg_avond(id, i),
+		"icoon": "👪", "label": str(g["naam"]), "op": "aan", "paneel": true, "puls": 4.0,
+		"titel": "%s gaat naar huis" % str(g["naam"]), "klas": "hotmorgen",
+		"aan": func(_s) -> void: reken_af(id)})
 
 ## Start the bill for one guest.  The guest walks to the desk itself: its
 ## family is waiting there.
@@ -2132,6 +2209,8 @@ func hotspots() -> void:
 	var r = Rooms.get_kamer(nu)
 	if r == null:
 		return
+	if nu == "receptie" and not _balie_gast.is_empty() and Ui.staand():
+		return          # the camera stands at the desk (`_balie_camera`): no door in view
 	for dp in _deur_punten(r):
 		var doel = Rooms.get_kamer(str(dp.get("naar", "")))
 		if doel == null or bool(dp.get("lift", false)):
@@ -2198,7 +2277,10 @@ func hotspots() -> void:
 				"titel": "Het prikbord met de taakjes", "prio": 10, "klas": "hotbord",
 				"aan": func(_s): prikbord_tik()})
 		var lp := decor_plek("receptie", "balielamp")
-		if avond_klaar() and not lp.is_empty():
+		# (an upright phone in the evening: "🌙 Avond" stands lit at the thumb and
+		# the desk belongs to the queue)
+		var al_avond := Ui.staand() and str(State.s.get("ronde", "")) == "avond"
+		if avond_klaar() and not lp.is_empty() and not al_avond:
 			Hits.maak({"id": "lamp", "door": EIGENAAR, "kamer": "receptie",
 				"x": lp["x"], "z": lp["z"], "y": 20, "icoon": "🌙", "label": "Avond",
 				"op": "aan", "titel": "De avondronde", "klas": "hotlamp aan", "prio": 9,

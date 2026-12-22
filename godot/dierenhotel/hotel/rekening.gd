@@ -23,6 +23,10 @@ const EIGENAAR := "rekening"
 const AF_S := 1.1          ## the goodbye bubble hangs this long before the callback
 const NA_SOM_S := 0.5      ## between the ticked sum and the coins on the counter
 
+## The counting step of an upright phone; the furniture book says the same with
+## its coin in the middle.
+const T_LEG_MUNTEN := "Leg de munten op de toonbank"
+
 signal veranderd()
 signal klaar(uit: Dictionary)
 
@@ -111,6 +115,8 @@ func _mis(kaart_id: String) -> void:
 	var kaart = Ui.kaart_van(kaart_id) if not kaart_id.is_empty() else null
 	if kaart != null and Hits.spot(kaart_id) == null:
 		kaart = null
+	if Ui.staand():
+		Hits.weg("rek_gast")     # the place beside him is for `🔄 Nog een keer`
 	Ui.misser(kaart, gast, EIGENAAR)
 	veranderd.emit()
 
@@ -125,7 +131,7 @@ func leg_neer() -> void:
 	(r["bank"] as Array).append(hand.pop_front())
 	Snd.munt()
 	bouw()
-	if Hotel.scherm_klaar():
+	if Hotel.scherm_klaar() and not Ui.staand():     # (there the till says it itself)
 		Ui.wolk({"id": "rek_tel", "door": EIGENAAR, "kamer": "receptie",
 			"x": _toonbank().get("x", 0.0), "z": _toonbank().get("z", 0.0),
 			"hoog": _toonhoog(), "icoon": "🪙", "getal": "€%d" % geteld(),
@@ -205,6 +211,7 @@ func _gelukt(wissel: int) -> void:
 	if Hotel.scherm_klaar() and not gast.is_empty():
 		Ui.wolk({"id": "rek_af", "door": EIGENAAR, "kamer": "receptie",
 			"volg": _volg_gast(str(r["gastId"])), "hoog": 54.0,
+			"op": "gast" if Ui.staand() else "auto",
 			"icoon": "👋", "getal": ("€%d" % wissel) if wissel > 0 else "✔",
 			"tekst": "terug" if wissel > 0 else "betaald",
 			"klas": "goed", "prio": 12})
@@ -225,7 +232,9 @@ func bouw() -> void:
 		return
 	_wis()
 	var gast := State.gast_van(str(r["gastId"]))
-	if not gast.is_empty():
+	# (an upright phone: only with the first question — while the coins are counted
+	# the desk is what matters, and he wears his name plate)
+	if not gast.is_empty() and not (Ui.staand() and int(r["stap"]) > 1):
 		# one short line above the animal: the family is here
 		Ui.wolk({"id": "rek_gast", "door": EIGENAAR, "kamer": "receptie",
 			"volg": _volg_gast(str(r["gastId"])), "hoog": 54.0, "icoon": "👪",
@@ -273,6 +282,9 @@ func _zaad(kaart_id: String) -> int:
 func _munt_stap() -> void:
 	var r := stand()
 	var betaald := geteld()
+	if int(r["stap"]) != 3 and Ui.staand():
+		_munten_staand(r, betaald)
+		return
 	# while counting, the ticked receipt stays exactly where the sum was
 	if int(r["stap"]) != 3:
 		Ui.somkaart(_werkplek(), "%d × €%d = %d" % [int(r["nachten"]), int(r["prijs"]),
@@ -322,6 +334,39 @@ func _munt_stap() -> void:
 		"y": Rooms.hoogte("receptie", 0.175), "icoon": "✔", "label": "klaar",
 		"klas": "hotwolk goed", "prio": 10, "titel": "klaar met tellen",
 		"aan": func(_s): klaar_met_tellen()})
+
+## The same step on an upright phone (`Ui.staand`): the camera stands at the desk
+## (`Hotel._balie_camera`) and the hand works in the panel.  The price stays on
+## the card, under it the next coin of the family's purse and `✔ klaar` side by
+## side over the thumb, and what already lies on the counter hangs in big letters
+## at the till.
+func _munten_staand(r: Dictionary, betaald: int) -> void:
+	Ui.somkaart(_werkplek(), "%d × €%d =" % [int(r["nachten"]), int(r["prijs"])], {
+		"id": "rek_bon", "door": EIGENAAR, "kamer": "receptie", "pad": false,
+		"hoog": _werkhoog(), "icoon": "🪙", "regel": T_LEG_MUNTEN}) \
+		.zet("€%d" % int(r["totaal"]))
+	Ui.wolk({"id": "rek_bank", "door": EIGENAAR, "kamer": "receptie",
+		"x": _toonbank().get("x", 0.0), "z": _toonbank().get("z", 0.0),
+		"hoog": _toonhoog(), "op": "aan", "d": 200.0, "icoon": "🧾", "getal": "€%d" % betaald,
+		"prio": 13, "titel": "de toonbank", "tik": func(_s): leg_neer()})
+	var bank := Hits.spot("rek_bank")
+	if bank != null:
+		bank.reken = true
+	var hand: Array = r["hand"]
+	var volgende: int = int(hand[0]) if not hand.is_empty() else 0
+	Hits.maak({"id": "rek_buidel", "door": EIGENAAR, "kamer": "receptie",
+		"x": _boek().get("x", 0.0), "z": _boek().get("z", 0.0), "y": _toonhoog(),
+		"icoon": ("💶" if volgende >= 20 else "🪙") if volgende > 0 else "👍",
+		"label": ("€%d" % volgende) if volgende > 0 else "",
+		"titel": ((("briefje van %d euro" if volgende >= 20 else "munt van %d euro") % volgende)
+			if volgende > 0 else "de buidel is leeg"),
+		"klas": "hotwolk", "op": "aan", "paneel": true, "prio": 10, "reken": true,
+		"aan": func(_s): leg_neer()})
+	Hits.maak({"id": "rek_ok", "door": EIGENAAR, "kamer": "receptie",
+		"x": _plek(0.775, 0.275).get("x", 0.0), "z": _plek(0.775, 0.275).get("z", 0.0),
+		"y": Rooms.hoogte("receptie", 0.175), "icoon": "✔", "label": "klaar",
+		"klas": "hotwolk goed", "op": "aan", "paneel": true, "prio": 10,
+		"titel": "klaar met tellen", "aan": func(_s): klaar_met_tellen()})
 
 func _wissel_kaart() -> void:
 	var r := stand()

@@ -2288,3 +2288,88 @@ func test_elke_knop_van_het_boek_is_te_bereiken_op_een_liggende_telefoon() -> vo
 				waar(rol.get_global_rect().grow(1.0).encloses(r) and Rect2(Vector2.ZERO, kader).encloses(r),
 					"%s %s: %s is te bereiken (%s)" % [str(kader), tab, b.name, str(r)])
 		_af()
+
+# ==================================================================================
+# de staande telefoon (2026-12-22, AGENTS.md §4 "Staand")
+# ==================================================================================
+
+## Bij het tellen en betalen staat de camera bij de toonbank; het bedrag, de
+## buidel en 📖 Boek hangen in het kamerdeel; de drie tabs van het boek staan op
+## één rij en ✖ blijft in beeld als er iets op het lijstje staat.
+func test_staand_de_toonbank_en_het_boek() -> void:
+	var bewaard := State.s.duplicate(true)
+	var boom := Engine.get_main_loop() as SceneTree
+	for maat in [Vector2i(360, 660), Vector2i(360, 780)]:
+		var wat := str(maat)
+		var h: Dictionary = await _hotel_op(maat)
+		var gewoon := float(World.schaal()["k"])
+		waar(Games.start("meubels"), "%s: het spel start" % wat)
+		for _f in 3:
+			await boom.process_frame
+		waar(World.kijkt_dichtbij(), "%s: de camera staat bij de toonbank" % wat)
+		waar(float(World.schaal()["k"]) >= gewoon * 1.5, "%s: anderhalf keer zo groot" % wat)
+		var bank := Rooms.plek("receptie", 0.55, 0.75)
+		waar(Ui.kamer_deel().has_point(World.mik_punt(float(bank["x"]), float(bank["z"]))),
+			"%s: de toonbank is in beeld" % wat)
+		for id in ["mb_munten", "mb_buidel"]:
+			waar(Ui.kamer_deel().encloses(Hits.rect_van(id)), "%s: %s in de kamer" % [wat, id])
+		await _kassa_door()
+		_blad_tik("Kk_plant")
+		for _f in 3:
+			await boom.process_frame
+		var y := _blad_knop("Ktab_meubels").get_global_rect().position.y
+		for tab in ["Ktab_versiering", "Ktab_decoratie"]:
+			gelijk(_blad_knop(tab).get_global_rect().position.y, y, "%s: %s op dezelfde rij" % [wat, tab])
+		_keur_blad_past(maat, Vector2(maat), ["Kk_plant", "Kafrekenen", "Kleeg", "Kdicht"])
+		_blad_tik("Kk_mandje")
+		for _f in 3:
+			await boom.process_frame
+		waar(World.kijkt_dichtbij(), "%s: ook bij het betalen" % wat)
+		waar(Ui.kamer_deel().encloses(Hits.rect_van("mb_boek")), "%s: 📖 Boek in de kamer" % wat)
+		await _hotel_af(h)
+	State.s = bewaard
+
+## Het neerzetten: het paneel zegt wat er in de doos zit, elk `✨ Hier` staat OP
+## zijn plekje op de vloer, en ▸ Meer staat onder de duim.
+func test_staand_hier_is_hier() -> void:
+	var bewaard := State.s.duplicate(true)
+	var boom := Engine.get_main_loop() as SceneTree
+	var h: Dictionary = await _hotel_op(Vector2i(360, 660))
+	State.spel_data("meubels")["wacht"] = {"nog": ["plant", "bed"]}
+	waar(Games.start("meubels"), "het spel start op de plaatsstap")
+	for _f in 3:
+		await boom.process_frame
+	waar(not World.kijkt_dichtbij(), "de hele kamer")
+	gelijk(Ui.balk_kaart(), "mb_doe", "het paneel zegt wat er te doen is")
+	waar(Ui.paneel_rect().encloses(Hits.rect_van("mb_meer")), "▸ Meer in het paneel")
+	var n := 0
+	for id in Hits.lijst():
+		if not id.begins_with("mbvak_"):
+			continue
+		n += 1
+		var s := Hits.spot(id)
+		var af := Hits.rect_van(id).get_center().distance_to(World.mik_punt(s.x, s.z, s.y))
+		waar(af <= 6.0, "%s staat op zijn plekje (%.0f ernaast)" % [id, af])
+		waar(not Hits.rect_van(id).intersects(Hits.rect_van("mb_doos")), "%s niet op de doos" % id)
+	gelijk(n, Spel.VAK_STAAND, "drie vakjes tegelijk")
+	await _hotel_af(h)
+	State.s = bewaard
+
+## `_verspreid` houdt elk vakje, een keer, en legt er steeds `n` ver uit elkaar.
+func test_verspreid_houdt_elk_vakje() -> void:
+	var alle: Array = []
+	for i in 8:
+		alle.append({"id": "v%d" % i, "x": 12.0 * i, "z": 40.0})
+	var uit := Spel._verspreid(alle, 3)
+	gelijk(uit.size(), 8, "geen vakje weg")
+	gelijk(str(uit[0]["id"]), "v0", "het eerste vakje blijft het eerste")
+	gelijk(str(uit[1]["id"]), "v7", "dan het verste")
+	var gezien := {}
+	for v in uit:
+		gezien[str(v["id"])] = true
+	gelijk(gezien.size(), 8, "en geen vakje dubbel")
+	# onder een deurbordje hoort geen `✨ Hier`, tenzij er niets anders is
+	var bord: Array[Rect2] = [Rect2(Spel._op_glas(alle[0]) - Vector2(10, 10), Vector2(20, 20))]
+	for v in Spel._verspreid(alle, 3, bord):
+		waar(str(v["id"]) != "v0", "v0 ligt onder een bordje")
+	gelijk(Spel._verspreid([alle[0]], 3, bord).size(), 1, "het enige vakje blijft")

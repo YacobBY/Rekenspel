@@ -93,6 +93,7 @@ func definitie() -> Dictionary:
 		"unlock": func(_n: int, _band: int) -> bool: return true,
 		"kan": Callable(get_script(), "kan_nu"),
 		"stub": false,
+		"dichtbij": Hotel.BALIE_VAK,     # an upright phone asks it from where the check-in did
 	}
 
 ## `kan` (world.md §5.1): only while a check-in stands at its beds.
@@ -224,6 +225,8 @@ func _toon_vraag() -> void:
 		int(d.get("anders", 0)), str(g.get("naam", "")), int(d.get("band", 3)))
 	if _kaart != null:
 		_kaart.weg()
+	if Ui.staand():
+		World.balie_wacht(_gast)      # the camera stands at the desk: he does not stroll off
 	_kaart = ctx.ui.somkaart(Hotel.balieplek(), str(bv["som"]), {
 		"id": "bd_som", "kamer": KAMER, "hoog": Hotel.balie_hoog(), "icoon": ICOON,
 		"volg": Hotel.balie_anker(_gast),
@@ -258,6 +261,7 @@ func _op_antwoord(n: int) -> void:
 	if not actief or _bezig:
 		return
 	_bezig = true
+	World.balie_wacht(_gast, false)
 	var goed := _slapers + 1
 	var d := _d()
 	d["keus"] = n
@@ -538,6 +542,7 @@ func stop() -> void:
 		# back when the camera leaves it (no bed pops up in front of the child).
 		if not _kamer.is_empty() and World.kamer_nu() != _kamer:
 			World.toon_bedden(_kamer)
+		World.balie_wacht(_gast, false)
 		print("[probe] spel=stop id=bedden fase=", str(_d().get("fase", "")))
 		# The beds are not right yet: the check-in is not over.  He walks back
 		# to the desk and the room question comes again (world.md §3.3).

@@ -200,8 +200,9 @@ func test_tijdens_de_rekening_wijken_ze_ook() -> void:
 		Hotel.avondronde()
 		_leg_uit()
 		var voor := _uitgangen()
-		waar(voor.has("lamp") and voor.has("prikbord"), "%s: de lamp en het prikbord hangen er (%s)"
-			% [wat, str(voor)])
+		# (an upright phone has "🌙 Avond" lit at the thumb: no lamp button then)
+		waar((voor.has("lamp") or Ui.staand()) and voor.has("prikbord"),
+			"%s: de lamp en het prikbord hangen er (%s)" % [wat, str(voor)])
 		Hotel.reken_af(str(g0["id"]))
 		_leg_uit()
 		waar(Ui.som_in_beeld(), "%s: de rekening is een som" % wat)
@@ -209,7 +210,9 @@ func test_tijdens_de_rekening_wijken_ze_ook() -> void:
 		_keur_weg(voor, "%s, de rekening" % wat)
 		await Econ.som_ok(4)
 		_leg_uit()
-		waar(not Ui.som_in_beeld(), "%s: tellen is geen somkaart" % wat)
+		# (an upright phone keeps the price in the box of an open card while the
+		# coins are laid down, so Kaart stays away there: `HotelRekening._munten_staand`)
+		gelijk(Ui.som_in_beeld(), Ui.staand(), "%s: tellen is geen somkaart" % wat)
 		waar(Econ.rekening_bezig(), "%s: maar de rekening loopt nog" % wat)
 		_keur_weg(voor.filter(func(id: String) -> bool: return Hits.spot(id) != null),
 			"%s, tijdens het tellen" % wat)
@@ -423,6 +426,13 @@ func test_elke_familie_hangt_aan_haar_eigen_gast() -> void:
 					continue
 				var r: Rect2 = l["rect"]
 				waar(kader.grow(1.0).encloses(r), "%s: %s in beeld" % [wat, id])
+				if Ui.staand():
+					# an upright phone: the families are the first tiles of the
+					# panel, and in the room he keeps his own name plate
+					gelijk(str(l["op"]), "paneel", "%s: de familie van %s staat in het paneel" % [wat, id])
+					waar(Ui.paneel_rect().encloses(r), "%s: %s binnen het paneel" % [wat, id])
+					waar(dbg.has(Ui.PLAAT + id), "%s: %s houdt zijn naamplaatje" % [wat, id])
+					continue
 				waar(_gat(r, vakken[i]) <= float(Hits.GAT) + 1.0,
 					"%s: de familie raakt %s (%s, gast %s)" % [wat, id, r, vakken[i]])
 				for j in n:

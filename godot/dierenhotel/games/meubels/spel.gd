@@ -122,6 +122,11 @@ const W_BOEK := "Boek"
 const W_DRAAIEN := "Draaien"
 const W_OPPAKKEN := "Oppakken"
 
+## Een staande telefoon (`Ui.staand`): bij het tellen en betalen staat de camera
+## bij de toonbank en de buidel vooraan in de receptie (`World.zet_dichtbij`),
+## bij je eigen meubels en in het boek is het de hele kamer.
+const TOONBANK_VAK := {"van": Vector2(36, 72), "tot": Vector2(104, 112), "hoog": 34}
+
 const VAK_MAX := 4          ## hooguit vier ✨-vakjes tegelijk in beeld
 const VAK_AF := 24          ## en die liggen minstens 24 voxels uit elkaar
 
@@ -172,6 +177,7 @@ func definitie() -> Dictionary:
 		# de weg naar zijn volgende som loopt langs vrije keuzes (een tabblad,
 		# een stuk), en die kosten bij budget 0 net zoveel als de sommen opleveren.
 		"reken_knop": false,
+		"dichtbij": TOONBANK_VAK,
 		# Vanaf drie gasten: dan zijn er munten uit het uitchecken en is er ook
 		# een reden om bij te bouwen (games-a.md §1.1).
 		"unlock": func(n: int, _band: int) -> bool: return n >= 3,
@@ -385,6 +391,15 @@ func _hier() -> Dictionary:
 	return {"kamer": k, "x": float(JsGetal.rond(r.w * 0.5)),
 		"z": float(JsGetal.rond(r.d * 0.22))}
 
+## Waar bij het betalen een wolkje komt: op de kassa, of op een staande telefoon
+## op de toonbank waar de camera bij staat.
+func _af_plek() -> Dictionary:
+	if Ui.staand():
+		var bank := Rooms.plek("receptie", 0.55, 0.75)
+		return {"kamer": "receptie", "x": float(bank["x"]), "z": float(bank["z"])}
+	var b: Dictionary = World.mik("kassa", "receptie")
+	return {"kamer": "receptie", "x": float(b.get("x", 60)), "z": float(b.get("z", 20))}
+
 func _wolk(plek: Dictionary, o: Dictionary) -> void:
 	var kopie := o.duplicate()
 	kopie["kamer"] = plek.get("kamer", ctx.wereld.actief())
@@ -457,6 +472,7 @@ func _kassa_vraag(open: Dictionary = {}) -> void:
 	_blad_stil = false
 	if ctx.wereld.actief() != "receptie":
 		Hotel.naar_kamer("receptie")
+	World.zet_dichtbij(TOONBANK_VAK, "receptie")
 	_q()["view"] = "kassa"
 	State.bewaar()
 	_kassa_teken()
@@ -585,8 +601,7 @@ func _kas_ok(n: int) -> void:
 	Ui.zet_munten_geheim(false)
 	_q().erase("open")
 	ctx.snd.ja()
-	var b: Dictionary = World.mik("kassa", "receptie")
-	_wolk({"kamer": "receptie", "x": float(b.get("x", 60)), "z": float(b.get("z", 20))},
+	_wolk(_af_plek(),
 		{"id": "mb_af", "icoon": "✅", "getal": _eur(goed), "tekst": "",
 		"klas": "goed", "hoog": 30.0, "prio": 12})
 	_q()["view"] = "boek"
@@ -650,10 +665,13 @@ func _boek_teken() -> void:
 		_chip("💰 %d" % _munten(), UiThema.ZON),
 		_chip("⭐ %d" % _sterren(), UiThema.LILA),
 		_chip("🛏 %d" % ctx.state.max_gasten(), UiThema.MUNT)]))
-	inhoud.append(_rij([
-		_tabknop("meubels", "🪑 %s" % T_MEUBELS, T_MEUBELS),
-		_tabknop("versiering", "⭐ Versiering", T_VERSIERING),
-		_tabknop("decoratie", "🩷 Decoratie", T_DECORATIE)]))
+	if Ui.staand():
+		inhoud.append(_tabs_staand())
+	else:
+		inhoud.append(_rij([
+			_tabknop("meubels", "🪑 %s" % T_MEUBELS, T_MEUBELS),
+			_tabknop("versiering", "⭐ Versiering", T_VERSIERING),
+			_tabknop("decoratie", "🩷 Decoratie", T_DECORATIE)]))
 	if not _spaar.is_empty():
 		inhoud.append(_rij([
 			_chip("%s %s" % [_spaar["icoon"], _spaar["nodig"]], UiThema.ROZE),
@@ -929,6 +947,24 @@ func _tabknop(welke: String, tekst: String, titel: String) -> Button:
 		b.theme_type_variation = "KnopGroot"
 	return b
 
+## Op een staande telefoon: de drie tabs naast elkaar, het pictogram boven zijn
+## woord.  Ze wikkelden daar naar een tweede rij, en met die rij erbij viel ✖
+## onder de rand zodra er iets op het lijstje stond.
+func _tabs_staand() -> HBoxContainer:
+	var rij := HBoxContainer.new()
+	rij.name = "Tabs"
+	rij.add_theme_constant_override("separation", 6)
+	for t in [["meubels", "🪑\nMeubels", T_MEUBELS],
+			["versiering", "⭐\nVersiering", T_VERSIERING],
+			["decoratie", "🩷\nDecoratie", T_DECORATIE]]:
+		var b := _tabknop(str(t[0]), str(t[1]), str(t[2]))
+		b.add_theme_font_size_override("font_size", TAB_LETTER)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rij.add_child(b)
+	return rij
+
+const TAB_LETTER := 15
+
 func _maat(sleutel: String) -> int:
 	return maxi(UiThema.VLOER, int(Ui.maten.get(sleutel, 14)))
 
@@ -1028,8 +1064,7 @@ func _betaald_ster() -> void:
 	State.bewaar()
 	Hotel.render()
 	_leeg_wereld()
-	var b: Dictionary = World.mik("kassa", "receptie")
-	_wolk({"kamer": "receptie", "x": float(b.get("x", 60)), "z": float(b.get("z", 20))},
+	_wolk(_af_plek(),
 		{"id": "mb_af", "icoon": str(v.get("icoon", "⭐")), "getal": "+1",
 		"klas": "goed", "hoog": 30.0, "prio": 12})
 	print("[probe] mb=sticker ", sleutel, " missers=", missers,
@@ -1043,6 +1078,7 @@ func _betaald_ster() -> void:
 
 func _wereld() -> void:
 	_view = "wereld"
+	World.zet_dichtbij({})
 	_wereld_teken()
 
 func _wereld_teken() -> void:
@@ -1053,6 +1089,7 @@ func _wereld_teken() -> void:
 	ctx.hotspots.maak({"id": "mb_boek", "kamer": "receptie",
 		"x": float(b.get("x", 84)), "z": float(b.get("z", 20)), "y": 20.0,
 		"icoon": "📖", "label": W_BOEK, "titel": T_TERUG_BOEK, "prio": 11,
+		"paneel": true,        # (staande telefoon: het paneel is anders leeg)
 		"aan": func(_s) -> void: _boek()})
 	_mijn_meubel_knoppen()
 	ctx.wereld.vuil()
@@ -1254,6 +1291,7 @@ func _naar_kassa() -> void:
 	_blad_stil = false
 	if ctx.wereld.actief() != "receptie":
 		Hotel.naar_kamer("receptie")
+	World.zet_dichtbij(TOONBANK_VAK, "receptie")
 	ctx.snd.tik()
 	_betaal_teken()
 
@@ -1455,12 +1493,14 @@ func _betaal_teken() -> void:
 const KAART_KADER_LAAG := 400.0
 
 func _kaart_obj() -> Variant:
+	if Ui.staand():
+		return Rooms.plek("receptie", 0.55, 0.75)   # de kassa is niet in beeld
 	if World.kader_rect().size.y >= KAART_KADER_LAAG:
 		return "kassa"
 	return Rooms.plek("receptie", 0.20, 0.72)
 
 func _kaart_vlak() -> Rect2:
-	if World.kader_rect().size.y >= KAART_KADER_LAAG:
+	if Ui.staand() or World.kader_rect().size.y >= KAART_KADER_LAAG:
 		return Rect2()                      # `Ui.somkaart` meet de kassa zelf
 	var k: Dictionary = World.mik("kassa", "receptie")
 	if k.is_empty():
@@ -1478,6 +1518,8 @@ func _kaart_vlak() -> Rect2:
 ## elk meubel wordt de lijst opnieuw berekend, dus het volgende vakje ligt weer
 ## ergens anders.
 func _vak_max() -> int:
+	if Ui.staand():
+		return VAK_STAAND
 	var h := World.kader_rect().size.y
 	if h >= KAART_KADER_LAAG:
 		return VAK_MAX
@@ -1682,8 +1724,7 @@ func _genoeg_ok(ja: bool) -> void:
 		_tekort(totaal, heb)
 
 func _tip_getal() -> void:
-	var b: Dictionary = World.mik("kassa", "receptie")
-	_wolk({"kamer": "receptie", "x": float(b.get("x", 60)), "z": float(b.get("z", 20))},
+	_wolk(_af_plek(),
 		{"id": "mb_tip", "icoon": "☝", "tekst": T_TIK_GETAL, "klas": "hulp", "hoog": 34.0})
 	ctx.wereld.vuil()
 
@@ -1754,8 +1795,7 @@ func _betaald() -> void:
 	State.bewaar()
 	Hotel.render()
 	_leeg_wereld()
-	var b: Dictionary = World.mik("kassa", "receptie")
-	_wolk({"kamer": "receptie", "x": float(b.get("x", 60)), "z": float(b.get("z", 20))},
+	_wolk(_af_plek(),
 		{"id": "mb_af", "icoon": "💰" if wissel > 0 else "✅",
 		"getal": _eur(wissel) if wissel > 0 else _eur(totaal),
 		"tekst": T_TERUG if wissel > 0 else T_BETAALD,
@@ -1867,13 +1907,14 @@ func _plaats_teken() -> void:
 	var dp := _doos_plek(nu)
 	ctx.hotspots.bron({"x": dp["x"], "z": dp["z"]}, {
 		"id": "mb_doos", "kamer": nu, "hoog": 16.0, "prio": 11,
+		"op": "midden" if Ui.staand() else "auto",
 		"icoon": "📦%s" % str(w["icoon"]), "aantal": nog.size(),
 		"titel": "%s neerzetten" % str(w["naam"]),
 		"sleep": "mbdoos", "klas": "hotbron",
 		"volg": func() -> Dictionary:
 			var k := World.kamer_nu()
 			var p := _doos_plek(k)
-			return {"x": p["x"], "z": p["z"], "y": 16.0, "kamer": k},
+			return {"x": p["x"], "z": p["z"], "y": 0.0 if Ui.staand() else 16.0, "kamer": k},
 		"tik": func(_s) -> void:
 			if _vakjes(World.kamer_nu(), str(_nog()[0]) if not _nog().is_empty() else "").is_empty():
 				_geen_plek(World.kamer_nu())
@@ -1884,8 +1925,17 @@ func _plaats_teken() -> void:
 				"klas": "hulp", "hoog": 30.0})
 			ctx.wereld.vuil()})
 
+	if Ui.staand():
+		# het paneel zegt wat er in de doos zit en wat ermee moet gebeuren; er
+		# stond alleen de naam van het spel
+		ctx.ui.somkaart({"x": dp["x"], "z": dp["z"]}, "", {"id": "mb_doe", "kamer": nu,
+			"icoon": str(w["icoon"]), "regel": "%s neerzetten" % _kap(str(w["naam"])),
+			"regel2": "✨ %s" % T_SLEEP, "pad": false})
+
 	# de vrije vakjes van DEZE ruimte, hooguit vier tegelijk
 	var alle := _vakjes(nu, str(nog[0]))
+	if Ui.staand():
+		alle = _verspreid(alle, _vak_max(), _vol_op_glas(nu))
 	if _vak_offset >= alle.size():
 		_vak_offset = 0
 	var vak_max := _vak_max()
@@ -1896,6 +1946,10 @@ func _plaats_teken() -> void:
 		ctx.hotspots.maak({"id": "mbvak_%s_%s" % [nu, str(v["id"])], "kamer": nu,
 			"x": vx, "z": vz, "y": float(v.get("y", 0.0)),
 			"icoon": "✨", "label": W_HIER, "titel": T_HIER, "prio": 9,
+			# een staande telefoon: het knopje OP zijn vakje, dus waar het staat
+			# komt het meubel (anders week het uit voor de bedden, een halve
+			# kamer van zijn plek)
+			"op": "midden" if Ui.staand() else "auto", "geen_vlak": Ui.staand(),
 			"kind": "drop", "drop": "mbdoos", "klas": "hotgame",
 			"data": {"kamer": nu, "x": vx, "z": vz},
 			"val": func(_lading, data) -> void:
@@ -1908,6 +1962,7 @@ func _plaats_teken() -> void:
 			"x": float(v["x"]), "z": float(v["z"]), "y": float(v.get("y", 0.0)),
 			"icoon": "▸", "label": W_MEER, "klas": "hotwolk", "prio": 8,
 			"titel": T_MEER, "vrij": true,     # bladeren: vrij spel (Rekenwacht)
+			"paneel": true,                    # (staande telefoon: onder de kaart)
 			"aan": func(_s) -> void:
 				_vak_offset = (_vak_offset + vak_max) % aantal
 				ctx.snd.tik()
@@ -1919,6 +1974,70 @@ func _plaats_teken() -> void:
 		_geen_plek(nu)
 	ctx.wereld.vuil()
 	_meld_plaats(nu, alle.size())
+
+const VAK_STAAND := 3       ## vakjes tegelijk op een staande telefoon
+
+const DOOS_STAAND := Vector2(56.0, 38.0)      ## het midden van de doos op het glas daar
+const HIER_MAAT := Vector2(60.0, 50.0)        ## zo groot is een knopje `✨ Hier` ongeveer
+
+## Waar op het glas al iets staat dat niet opzij gaat: de deur- en liftbordjes
+## van deze kamer (op hun opening of net erboven).
+func _vol_op_glas(kamer_id: String) -> Array[Rect2]:
+	var uit: Array[Rect2] = []
+	var deuren: Array[Rect2] = [World.vlak_van_lift(kamer_id)]
+	var r: Rooms.Kamer = ctx.wereld.kamer(kamer_id)
+	for dr in (r.deuren if r != null else []):
+		deuren.append(World.vlak_van_deur(kamer_id, str(dr.get("naar", ""))))
+	for d in deuren:
+		if d.size.x > 0.0:
+			var m := d.get_center()
+			uit.append(Rect2(m.x - 46.0, d.position.y - 54.0, 92.0, m.y + 28.0 - d.position.y + 54.0))
+	return uit
+
+## Dezelfde vakjes, zo op volgorde gelegd dat elke `n` achter elkaar op het glas
+## ver van elkaar liggen: steeds het vakje dat het verst ligt van wat er al is.
+## Wat onder een bordje ligt (`vol`) doet alleen mee als er bijna niets anders
+## is: daar moet het knopje een heel eind opzij.
+static func _verspreid(alle: Array, n: int, vol: Array[Rect2] = []) -> Array:
+	var rest: Array = []
+	var laatst: Array = []
+	for v in alle:
+		var knop := Rect2(_op_glas(v) - HIER_MAAT * 0.5, HIER_MAAT)
+		var onder := false
+		for r in vol:
+			onder = onder or r.intersects(knop)
+		(laatst if onder else rest).append(v)
+	if rest.size() < 2:
+		return rest + laatst
+	var uit: Array = []
+	while not rest.is_empty():
+		var bij: Array = []
+		while bij.size() < n and not rest.is_empty():
+			var beste := 0
+			var ver := -1.0
+			for i in rest.size():
+				var p := _op_glas(rest[i])
+				var d := INF
+				for q in bij:
+					d = minf(d, p.distance_to(_op_glas(q)))
+				if d > ver:
+					ver = d
+					beste = i
+			bij.append(rest[beste])
+			rest.remove_at(beste)
+		uit.append_array(bij)
+	return uit
+
+## Het punt op de vloer dat op `p` van het glas te zien is.
+static func _wereld_van(p: Vector2) -> Vector2:
+	var s := World.schaal()
+	var d := p - World.mik_punt(0.0, 0.0)
+	var dwars := d.x / float(s["pxPerVoxelX"])          # x - z
+	var diep := d.y / float(s["pxPerVoxelY"])           # x + z
+	return Vector2(diep + dwars, diep - dwars) * 0.5
+
+static func _op_glas(v: Dictionary) -> Vector2:
+	return World.mik_punt(float(v["x"]), float(v["z"]), float(v.get("y", 0.0)))
 
 ## `🚫 bezet` boven de doos: in deze ruimte is geen vakje voor wat erin zit.
 ## Zonder geluid — er is niets misgegaan, je bent alleen in de verkeerde kamer.
@@ -1949,6 +2068,10 @@ func _doos_plek(kamer_id: String) -> Dictionary:
 	var r: Rooms.Kamer = ctx.wereld.kamer(kamer_id)
 	if r == null:
 		return {"x": 30.0, "z": 60.0}
+	if Ui.staand():
+		# in de lege hoek linksboven in beeld: op de vloer lag hij op de vakjes
+		var p := _wereld_van(DOOS_STAAND)
+		return {"x": p.x, "z": p.y}
 	return {"x": float(JsGetal.rond(r.w * 0.26)), "z": float(JsGetal.rond(r.d * 0.88))}
 
 ## De vrije vakjes, netjes uit elkaar en op volgorde van de deur af: wat het

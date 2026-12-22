@@ -854,3 +854,28 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+# ------------------------------------------- de staande telefoon (2026-12-22)
+
+## An upright phone asks step 4 from the place the check-in stood: the camera at
+## the desk, the guest whole and big in the room part, and he waits there.  With
+## the answer the camera is free to walk along with him.
+func test_staand_staat_de_vraag_dicht_bij_de_balie() -> void:
+	_op(Vector2(360, 536))
+	waar(Ui.staand(), "een staande telefoon")
+	var gewoon := float(World.schaal()["k"])
+	_hotel(2, 1, true)
+	var gid := _gid()
+	waar(await _kies_kamer("kamer1"), "kamer 1 gekozen")
+	waar(World.kijkt_dichtbij(), "de camera staat bij de balie")
+	waar(float(World.schaal()["k"]) >= gewoon * 1.5, "anderhalf keer zo groot")
+	var dier := World.vlak_van_dier(gid)
+	waar(Ui.kamer_deel().encloses(dier) and dier.size.y >= 60.0, "hij staat groot en heel in beeld (%s)" % dier)
+	waar(World.wacht_aan_balie(gid), "hij blijft aan de balie")
+	waar(_druk("bd_som_keuzes", "Kn3"), "goed")
+	waar(not World.wacht_aan_balie(gid), "en gaat met het antwoord")
+	waar(not World.kijkt_dichtbij(), "in zijn kamer de hele kamer")
+	Games.stop()
+	waar(not World.kijkt_dichtbij(), "en na het spel ook")
+	World.meet(Rect2(Vector2.ZERO, KADER))   # `_af` takes the layers away before the last frame
+	await _af()

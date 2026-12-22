@@ -538,6 +538,9 @@ func test_de_familie_hangt_aan_de_gast() -> void:
 			var vak := World.vlak_in_rust(id, float(Hotel.balieplek(i)["x"]),
 				float(Hotel.balieplek(i)["z"]))
 			waar((l["vlak"] as Rect2).is_equal_approx(vak), "%s: %s hangt aan de gast" % [str(maat), id])
+			if Ui.staand():       # an upright phone: a tile in the panel (`Hotel._familie_tegel`)
+				gelijk(str(l["op"]), "paneel", "%s: %s staat in het paneel" % [str(maat), id])
+				continue
 			# near its guest: within two bubble heights of his box
 			var af := maxf(0.0, maxf(vak.position.y - r.end.y, r.position.y - vak.end.y))
 			waar(af <= r.size.y * 2.0 + 1.0, "%s: %s dichtbij de gast (%.0f)" % [str(maat), id, af])
