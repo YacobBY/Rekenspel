@@ -49,6 +49,10 @@ const POT_Z := 20.0
 const POT_Y := 14.0
 const GAST_X := 42.0
 const GAST_Z := 44.0
+## On an upright phone (`Ui.staand`, 2026-12-22) the view stands over the jar on
+## the desk, as large as the room part lets it: the animal waits at the other
+## end of the desk, and the camera (`definitie().dichtbij`) puts him bottom right.
+const GAST_STAAND := Vector2(106, 46)
 const PLEK_VRIJ := 16.0      ## another animal this close (voxels, |dx| + |dz|) steps aside
 
 const KNOP_HOOG := 28        ## the entry button's aim over the jar
@@ -57,6 +61,7 @@ const TAG_HOOG := 24.0       ## the number tag over the poured jar
 const GLAS_DEEL := 0.6       ## the view takes at most this share of the free width ...
 const GLAS_HOOG_DEEL := 0.92 ## ... and of the free height
 const GLAS_MIN := 150.0
+const BAND_VRIJ := 0.9       ## upright: a free band under the view may cost this much of its size
 const GLAS_MAX := 560.0
 const GLAS_CEL := 30.0       ## a candy is never wider than this (frame units)
 const TAG_S := 0.3           ## after the pouring, the number comes
@@ -64,6 +69,7 @@ const HAP_S := 0.22          ## one bite
 const HAPPEN := 4            ## bites per candy
 const AF_S := 2.4            ## the rows and the number are to be looked at this long
 const LEEG_S := 1.8
+const BLIJF_STAAND := 0.5    ## upright: before he has gone two steps
 const BLIJF_S := 1.5         ## how often the animal of the turn is kept at his place
 
 ## The turn.  Lives in `ctx.data()["stand"]`; every number is read back through
@@ -93,6 +99,9 @@ func definitie() -> Dictionary:
 		"modellen": {MODEL: Callable(SnoeppotModellen, "pot")},
 		"rust": [{"id": RUST_POT, "model": MODEL, "x": POT_X, "z": POT_Z, "y": POT_Y,
 			"params": {"vorm": "hoog"}}],
+		# an upright phone: the animal at the end of the desk bottom right, the
+		# large view over the rest
+		"dichtbij": {"van": Vector2(-21, -22), "tot": Vector2(55, 97), "hoog": 60},
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
 		"taak": {"id": TAAK, "icoon": Beurt.ICOON, "tekst": Beurt.T_TAAK, "kamer": KAMER,
 			"prio": 6},
@@ -168,7 +177,8 @@ func _maak_plek() -> void:
 			continue
 		if not d.route.is_empty():
 			continue
-		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) < PLEK_VRIJ:
+		var plek := gast_plek()
+		if absf(d.x - plek.x) + absf(d.z - plek.y) < PLEK_VRIJ:
 			World.solo(id)
 
 func stop() -> void:
@@ -253,7 +263,7 @@ func _bewaar() -> void:
 ## with the hotel's "komt eraan" bubble (`ctx.wacht_op`) and stands in front of
 ## the jar; then the jar comes forward and the card asks.
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()      # the guest is gone
 		return
@@ -267,18 +277,44 @@ func _begin() -> void:
 ## guest starts to wander after sixteen seconds (world.md §2.6).  Every BLIJF_S
 ## he is sent back when he is not there and not busy (a sulk, a bite).
 func _houd_bij_de_pot() -> void:
+	var tel := 0
 	while actief and not S.is_empty():
-		if not await na(BLIJF_S):
+		if not await na(BLIJF_STAAND if Ui.staand() else BLIJF_S):
 			return
 		if S.is_empty() or _stap() != "som":
 			return
 		var d = World.dier(_gast_id())
 		if d == null or d.kamer != KAMER or not d.route.is_empty():
 			continue
-		if d.staat in ["sip", "blij", "eet", "slaap", "pose", "loop"]:
+		if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
 			continue
-		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) > 2.0:
-			ctx.wereld.ga(_gast_id(), GAST_X, GAST_Z, "wacht")
+		var plek := gast_plek()
+		if Ui.staand():
+			# behind the view nobody would see him
+			tel += 1
+			if _dwaalt(d, plek, tel):
+				ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+			continue
+		if d.staat == "loop":
+			continue
+		if absf(d.x - plek.x) + absf(d.z - plek.y) > 2.0:
+			ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+
+## Should he be sent (back) to his place?  Upright (`Ui.staand`) he may not
+## stroll off at all — a waiting guest does after sixteen seconds (world.md §2.6),
+## a sulking one right after his sulk: he is called back while he still walks,
+## and every eight seconds told again to wait.
+func _dwaalt(d, plek: Vector2, tel: int) -> bool:
+	var doel := plek
+	if not (d.punten as Array).is_empty():
+		doel = d.punten[(d.punten as Array).size() - 1]
+	var thuis: bool = absf(d.x - plek.x) + absf(d.z - plek.y) <= 2.0
+	return doel.distance_to(plek) > 2.0 or (not thuis and str(d.staat) != "loop") \
+		or (thuis and str(d.staat) == "wacht" and tel % 16 == 0)
+
+## Where the animal of the turn waits on this screen.
+static func gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
 
 # ------------------------------------------------------------------ de beurt
 
@@ -373,8 +409,12 @@ func _klaar() -> void:
 	if S.is_empty() or _stap() != "af":
 		return
 	# only now the exact number: the rows of ten have shown it already
-	ctx.ui.getal_tag(POT_ID, int(B["echt"]), {"id": TAG_ID, "kamer": KAMER, "y": TAG_HOOG,
-		"titel": "snoepjes"})
+	if Ui.staand() and _glas() != null:
+		# the view stands over the jar on the desk: the number goes in the view
+		_glas().getal = int(B["echt"])
+	else:
+		ctx.ui.getal_tag(POT_ID, int(B["echt"]), {"id": TAG_ID, "kamer": KAMER, "y": TAG_HOOG,
+			"titel": "snoepjes"})
 	await _deel_uit()
 	if not _nog_af():
 		return
@@ -489,7 +529,12 @@ func _glas_plek() -> Dictionary:
 	var opzij := rechts        # the right edge of a view beside them
 	var erboven := onder       # the bottom edge of a view above them
 	var eronder := boven       # the top edge of a view under them
-	for vlak in [World.vlak_van_dier(_gast_id()), _pot_vlak()]:
+	var staand := Ui.staand()
+	# upright only the animal's place counts (it stands still while he sulks or
+	# comes walking up): the view shows the jar itself, far larger than the desk
+	var mijd: Array = [World.vlak_in_rust(_gast_id(), GAST_STAAND.x, GAST_STAAND.y)] if staand \
+		else [World.vlak_van_dier(_gast_id()), _pot_vlak()]
+	for vlak in mijd:
 		var r: Rect2 = vlak
 		if r.size.x <= 0.0:
 			continue
@@ -500,7 +545,7 @@ func _glas_plek() -> Dictionary:
 	var cel := SnoeppotGlas.cellen(B)
 	var grens := minf(GLAS_MAX, cel.x * GLAS_CEL)
 	var plekken := [
-		{"waar": "naast", "w": minf(opzij - links, kader.x * GLAS_DEEL), "h": onder - boven,
+		{"waar": "naast", "w": minf(opzij - links, kader.x * (1.0 if staand else GLAS_DEEL)), "h": onder - boven,
 			"top": boven},
 		{"waar": "boven", "w": rechts - links, "h": erboven - boven, "top": boven},
 		{"waar": "onder", "w": rechts - links, "h": onder - eronder, "top": eronder},
@@ -508,14 +553,23 @@ func _glas_plek() -> Dictionary:
 	var beste: Dictionary = plekken[0]
 	var ruw := -INF
 	for plek in plekken:
-		var b := _glas_ruw(float(plek["w"]), float(plek["h"]), verhouding, grens)
+		var b := _glas_ruw(float(plek["w"]), float(plek["h"]) / (GLAS_HOOG_DEEL if staand else 1.0),
+			verhouding, grens)
+		if staand and str(plek["waar"]) == "naast":
+			# one band of buttons free under the view, when that hardly makes the
+			# candies smaller: there `🔄 Nog een keer` finds its place beside the
+			# animal instead of on the cup
+			var lager := _glas_ruw(float(plek["w"]), (float(plek["h"]) - float(Hits.RIJ))
+				/ GLAS_HOOG_DEEL, verhouding, grens)
+			if lager >= b * BAND_VRIJ:
+				b = lager
 		if b > ruw + 0.5:
 			ruw = b
 			beste = plek
 	var breed := clampf(ruw, GLAS_MIN * minf(1.0, verhouding), GLAS_MAX)
 	var maat := Vector2(floorf(breed), floorf(breed / verhouding))
 	var x := links + maat.x * 0.5
-	if str(beste["waar"]) == "onder":
+	if str(beste["waar"]) == "onder" or (staand and str(beste["waar"]) == "boven"):
 		x = (links + rechts) * 0.5
 	return {"mid": Vector2(x, float(beste["top"]) + maat.y * 0.5), "maat": maat,
 		"waar": str(beste["waar"])}

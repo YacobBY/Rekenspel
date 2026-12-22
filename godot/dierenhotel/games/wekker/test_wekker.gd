@@ -1619,3 +1619,43 @@ func test_beloning_niet_levendig_zoals_vroeger() -> void:
 	var d = World.dier(id)
 	gelijk("%s:%s" % [str(d.staat), str(d.pose)], "pose:blij", "de oude blije pose, meteen")
 	_af()
+
+# --------------------------------------------- een staande telefoon (2026-12-22)
+
+## Upright every turn button says its whole word ("eraf" and "uur" alone did not
+## say what they do), the clock is large and stays over the panel, and the bubble
+## of a miss is aimed at the top of the clock, not at the sentence in the panel.
+func test_staand_hele_woorden_en_een_grote_klok() -> void:
+	var bewaard: Dictionary = State.s.duplicate(true)
+	for maat in [Vector2i(360, 660), Vector2i(360, 780), Vector2i(412, 915)]:
+		for kunnen in [3, 5]:
+			var h := await _schil_op(maat)
+			_gasten(4 if kunnen == 3 else 7, 1, kunnen)
+			Hotel.start()
+			waar(Games.start(ID), "%s: het spel start" % str(maat))
+			for _f in 6:
+				await (Engine.get_main_loop() as SceneTree).process_frame
+			var spel := _spel()
+			var band := int(spel.stand().get("band", 0))
+			var wat := "%s groep %d" % [str(maat), band]
+			waar(Ui.staand(), "%s: staand" % wat)
+			if str(spel.stand().get("stap", "")) == "duur":
+				for k in Hits.spot("wk_som_keuzes").knoop.get_node("Rij").get_children():
+					waar(not (k as Button).text.contains(":"), "%s: de tijd in woorden (%s)" % [wat, (k as Button).text])
+			_naar_zetten(spel)
+			for _f in 6:
+				await (Engine.get_main_loop() as SceneTree).process_frame
+			var woorden: Array[String] = []
+			var rij := Hits.spot("wk_som_keuzes").knoop.get_node("Rij")
+			for k in rij.get_children():
+				woorden.append((k as Button).text)
+			gelijk(" | ".join(woorden), "⏪ uur eraf | 🕐 uur erbij | %s | ✅ Klaar"
+				% ("🕒 kwartier erbij" if band == 4 else "🕧 5 min erbij"), "%s: hele woorden" % wat)
+			var klok: Rect2 = Hits.debug()["wk_groot"]["rect"]
+			waar(klok.size.x >= 260.0, "%s: de klok is groot (%s)" % [wat, str(klok.size)])
+			waar(Ui.kamer_deel().grow(0.5).encloses(klok), "%s: de klok staat boven het paneel" % wat)
+			var kaart := Hits.spot("wk_som")
+			var mik := World.mik_punt(kaart.x, kaart.z, kaart.y + Ui.MIS_BOVEN)
+			waar(mik.y < klok.position.y + klok.size.y * 0.25, "%s: een misser hangt boven aan de klok (%.0f)" % [wat, mik.y])
+			await _schil_af(h)
+	State.s = bewaard

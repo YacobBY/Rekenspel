@@ -971,3 +971,90 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+# --------------------------------------------- een staande telefoon (2026-12-22)
+
+## The S23 in a Chrome tab, the S23 full screen, a Pixel 7.
+const STAAND := [Vector2i(360, 660), Vector2i(360, 780), Vector2i(412, 915)]
+
+var _vp: SubViewport = null
+var _scherm_terug = null
+
+func _beelden(n: int) -> void:
+	for _f in n:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+## The real shell on an upright phone (`Ui.staand`) with the game running and
+## its animal at his place (reduced motion: a walk is a teleport).
+func _staand_op(maat: Vector2i, n: int, band: int, dag := 2) -> void:
+	alleen_spellen([SPEL])
+	_bewaard = State.s.duplicate(true)
+	_rust_voor = Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	_scherm_terug = Ui.get("_scherm")
+	_vp = SubViewport.new()
+	_vp.size = maat
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	(Engine.get_main_loop() as SceneTree).root.add_child(_vp)
+	var schil = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	schil.set_meta("geen_start", true)
+	_vp.add_child(schil)
+	await _beelden(4)
+	_wereld(n, band, dag)
+	Hotel.start()
+	await _beelden(4)
+	waar(Ui.staand(), "%s is een staande telefoon" % str(maat))
+	waar(Games.start(SPEL), "%s: het spel start" % str(maat))
+	await _beelden(8)
+
+func _staand_af() -> void:
+	Games.stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	_vp.queue_free()
+	await _beelden(1)
+	Ui.registreer_lagen(null, null, null)
+	State.s = _bewaard
+	_bewaard = {}
+	Ui.set("_scherm", _scherm_terug)
+	Ui.zet_rust_modus(_rust_voor)
+	Games.hersteek()
+
+## Whole inside the room part, over the panel.
+func _in_de_kamer(r: Rect2) -> bool:
+	return Ui.kamer_deel().grow(0.5).encloses(r)
+
+## Upright the board has everything beside the window and the guest: every ten is
+## numbered, the guest is whole, and from card 2 on the window is free, where the
+## balloon floats past.
+func test_staand_de_meter_is_te_lezen() -> void:
+	for maat in STAAND:
+		for band in [4, 5]:
+			await _staand_op(maat, 4 if band == 4 else 7, band)
+			var wat := "%s groep %d" % [str(maat), band]
+			var spel = _draaiend()
+			var wie := str(_stand()["gast"])
+			var dier := World.vlak_van_dier(wie)
+			waar(_in_de_kamer(dier), "%s: het dier staat heel in beeld (%s)" % [wat, str(dier)])
+			var raam := World.vlak_van("raamz", float(Spel.RAAM_X), float(Spel.RAAM_Z), 25.0)
+			var stap_was := str(spel.S["stap"])
+			for stap in ["v1", "v2"]:
+				spel.S["stap"] = stap
+				spel._teken()
+				await _beelden(4)
+				var r: Rect2 = Hits.debug()[BORD]["rect"]
+				waar(_in_de_kamer(r) and not r.intersects(dier), "%s %s: het bord dekt het dier niet (%s, %s)"
+					% [wat, stap, str(r), str(dier)])
+				var u: float = r.size.x / BallonBord.cellen(spel.bord_params()).x
+				var tussen := u * (BallonBord.OV_H - BallonBord.TOP - BallonBord.GROND) / 10.0
+				waar(tussen >= BallonBord.LETTER_STAAND * 1.1, "%s %s: elk tiental heeft zijn getal (%.1f)" % [wat, stap, tussen])
+				if stap == "v2":
+					waar(not r.intersects(raam), "%s: het raam is vrij (%s, %s)" % [wat, str(r), str(raam)])
+			spel.S["stap"] = stap_was
+			await _staand_af()
+
+func _draaiend() -> Node:
+	for k in Games.get_children():
+		if k is MiniGame and bool(k.get("actief")):
+			return k
+	return null

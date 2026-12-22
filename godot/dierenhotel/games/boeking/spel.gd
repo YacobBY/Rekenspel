@@ -43,6 +43,12 @@ const BZ := 1.0
 ## kitchen door — at (106, 24) the plant on the front edge (108, 30) hid him
 ## (found playing the export, 2026-12-11).
 const STA := Vector2(92, 24)
+## On an upright phone (`Ui.staand`, 2026-12-22) the month board stands as tall
+## as the room part and the animal in the corner beside it, in front of the
+## chest: the camera (`definitie().dichtbij`) puts him bottom right.
+const STA_STAAND := Vector2(118, 24)
+const BLIJF_STAAND := 0.5    ## upright: before he has gone two steps
+const BLIJF_S := 1.5
 const KAART_HOOG := 44.0
 const AF_S := 1.4
 const LEEG_S := 1.8
@@ -72,6 +78,9 @@ func definitie() -> Dictionary:
 			"hoog": 40, "rust": RUST},
 		"modellen": Modellen.tabel(),
 		"rust": [{"id": RUST, "model": MODEL, "x": BX, "z": BZ, "ver": true}],
+		# an upright phone: the animal at the chest bottom right, the month board
+		# over the rest of the corridor
+		"dichtbij": {"van": Vector2(11, 4), "tot": Vector2(114, 36), "hoog": 48.5},
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
 		"taak": {"id": TAAK, "icoon": Beurt.KNOP_ICOON, "tekst": Beurt.T_TAAK, "kamer": KAMER,
 			"prio": 7},
@@ -196,7 +205,7 @@ func _bewaar() -> void:
 # ------------------------------------------------------------ de beurt
 
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), STA):
+	if not await ctx.wacht_op(_gast_id(), sta()):
 		if actief:
 			ctx.sluit.call_deferred()
 		return
@@ -204,6 +213,45 @@ func _begin() -> void:
 		return
 	_t0 = Time.get_ticks_msec()
 	_toon()
+	_houd_bij_het_bord()
+
+## Where the animal of the turn stands on this screen.
+static func sta() -> Vector2:
+	return STA_STAAND if Ui.staand() else STA
+
+## On an upright phone the animal stays at his place for the whole turn: a
+## waiting guest starts to wander after sixteen seconds (world.md §2.6), and
+## there he walked behind the month board that fills the room part.
+func _houd_bij_het_bord() -> void:
+	var tel := 0
+	while actief and not S.is_empty():
+		if not await na(BLIJF_STAAND if Ui.staand() else BLIJF_S):
+			return
+		if S.is_empty():
+			return
+		if not Ui.staand():
+			continue
+		tel += 1
+		var d = World.dier(_gast_id())
+		if d == null or d.kamer != KAMER or not (d.route as Array).is_empty():
+			continue
+		if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
+			continue
+		var plek := sta()
+		if _dwaalt(d, plek, tel):
+			ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+
+## Should he be sent (back) to his place?  Upright (`Ui.staand`) he may not
+## stroll off at all — a waiting guest does after sixteen seconds (world.md §2.6),
+## a sulking one right after his sulk: he is called back while he still walks,
+## and every eight seconds told again to wait.
+func _dwaalt(d, plek: Vector2, tel: int) -> bool:
+	var doel := plek
+	if not (d.punten as Array).is_empty():
+		doel = d.punten[(d.punten as Array).size() - 1]
+	var thuis: bool = absf(d.x - plek.x) + absf(d.z - plek.y) <= 2.0
+	return doel.distance_to(plek) > 2.0 or (not thuis and str(d.staat) != "loop") \
+		or (thuis and str(d.staat) == "wacht" and tel % 16 == 0)
 
 ## The flag on the arrival box, and the card of the open question.  Built once
 ## per question: a miss changes nothing on it (the strip keeps its pause).
@@ -418,12 +466,16 @@ func _bord_plek() -> Dictionary:
 	var vrij := Rect2(Vector2(float(Hits.RAND), boven),
 		Vector2(maxf(0.0, kader.x - 2.0 * float(Hits.RAND)), maxf(0.0, onder - boven)))
 	var mijd: Array = []
-	var dier := World.vlak_van_dier(_gast_id())
+	# upright the board keeps clear of the animal's PLACE: it stands still while
+	# he sulks, cheers or comes walking up
+	var dier := World.vlak_in_rust(_gast_id(), STA_STAAND.x, STA_STAAND.y) if Ui.staand() \
+		else World.vlak_van_dier(_gast_id())
 	if dier.size.x > 0.0:
 		mijd.append(dier.grow(float(Hits.GAT)))
 	var beste := Rect2()
 	for kant in [0, 1]:
-		var r := grootste_plek(vrij, kant, BoekingBord.verhouding(), mijd, BORD_MIN, BORD_MAX)
+		var vorm := BoekingBord.verhouding_van(B) if Ui.staand() else BoekingBord.verhouding()
+		var r := grootste_plek(vrij, kant, vorm, mijd, BORD_MIN, BORD_MAX)
 		if r.size.x > beste.size.x + 0.5:
 			beste = r
 	return {"mid": beste.get_center(), "maat": beste.size}

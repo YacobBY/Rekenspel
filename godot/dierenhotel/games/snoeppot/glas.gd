@@ -48,6 +48,11 @@ const GAT := 1.4           ## between the jar and the measure
 const LABEL := 1.8         ## the label with the measure's number, over the cup (cells) ...
 const LABEL_ZAK := 3.2     ## ... and over the bag of 100, which is twice as wide
 const RUIMTE := 0.2        ## the empty share of the jar above the candies
+## How much longer than wide (or wider than tall) the jar is.  On an upright
+## phone (`Ui.staand`) it is less long: beside the animal and over the panel the
+## same candies are larger in a fuller shape, and tall and wide still differ.
+const LANG := 2.2
+const LANG_STAAND := 1.5
 const SPLEET := 0.5        ## the gap after five in a row of ten
 const STORT_S := 1.6       ## seconds: the jar tips over and the candies roll into rows
 const KANTEL_GRADEN := 50.0  ## how far the jar tips while it pours
@@ -61,6 +66,12 @@ var om := 0.0:
 		queue_redraw()
 
 var _b: Dictionary = {}
+## The exact number beside the poured candies, 0 = not (yet).  Only on an upright
+## phone, where the view hides the jar on the desk that carries the number tag.
+var getal := 0:
+	set(w):
+		getal = w
+		queue_redraw()
 var _tw: Tween = null
 var _font: Font = null
 
@@ -107,7 +118,8 @@ func stort() -> void:
 ## `rijen` rows of candies, `hoog` the height of the glass (a little headroom).
 static func pot_maat(echt: int, vorm: String) -> Dictionary:
 	var t := maxi(1, echt)
-	var breed := int(round(sqrt(float(t) * (2.2 if vorm == "breed" else 1.0 / 2.2))))
+	var lang := LANG_STAAND if Ui.staand() else LANG
+	var breed := int(round(sqrt(float(t) * (lang if vorm == "breed" else 1.0 / lang))))
 	breed = clampi(breed, 3, 40)
 	var n_rij := int(ceil(float(t) / float(breed)))
 	var hoog := n_rij + maxi(1, int(round(float(n_rij) * RUIMTE)))
@@ -313,6 +325,50 @@ func _draw() -> void:
 			p = van.lerp(doel[i], t) + boog
 			straal = lerpf(cel * 0.43, c2 * 0.43, t)
 		_snoep(p, straal, i)
+	if getal > 0 and om >= 1.0:
+		_teken_getal(cel)
+
+## The exact number, large, in the empty place beside the poured candies: over
+## the measure when they lie left of it, left of the measure when they lie over
+## it.
+func getal_vak(cel: float) -> Rect2:
+	var o := _oorsprong(cel)
+	var c := cellen(_b) * cel
+	var m := _maat_punten(cel)
+	var vak: Rect2 = m["vak"]
+	var label: Rect2 = m["label"]
+	var rand := PAD * cel
+	var boven := Rect2(Vector2(vak.position.x, o.y + rand),
+		Vector2(vak.size.x, label.position.y - 0.4 * cel - o.y - rand))
+	var links := Rect2(Vector2(o.x + rand, label.position.y),
+		Vector2(vak.position.x - 0.6 * GAT * cel - o.x - rand, o.y + c.y - rand - label.position.y))
+	var rij := _rij_punten(cel)
+	var straal: float = float(rij["cel"]) * 0.5
+	for plek in [boven, links]:
+		var vrij := true
+		for p in (rij["punten"] as Array):
+			if (plek as Rect2).grow(straal).has_point(p):
+				vrij = false
+				break
+		if vrij and (plek as Rect2).size.x > 30.0 and (plek as Rect2).size.y > 24.0:
+			return plek
+	return boven
+
+func _teken_getal(cel: float) -> void:
+	var plek := getal_vak(cel)
+	var maat := Vector2(minf(plek.size.x, 78.0), minf(plek.size.y, 44.0))
+	var r := Rect2(plek.get_center() - maat * 0.5, maat)
+	var s := UiThema.vlak(UiThema.ZON, 14, 2, UiThema.WIT)
+	draw_style_box(s, r)
+	var f := _lettertype()
+	if f == null:
+		return
+	var t := str(getal)
+	var fs := maxi(16, int(minf(maat.y * 0.7, maat.x * 1.4 / float(t.length()))))
+	var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string(f, Vector2(r.get_center().x - w * 0.5,
+		r.get_center().y + (f.get_ascent(fs) - f.get_descent(fs)) * 0.5), t,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, fs, KL_TEKST)
 
 func _draai(p: Vector2, spil: Vector2, hoek: float) -> Vector2:
 	if hoek == 0.0:
@@ -388,14 +444,19 @@ func _teken_maat(cel: float) -> void:
 		draw_rect(Rect2(vak.position, Vector2(vak.size.x * 0.3, vak.size.y)), sheen)
 	_teken_label(m["label"], str(int(_b.get("inhoud", 10))))
 
-func _teken_label(r: Rect2, tekst: String) -> void:
-	draw_rect(r, KL_LABEL)
-	draw_rect(r, KL_LABEL_D, false, maxf(1.5, r.size.y * 0.06))
+## Loaded once: `laad_font` sets the font's fallbacks, which redraws everything
+## that uses it — called from every `_draw` that never ends.
+func _lettertype() -> Font:
 	if _font == null:
 		_font = UiThema.laad_font(true)
 		if _font == null:
 			_font = ThemeDB.fallback_font
-	if _font == null:
+	return _font
+
+func _teken_label(r: Rect2, tekst: String) -> void:
+	draw_rect(r, KL_LABEL)
+	draw_rect(r, KL_LABEL_D, false, maxf(1.5, r.size.y * 0.06))
+	if _lettertype() == null:
 		return
 	var fs := maxi(10, int(r.size.y * 0.72))
 	var w := _font.get_string_size(tekst, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x

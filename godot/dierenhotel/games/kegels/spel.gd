@@ -58,8 +58,13 @@ const RIJ_DX := 4.0          ## the rows behind it
 const PLEK_DZ := 4.0
 const BAL_VAN := Vector2(40.0, 15.0)
 const WERPER := Vector2(33.0, 14.0)
+## On an upright phone (`Ui.staand`, 2026-12-22) the camera stands close to the
+## lane (`definitie().dichtbij`), and there the plant at (36, 30) hid half the
+## bowler: he stands on the far side of the lane's start, clear of its leaves.
+const WERPER_STAAND := Vector2(37.0, 7.0)
 const BORD := Vector2(72.0, 1.0)
 const KAART_HOOG := 22.0
+const BORD_WOLK_HOOG := 28.0 ## upright: the middle of the board's bubble, over the board (20 high)
 
 const ROL_S := 0.9           ## the ball rolls this long
 const ROL_STAPPEN := 9
@@ -67,6 +72,7 @@ const VEEG_S := 0.7          ## the fallen pins lie this long, then they are swe
 const VOLGENDE_S := 0.6      ## a right card, then the next one this much later
 const AF_S := 3.6
 const LEEG_S := 1.8
+const BLIJF_STAAND := 0.5    ## upright: before he has gone two steps
 const BLIJF_S := 1.5
 ## The payoff (2026-12-17, "levendig"): after the last right answer the pins
 ## that fell stand up again ONE BY ONE — each drops back onto its spot with a
@@ -103,6 +109,8 @@ func definitie() -> Dictionary:
 			"hoog": 14, "rust": RUST_REK},
 		"modellen": Modellen.tabel(),
 		"rust": [{"id": RUST_REK, "model": "kegels_rek", "x": REK_X, "z": REK_Z}],
+		# an upright phone: the bowler, the whole lane with its pins and the board
+		"dichtbij": {"van": Vector2(34, -6), "tot": Vector2(78, 26), "hoog": 30},
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
 		"taak": {"id": TAAK, "icoon": Beurt.ICOON, "tekst": Beurt.T_TITEL, "kamer": KAMER,
 			"prio": 6},
@@ -238,7 +246,7 @@ func _bewaar() -> void:
 ## there), then the throw — unless it was thrown already (a resumed turn) or
 ## it is the inverse, where the ball rolls only after the right answer.
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), WERPER):
+	if not await ctx.wacht_op(_gast_id(), werper()):
 		if actief:
 			ctx.sluit.call_deferred()
 		return
@@ -257,18 +265,44 @@ func _begin() -> void:
 	_houd_bij_de_baan()
 
 func _houd_bij_de_baan() -> void:
+	var tel := 0
 	while actief and not S.is_empty():
-		if not await na(BLIJF_S):
+		if not await na(BLIJF_STAAND if Ui.staand() else BLIJF_S):
 			return
 		if S.is_empty():
 			return
 		var d = World.dier(_gast_id())
 		if d == null or d.kamer != KAMER or not d.route.is_empty():
 			continue
-		if d.staat in ["sip", "blij", "eet", "slaap", "pose", "loop"]:
+		if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
 			continue
-		if absf(d.x - WERPER.x) + absf(d.z - WERPER.y) > 2.0:
-			ctx.wereld.ga(_gast_id(), WERPER.x, WERPER.y, "wacht")
+		if Ui.staand():
+			# that close to the lane he would stroll in front of the pins
+			tel += 1
+			if _dwaalt(d, werper(), tel):
+				ctx.wereld.ga(_gast_id(), werper().x, werper().y, "wacht")
+			continue
+		if d.staat == "loop":
+			continue
+		var plek := werper()
+		if absf(d.x - plek.x) + absf(d.z - plek.y) > 2.0:
+			ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+
+## Should he be sent (back) to his place?  Upright (`Ui.staand`) he may not
+## stroll off at all — a waiting guest does after sixteen seconds (world.md §2.6),
+## a sulking one right after his sulk: he is called back while he still walks,
+## and every eight seconds told again to wait.
+func _dwaalt(d, plek: Vector2, tel: int) -> bool:
+	var doel := plek
+	if not (d.punten as Array).is_empty():
+		doel = d.punten[(d.punten as Array).size() - 1]
+	var thuis: bool = absf(d.x - plek.x) + absf(d.z - plek.y) <= 2.0
+	return doel.distance_to(plek) > 2.0 or (not thuis and str(d.staat) != "loop") \
+		or (thuis and str(d.staat) == "wacht" and tel % 16 == 0)
+
+## Where the bowler stands on this screen.
+static func werper() -> Vector2:
+	return WERPER_STAAND if Ui.staand() else WERPER
 
 ## The ball rolls down the lane; the pins of the turn fall and are swept away.
 func _rol() -> void:
@@ -363,13 +397,16 @@ func _klaar() -> void:
 	var uitslag := Beurt.T_BORD % int(B["totaal"])
 	if str(B["soort"]) == "tellen":
 		uitslag = "%d kegels" % int(B["vallen"])
-	ctx.ui.wolk({"id": BORD_WOLK, "kamer": KAMER, "op": "aan", "x": BORD.x, "z": BORD.y,
-		"hoog": 22.0, "icoon": Beurt.ICOON_BORD, "tekst": uitslag, "prio": 10})
+	if Ui.staand():
+		# upright what one pin is worth has been used, and the pins that stand up
+		# again need its place
+		ctx.ui.wolk_weg(WAARDE_ID)
+	_bord_wolk(uitslag)
 	ctx.snd.hoera()
 	ctx.wereld.mood(_gast_id(), "blij")
 	ctx.ui.wolk({"id": BLIJ_ID, "kamer": KAMER, "op": "aan", "obj": _gast_id(),
 		"icoon": Beurt.ICOON_BLIJ, "tekst": Beurt.T_BLIJ, "prio": 9})
-	ctx.wereld.spetter(KAMER, WERPER.x, WERPER.y, 10, ArtEffect.STER_KL[0], true, 18.0)
+	ctx.wereld.spetter(KAMER, werper().x, werper().y, 10, ArtEffect.STER_KL[0], true, 18.0)
 	_meld()
 	# the pins that fell stay away until it closes: the child sees the throw —
 	# levendig, once the bubbles are read, they stand up again one by one
@@ -458,8 +495,17 @@ func _toon_bord() -> void:
 		bord = int(B["totaal"])
 	if bord > 0:
 		var tekst: String = Beurt.T_BORD_EERST % bord if str(B["soort"]) == "samen" else Beurt.T_BORD % bord
-		ctx.ui.wolk({"id": BORD_WOLK, "kamer": KAMER, "op": "aan", "x": BORD.x, "z": BORD.y,
-			"hoog": 22.0, "icoon": Beurt.ICOON_BORD, "tekst": tekst, "prio": 10})
+		_bord_wolk(tekst)
+
+## What the score board says.  Upright always over the board: under it are the
+## pins, the toast and what a pin is worth.
+func _bord_wolk(tekst: String) -> void:
+	var o := {"id": BORD_WOLK, "kamer": KAMER, "op": "aan", "x": BORD.x, "z": BORD.y,
+		"hoog": 22.0, "icoon": Beurt.ICOON_BORD, "tekst": tekst, "prio": 10}
+	if Ui.staand():
+		o["op"] = "midden"
+		o["hoog"] = BORD_WOLK_HOOG
+	ctx.ui.wolk(o)
 
 func stand() -> Dictionary:
 	return S.duplicate(true)

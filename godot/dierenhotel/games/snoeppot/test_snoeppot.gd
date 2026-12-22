@@ -769,7 +769,9 @@ func test_op_vier_schermen() -> void:
 						"%s: het dier staat niet achter het glas (%s, %s)" % [wat, str(g), str(dier)])
 				var pot := World.vlak_van(Spel.MODEL, Spel.POT_X, Spel.POT_Z, Spel.POT_Y,
 					World.decor_plek(POT, KAMER).get("params", {}))
-				if pot.size.x > 0.0:
+				# upright (`Ui.staand`, 2026-12-22) the view shows the jar itself in the
+				# large and may stand over the desk; the animal stays free (above)
+				if pot.size.x > 0.0 and not Ui.staand():
 					waar(not g.has_point(pot.get_center()),
 						"%s: de pot op de balie staat niet achter het glas (%s, %s)" % [wat, str(g), str(pot)])
 				for id in [KAART, STROOK]:
@@ -1079,3 +1081,92 @@ func test_na_een_dutje_een_andere_ladder() -> void:
 	Ui.dutje.wissels = {}
 	_af()
 
+# --------------------------------------------- een staande telefoon (2026-12-22)
+
+## The S23 in a Chrome tab, the S23 full screen, a Pixel 7.
+const STAAND := [Vector2i(360, 660), Vector2i(360, 780), Vector2i(412, 915)]
+
+var _vp: SubViewport = null
+var _scherm_terug = null
+
+func _beelden(n: int) -> void:
+	for _f in n:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+## The real shell on an upright phone (`Ui.staand`) with the game running and
+## its animal at his place (reduced motion: a walk is a teleport).
+func _staand_op(maat: Vector2i, n: int, band: int, dag := 2) -> void:
+	alleen_spellen([SPEL])
+	_bewaard = State.s.duplicate(true)
+	_rust_voor = Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	_scherm_terug = Ui.get("_scherm")
+	_vp = SubViewport.new()
+	_vp.size = maat
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	(Engine.get_main_loop() as SceneTree).root.add_child(_vp)
+	var schil = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	schil.set_meta("geen_start", true)
+	_vp.add_child(schil)
+	await _beelden(4)
+	_wereld(n, band, dag)
+	Hotel.start()
+	await _beelden(4)
+	waar(Ui.staand(), "%s is een staande telefoon" % str(maat))
+	waar(Games.start(SPEL), "%s: het spel start" % str(maat))
+	await _beelden(8)
+
+func _staand_af() -> void:
+	Games.stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	_vp.queue_free()
+	await _beelden(1)
+	Ui.registreer_lagen(null, null, null)
+	State.s = _bewaard
+	_bewaard = {}
+	Ui.set("_scherm", _scherm_terug)
+	Ui.zet_rust_modus(_rust_voor)
+	Games.hersteek()
+
+## Whole inside the room part, over the panel.
+func _in_de_kamer(r: Rect2) -> bool:
+	return Ui.kamer_deel().grow(0.5).encloses(r)
+
+## Upright the view has the whole room part but the animal's corner: every candy
+## of every jar is 8 units or more (493 of them, eight guests), in groep 4 it is
+## 12; the animal is whole, and after the right answer the exact number stands in
+## the view itself.
+func test_staand_de_pot_is_groot() -> void:
+	for maat in STAAND:
+		await _staand_op(maat, 4, 4)
+		var spel := _spel()
+		var wie := str(_stand()["gast"])
+		var dier := World.vlak_van_dier(wie)
+		waar(_in_de_kamer(dier), "%s: het dier staat heel in beeld (%s)" % [str(maat), str(dier)])
+		var b_was: Dictionary = spel.B
+		for band in [4, 5]:
+			for n in range(1, 9):
+				for nr in 6:
+					spel.B = Beurt.maak(band, n, nr, Beurt.ZAAD + nr,
+						Beurt.per_van_dag(band, n, Beurt.ZAAD + nr, nr))
+					var plek: Dictionary = spel._glas_plek()
+					var m: Vector2 = plek["maat"]
+					var r := Rect2(plek["mid"] - m * 0.5, m)
+					var c := SnoeppotGlas.cellen(spel.B)
+					var cel := minf(m.x / c.x, m.y / c.y)
+					var wat := "%s groep %d N=%d nr %d (%d, %s)" % [str(maat), band, n, nr, int(spel.B["echt"]), str(spel.B["vorm"])]
+					waar(cel >= (12.0 if band == 4 else 8.0), "%s: een snoepje is %.1f breed" % [wat, cel])
+					waar(_in_de_kamer(r) and not r.intersects(dier), "%s: het glas dekt het dier niet (%s)" % [wat, str(r)])
+		spel.B = b_was
+		waar(_druk("Kn%d" % int(_beurt()["goed"])), "%s: het goede getal" % str(maat))
+		await _wacht(Spel.TAG_S + 0.5)
+		var glas := _glas()
+		waar(glas != null and glas.getal == int(_beurt()["echt"]), "%s: het precieze getal staat bij de rijen" % str(maat))
+		waar(Hits.spot(TAG) == null, "%s: en niet nog eens op de balie" % str(maat))
+		if glas != null:
+			var cel := glas._cel()
+			var vak := glas.getal_vak(cel)
+			for p in (glas.rij_plekken()["punten"] as Array):
+				waar(not vak.has_point(p), "%s: het getal ligt niet op een snoepje" % str(maat))
+		await _staand_af()

@@ -939,3 +939,122 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+# --------------------------------------------- een staande telefoon (2026-12-22)
+
+## The S23 in a Chrome tab, the S23 full screen, a Pixel 7.
+const STAAND := [Vector2i(360, 660), Vector2i(360, 780), Vector2i(412, 915)]
+
+var _vp: SubViewport = null
+var _scherm_terug = null
+
+func _beelden(n: int) -> void:
+	for _f in n:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+## The real shell on an upright phone (`Ui.staand`) with the game running and
+## its animal at his place (reduced motion: a walk is a teleport).
+func _staand_op(maat: Vector2i, n: int, band: int, dag := 2) -> void:
+	alleen_spellen([SPEL])
+	_bewaard = State.s.duplicate(true)
+	_rust_voor = Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	_scherm_terug = Ui.get("_scherm")
+	_vp = SubViewport.new()
+	_vp.size = maat
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	(Engine.get_main_loop() as SceneTree).root.add_child(_vp)
+	var schil = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	schil.set_meta("geen_start", true)
+	_vp.add_child(schil)
+	await _beelden(4)
+	_wereld(n, band, dag)
+	Hotel.start()
+	await _beelden(4)
+	waar(Ui.staand(), "%s is een staande telefoon" % str(maat))
+	waar(Games.start(SPEL), "%s: het spel start" % str(maat))
+	await _beelden(8)
+
+func _staand_af() -> void:
+	Games.stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	_vp.queue_free()
+	await _beelden(1)
+	Ui.registreer_lagen(null, null, null)
+	State.s = _bewaard
+	_bewaard = {}
+	Ui.set("_scherm", _scherm_terug)
+	Ui.zet_rust_modus(_rust_voor)
+	Games.hersteek()
+
+## Whole inside the room part, over the panel.
+func _in_de_kamer(r: Rect2) -> bool:
+	return Ui.kamer_deel().grow(0.5).encloses(r)
+
+## Upright every marble can be counted and every "10" can be read, on both cards
+## of every turn: card 2 stands as a cupboard of two shelves.
+func test_staand_elke_knikker_is_te_tellen() -> void:
+	for maat in STAAND:
+		await _staand_op(maat, 4, 4)
+		var spel = _draaiend()
+		var wie := str(_stand()["gast"])
+		var dier := World.vlak_in_rust(wie, Spel.GAST_X, Spel.GAST_Z)
+		waar(_in_de_kamer(dier), "%s: de verzamelaar staat heel in beeld (%s)" % [str(maat), str(dier)])
+		var r: Rect2 = Hits.debug()[BORD]["rect"]
+		waar(_in_de_kamer(r) and not r.intersects(World.vlak_van_dier(wie)),
+			"%s: het bord dekt hem niet (%s)" % [str(maat), str(r)])
+		var b_was: Dictionary = spel.B
+		var stap_was := str(spel.S["stap"])
+		for band in [4, 5]:
+			for n in range(1, 9):
+				for dag in range(1, 9):
+					spel.B = Beurt.maak(n, band, dag, 0)
+					for stap in ["v1", "v2"]:
+						spel.S["stap"] = stap
+						var p: Dictionary = spel.bord_params()
+						_bord().zet(p)
+						var u: float = spel._bord_maat().x / KnikkersBord.cellen(p).x
+						waar(2.0 * KnikkersBord.KNIKKER_R * u >= 9.9, "%s groep %d N=%d dag %d %s: een knikker is 10 breed (%.1f)"
+							% [str(maat), band, n, dag, stap, 2.0 * KnikkersBord.KNIKKER_R * u])
+						waar(spel._bord_regio().grow(0.5).size.y >= spel._bord_maat().y, "%s %s: het bord past" % [str(maat), stap])
+						gelijk(KnikkersBord.opbouw(p).has("bodem2"), stap == "v2", "%s: twee planken alleen op kaart 2" % stap)
+		spel.B = b_was
+		spel.S["stap"] = stap_was
+		# a right answer: the old picture keeps its own paper until the next one
+		_bord().zet(spel.bord_params())
+		await _beelden(4)
+		var voor: Rect2 = Hits.debug()[BORD]["rect"]
+		spel.S["stap"] = "v2"
+		await _beelden(4)
+		waar(voor.is_equal_approx(Hits.debug()[BORD]["rect"]), "%s: het bord wacht op zijn nieuwe plaat" % str(maat))
+		spel._teken()
+		await _beelden(4)
+		waar(not voor.is_equal_approx(Hits.debug()[BORD]["rect"]), "%s: en dan komt de kast" % str(maat))
+		await _staand_af()
+
+## The cupboard holds what the wide board holds, and nothing touches.
+func test_staand_de_kast_toont_hetzelfde() -> void:
+	for band in [4, 5]:
+		for dag in range(1, 13):
+			var b := Beurt.maak(5, band, dag, 0)
+			var q := b.duplicate(true)
+			q["stap"] = "v2"
+			var weg := str(b["soort"]) in [Beurt.WEG, Beurt.KOKER_WEG, Beurt.DOOS_WEG]
+			var kast := KnikkersBord._opbouw_stapel(q, weg)
+			var tel := {}
+			for it in kast["items"]:
+				tel[str(it["soort"]) + str(it["groep"])] = int(tel.get(str(it["soort"]) + str(it["groep"]), 0)) + 1
+				var heel := Rect2(Vector2.ZERO, kast["maat"])
+				waar(heel.encloses(it["r"]), "groep %d dag %d: %s ligt op het bord" % [band, dag, str(it["soort"])])
+			for paar in [["doos", "dozen"], ["koker", "kokers"], ["knikker", "los"]]:
+				gelijk(int(tel.get(paar[0] + "eigen", 0)), int(b[paar[1]]), "groep %d dag %d: %s" % [band, dag, paar[1]])
+				gelijk(int(tel.get(paar[0] + "bij", 0)), 0 if weg else int(b["bij_" + paar[1]]),
+					"groep %d dag %d: erbij %s" % [band, dag, paar[1]])
+			gelijk(int(tel.get("zakweg", 0)), 1 if weg else 0, "groep %d dag %d: het zakje" % [band, dag])
+
+func _draaiend() -> Node:
+	for k in Games.get_children():
+		if k is MiniGame and bool(k.get("actief")):
+			return k
+	return null

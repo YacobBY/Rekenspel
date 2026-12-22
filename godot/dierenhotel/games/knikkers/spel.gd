@@ -41,6 +41,9 @@ const KLEED_Z := 102
 ## The collector stands right of the rug, never in front of it.
 const GAST_X := 46.0
 const GAST_Z := 101.0
+## On an upright phone (`Ui.staand`, 2026-12-22) the blocks, the rug and the
+## collector stand bottom left on the glass (`definitie().dichtbij`): the board
+## has the whole height beside them, or the whole width over them.
 
 const KLEED_ID := "kn_kleed"
 const KAART_ID := "kn_kaart"
@@ -53,6 +56,7 @@ const KAART_HOOG := 10.0
 const BORD_HOOG := 16.0
 const CEL_MIN := 16.0        ## one unit of the board is at least this many pixels ...
 const CEL_MAX := 80.0        ## ... and at most this many
+const CEL_STAAND := 25.0     ## upright: under this the marbles get too small to count
 
 const SOM_S := 0.6           ## a right answer, then the next step
 const ROL_EERST := 0.5
@@ -87,6 +91,8 @@ func definitie() -> Dictionary:
 		# the button hangs on the toy blocks in the corner
 		"hotspot": {"obj": ANKER, "icoon": Beurt.ICOON, "label": Beurt.KNOP, "hoog": 18},
 		"modellen": Modellen.tabel(),
+		# an upright phone: the blocks, the rug and the collector bottom left
+		"dichtbij": {"van": Vector2(-14, -13), "tot": Vector2(72, 86), "hoog": 66},
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
 		"kan": kan,
 		"taak": {"id": "knikkers", "icoon": Beurt.ICOON, "tekst": Beurt.TAAK,
@@ -495,11 +501,23 @@ func _kaart_ruimte() -> float:
 ## The part of the free frame the board goes in: right of the collector, left
 ## of him, over him or under him — whichever gives the largest board.
 func _bord_regio() -> Rect2:
+	var vak := _regio(28.0)
+	if Ui.staand() and _cel_in(vak) < CEL_STAAND:
+		# a collection of boxes, tubes AND loose marbles: the board comes down to
+		# his head and his name stands beside him
+		vak = _regio(0.0)
+	return vak
+
+## `kop`: what stays free over his head for his name.
+func _regio(kop: float) -> Rect2:
 	var vrij := _bord_vrij()
-	var dier := World.vlak_van_dier(_gast_id())
+	# upright the board keeps clear of the collector's PLACE, not of the frame he
+	# is drawn in: it stands still while he sulks, cheers or comes walking up
+	var dier := World.vlak_in_rust(_gast_id(), GAST_X, GAST_Z) if Ui.staand() \
+		else World.vlak_van_dier(_gast_id())
 	if dier.size.x <= 0.0 or not vrij.intersects(dier):
 		return vrij
-	dier = dier.grow_individual(0.0, 28.0, 0.0, 0.0)
+	dier = dier.grow_individual(0.0, kop, 0.0, 0.0)
 	var gat := float(Hits.GAT)
 	var kandidaten: Array[Rect2] = [
 		Rect2(Vector2(dier.end.x + gat, vrij.position.y),
@@ -509,7 +527,7 @@ func _bord_regio() -> Rect2:
 		Rect2(Vector2(vrij.position.x, dier.end.y + gat),
 			Vector2(vrij.size.x, vrij.end.y - dier.end.y - gat)),
 	]
-	var c := KnikkersBord.cellen(bord_params())
+	var c := KnikkersBord.cellen(_getekend())
 	var beste := Rect2()
 	var beste_cel := -1.0
 	for r in kandidaten:
@@ -521,13 +539,27 @@ func _bord_regio() -> Rect2:
 			beste_cel = cel
 	return beste if beste_cel > 0.0 else vrij
 
+## What the board that hangs there DRAWS now.  After a right answer the step is
+## already the next one while the old picture stays another SOM_S: upright, where
+## the two steps have boards of another shape, the paper keeps its own size.
+func _getekend() -> Dictionary:
+	if Ui.staand():
+		var s := Hits.spot(BORD_ID)
+		if s != null and is_instance_valid(s.knoop) and s.knoop is KnikkersBord \
+				and not (s.knoop as KnikkersBord).p.is_empty():
+			return (s.knoop as KnikkersBord).p
+	return bord_params()
+
 func _bord_maat() -> Vector2:
-	var p := bord_params()
-	var c := KnikkersBord.cellen(p)
-	var vak := _bord_regio()
-	var cel := minf(vak.size.x * 0.96 / c.x, vak.size.y * 0.96 / c.y)
-	cel = clampf(cel, CEL_MIN, CEL_MAX)
-	return KnikkersBord.maat_bij(floorf(cel), p)
+	var cel := _cel_in(_bord_regio())
+	return KnikkersBord.maat_bij(cel if Ui.staand() else floorf(cel), _getekend())
+
+## One unit of the board in this place, in pixels.
+func _cel_in(vak: Rect2) -> float:
+	var c := KnikkersBord.cellen(_getekend())
+	var deel := 1.0 if Ui.staand() else 0.96
+	var cel := minf(vak.size.x * deel / c.x, vak.size.y * deel / c.y)
+	return clampf(cel, CEL_MIN, CEL_MAX)
 
 # ------------------------------------------------------------------ probe
 

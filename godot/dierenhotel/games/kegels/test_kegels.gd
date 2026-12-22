@@ -727,3 +727,87 @@ func test_beloning_niet_levendig_zoals_vroeger() -> void:
 	await _wacht(Spel.AF_S - Spel.FEEST_EERST - Spel.FEEST_KEGEL * 10.0)
 	waar(Games.actief() != SPEL, "het spel sluit zoals vroeger")
 	_af()
+
+# --------------------------------------------- een staande telefoon (2026-12-22)
+
+## The S23 in a Chrome tab, the S23 full screen, a Pixel 7.
+const STAAND := [Vector2i(360, 660), Vector2i(360, 780), Vector2i(412, 915)]
+
+var _vp: SubViewport = null
+var _scherm_terug = null
+
+func _beelden(n: int) -> void:
+	for _f in n:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+## The real shell on an upright phone (`Ui.staand`) with the game running and
+## its animal at his place (reduced motion: a walk is a teleport).
+func _staand_op(maat: Vector2i, n: int, band: int, dag := 2) -> void:
+	alleen_spellen([SPEL])
+	_bewaard = State.s.duplicate(true)
+	_rust_voor = Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	_scherm_terug = Ui.get("_scherm")
+	_vp = SubViewport.new()
+	_vp.size = maat
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	(Engine.get_main_loop() as SceneTree).root.add_child(_vp)
+	var schil = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	schil.set_meta("geen_start", true)
+	_vp.add_child(schil)
+	await _beelden(4)
+	_wereld(n, band, dag)
+	Hotel.start()
+	await _beelden(4)
+	waar(Ui.staand(), "%s is een staande telefoon" % str(maat))
+	waar(Games.start(SPEL), "%s: het spel start" % str(maat))
+	await _beelden(8)
+
+func _staand_af() -> void:
+	Games.stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	_vp.queue_free()
+	await _beelden(1)
+	Ui.registreer_lagen(null, null, null)
+	State.s = _bewaard
+	_bewaard = {}
+	Ui.set("_scherm", _scherm_terug)
+	Ui.zet_rust_modus(_rust_voor)
+	Games.hersteek()
+
+## Whole inside the room part, over the panel.
+func _in_de_kamer(r: Rect2) -> bool:
+	return Ui.kamer_deel().grow(0.5).encloses(r)
+
+## Upright the camera stands close to the lane (`definitie().dichtbij`): a pin is
+## something to count, the bowler stands clear of the plant and the bubbles hang
+## in the room.
+func test_staand_de_baan_is_dichtbij() -> void:
+	Spel.tempo = TEMPO
+	for maat in STAAND:
+		await _staand_op(maat, 4, 4)
+		waar(await _wacht_op_kaart("vallen"), "%s: de kaart vraagt" % str(maat))
+		await _beelden(4)
+		waar(World.kijkt_dichtbij(), "%s: de camera staat dichtbij" % str(maat))
+		var kegels := 0
+		var plek_wolk: Rect2 = Hits.debug()[Spel.WAARDE_ID]["rect"]
+		for i in 10:
+			var p := World.decor_plek(KEGEL + str(i), KAMER)
+			if p.is_empty():
+				continue
+			kegels += 1
+			var v := World.vlak_van("kegels_kegel", float(p["x"]), float(p["z"]), 0.0)
+			waar(v.size.x >= 12.0 and v.size.y >= 28.0, "%s: een kegel is te tellen (%s)" % [str(maat), str(v.size)])
+			waar(_in_de_kamer(v), "%s: kegel %d staat in beeld" % [str(maat), i])
+			waar(not plek_wolk.has_point(v.get_center()), "%s: het wolkje ligt niet op kegel %d" % [str(maat), i])
+		gelijk(kegels, _kegels_staan(), "%s: alle staande kegels" % str(maat))
+		var wie := str(_stand()["gast"])
+		var dier := World.vlak_in_rust(wie, Spel.werper().x, Spel.werper().y)
+		waar(_in_de_kamer(dier), "%s: het dier staat heel in beeld (%s)" % [str(maat), str(dier)])
+		var plant := World.vlak_van("plant", 36.0, 30.0, 0.0)
+		waar(dier.intersection(plant).get_area() < 0.2 * dier.get_area(),
+			"%s: de plant staat niet voor het dier" % str(maat))
+		waar(_in_de_kamer(plek_wolk), "%s: 'elk %d' hangt in de kamer" % [str(maat), 6])
+		await _staand_af()
+	Spel.tempo = 1.0

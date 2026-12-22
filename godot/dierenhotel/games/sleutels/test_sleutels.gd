@@ -25,10 +25,12 @@ const SCHERMEN := [Vector2i(1024, 768), Vector2i(768, 1024), Vector2i(360, 740),
 ## Sinds 2026-09-23 hangen de haakjes op beide tabletschermen ÓP de muur
 ## (`wand`; eigenaar: "ja" op "zal ik het sleutelspel ombouwen zodat de haakjes
 ## langs de muur hangen?"): van boven het sleutelbord schuin omhoog naar
-## achteren, boven de koffer en het bankje.  Op beeld nagekeken.  Een telefoon
-## is te klein voor vier tikdoelen langs één muur en houdt zijn opstelling.
+## achteren, boven de koffer en het bankje.  Op beeld nagekeken.  Een LIGGENDE
+## telefoon is te klein voor vier tikdoelen langs één muur en houdt zijn opstelling.
 const MODUS := {"(1024, 768)": "wand", "(768, 1024)": "wand",
-	"(360, 740)": "stapel", "(740, 360)": "naast"}
+	# upright the camera stands close to the wall of the board (2026-12-22, `definitie().
+	# dichtbij`): the row hangs on it there too; it was "stapel", loose in the lobby
+	"(360, 740)": "wand", "(740, 360)": "naast"}
 
 var _laag: Control = null
 var _bewaard: Dictionary = {}
@@ -1464,3 +1466,88 @@ func test_band_4_telt_ook_terug() -> void:
 		gelijk(spel._drie_cijfers({"van": 85, "n": 5, "stap": -5}), false,
 			"85 … 65 heeft er twee")
 	_af()
+
+# --------------------------------------------- een staande telefoon (2026-12-22)
+
+var _vp: SubViewport = null
+var _scherm_terug = null
+
+## De echte schil op een staande telefoon, met `n` gasten; het spel draait en de
+## gast staat er (rust: lopen is verspringen).
+func _staand_op(maat: Vector2i, n: int, kunnen: int, dag := 1) -> void:
+	_bewaard = State.s.duplicate(true)
+	_rust_voor = Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	_scherm_terug = Ui.get("_scherm")
+	var boom := Engine.get_main_loop() as SceneTree
+	_vp = SubViewport.new()
+	_vp.size = maat
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	boom.root.add_child(_vp)
+	var schil = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	schil.set_meta("geen_start", true)
+	_vp.add_child(schil)
+	await _beelden(4)
+	_wereld(n, kunnen, dag)
+	Hotel.start()
+	await _beelden(4)
+	waar(Games.start(ID), "%s: het spel start" % str(maat))
+	await _beelden(6)
+
+func _staand_af() -> void:
+	Games.stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	_vp.queue_free()
+	await _beelden(1)
+	Ui.registreer_lagen(null, null, null)
+	State.s = _bewaard
+	_bewaard = {}
+	Ui.set("_scherm", _scherm_terug)
+	Ui.zet_rust_modus(_rust_voor)
+
+func _beelden(n: int) -> void:
+	for _f in n:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+## Upright the camera stands close to the wall of the key board (`definitie().
+## dichtbij`): four or five plates hang ON that wall, large numbers on them, the
+## guest is whole under them, and the key lies on the same place in both steps.
+func test_staand_de_rij_hangt_bij_het_bord() -> void:
+	for maat in [Vector2i(360, 660), Vector2i(360, 780), Vector2i(412, 915)]:
+		for n in [4, 5, 7]:
+			await _staand_op(maat, n, 5)
+			var wat := "%s N=%d" % [str(maat), n]
+			waar(Ui.staand() and World.kijkt_dichtbij(), "%s: de camera staat dichtbij" % wat)
+			var spel := _spel()
+			gelijk(str(spel.debug()["opbouw"].get("modus", "")), "wand", "%s: de rij hangt aan de muur" % wat)
+			var kamer := Ui.kamer_deel()
+			var wie := str((spel._sleutel_nu() as Dictionary).get("gast", ""))
+			var dier := World.vlak_van_dier(wie)
+			waar(kamer.grow(0.5).encloses(dier), "%s: de gast staat heel in beeld (%s)" % [wat, str(dier)])
+			var sleutel := Rect2()
+			for stap in ["reken", "hang"]:
+				gelijk(str(spel.debug()["stap"]), stap, "%s: de stap" % wat)
+				var dbg := Hits.debug()
+				var aantal := 0
+				for i in 5:
+					if not dbg.has("sl_h%d" % i):
+						continue
+					aantal += 1
+					var r: Rect2 = dbg["sl_h%d" % i]["rect"]
+					waar(kamer.grow(0.5).encloses(r), "%s %s: haakje %d hangt in de kamer (%s)" % [wat, stap, i, str(r)])
+					waar(not r.intersects(dier), "%s %s: haakje %d hangt niet voor de gast" % [wat, stap, i])
+					var knop := Hits.spot("sl_h%d" % i).knoop as Button
+					waar(knop.get_theme_font_size("font_size") >= 16, "%s %s: het getal is groot" % [wat, stap])
+					waar(r.size.x <= 53.0, "%s %s: het getal past op het plaatje (%s)" % [wat, stap, str(r.size)])
+				waar(aantal >= 4, "%s %s: de hele rij" % [wat, stap])
+				var k: Rect2 = dbg["sl_key"]["rect"]
+				waar(kamer.grow(0.5).encloses(k) and not k.intersects(dier), "%s %s: de sleutel ligt vrij (%s)" % [wat, stap, str(k)])
+				if stap == "reken":
+					sleutel = k
+					spel._op_getal(int(spel._sleutel_nu().get("nummer", 0)), null)
+					await _beelden(6)
+				else:
+					waar(k.get_center().distance_to(sleutel.get_center()) <= 16.0,
+						"%s: de sleutel blijft liggen (%s, was %s)" % [wat, str(k), str(sleutel)])
+			await _staand_af()

@@ -98,6 +98,10 @@ const T_KWARTIER := "kwartier erbij"
 const T_KWARTIER_K := "kwartier"
 const T_VIJF := "5 minuten erbij"
 const T_VIJF_K := "5 min"
+## On an upright phone (`Ui.staand`, 2026-12-22) the buttons stand two by two in
+## the panel and whole words fit (`knoppen`): "eraf" and "uur" alone did not say
+## what they do.  Only the five minutes need a shorter one there.
+const T_VIJF_STAAND := "5 min erbij"
 const T_KLAAR := "Klaar"
 
 const RIJ_MAX := 3                ## een ronde blijft kindermaat
@@ -118,6 +122,7 @@ var _kaart: Ui.Kaart = null
 var _kader_af: Callable = Callable()
 var _t0 := 0                      ## begin van deze beurt, voor state.tel()
 var _feest_n := 0                 ## gasten die levendig opstonden (testhaak)
+var _kaart_staand := false        ## the card was built for an upright phone
 var _zeg := ""                    ## wat er nu bij de gast staat
 var _stap := 0                    ## wat er net gedraaid is (min): zo draaien de wijzers mee
 
@@ -127,6 +132,8 @@ const GROOT := "wk_groot"
 ## de muur van de gang en geen wijzerplaat van de hele kamer.
 const GROOT_MAX := 420.0
 const GROOT_MIN := 96.0
+## Upright: this far under the top of the clock the bubble of a miss is aimed.
+const MIS_STAAND := 20.0
 
 # ---------------------------------------------------------------- aanmelding
 
@@ -301,6 +308,10 @@ func _op_kader(_rect: Rect2, _schaal: Dictionary) -> void:
 		return
 	# de grote klok meet zichzelf elke plaatsing opnieuw (`_groot_maat`)
 	_hang_kaart()
+	# turned from upright to its side or back: the buttons have other words
+	if _kaart != null and _kaart_staand != Ui.staand() \
+			and str(_s.get("stap", "")) in ["duur", "zet", "mis"]:
+		teken(true, _zeg)
 
 func _geen_gasten() -> void:
 	var plek: Dictionary = ctx.wereld.mik(str(_haak_plek()["n"]), KAMER)
@@ -701,10 +712,15 @@ func knoppen() -> Array:
 		l.append({"id": "kwartier", "icoon": "🕒", "tekst": T_KWARTIER,
 			"kort": T_KWARTIER_K, "kies": func(_k: String) -> void: draai(15)})
 	if band >= 5:
-		l.append({"id": "vijf", "icoon": "🕧", "tekst": T_VIJF, "kort": T_VIJF_K,
+		l.append({"id": "vijf", "icoon": "🕧", "tekst": T_VIJF_STAAND if Ui.staand() else T_VIJF,
+			"kort": T_VIJF_K,
 			"kies": func(_k: String) -> void: draai(5)})
 	l.append({"id": "klaar", "icoon": "✅", "tekst": T_KLAAR,
 		"kies": func(_k: String) -> void: klaar_tik()})
+	if Ui.staand():
+		# no short word: the panel then takes letters that fit the whole one
+		for k in l:
+			k["kort"] = k["tekst"]
 	return l
 
 ## The answers of a duration question.  Every choice shares the minute of the
@@ -719,7 +735,8 @@ func tijd_knoppen() -> Array:
 		var knop := {"id": "u%d" % u, "icoon": tijd_ico(u, m),
 			"tekst": "%d uur" % u if m == 0 else tijd_woord(u, m),
 			"kies": func(_k: String) -> void: kies_tijd(u)}
-		if m != 0:
+		if m != 0 and not Ui.staand():
+			# upright the words always: the panel takes letters they fit in
 			knop["kort"] = "%d:%02d" % [Sommen.Wekker.u12(u), m]
 		l.append(knop)
 	return l
@@ -751,6 +768,7 @@ func _teken_kaart(nieuw: bool) -> void:
 		_kaart.weg()
 		_kaart = null
 	if _kaart == null:
+		_kaart_staand = Ui.staand()
 		_kaart = ctx.ui.somkaart(DECOR, som_balk(), {
 			"id": "wk_som", "kamer": KAMER, "hoog": 3.0, "icoon": T_ICOON,
 			"pad": false, "regel": zin[0], "regel2": zin[1],
@@ -809,6 +827,12 @@ func _hang_kaart() -> void:
 		if eerlijk.y > 0.0:
 			kh = eerlijk.y
 	var vloer: float = ctx.wereld.mik_punt(KX, KZ, 0.0).y
+	if Ui.staand():
+		# upright the card stands in the panel whatever its aim is, but the bubble
+		# of a miss hangs at that aim (`Ui.misser`): between the two bells of the
+		# clock, not down in the panel over the sentence of the card
+		s.y = (vloer - (klok.position.y + MIS_STAAND)) / hoog - Ui.MIS_BOVEN
+		return
 	# right under the clock: there is no time tag between them any more
 	s.y = (vloer - (klok.end.y + float(Hits.GAT) + kh * 0.5)) / hoog
 

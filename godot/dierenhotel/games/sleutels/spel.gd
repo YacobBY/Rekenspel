@@ -81,6 +81,16 @@ const WOLK_KORT := 1.6            ## zo lang staat een kort wolkje (K1 punt 7)
 ## Zo dicht bij zijn wachtplek aan de balie staat een gast er al (de HTML: 8
 ## voxels manhattan); verder weg loopt hij eerst het laatste stukje.
 const BALIE_MARGE := 6.0
+## On an upright phone (`Ui.staand`, 2026-12-22) the camera stands close to the
+## wall of the key board (`definitie().dichtbij`): there the plates hang ON the
+## wall beside the board (`wand`), and the guest waits right under them instead
+## of at the far end of the lobby.
+const GAST_STAAND := Vector2(28, 72)
+const SLEUTEL_STAAND := Vector2(34, 42)   ## his key: on the free floor right of him, always there
+const LETTER_STAAND := 21                 ## the number on a plate ...
+const LETTER_STAAND_DRIE := 16            ## ... of three digits
+const BLIJF_STAAND := 0.5    ## upright: before he has gone two steps
+const BLIJF_S := 1.5
 
 # --------------------------------------------------------------------- staat
 
@@ -104,6 +114,8 @@ func definitie() -> Dictionary:
 		"kamer": "receptie",
 		"hotspot": {"obj": "sleutelbordz", "icoon": "🔑", "label": "Sleutels",
 			"hoog": 13, "dz": 6},
+		# an upright phone: the left wall from the key board to the back corner
+		"dichtbij": {"van": Vector2(0, 11), "tot": Vector2(14, 116), "hoog": 42.5},
 		"unlock": func(n: int, _band: int) -> bool: return n >= 2,
 		"taak": {"id": TAAK, "icoon": "🔑", "tekst": "Hang de sleutels op",
 			"kamer": "receptie", "prio": 5,
@@ -284,7 +296,7 @@ func _haal_gast() -> void:
 	_wacht = id
 	_wacht_nr += 1
 	var mijn := _wacht_nr
-	var plek := _plek(0.75, 0.85)
+	var plek := _balieplek()
 	if not ctx.is_er(id, plek, BALIE_MARGE):
 		_teken()                      # de vorige vraag gaat weg terwijl hij loopt
 	var _er: bool = await ctx.wacht_op(id, plek, {"marge": BALIE_MARGE})
@@ -292,7 +304,40 @@ func _haal_gast() -> void:
 		return
 	_wacht = ""
 	_teken()
+	_houd_bij_het_bord(mijn)
 
+## Upright the guest stays where he waits, right under the row, until his key
+## hangs: the camera shows only this corner of the lobby.
+func _houd_bij_het_bord(mijn: int) -> void:
+	var tel := 0
+	while actief and mijn == _wacht_nr:
+		if not await na(BLIJF_STAAND if Ui.staand() else BLIJF_S):
+			return
+		if mijn != _wacht_nr or _sleutel_nu().is_empty():
+			return
+		if not Ui.staand():
+			continue
+		tel += 1
+		var id := str(_sleutel_nu().get("gast", ""))
+		var d = World.dier(id)
+		if d == null or d.kamer != ctx.kamer or not (d.route as Array).is_empty() \
+				or str(d.staat) in ["sip", "blij", "eet", "slaap", "pose"]:
+			continue
+		var plek := _balieplek()
+		if _dwaalt(d, plek, tel):
+			ctx.wereld.ga(id, plek.x, plek.y, "wacht")
+
+## Should he be sent (back) to his place?  Upright (`Ui.staand`) he may not
+## stroll off at all — a waiting guest does after sixteen seconds (world.md §2.6),
+## a sulking one right after his sulk: he is called back while he still walks,
+## and every eight seconds told again to wait.
+func _dwaalt(d, plek: Vector2, tel: int) -> bool:
+	var doel := plek
+	if not (d.punten as Array).is_empty():
+		doel = d.punten[(d.punten as Array).size() - 1]
+	var thuis: bool = absf(d.x - plek.x) + absf(d.z - plek.y) <= 2.0
+	return doel.distance_to(plek) > 2.0 or (not thuis and str(d.staat) != "loop") \
+		or (thuis and str(d.staat) == "wacht" and tel % 16 == 0)
 
 ## Het dier gaat naar zijn eigen kamer en kruipt in bed.
 func _naar_kamer(gast_id: String, blij: bool) -> void:
@@ -448,7 +493,7 @@ func _kort_wolkje(id: String, tekst: String, klas: String) -> void:
 	if s.is_empty():
 		return
 	var gast := str(s.get("gast", ""))
-	var punt := _gast_punt(gast, _plek(0.75, 0.85))
+	var punt := _gast_punt(gast, _balieplek())
 	ctx.ui.wolk({"id": id, "kamer": ctx.kamer, "hoog": 46.0, "prio": 13,
 		"x": punt["x"], "z": punt["z"], "icoon": "🔑", "tekst": tekst,
 		"klas": klas, "volg": _volg_gast(gast)})
@@ -464,6 +509,11 @@ func _kort_wolkje(id: String, tekst: String, klas: String) -> void:
 func _plek(fx: float, fz: float) -> Vector2:
 	var p := Rooms.plek(ctx.kamer, fx, fz)
 	return Vector2(float(p.get("x", 0.0)), float(p.get("z", 0.0)))
+
+
+## Where the guest of the key in hand waits on this screen.
+func _balieplek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else _plek(0.75, 0.85)
 
 
 func _hoog(f: float) -> float:
@@ -559,7 +609,9 @@ func _bodem(kader: Rect2) -> float:
 ##             lijn op de muur loopt op het scherm schuin omhoog naar achteren,
 ##             dus van links naar rechts lees je de getallen op volgorde.  Alleen
 ##             waar vier of vijf tikdoelen langs één muur passen (tablet,
-##             computer); op een telefoon niet, en dan de opstellingen hieronder;
+##             computer, en sinds 2026-12-22 de STAANDE telefoon, waar de camera
+##             dicht bij deze muur staat: `definitie().dichtbij`); op een
+##             liggende telefoon niet, en dan de opstellingen hieronder;
 ##   `rechts`  de rij vlak boven het sleutelbord — dichter op elkaar als het
 ##             moet — en de kaart rechts naast de rij aan de wand.  Gekozen als
 ##             de andere opstellingen de rij van het bord af duwen (eigenaar,
@@ -739,6 +791,10 @@ func _opbouw_wand(n: int, k: float, kaart_maat: Vector2, bord_vlak: Rect2, werk:
 	for b0 in [bord_mid - richting * (bord_half - half), bord_mid,
 			bord_mid + richting * (bord_half - half), bord_mid + richting * (bord_half + half + 1.0)]:
 		begins.append(float(b0))
+	if Ui.staand():
+		# five plates from over the front half of the board would just touch the
+		# notice board round the corner: a little further to the front they fit
+		begins.append(bord_mid - richting * (bord_half - half + 3.5))
 	var h := 6.0
 	# het midden van elk plaatje op de muur: op een kleine wereld (staand, met
 	# de rekenbalk) past de rij alleen hoog boven de deur langs
@@ -1201,6 +1257,8 @@ func _meld_rij() -> void:
 		var spot := Hits.spot("sl_h%d" % i)
 		if spot != null and is_instance_valid(spot.knoop):
 			rijtje.append("sl_h%d=%s" % [i, str((spot.knoop as Control).get_global_rect())])
+			# on a line of its own too: that is how `tools/speel.js` finds a button
+			print("[probe] ", rijtje.back())
 	var staat := func(id: String) -> String:
 		return "1" if Hits.spot(id) != null else "0"
 	print("[probe] sleutels opbouw=", _lay.get("modus", ""), " nu=", int(_p.get("nu", 0)),
@@ -1386,7 +1444,10 @@ func _kleur_haak(id: String, licht: bool, drie: bool) -> void:
 	else:
 		knop.remove_theme_stylebox_override("normal")
 		knop.remove_theme_stylebox_override("hover")
-	if drie:
+	if Ui.staand():
+		# the numbers of the row ARE the sum: as large as a plate holds
+		knop.add_theme_font_size_override("font_size", LETTER_STAAND_DRIE if drie else LETTER_STAAND)
+	elif drie:
 		knop.add_theme_font_size_override("font_size", maxi(UiThema.VLOER, Ui.maten["klein"] - 1))
 
 
@@ -1409,13 +1470,18 @@ func _teken_sleutel(s: Dictionary) -> void:
 	var wie := str(s.get("naam", ""))
 	var titel := ("de sleutel van %s: %s" % [wie, KIES_WOLK]) if reken \
 		else ("de sleutel van %s: %s" % [wie, _nr_tekst(nummer)])
-	ctx.hotspots.bron(_gast_punt(id, _plek(0.675, 0.975)), {
+	# upright the key lies still on its own piece of floor: hanging at the guest
+	# it jumped from one side of the glass to the other between the two steps
+	var staand := Ui.staand()
+	var punt := {"x": SLEUTEL_STAAND.x, "z": SLEUTEL_STAAND.y, "kamer": ctx.kamer} if staand \
+		else _gast_punt(id, _plek(0.675, 0.975))
+	ctx.hotspots.bron(punt, {
 		"id": "sl_key", "icoon": "🔑", "aantal": toon, "hand": 0 if reken else 1,
-		"hoog": _hoog(0.05),
-		"prio": 12, "op": "onder", "kamer": ctx.kamer,
+		"hoog": 0.0 if staand else _hoog(0.05),
+		"prio": 12, "op": "midden" if staand else "onder", "kamer": ctx.kamer,
 		"titel": titel,
 		"sleep": DROP, "drop": "", "data": {"nummer": nummer},
-		"volg": _volg_gast(id),
+		"volg": Callable() if staand else _volg_gast(id),
 		# a tap reads the number aloud: a free action (wave 2, R4); dragging it
 		# onto a hook is the hook's maths
 		"vrij": true,
@@ -1438,12 +1504,14 @@ func _teken_wolk(s: Dictionary, lay: Dictionary) -> void:
 	if _stap() == STAP_REKEN:
 		return
 	var id := str(s.get("gast", ""))
-	var wacht := _gast_punt(id, _plek(0.75, 0.85))
+	var wacht := _gast_punt(id, _balieplek())
 	ctx.ui.wolk({
 		"id": "sl_tag", "kamer": ctx.kamer, "hoog": float(lay.get("wolk_y", DIER_HOOG)),
 		"x": wacht["x"], "z": wacht["z"],
 		"icoon": "🔑", "klas": "", "prio": 10,
 		"volg": _volg_gast(id),
+		# upright right at himself: over the row its tail pointed at a plate
+		"op": "gast" if Ui.staand() else "auto",
 		"getal": int(s.get("nummer", 0)), "tekst": "hang mij op",
 	})
 
@@ -1610,7 +1678,7 @@ func _goed(i: int) -> void:
 		ctx.speelt(str(volgende.get("gast", "")))
 		_haal_gast()
 	# de gast die net zijn sleutel kreeg loopt weg: kort wolkje mee
-	var afscheid := _gast_punt(gast, _plek(0.75, 0.85))
+	var afscheid := _gast_punt(gast, _balieplek())
 	ctx.ui.wolk({"id": "sl_af", "kamer": ctx.kamer, "hoog": 40.0, "prio": 13,
 		"x": afscheid["x"], "z": afscheid["z"],
 		"icoon": "💤", "getal": nummer, "tekst": "naar mijn kamer", "klas": "goed",

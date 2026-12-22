@@ -44,6 +44,10 @@ const VLIEG_DY := 0
 ## x 10..27, bed 4 x 44..61, z 61..95), looking at the window.
 const GAST_X := 35.0
 const GAST_Z := 66.0
+## On an upright phone (`Ui.staand`, 2026-12-22) the window and the guest under
+## it are one column on the left of the glass (`definitie().dichtbij`), and the
+## board has all the rest: he stands in front of the third bed place.
+const GAST_STAAND := Vector2(26, 98)
 
 const BALLON_ID := "bl_ballon"
 const KAART_ID := "bl_kaart"
@@ -91,6 +95,8 @@ func definitie() -> Dictionary:
 		# the button hangs on the window
 		"hotspot": {"obj": ANKER, "icoon": Beurt.ICOON, "label": Beurt.KNOP, "hoog": 34},
 		"modellen": Modellen.tabel(),
+		# an upright phone: the window with the guest under it left on the glass
+		"dichtbij": {"van": Vector2(-20, -16), "tot": Vector2(70, 70), "hoog": 54},
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
 		"kan": kan,
 		"taak": {"id": "ballon", "icoon": Beurt.ICOON, "tekst": Beurt.TAAK,
@@ -221,7 +227,7 @@ func _bewaar() -> void:
 ## The guest first, then the question: the balloon hangs in the window at once;
 ## the card comes the moment the guest stands in front of the window.
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()
 		return
@@ -232,6 +238,10 @@ func _begin() -> void:
 	if _stap() == "vlieg":
 		_vlieg()                   # a reload in the middle of the flight
 	_houd_bij()
+
+## Where the guest looks out on this screen.
+static func gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
 
 ## The guest stays at the window for the whole turn (a waiting guest starts to
 ## wander after sixteen seconds, world.md §2.6).
@@ -248,7 +258,7 @@ func _houd_bij() -> void:
 			continue
 		if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
 			continue
-		var plek := Vector2(GAST_X, GAST_Z)
+		var plek := gast_plek()
 		var doel := plek
 		if not (d.punten as Array).is_empty():
 			doel = d.punten[(d.punten as Array).size() - 1]
@@ -480,6 +490,10 @@ func _volg_bord() -> Callable:
 		var bij: Vector2 = World.mik_punt(float(GAST_X), float(RAAM_Z), BORD_HOOG)
 		var x := clampf(bij.x, vak.position.x + maat.x * 0.5,
 			maxf(vak.position.x + maat.x * 0.5, vak.end.x - maat.x * 0.5))
+		if Ui.staand():
+			# against the right edge: what is left over is beside the guest, and
+			# there `🔄 Nog een keer` fits without lying over the meter
+			x = vak.end.x - maat.x * 0.5
 		var y := clampf(bij.y, vak.position.y + maat.y * 0.5,
 			maxf(vak.position.y + maat.y * 0.5, vak.end.y - maat.y * 0.5))
 		return _punt_op(Vector2(x, y))
@@ -522,7 +536,10 @@ func _kaart_ruimte() -> float:
 ## him, over him or under him — whichever gives the largest board.
 func _bord_regio() -> Rect2:
 	var vrij := _bord_vrij()
-	var dier := World.vlak_van_dier(_gast_id())
+	# upright the board keeps clear of the guest's PLACE, not of the frame he is
+	# drawn in: it stands still while he waves, sulks or comes walking up
+	var dier := World.vlak_in_rust(_gast_id(), GAST_STAAND.x, GAST_STAAND.y) if Ui.staand() \
+		else World.vlak_van_dier(_gast_id())
 	if dier.size.x <= 0.0 or not vrij.intersects(dier):
 		return vrij
 	dier = dier.grow_individual(0.0, 28.0, 0.0, 0.0)
@@ -535,7 +552,7 @@ func _bord_regio() -> Rect2:
 		Rect2(Vector2(vrij.position.x, dier.end.y + gat),
 			Vector2(vrij.size.x, vrij.end.y - dier.end.y - gat)),
 	]
-	var c := BallonBord.cellen(bord_params())
+	var c := BallonBord.cellen(_getekend())
 	var beste := Rect2()
 	var beste_cel := -1.0
 	for r in kandidaten:
@@ -547,11 +564,23 @@ func _bord_regio() -> Rect2:
 			beste_cel = cel
 	return beste if beste_cel > 0.0 else vrij
 
+## What the board that hangs there DRAWS now.  After a right answer the step is
+## already the next one while the old picture stays another SOM_S: upright, where
+## the two steps have boards of another shape, the paper keeps its own size.
+func _getekend() -> Dictionary:
+	if Ui.staand():
+		var s := Hits.spot(BORD_ID)
+		if s != null and is_instance_valid(s.knoop) and s.knoop is BallonBord \
+				and not (s.knoop as BallonBord).p.is_empty():
+			return (s.knoop as BallonBord).p
+	return bord_params()
+
 func _bord_maat() -> Vector2:
-	var p := bord_params()
+	var p := _getekend()
 	var c := BallonBord.cellen(p)
 	var vak := _bord_regio()
-	var cel := minf(vak.size.x * 0.96 / c.x, vak.size.y * 0.96 / c.y)
+	var deel := 1.0 if Ui.staand() else 0.96
+	var cel := minf(vak.size.x * deel / c.x, vak.size.y * deel / c.y)
 	cel = clampf(cel, CEL_MIN, CEL_MAX)
 	return BallonBord.maat_bij(floorf(cel), p)
 

@@ -31,6 +31,7 @@ const KL_DEUR := Color("#8A5A3C")
 ## Width / height of the board (7 columns; a title, a weekday row and up to six
 ## weeks).
 const VORM := 7.0 / 8.2
+const KOP_CEL := 1.75        ## the title and the weekdays over the weeks, in cells, and an edge under them
 
 var meet: Callable = Callable()
 ## The dates on the board, in order: [{m, d, kol, rij}].
@@ -58,6 +59,21 @@ func _init() -> void:
 
 static func verhouding() -> float:
 	return VORM
+
+## The same for the weeks this turn's month really has: on an upright phone no
+## empty band under a month of five weeks — there `🔄 Nog een keer` finds its
+## place, beside the animal instead of over the dates.
+static func verhouding_van(b: Dictionary) -> float:
+	return 7.0 / (KOP_CEL + float(rijen_van(b)))
+
+## How many weeks (rows) the board of this turn has.
+static func rijen_van(b: Dictionary) -> int:
+	var lengte := BoekingBeurt.lengte_van(int(b.get("maand", 1)))
+	var groep5 := int(b.get("band", 4)) >= 5
+	var van := lengte - 13 if groep5 else 1
+	var aantal := 28 if groep5 else lengte
+	var kol0 := posmod(int(b.get("eerste", 0)) + van - 1, 7)
+	return floori(float(kol0 + aantal - 1) / 7.0) + 1
 
 func inhoud_maat() -> Vector2:
 	if meet.is_valid():

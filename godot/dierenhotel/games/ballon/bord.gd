@@ -93,6 +93,11 @@ static func hoogte(q: Dictionary) -> float:
 
 const VLIEG_N := 6
 
+## On an upright phone (`Ui.staand`) no number on the board is under this, and
+## the two tags of card 2 — the sum itself — are written larger.
+const LETTER_STAAND := 12.0
+const TAG_STAAND := 17.0
+
 ## What the board shows in words and numbers now — the test reads this to prove
 ## nothing gives an answer away before its tap.  {tags: [..], fijn: the
 ## magnifier, venster: [lo, hi] or []}.  The numbers of the meter itself are
@@ -184,7 +189,7 @@ func _paneel(ov: Rect2, u: float) -> void:
 			var a := _y(ov, u, float(t + getal))
 			var b := _y(ov, u, float(t))
 			draw_rect(Rect2(Vector2(lx, a), Vector2(lw, b - a)), KL_LAT_B)
-	var fs := clampf(u * 0.3, 10.0, 24.0)
+	var fs := clampf(u * 0.3, LETTER_STAAND if Ui.staand() else 10.0, 24.0)
 	var stap_getal := getal
 	if absf(_y(ov, u, 0.0) - _y(ov, u, float(getal))) < fs * 1.1:
 		stap_getal = getal * 2
@@ -213,6 +218,8 @@ func _paneel(ov: Rect2, u: float) -> void:
 	# the tag right of the basket: its height
 	var tx := bx + R * u + u * 0.12
 	var tw := ov.end.x - tx - u * 0.1
+	if Ui.staand():
+		fs = clampf(u * 0.44, fs, TAG_STAAND)
 	var th := fs * 1.5
 	var ty := clampf(yb - th * 0.5, ov.position.y + u * 0.05, ov.end.y - th - u * 0.05)
 	_label(f, str(tags[0]), Rect2(Vector2(tx, ty), Vector2(tw, th)), fs, KL_INKT)
@@ -237,6 +244,11 @@ func _paneel(ov: Rect2, u: float) -> void:
 		else:
 			_pijl(Vector2(px + pw * 0.5, py0), Vector2(px + pw * 0.5, py1), u * 0.55)
 		var rest := Rect2(Vector2(px + pw, r.position.y), Vector2(r.end.x - px - pw, th))
+		if Ui.staand():
+			# "260 m" beside the arrow: as large as its room, never cut off
+			while fs > LETTER_STAAND and f != null and f.get_string_size(str(tags[1]),
+					HORIZONTAL_ALIGNMENT_LEFT, -1, int(fs)).x > rest.size.x - 3.0:
+				fs -= 1.0
 		_tekst(f, str(tags[1]), rest, fs, KL_PIJL)
 
 ## A balloon whose basket's bottom stands at `voet`.
@@ -330,7 +342,7 @@ func _loep(ov: Rect2, z: Rect2, u: float) -> void:
 	var yc := func(c: float) -> float: return y0 - (y0 - y1) * (c - float(v.x)) / span
 	draw_rect(Rect2(Vector2(sx - 1.0, y1 - u * 0.2), Vector2(sw + 2.0, y0 - y1 + u * 0.4)), KL_LAT_RAND)
 	draw_rect(Rect2(Vector2(sx, y1 - u * 0.2), Vector2(sw, y0 - y1 + u * 0.4)), KL_LAT)
-	var fs := clampf(u * 0.34, 10.0, 26.0)
+	var fs := clampf(u * 0.34, 14.0 if Ui.staand() else 10.0, 26.0)
 	for c in range(v.x, v.y + 1, e):
 		var y: float = yc.call(float(c))
 		var lang := sw * 0.4

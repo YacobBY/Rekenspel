@@ -65,6 +65,13 @@ const ZAK_H := 1.7
 const KIST_W := 2.3
 const KIST_H := 1.8
 const ROL_N := 5
+## On an upright phone (`Ui.staand`, 2026-12-22) the board of card 2 is a small
+## CUPBOARD: the collection on the top shelf, what comes in or goes out on the
+## shelf under it with an arrow up or down.  Side by side in 350 units the
+## marbles were 8 units wide and the "10" on a tube could not be read.
+const VAK_GAT := 0.3         ## air between the top shelf and what stands under it
+const PIJL_OP_W := 0.8       ## the upright arrow
+const LETTER_STAAND := 12.0  ## no number under this there
 
 var p: Dictionary = {}
 var meet: Callable = Callable()
@@ -168,6 +175,51 @@ static func _groep(items: Array, x0: float, bodem: float, dozen: int, kokers: in
 static func _hoog(dozen: int, kokers: int, los: int) -> float:
 	return maxf(_maat_dozen(dozen).y, maxf(_maat_kokers(kokers).y, _maat_los(los).y))
 
+## Does this board stand as a cupboard of two shelves (see `VAK_GAT`)?
+static func stapel(q: Dictionary) -> bool:
+	return Ui.staand() and _stap(q) in ["v2", "rol"]
+
+## The two shelves of the cupboard, in the shape `opbouw` returns; `bodem2` is
+## the lower shelf.
+static func _opbouw_stapel(q: Dictionary, weg: bool) -> Dictionary:
+	var dz := int(q.get("dozen", 0))
+	var kk := int(q.get("kokers", 0))
+	var ll := int(q.get("los", 0))
+	var bdz := int(q.get("bij_dozen", 0))
+	var bkk := int(q.get("bij_kokers", 0))
+	var bll := int(q.get("bij_los", 0))
+	var proef: Array = []
+	var eigen_w := _groep(proef, 0.0, 0.0, dz, kk, ll, "eigen")
+	var eigen_h := _hoog(dz, kk, ll)
+	var gift_w := ZAK_W if weg else _groep(proef, 0.0, 0.0, bdz, bkk, bll, "bij")
+	var gift_h := ZAK_H if weg else _hoog(bdz, bkk, bll)
+	var onder_w := PIJL_OP_W + GAT + gift_w
+	# the same size while the collection rolls into the new box
+	var w := maxf(eigen_w, maxf(onder_w, KIST_W))
+	var bodem := PAD + TAG_H + eigen_h
+	var bodem2 := bodem + VOET + VAK_GAT + maxf(gift_h, KIST_H)
+	var items: Array = []
+	var ex := PAD + (w - eigen_w) * 0.5
+	_groep(items, ex, bodem, dz, kk, ll, "eigen")
+	var kist := Rect2()
+	if _stap(q) == "rol":
+		kist = Rect2(PAD + (w - KIST_W) * 0.5, bodem2 - KIST_H, KIST_W, KIST_H)
+		items.append({"soort": "kist", "groep": "kist", "i": 0, "r": kist})
+	else:
+		var ox := PAD + (w - onder_w) * 0.5
+		var ph := minf(1.3, maxf(gift_h, KIST_H) - 0.1)
+		items.append({"soort": "pijl_op", "groep": "weg" if weg else "bij", "i": 0,
+			"r": Rect2(ox, bodem2 - ph - 0.1, PIJL_OP_W, ph)})
+		var gx := ox + PIJL_OP_W + GAT
+		if weg:
+			items.append({"soort": "zak", "groep": "weg", "i": 0,
+				"r": Rect2(gx, bodem2 - ZAK_H, ZAK_W, ZAK_H)})
+		else:
+			_groep(items, gx, bodem2, bdz, bkk, bll, "bij")
+	return {"maat": Vector2(w + 2.0 * PAD, bodem2 + VOET + PAD), "items": items,
+		"eigen": Rect2(ex, bodem - eigen_h, eigen_w, eigen_h), "kist": kist, "bodem": bodem,
+		"bodem2": bodem2}
+
 ## Everything on the board in units, top-left of the panel at (0, 0):
 ## {maat: Vector2, items: [{soort, groep, i, r}], eigen: Rect2 (the collection),
 ## kist: Rect2 or none}.
@@ -188,6 +240,8 @@ static func opbouw(q: Dictionary) -> Dictionary:
 		return {"maat": Vector2(KIST_W + 2.0 * PAD, PAD + TAG_H + KIST_H + VOET + PAD),
 			"items": [{"soort": "kist", "groep": "kist", "i": 0, "r": k}],
 			"eigen": Rect2(), "kist": k, "bodem": k.end.y}
+	if stapel(q):
+		return _opbouw_stapel(q, weg)
 	var hoog := _hoog(dz, kk, ll)
 	# card 1 has nothing on the right, no tag and no new box yet: no empty band
 	# over the collection, it stands in the middle of the board (speeltest
@@ -276,8 +330,12 @@ func _draw() -> void:
 	var bodem: float = o["bodem"]
 	# the shelf
 	var plank := Rect2(o0 + Vector2(PAD * 0.5, bodem) * u, Vector2(c.x - PAD, VOET) * u)
-	draw_style_box(_vlak(KL_PLANK, u * 0.08), plank)
-	draw_rect(Rect2(plank.position, Vector2(plank.size.x, maxf(2.0, u * 0.06))), KL_PLANK_D)
+	var planken: Array[Rect2] = [plank]
+	if o.has("bodem2"):
+		planken.append(Rect2(o0 + Vector2(PAD * 0.5, float(o["bodem2"])) * u, plank.size))
+	for pl in planken:
+		draw_style_box(_vlak(KL_PLANK, u * 0.08), pl)
+		draw_rect(Rect2(pl.position, Vector2(pl.size.x, maxf(2.0, u * 0.06))), KL_PLANK_D)
 	var stap := _stap(p)
 	var rol := clampi(int(p.get("rol", 0)), 0, ROL_N)
 	var t := 1.0 if stap == "af" else (float(rol) / float(ROL_N) if stap == "rol" else 0.0)
@@ -314,12 +372,14 @@ func _draw() -> void:
 				_knikker(s.get_center(), s.size.x * 0.5, KNIKKERS[int(it["i"]) % KNIKKERS.size()], a)
 			"pijl":
 				_pijl(s, u, str(it["groep"]) == "bij")
+			"pijl_op":
+				_pijl_op(s, u, str(it["groep"]) == "bij")
 			"zak":
 				_zak(f, s, u, str(int(p.get("weg", 0))))
 	# the tag over the collection: the total of card 1 (already answered)
 	if stap in ["v2", "rol"]:
 		var eigen: Rect2 = o["eigen"]
-		var fs := clampf(u * 0.36, 11.0, 28.0)
+		var fs := clampf(u * (0.5 if Ui.staand() else 0.36), 11.0, 28.0)
 		var tw := maxf(1.4, 0.5 + 0.3 * float(str(int(p.get("totaal", 0))).length())) * u
 		var tr := Rect2(Vector2(o0.x + eigen.get_center().x * u - tw * 0.5, o0.y + (PAD + 0.06) * u),
 			Vector2(tw, (TAG_H - 0.16) * u))
@@ -338,8 +398,13 @@ func _doos(f: Font, r: Rect2, u: float, a: float) -> void:
 	draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.18)), Color(KL_DOOS_D, a))
 	var lab := Rect2(r.position + Vector2(r.size.x * 0.14, r.size.y * 0.34),
 		Vector2(r.size.x * 0.72, r.size.y * 0.5))
+	var fs := clampf(lab.size.y * 0.8, 10.0, 30.0)
+	if Ui.staand():
+		# the whole front is the label: the number is what is read here
+		lab = Rect2(r.position + Vector2(r.size.x * 0.06, r.size.y * 0.3), r.size * Vector2(0.88, 0.58))
+		fs = clampf(minf(lab.size.y * 0.8, lab.size.x * 0.5), LETTER_STAAND, 30.0)
 	draw_style_box(_vlak(Color(KL_BORD, a), u * 0.08), lab)
-	_tekst(f, "100", lab, clampf(lab.size.y * 0.8, 10.0, 30.0), Color(KL_INKT, a))
+	_tekst(f, "100", lab, fs, Color(KL_INKT, a))
 
 ## A glass tube of ten: one colour of marbles inside (not ten to count), a cap,
 ## "10" on a white label band.
@@ -357,7 +422,8 @@ func _koker(f: Font, r: Rect2, u: float, i: int, a: float) -> void:
 	var lab := Rect2(Vector2(r.position.x - r.size.x * 0.08, r.position.y + r.size.y * 0.4),
 		Vector2(r.size.x * 1.16, r.size.y * 0.24))
 	draw_style_box(_vlak(Color(KL_BORD, a), u * 0.05), lab)
-	_tekst(f, "10", lab, clampf(minf(lab.size.y * 0.78, lab.size.x * 0.62), 10.0, 26.0),
+	_tekst(f, "10", lab, clampf(minf(lab.size.y * 0.78, lab.size.x * 0.62),
+		LETTER_STAAND if Ui.staand() else 10.0, 26.0),
 		Color(KL_INKT, a))
 
 func _knikker(c: Vector2, r: float, kl: Color, a: float) -> void:
@@ -380,6 +446,19 @@ func _pijl(r: Rect2, u: float, naar_links: bool) -> void:
 		draw_line(a, b - Vector2(punt, 0), KL_PIJL, dik)
 		draw_colored_polygon(PackedVector2Array([b, b - Vector2(punt, punt), b - Vector2(punt, -punt)]), KL_PIJL)
 
+## The arrow between the two shelves of the cupboard: up into the collection, or
+## down out of it.
+func _pijl_op(r: Rect2, u: float, omhoog: bool) -> void:
+	var x := r.get_center().x
+	var dik := maxf(3.0, u * 0.14)
+	var punt := u * 0.36
+	var van := r.end.y if omhoog else r.position.y
+	var naar := r.position.y if omhoog else r.end.y
+	var kant := -1.0 if omhoog else 1.0
+	draw_line(Vector2(x, van), Vector2(x, naar - kant * punt), KL_PIJL, dik)
+	draw_colored_polygon(PackedVector2Array([Vector2(x, naar), Vector2(x - punt, naar - kant * punt),
+		Vector2(x + punt, naar - kant * punt)]), KL_PIJL)
+
 ## A friend's bag that goes out, its number on a label.
 func _zak(f: Font, r: Rect2, u: float, t: String) -> void:
 	var lijf := Rect2(r.position + Vector2(0, r.size.y * 0.22), Vector2(r.size.x, r.size.y * 0.78))
@@ -391,7 +470,7 @@ func _zak(f: Font, r: Rect2, u: float, t: String) -> void:
 	var lab := Rect2(lijf.position + Vector2(lijf.size.x * 0.12, lijf.size.y * 0.28),
 		Vector2(lijf.size.x * 0.76, lijf.size.y * 0.42))
 	draw_style_box(_vlak(KL_BORD, u * 0.1), lab)
-	_tekst(f, t, lab, clampf(lab.size.y * 0.75, 11.0, 34.0), KL_INKT)
+	_tekst(f, t, lab, clampf(lab.size.y * (0.95 if Ui.staand() else 0.75), 11.0, 34.0), KL_INKT)
 
 ## The new golden box: its lid open, it fills while the collection rolls in
 ## (t 0 … 1); at the end it is shut and carries the new total.

@@ -974,3 +974,96 @@ func test_beloning_niet_levendig_zoals_vroeger() -> void:
 	gelijk(await _balken(Spel.TOON_S * 0.5 + 0.2), [-1], "en hij groeit niet")
 	gelijk(int(spel.feest_n()), 0, "geen nachten geteld")
 	_af()
+
+# --------------------------------------------- een staande telefoon (2026-12-22)
+
+## The S23 in a Chrome tab, the S23 full screen, a Pixel 7.
+const STAAND := [Vector2i(360, 660), Vector2i(360, 780), Vector2i(412, 915)]
+
+var _vp: SubViewport = null
+var _scherm_terug = null
+
+func _beelden(n: int) -> void:
+	for _f in n:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+## The real shell on an upright phone (`Ui.staand`) with the game running and
+## its animal at his place (reduced motion: a walk is a teleport).
+func _staand_op(maat: Vector2i, n: int, band: int, dag := 2) -> void:
+	alleen_spellen([SPEL])
+	_bewaard = State.s.duplicate(true)
+	_rust_voor = Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	_scherm_terug = Ui.get("_scherm")
+	_vp = SubViewport.new()
+	_vp.size = maat
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	(Engine.get_main_loop() as SceneTree).root.add_child(_vp)
+	var schil = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	schil.set_meta("geen_start", true)
+	_vp.add_child(schil)
+	await _beelden(4)
+	_wereld(n, band, dag)
+	Hotel.start()
+	await _beelden(4)
+	waar(Ui.staand(), "%s is een staande telefoon" % str(maat))
+	waar(Games.start(SPEL), "%s: het spel start" % str(maat))
+	await _beelden(8)
+
+func _staand_af() -> void:
+	Games.stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	_vp.queue_free()
+	await _beelden(1)
+	Ui.registreer_lagen(null, null, null)
+	State.s = _bewaard
+	_bewaard = {}
+	Ui.set("_scherm", _scherm_terug)
+	Ui.zet_rust_modus(_rust_voor)
+	Games.hersteek()
+
+## Whole inside the room part, over the panel.
+func _in_de_kamer(r: Rect2) -> bool:
+	return Ui.kamer_deel().grow(0.5).encloses(r)
+
+## Upright the month board fills the room part beside the animal: a day is a big
+## box, the animal is whole, and the board does not jump when he walks.
+func test_staand_het_maandbord_is_groot_en_staat_stil() -> void:
+	for maat in STAAND:
+		for band in [4, 5]:
+			await _staand_op(maat, 4 if band == 4 else 7, band)
+			var wat := "%s groep %d" % [str(maat), band]
+			var dbg := Hits.debug()
+			waar(dbg.has(GROOT), "%s: het grote bord staat er" % wat)
+			if not dbg.has(GROOT):
+				await _staand_af()
+				continue
+			var r: Rect2 = dbg[GROOT]["rect"]
+			waar(r.size.x / 7.0 >= 34.0, "%s: een dag is 34 breed of meer (%.1f)" % [wat, r.size.x / 7.0])
+			waar(r.size.y >= (BoekingBord.rijen_van(_beurt()) + 1.6) * r.size.x / 7.0 - 1.0,
+				"%s: alle weken passen erop (%s)" % [wat, str(r.size)])
+			waar(_in_de_kamer(r), "%s: het bord staat boven het paneel (%s)" % [wat, str(r)])
+			var wie := str(_stand()["gast"])
+			var dier := World.vlak_van_dier(wie)
+			waar(_in_de_kamer(dier), "%s: het dier staat heel in beeld (%s)" % [wat, str(dier)])
+			waar(not r.intersects(dier), "%s: het bord dekt het dier niet" % wat)
+			World.zet(wie, KAMER, 40.0, 20.0, {})
+			World.vuil()
+			await _beelden(4)
+			waar(r.is_equal_approx(Hits.debug()[GROOT]["rect"]), "%s: het bord blijft staan als hij loopt" % wat)
+			await _staand_af()
+
+## The board's rows, counted by hand: a month of 30 days that starts on a Monday
+## has five weeks, on a Sunday six; groep 5 sees 28 days.
+func test_de_weken_van_het_bord() -> void:
+	gelijk(BoekingBord.rijen_van({"maand": 4, "eerste": 0, "band": 4}), 5, "30 dagen vanaf maandag")
+	gelijk(BoekingBord.rijen_van({"maand": 4, "eerste": 6, "band": 4}), 6, "30 dagen vanaf zondag")
+	gelijk(BoekingBord.rijen_van({"maand": 2, "eerste": 0, "band": 4}), 4, "28 dagen vanaf maandag")
+	var bord := BoekingBord.new()
+	for band in [4, 5]:
+		for dag in range(1, 40):
+			var b := Beurt.maak(5, band, dag, 0)
+			bord.zet(b)
+			gelijk(BoekingBord.rijen_van(b), bord.rijen, "groep %d dag %d: evenveel weken als het bord tekent" % [band, dag])
+	bord.free()
