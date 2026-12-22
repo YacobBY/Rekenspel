@@ -46,6 +46,24 @@ const STENEN_MAX := 21          ## the most stones a band can have
 ## (8) above the highest plate the path itself carries (`_trap_model`).
 const TRAP_BORD := 18
 
+## An upright phone (`Ui.staand`): the number plates stand IN FRONT of the
+## stones, like the numbers under a number line, this many voxels along both
+## axes (so in the same screen column).  Behind the stones, where they stand on
+## every other screen, the animal hid three of the six numbers — and there the
+## camera stands so close that he is a third of the path wide.
+const BORD_VOOR := 10.0
+## The room is drawn in the order of x + z, so an animal further along the path
+## came out over a plate that stands before it.  This much further forward and
+## as much higher is the same place on the glass, drawn after him.
+const BORD_DIEP := 8.0
+## ... and there the target board hangs this high, over the head of any animal:
+## at `TRAP_BORD` it hung right over his face.
+const TRAP_BORD_STAAND := 27
+## ... and the animal's own number hangs this many voxels (x and z) back from the
+## middle of his back, away from the target, so the two never meet.
+const TAG_TERUG := 4.0
+const DOELBORD := "hk_doelbord"
+
 ## Voxels of daylight between two number plates (`_bord_dx`).  One voxel is `2*g`
 ## px wide on screen and the outline eats `g / 2,6` px off either side, so at two
 ## voxels even the smallest voxel size (g = 2) keeps two real pixels of white
@@ -117,6 +135,8 @@ var _hop_nr := 0                    ## every hop series gets a number
 var _wacht_loopt := false           ## exactly ONE wait for the guest at a time
 var _mis_nr := 0                    ## every miss gets a number (`_mis`)
 var _t0 := 0
+var _uit_kader: Callable = Callable()
+var _borden_voor := false           ## the plates stand in front (an upright phone)
 
 # =================================================================== aanmelding
 
@@ -192,6 +212,8 @@ func definitie() -> Dictionary:
 		"rust": rust,
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
 		"taak": taak,
+		# an upright phone stands closer to the path (`World.zet_dichtbij`)
+		"dichtbij": {"van": Vector2(43.5, 22.5), "tot": Vector2(87.5, 66.5), "hoog": 25},
 	}
 
 # =================================================================== start/stop
@@ -241,6 +263,7 @@ func start(_c: SpelCtx) -> void:
 	_opzij.clear()
 	_wacht_loopt = false
 	_zet_decor()
+	_uit_kader = ctx.ui.op_kader(_op_kader)
 	State.bewaar()
 	_haal_gast()                       # the card comes once he stands on his stone
 	# who hopped the dropped path makes room, or turns back on his way here;
@@ -257,6 +280,9 @@ func stop() -> void:
 			and not str(_s.get("gast", "")).is_empty():
 		ctx.wereld.pose(str(_s["gast"]), "wacht")
 	_laat_los()
+	if _uit_kader.is_valid():
+		_uit_kader.call()
+		_uit_kader = Callable()
 	_kaart = null
 	ctx.hotspots.wis_alles()
 	ctx.hotspots.laat()
@@ -451,6 +477,7 @@ func _registreer_modellen() -> void:
 ## stones with them long after the instance it scanned was freed.
 func modellen() -> Dictionary:
 	return {"hinkel_steen": Callable(get_script(), "_steen_model"),
+		"hinkel_bord": Callable(get_script(), "_bord_model"),
 		"hinkel_trap": Callable(get_script(), "_trap_model")}
 
 ## The number plate: one slab, one voxel thick, with the digits painted on it.
@@ -490,6 +517,13 @@ static func _steen_model(p: Dictionary) -> Array:
 		_bak_getal(v, str(getal), float(p.get("dx", 0)), y0, -3)
 	return v
 
+## `hinkel_bord` — the number plate of a stone on its own, standing on the grass
+## (an upright phone, `BORD_VOOR`).
+static func _bord_model(p: Dictionary) -> Array:
+	var v: Array = []
+	_bak_getal(v, str(int(p.get("getal", 0))), float(p.get("dx", 0)), 1, 0)
+	return v
+
 ## `hinkel_trap` — three treads climbing with the path (towards +x), each with a
 ## light top and a dark riser, and a MAST above them carrying the target number
 ## and its pink flag.  The TARGET NUMBER sits in this model and not in a loose
@@ -518,12 +552,13 @@ static func _trap_model(p: Dictionary) -> Array:
 		var x0 := JsGetal.rond(dx - float(w - 1) / 2.0)
 		# the mast: out of the treads up to just under the board.  Its lower half
 		# stands INSIDE the staircase, where every face of it is culled away.
-		ArtVorm.bx(v, JsGetal.rond(dx), 0, 0, 1, TRAP_BORD, 1, HOUT_D)
-		_bak_getal(v, txt, dx, TRAP_BORD, 0)
+		var hoog := int(p.get("hoog", TRAP_BORD))
+		ArtVorm.bx(v, JsGetal.rond(dx), 0, 0, 1, hoog, 1, HOUT_D)
+		_bak_getal(v, txt, dx, hoog, 0)
 		# a pink cap over the plate and the flag on top of the mast: this is the
 		# target of the turn
-		ArtVorm.verf(v, x0 - 1, x0 + w, TRAP_BORD + 5, TRAP_BORD + 5, 0, 0, VLAG)
-		ArtVorm.bx(v, x0 - 1, TRAP_BORD + 6, 0, w + 2, 1, 1, VLAG)
+		ArtVorm.verf(v, x0 - 1, x0 + w, hoog + 5, hoog + 5, 0, 0, VLAG)
+		ArtVorm.bx(v, x0 - 1, hoog + 6, 0, w + 2, 1, 1, VLAG)
 	return v
 
 # =================================================================== het decor
@@ -567,23 +602,70 @@ func _trap_plek() -> Dictionary:
 	var band := int(_s.get("band", 3))
 	var doel := int(_s.get("doel", 0))
 	var x := _x_op_rij(float(doel), float(m["zTrap"]), band)
-	return {"x": x, "z": float(m["zTrap"]),
-		"params": {"getal": doel, "dx": _bord_dx(x, str(doel))}}
+	var params := {"getal": doel, "dx": _bord_dx(x, str(doel))}
+	if Ui.staand():
+		params["hoog"] = TRAP_BORD_STAAND
+	return {"x": x, "z": float(m["zTrap"]), "params": params}
+
+## An upright phone: the number boards are voxels, so `Hits` does not know they
+## are there and hung the animal's name plate over the number he is aiming at,
+## or over a number of the line under his feet.  An empty Control of the size of
+## each board keeps its place.
+func _houd_borden_vrij() -> void:
+	if not Ui.staand():
+		return
+	var t := _trap_plek()
+	_houd_bord_vrij(DOELBORD, str(int(_s["doel"])), t, 0.0, float(TRAP_BORD_STAAND) + 3.0)
+	var band := int(_s["band"])
+	for i in int(_pad_maat()["stenen"]):
+		var st := _steen_plek(i, band)
+		if int(st["params"]["getal"]) >= 0:
+			_houd_bord_vrij("hk_vrij%d" % i, str(int(st["params"]["getal"])), st, BORD_VOOR, 3.5)
+
+func _houd_bord_vrij(id: String, txt: String, st: Dictionary, voor: float, y: float) -> void:
+	var k := float(ctx.wereld.schaal()["k"])
+	var breed := float(_getal_breed(txt) + 2)
+	var maat := Vector2(breed * 2.0 * k, (8.0 * 2.0 + breed) * k)
+	var leeg := Control.new()
+	leeg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	leeg.custom_minimum_size = maat
+	ctx.hotspots.maak({"id": id, "kind": "eigen", "knoop": leeg, "kamer": "tuin",
+		"x": float(st["x"]) + voor + float(st["params"]["dx"]), "z": float(st["z"]) + voor,
+		"y": y, "maat": maat, "op": "midden", "geen_vlak": true, "vast": true, "prio": 20})
 
 func _zet_decor() -> void:
 	var m := _pad_maat()
 	var band := int(_s["band"])
+	_borden_voor = Ui.staand()
 	for i in int(m["stenen"]):
 		var st := _steen_plek(i, band)
+		var params: Dictionary = st["params"]
+		var bord_id := "hk_bord%d" % i
+		if _borden_voor and int(params["getal"]) >= 0:
+			ctx.wereld.decor("tuin", {"id": bord_id, "model": "hinkel_bord",
+				"x": float(st["x"]) + BORD_VOOR + BORD_DIEP,
+				"z": float(st["z"]) + BORD_VOOR + BORD_DIEP, "hoog": BORD_DIEP,
+				"params": {"getal": params["getal"], "dx": params["dx"]}})
+			params["getal"] = -1
+			params["dx"] = 0
+		else:
+			ctx.wereld.decor_weg("tuin", bord_id)
 		ctx.wereld.decor("tuin", {
 			"id": "hk_steen%d" % i, "model": "hinkel_steen",
-			"x": float(st["x"]), "z": float(st["z"]), "params": st["params"]})
+			"x": float(st["x"]), "z": float(st["z"]), "params": params})
 	# a band with fewer stones never leaves a few of the previous one standing
 	for i in range(int(m["stenen"]), STENEN_MAX):
 		ctx.wereld.decor_weg("tuin", "hk_steen%d" % i)
 	var t := _trap_plek()
 	ctx.wereld.decor("tuin", {"id": "hk_trap", "model": "hinkel_trap",
 		"x": float(t["x"]), "z": float(t["z"]), "params": t["params"]})
+
+## The phone was turned: the plates go back behind the stones, or in front, and
+## what hangs on them is drawn again.
+func _op_kader(_rect: Rect2, _schaal: Dictionary) -> void:
+	if actief and not _s.is_empty() and _borden_voor != Ui.staand():
+		_zet_decor()
+		_teken.call_deferred()
 
 # =================================================================== de gast halen
 
@@ -1111,12 +1193,12 @@ func _kaart_vlak() -> Rect2:
 	return Rect2(r.position - Vector2(0.0, strook), r.size + Vector2(0.0, strook))
 
 ## Where the guest's own number hangs: it walks with him, in his room.
-func _volg_dier(id: String, hoog: float) -> Callable:
+func _volg_dier(id: String, hoog: float, terug := 0.0) -> Callable:
 	return func() -> Dictionary:
 		var d = World.dier(id)
 		if d == null:
 			return {}
-		return {"x": d.x, "z": d.z, "y": hoog, "kamer": d.kamer,
+		return {"x": d.x - terug, "z": d.z + terug, "y": hoog, "kamer": d.kamer,
 			"vlak": World.vlak_van_dier(id), "d": d.x + d.z + 0.6}
 
 ## The guest's number, big and readable above his head: while he is hopping that
@@ -1131,7 +1213,8 @@ func _zet_gast_getal(n: int, titel: String) -> void:
 	var d = ctx.wereld.dier(id)
 	ctx.ui.getal_tag({"x": d.x if d != null else 0.0, "z": d.z if d != null else 0.0},
 		n, {"id": "hk_gast", "kamer": "tuin", "y": 30, "prio": 10,
-			"titel": titel, "volg": _volg_dier(id, 30.0)})
+			"titel": titel, "volg": _volg_dier(id, 30.0,
+				TAG_TERUG * float(_richting()) if Ui.staand() else 0.0)})
 
 func _teken_cijfers() -> void:
 	var g := _gast()
@@ -1203,6 +1286,7 @@ func _teken() -> void:
 	if _wacht_loopt:
 		ctx.wereld.vuil()
 		return
+	_houd_borden_vrij()
 	_teken_cijfers()
 	_teken_kaart()
 	ctx.wereld.vuil()
@@ -1420,10 +1504,32 @@ func _gelukt() -> void:
 		ctx.wereld.pose(id, "blij", 60)
 	ctx.snd.hoera()
 	var d = ctx.wereld.dier(id)
-	ctx.ui.wolk({"id": "hk_goed", "kamer": "tuin", "icoon": "⭐",
+	var wolk := {"id": "hk_goed", "kamer": "tuin", "icoon": "⭐",
 		"tekst": "op de trap", "klas": "goed", "hoog": 52.0, "prio": 12,
 		"x": d.x if d != null else 0.0, "z": d.z if d != null else 0.0,
-		"volg": _volg_dier(id, 52.0)})
+		"volg": _volg_dier(id, 52.0)}
+	if Ui.staand():
+		wolk["op"] = "midden"
+		wolk["volg"] = _volg_goed(id)
+	ctx.ui.wolk(wolk)
+
+## An upright phone: at the top of the room, on the side the animal is not on.
+## Over his head there is no room beside the target board, and the band grid
+## hung it at the foot of the room, under the toast of a new sticker.
+func _volg_goed(id: String) -> Callable:
+	return func() -> Dictionary:
+		var deel := Ui.kamer_deel().size
+		var maat := Vector2(130.0, 52.0)
+		var s := Hits.spot("hk_goed")
+		if s != null and is_instance_valid(s.knoop):
+			maat = s.knoop.call("inhoud_maat")
+		var dier := World.vlak_van_dier(id)
+		var x := maat.x * 0.5 + float(Hits.RAND)
+		if dier.get_center().x < deel.x * 0.5:
+			x = deel.x - x
+		var plek := _plek_op_scherm(x, maat.y * 0.5 + float(Hits.RAND))
+		plek["vlak"] = dier
+		return plek
 
 func _sluit_straks() -> void:
 	if not await na(EIND_S):

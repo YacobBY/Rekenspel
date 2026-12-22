@@ -766,3 +766,82 @@ func test_het_dier_op_de_balk_neemt_de_vraag_over() -> void:
 	gelijk(_beurt(), b, "dezelfde som")
 	State.s.erase("speler")
 	_af()
+
+## The real shell on the S23 in a Chrome tab: a screen of 360 × 660, so a frame
+## of 360 × 536 with a room of 318 (the camera needs the shell's own viewport).
+var _telefoon: SubViewport = null
+
+func _telefoon_op() -> void:
+	_op()
+	var boom := Engine.get_main_loop() as SceneTree
+	_telefoon = SubViewport.new()
+	_telefoon.size = Vector2i(360, 660)
+	_telefoon.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	boom.root.add_child(_telefoon)
+	var shell := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	shell.set_meta("geen_start", true)
+	_telefoon.add_child(shell)
+	for _f in 4:
+		await boom.process_frame
+
+func _telefoon_af() -> void:
+	Games.stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	_telefoon.queue_free()
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	await _af()
+	Ui.vergeet_scherm()
+
+## An upright phone (2026-12-22): rows of three over the depth of the lawn, the
+## rack as the right-hand place of the back row.  Nobody in anybody's place,
+## everybody on the lawn, for every group.
+func test_staand_de_rijen_staan_los() -> void:
+	for vier in range(0, 9):
+		for twee in range(0, 9 - vier):
+			for eenden in range(0, 7):
+				var wat := "%d viervoeters, %d ganzen, %d eendjes" % [vier, twee, eenden]
+				var o := Spel.plekken_staand(vier, twee, eenden)
+				var dieren: Array = o["dieren"]
+				gelijk(dieren.size(), vier + twee, "%s: een plek per gast" % wat)
+				gelijk((o["eenden"] as Array).size(), eenden, "%s: een plek per eendje" % wat)
+				var groot: Array = dieren.duplicate()
+				groot.append(o["rek"])
+				for a in groot.size():
+					var pa: Vector2 = groot[a]
+					waar(pa.x >= 10.0 and pa.x <= 126.0 and pa.y >= 10.0 and pa.y <= 126.0,
+						"%s: %s staat in de tuin" % [wat, str(pa)])
+					for b in range(a + 1, groot.size()):
+						var pb: Vector2 = groot[b]
+						var opzij := absf((pa.x - pa.y) - (pb.x - pb.y))
+						var diep := absf((pa.x + pa.y) - (pb.x + pb.y))
+						waar(opzij >= 26.0 or diep >= 36.0, "%s: %s en %s staan los (%.0f, %.0f)" % [wat, str(pa), str(pb), opzij, diep])
+				for e in o["eenden"]:
+					for p in dieren:
+						waar((e as Vector2).x + (e as Vector2).y - (p as Vector2).x - (p as Vector2).y >= 20.0,
+							"%s: een eendje staat vóór %s" % [wat, str(p)])
+
+## ... and on the phone itself: everyone is in the picture, a goose's foot can be
+## counted, the rack and groep 5's own number too.
+func test_staand_elke_poot_in_beeld() -> void:
+	alleen_spellen([SPEL])
+	for geval in [[1, 4], [4, 4], [6, 4], [7, 5], [8, 5]]:
+		await _telefoon_op()
+		_wereld(int(geval[0]), int(geval[1]), 3)
+		var wat := "%d gasten" % int(geval[0])
+		waar(Games.start(SPEL), "%s: het spel start" % wat)
+		await _wacht(0.4)
+		Hits.plaats()
+		waar(Ui.staand(), "%s: het kader is een staande telefoon" % wat)
+		var deel := Ui.kamer_deel()
+		var k := float(World.schaal()["k"])
+		waar(4.0 * k >= 5.0, "%s: een poot van twee voxels is te zien (%.1f)" % [wat, 4.0 * k])
+		for id in _spel().rij():
+			var d := World.dier(str(id))
+			waar(deel.has_point(World.mik_punt(d.x, d.z)), "%s: %s staat in beeld" % [wat, id])
+			var r := World.vlak_van_dier(str(id))
+			waar(deel.grow(8.0).encloses(r), "%s: %s staat er heel op (%s)" % [wat, id, str(r)])
+		for e in _spel()._plekken()["eenden"]:
+			var r := World.vlak_van(Spel.EEND_MODEL, (e as Vector2).x, (e as Vector2).y, 0.0, {})
+			waar(deel.grow(1.0).encloses(r), "%s: het eendje staat er heel op (%s)" % [wat, str(r)])
+		await _telefoon_af()

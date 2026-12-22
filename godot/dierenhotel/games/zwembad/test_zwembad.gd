@@ -1843,3 +1843,63 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+## The real shell on the S23 in a Chrome tab: a screen of 360 × 660, so a frame
+## of 360 × 536 with a room of 318 (the camera needs the shell's own viewport).
+var _telefoon: SubViewport = null
+
+func _telefoon_op() -> void:
+	_op()
+	var boom := Engine.get_main_loop() as SceneTree
+	_telefoon = SubViewport.new()
+	_telefoon.size = Vector2i(360, 660)
+	_telefoon.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	boom.root.add_child(_telefoon)
+	var shell := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	shell.set_meta("geen_start", true)
+	_telefoon.add_child(shell)
+	for _f in 4:
+		await boom.process_frame
+
+func _telefoon_af() -> void:
+	Games.stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	_telefoon.queue_free()
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	await _af()
+	Ui.vergeet_scherm()
+
+## An upright phone (2026-12-22, a frame of 360 × 536): the camera stands closer
+## to the lane, the swimmer waits whole in the picture, and the numbers hang in
+## front of their markers — where they stay while he swims past (the number on
+## his back used to push them off their place).
+func test_staand_de_getallen_blijven_bij_hun_streep() -> void:
+	await _telefoon_op()
+	_gasten(4)
+	waar(Games.start(ID), "het spel start")
+	waar(await _wacht(_kaart_staat), "de kaart staat er")
+	Hits.plaats()
+	waar(Ui.staand(), "het kader is een staande telefoon")
+	waar(World.kijkt_dichtbij(), "de camera staat dichterbij")
+	var spel: Node = Games._knoop
+	var gast: String = spel._gast
+	var deel := Ui.kamer_deel()
+	var dier := World.vlak_van_dier(gast)
+	waar(deel.encloses(dier), "de zwemmer wacht heel in beeld (%s)" % str(dier))
+	var thuis := {}
+	for id in spel._label_ids:
+		thuis[id] = Hits.rect_van(id)
+		waar(deel.encloses(thuis[id]), "%s in beeld (%s)" % [id, str(thuis[id])])
+		waar(not (thuis[id] as Rect2).intersects(Hits.rect_van(spel.VLAG_TAG)), "%s los van de vlag" % id)
+	waar(thuis.size() >= 4, "de baan heeft zijn getallen (%d)" % thuis.size())
+	var bad: Dictionary = Rooms.get_kamer(ID).bad
+	var l := int(_beurt()["L"])
+	for p in range(4, l, 7):
+		World.zet(gast, ID, ZwembadBeurt.baan_x(bad, l, p), ZwembadBeurt.baan_z(bad))
+		Hits.plaats()
+		for id in thuis:
+			if str(id) == "zb_label_0":
+				continue
+			gelijk(Hits.rect_van(str(id)), thuis[id], "%d m: %s blijft bij zijn streep" % [p, id])
+	await _telefoon_af()

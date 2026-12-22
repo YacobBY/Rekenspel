@@ -34,6 +34,9 @@ const VLAG_DECOR := "zb_vlag"
 const MODEL_STREEP := "zwembad_streep"
 const MODEL_VLAG := "zwembad_vlag"
 
+## An upright phone: the numbers of the lane this far (x and z) before the rim.
+const LABEL_VOOR := 11.0
+
 const REIS_TIK := 0.22        ## how often we look whether he arrived  (§1.6)
 const REIS_GEDULD := 25.0     ## and how long we keep looking
 const WOLK_S := 1.1           ## a bubble between two questions
@@ -70,6 +73,8 @@ func definitie() -> Dictionary:
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
 		"wens": "zwemmen",
 		"stub": false,
+		# an upright phone stands closer to the lane (`World.zet_dichtbij`)
+		"dichtbij": {"van": Vector2(32.5, 3.5), "tot": Vector2(111.5, 82.5), "hoog": 20},
 		"taak": {
 			"id": "zwemles", "prio": 1, "icoon": ZwembadBeurt.ICOON, "kamer": KAMER,
 			"wanneer": func(s: Dictionary) -> bool:
@@ -618,8 +623,14 @@ func _bouw_decor() -> void:
 		# as two labels still stand 34 px apart
 		if groot and (m % lstap) == 0:
 			var tid := "zb_label_%d" % m
-			ctx.ui.getal_tag({"x": x, "z": z}, m,
-				{"id": tid, "kamer": KAMER, "y": 11, "prio": 6})
+			var o := {"id": tid, "kamer": KAMER, "y": 11, "prio": 6}
+			# an upright phone: the numbers hang in FRONT of their markers, or the
+			# number on the swimmer's back pushes them off their place as he passes
+			# (0 stays over its marker: the ranja seller stands before it)
+			var voor := LABEL_VOOR if Ui.staand() and m > 0 else 0.0
+			if voor > 0.0:
+				o["y"] = 0
+			ctx.ui.getal_tag({"x": x + voor, "z": z + voor}, m, o)
 			_label_ids.append(tid)
 		m += stap
 	var vx := float(JsGetal.rond(ZwembadBeurt.baan_x(bad, l, l)))
@@ -810,7 +821,14 @@ func _bad() -> Dictionary:
 	var r = Rooms.get_kamer(KAMER)
 	return {} if r == null else r.bad
 
+## An upright phone: where he waits at the start of the lane.  On `dek.start` he
+## stood behind the ranja seller and half out of the picture there; here he
+## stands in front of him on the lawn, clear of the 0 on the rim.
+const DEK_START_STAAND := Vector2(44, 78)
+
 func _dek(welke: String) -> Vector2:
+	if welke == "start" and Ui.staand():
+		return DEK_START_STAAND
 	var r = Rooms.get_kamer(KAMER)
 	if r == null or not (r.dek as Dictionary).has(welke):
 		return Vector2(12.0, 56.0)

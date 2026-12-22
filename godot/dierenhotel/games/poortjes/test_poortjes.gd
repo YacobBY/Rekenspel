@@ -849,3 +849,63 @@ func test_na_een_echt_dutje_toont_het_bord_de_poorten_van_de_strook() -> void:
 func _bord_namen() -> Array:
 	var sp := _spel()
 	return sp.bord_teksten() if sp != null else []
+
+## The real shell on the S23 in a Chrome tab: a screen of 360 × 660, so a frame
+## of 360 × 536 with a room of 318 (the camera needs the shell's own viewport).
+var _telefoon: SubViewport = null
+
+func _telefoon_op() -> void:
+	_op()
+	var boom := Engine.get_main_loop() as SceneTree
+	_telefoon = SubViewport.new()
+	_telefoon.size = Vector2i(360, 660)
+	_telefoon.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	boom.root.add_child(_telefoon)
+	var shell := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	shell.set_meta("geen_start", true)
+	_telefoon.add_child(shell)
+	for _f in 4:
+		await boom.process_frame
+
+func _telefoon_af() -> void:
+	Games.stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	_telefoon.queue_free()
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	await _af()
+	Ui.vergeet_scherm()
+
+## An upright phone (2026-12-22, a frame of 360 × 536): the animal and the hedge
+## stand on one line at the foot of the room, so the large view takes the rest —
+## its signs are letters of at least 12 and it covers neither of them.
+func test_staand_het_bord_is_groot_en_vrij() -> void:
+	for geval in [[4, 4, 1], [4, 4, 4], [8, 5, 3], [8, 5, 4]]:
+		await _telefoon_op()
+		_wereld(int(geval[0]), int(geval[1]), int(geval[2]), true)
+		var wat := "groep %d dag %d" % [int(geval[1]), int(geval[2])]
+		waar(Games.start(SPEL), "%s: het spel start" % wat)
+		await _wacht(0.3)
+		Hits.plaats()
+		waar(Ui.staand(), "%s: het kader is een staande telefoon" % wat)
+		var bord := Hits.rect_van(BORD)
+		var u := minf(bord.size.x / PoortjesBord.BREED, bord.size.y / PoortjesBord.hoogte(_beurt()))
+		waar(u * 0.8 >= 12.0, "%s: een poortbordje is te lezen (letter %.1f)" % [wat, u * 0.8])
+		waar(Ui.kamer_deel().encloses(bord), "%s: het bord staat in de kamer (%s)" % [wat, str(bord)])
+		var dier := World.vlak_van_dier(str(_stand().get("gast", "")))
+		var p := Spel.heg_plek()
+		waar(dier.size.x > 0.0 and not bord.intersects(dier), "%s: niet over het dier (%s, %s)" % [wat, str(bord), str(dier)])
+		waar(not bord.intersects(World.vlak_van(Spel.MODEL, p.x, p.y, 0.0, {})), "%s: niet over de heg" % wat)
+		waar(Ui.kamer_deel().encloses(dier), "%s: het dier is heel in beeld (%s)" % [wat, str(dier)])
+		await _telefoon_af()
+	_bedden_terug()
+
+## The groups at the party table are as large as the table allows, and never
+## larger than it is high.
+func test_staand_de_groepjes_passen_op_de_tafel() -> void:
+	for s in range(1, 11):
+		for k in range(1, 11):
+			var gr := PoortjesBord.groepen({"band": 5, "start": s, "k": k, "r": 9})
+			var b := PoortjesBord.groep_breed(gr, PoortjesBord.BREED - 5.4)
+			waar(b * float(gr.size()) <= PoortjesBord.BREED - 5.4 + 0.001, "%d × %d past naast de vlag" % [s, k])
+			waar(b / 3.7 * ceilf(float(maxi(k, 9)) / 3.0) <= 2.11, "%d × %d past in de hoogte" % [s, k])

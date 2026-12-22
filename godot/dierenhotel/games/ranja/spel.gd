@@ -45,6 +45,16 @@ const KAN_Z := 84.0
 ## The jugs in one row in front of the table, centred on it; `Beurt.KANNEN_MAX`
 ## keeps them on the lawn (x 14 … 54 at most).
 const KAN_STAP := 5.0
+## An upright phone (`Ui.staand`): the table and its cups are drawn twice as
+## large (`RanjaModellen`, `groot`) — a cup is six units there instead of three —
+## and stand on the open lawn in front of the pool, the animal of the turn right
+## of it, the empty jug at its front corner and the jugs in a row beside that.
+const TAFEL_STAAND := Vector2(34.0, 88.0)
+const GROOT := 2
+const GAST_NAAST := 15.0
+const KAN_VOOR := 8.0
+const KAN_STAP_GROOT := Vector2(7.0, -1.0)   ## nine of them stay in the picture
+const RIJ_VOOR := 14.0       ## the row of jugs stands this much further forward: off the cups
 const KNOP_HOOG := 20
 const KAART_HOOG := 22.0
 const KAN_S := 0.35          ## one jug filled
@@ -61,6 +71,8 @@ var B: Dictionary = {}
 var _kaart = null
 var _kaart_stap := ""
 var _t0 := 0
+var _uit_kader: Callable = Callable()
+var _staand := false             ## the layout the table stands in now
 
 # ------------------------------------------------------------- aanmelding
 
@@ -78,6 +90,7 @@ func definitie() -> Dictionary:
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
 		"taak": {"id": TAAK, "icoon": Beurt.ICOON, "tekst": Beurt.T_TAAK, "kamer": KAMER,
 			"prio": 6},
+		"dichtbij": {"van": Vector2(24, 74), "tot": Vector2(74, 124), "hoog": 20},
 	}
 
 # ------------------------------------------------------------ start / stop
@@ -87,6 +100,7 @@ func start(_c: SpelCtx) -> void:
 		if not Art.heeft_model(str(m[0])):
 			Art.registreer_model(str(m[0]), Callable(RanjaModellen, str(m[1])))
 	_zet_tafel({"rijen": 0, "per": 0})
+	_uit_kader = ctx.ui.op_kader(_op_kader)
 	var kies := _kandidaten()
 	if kies.is_empty():
 		_meld_leeg()
@@ -134,6 +148,9 @@ func start(_c: SpelCtx) -> void:
 		ctx.laat_gaan(weg)
 
 func stop() -> void:
+	if _uit_kader.is_valid():
+		_uit_kader.call()
+		_uit_kader = Callable()
 	if ctx != null:
 		if not S.is_empty():
 			ctx.data()["stand"] = S
@@ -203,7 +220,7 @@ func _bewaar() -> void:
 # ------------------------------------------------------------ de gast halen
 
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), _gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()
 		return
@@ -224,8 +241,15 @@ func _houd_bij_de_tafel() -> void:
 			continue
 		if d.staat in ["sip", "blij", "eet", "slaap", "pose", "loop"]:
 			continue
-		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) > 2.0:
-			ctx.wereld.ga(_gast_id(), GAST_X, GAST_Z, "wacht")
+		if Ui.staand() and str(d.staat) == "wacht" \
+				and Vector2(d.x, d.z).distance_to(_gast_plek()) <= 2.0:
+			# an upright phone: strolling off for a moment is out of the picture
+			# there, so his wait is renewed
+			ctx.wereld.blijf(_gast_id(), "wacht")
+			continue
+		var plek := _gast_plek()
+		if absf(d.x - plek.x) + absf(d.z - plek.y) > 2.0:
+			ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
 
 # ------------------------------------------------------------------ de beurt
 
@@ -325,14 +349,19 @@ func _schenk() -> void:
 	var streep := strepen(B)
 	var per_streep := maxi(1, int(B["beker_ml"])) if int(B["band"]) >= 5 else 1
 	var j := vulling.size()
+	var staand := Ui.staand()
 	for i in j:
-		var x := kan_x(j, i)
+		var p := kan_staand(int(B["n"]), int(B["per"]), i) if staand \
+			else Vector2(kan_x(j, i), KAN_Z)
 		@warning_ignore("integer_division")
 		var marks := int(vulling[i]) / per_streep
-		ctx.wereld.decor(KAMER, {"id": KAN % i, "model": M_KAN, "x": x,
-			"z": KAN_Z, "params": {"streep": streep, "vul": marks}})
+		var params := {"streep": streep, "vul": marks}
+		if staand:
+			params["groot"] = GROOT
+		ctx.wereld.decor(KAMER, {"id": KAN % i, "model": M_KAN, "x": p.x,
+			"z": p.y, "params": params})
 		ctx.snd.plop(i % 4)
-		ctx.wereld.spetter(KAMER, x, KAN_Z, 3, RanjaModellen.RANJA, true, 8.0)
+		ctx.wereld.spetter(KAMER, p.x, p.y, 3, RanjaModellen.RANJA, true, 8.0)
 		if not Ui.rust_modus():
 			if not await na(KAN_S):
 				return
@@ -376,14 +405,53 @@ static func strepen(b: Dictionary) -> int:
 static func kan_x(j: int, i: int) -> float:
 	return TAFEL_X - KAN_STAP * float(j - 1) * 0.5 + KAN_STAP * float(i)
 
+## The upright phone's places: the jug that shows the measure, at the front left
+## corner of the large table, …
+static func maat_staand(n: int, per: int) -> Vector2:
+	var m := RanjaModellen.maat(n, per)
+	return TAFEL_STAAND + Vector2(6.0 - float(m.x), float(m.y) + KAN_VOOR)
+
+## … jug `i` of the row right of it …
+static func kan_staand(n: int, per: int, i: int) -> Vector2:
+	return maat_staand(n, per) + Vector2(14.0, RIJ_VOOR) + KAN_STAP_GROOT * float(i)
+
+## … and the animal of the turn, right of the table.
+static func gast_staand(n: int, per: int) -> Vector2:
+	return Vector2(TAFEL_STAAND.x + float(RanjaModellen.maat(n, per).x) + GAST_NAAST,
+		TAFEL_STAAND.y - 5.0)
+
+func _gast_plek() -> Vector2:
+	return gast_staand(int(B.get("n", 1)), int(B.get("per", 1))) if Ui.staand() \
+		else Vector2(GAST_X, GAST_Z)
+
+## The phone was turned: the table of that layout (the animal walks along by
+## himself, `_houd_bij_de_tafel`).
+func _op_kader(_rect: Rect2, _schaal: Dictionary) -> void:
+	if not actief or S.is_empty() or B.is_empty() or _stap() == "af" or _staand == Ui.staand():
+		return
+	_zet_tafel({"rijen": int(B["n"]), "per": int(B["per"])})
+	_zet_maat()
+
 ## The empty jug beside the table (left of it, by the barrel): the measure.
 func _zet_maat() -> void:
 	var m := RanjaModellen.maat(int(B["n"]), int(B["per"]))
+	if Ui.staand():
+		var p := maat_staand(int(B["n"]), int(B["per"]))
+		var streep := strepen(B)
+		ctx.wereld.decor(KAMER, {"id": MAAT, "model": M_KAN, "x": p.x, "z": p.y,
+			"params": {"streep": streep, "vul": 0, "groot": 3 if streep <= 6 else 2}})
+		return
 	ctx.wereld.decor(KAMER, {"id": MAAT, "model": M_KAN,
 		"x": TAFEL_X - float(m.x >> 1) - 4.0, "z": TAFEL_Z - 2.0,
 		"params": {"streep": strepen(B), "vul": 0}})
 
 func _zet_tafel(params: Dictionary) -> void:
+	_staand = Ui.staand()
+	if _staand:
+		params["groot"] = GROOT
+		ctx.wereld.decor(KAMER, {"id": TAFEL, "model": M_TAFEL, "x": TAFEL_STAAND.x,
+			"z": TAFEL_STAAND.y, "params": params})
+		return
 	ctx.wereld.decor(KAMER, {"id": TAFEL, "model": M_TAFEL, "x": TAFEL_X, "z": TAFEL_Z,
 		"params": params})
 

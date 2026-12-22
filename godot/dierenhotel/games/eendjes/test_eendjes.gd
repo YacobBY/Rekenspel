@@ -884,3 +884,58 @@ func test_beloning_niet_levendig_zoals_vroeger() -> void:
 	await _wacht(Spel.PRIJS_S - 1.6)
 	gelijk(Games.actief(), "", "het spel sluit zoals vroeger")
 	_af()
+
+## The real shell on the S23 in a Chrome tab: a screen of 360 × 660, so a frame
+## of 360 × 536 with a room of 318 (the camera needs the shell's own viewport).
+var _telefoon: SubViewport = null
+
+func _telefoon_op() -> void:
+	_op()
+	var boom := Engine.get_main_loop() as SceneTree
+	_telefoon = SubViewport.new()
+	_telefoon.size = Vector2i(360, 660)
+	_telefoon.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	boom.root.add_child(_telefoon)
+	var shell := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	shell.set_meta("geen_start", true)
+	_telefoon.add_child(shell)
+	for _f in 4:
+		await boom.process_frame
+
+func _telefoon_af() -> void:
+	Games.stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	_telefoon.queue_free()
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	await _af()
+	Ui.vergeet_scherm()
+
+## An upright phone (2026-12-22, a frame of 360 × 536): the camera stands closer,
+## the animal waits in front of the row, and every number hangs over its own duck
+## — on no other number and on nobody.
+func test_staand_elk_getal_bij_zijn_eendje() -> void:
+	for geval in [[4, 4, 1], [4, 4, 2], [4, 4, 3], [4, 4, 4], [7, 5, 2], [7, 5, 3], [7, 5, 6], [2, 4, 2]]:
+		await _telefoon_op()
+		_wereld(int(geval[0]), int(geval[1]), int(geval[2]))
+		var wat := "groep %d dag %d" % [int(geval[1]), int(geval[2])]
+		waar(Games.start(SPEL), "%s: het spel start" % wat)
+		await _tot_de_kaart()
+		Hits.plaats()
+		waar(Ui.staand(), "%s: het kader is een staande telefoon" % wat)
+		var deel := Ui.kamer_deel()
+		var dier := World.vlak_van_dier(str(_stand().get("gast", "")))
+		waar(deel.encloses(dier), "%s: het dier is heel in beeld (%s)" % [wat, str(dier)])
+		var tags: Array[Rect2] = []
+		for i in (_beurt()["eendjes"] as Array).size():
+			var tag := Hits.rect_van("ee_tal_%d" % i)
+			var eend := World.vlak_van(Spel.M_EEND, float(Spel.EEND_X[i]), Spel.KANT_Z, 0.0, {})
+			waar(eend.size.x >= 20.0, "%s: eendje %d is groot genoeg (%.0f)" % [wat, i, eend.size.x])
+			waar(deel.encloses(eend) and deel.encloses(tag), "%s: eendje %d en zijn getal in beeld" % [wat, i])
+			waar(absf(tag.get_center().x - eend.get_center().x) <= 8.0 and absf(tag.end.y - eend.position.y) <= 10.0,
+				"%s: getal %d hangt boven zijn eendje (%s, %s)" % [wat, i, str(tag), str(eend)])
+			waar(not tag.intersects(dier), "%s: getal %d niet op het dier (%s, %s)" % [wat, i, str(tag), str(dier)])
+			for t in tags:
+				waar(not t.intersects(tag), "%s: getal %d los van een ander" % [wat, i])
+			tags.append(tag)
+		await _telefoon_af()

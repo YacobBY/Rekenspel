@@ -41,6 +41,9 @@ const PLANK_X := 112.0
 const PLANK_Z := 82.0
 const GAST_X := 36.0
 const GAST_Z := 53.0
+## An upright phone: in front of the row, on the lawn.  At the pool's edge the
+## ranja seller stands before him, and there that is most of what one sees.
+const GAST_STAAND := Vector2(50.0, 74.0)
 const EEND_X := [50.0, 64.0, 78.0, 92.0]
 const WATER_Z := [30.0, 36.0, 28.0, 34.0]
 const KANT_Z := 49.0
@@ -50,6 +53,7 @@ const TAG_HOOG := 9.0
 const VIS_S := 0.7           ## one duck fished
 const PRIJS_S := 2.4         ## the prize is to be looked at this long
 const LEEG_S := 1.8
+const BLIJF_S := 1.0
 ## The payoff (2026-12-17, "levendig"): while the prize comes off the shelf the
 ## fished ducks on the deck hop one after the other, in the order of the sum,
 ## each with a plop a little higher than the one before and a sparkle — the
@@ -80,6 +84,8 @@ func definitie() -> Dictionary:
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
 		"taak": {"id": TAAK, "icoon": Beurt.ICOON, "tekst": Beurt.T_TAAK, "kamer": KAMER,
 			"prio": 6},
+		# an upright phone stands closer to the ducks (`World.zet_dichtbij`)
+		"dichtbij": {"van": Vector2(48, 33), "tot": Vector2(98, 83), "hoog": 14},
 	}
 
 # ------------------------------------------------------------ start / stop
@@ -202,8 +208,11 @@ func _bewaar() -> void:
 
 # ------------------------------------------------------------------ de beurt
 
+static func gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
+
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()
 		return
@@ -216,6 +225,25 @@ func _begin() -> void:
 		S["stap"] = "dubbel" if int(B["goud"]) >= 0 else "samen"
 		_bewaar()
 	_toon_kaart()
+	_houd_bij_de_rand()
+
+## While a card asks, the animal stays at his end of the row.  Fishing (`_vis`)
+## ends in a pose that runs out, and then he wandered off, over the ducks: on an
+## upright phone, where he is a third of the row wide, he covered a number of
+## the sum.  Only there (a tablet keeps what it did).
+func _houd_bij_de_rand() -> void:
+	while actief and not S.is_empty() and _stap() in ["dubbel", "samen"]:
+		var d = World.dier(_gast_id())
+		if Ui.staand() and d != null and d.kamer == KAMER \
+				and not str(d.staat) in ["sip", "blij", "eet", "slaap", "pose"]:
+			var plek := gast_plek()
+			if absf(d.x - plek.x) + absf(d.z - plek.y) > 2.0:
+				if d.route.is_empty():
+					ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+			elif str(d.staat) != "loop":
+				ctx.wereld.blijf(_gast_id(), "wacht")
+		if not await na(BLIJF_S):
+			return
 
 ## The animal fishes the ducks one by one: each hops onto the deck and shows
 ## its number.  By itself, no tap (R1).
@@ -250,6 +278,10 @@ func _eend(i: int, op_kant: bool, hoog := 0.0) -> void:
 	ctx.wereld.decor(KAMER, o)
 	if not op_kant:
 		ctx.ui.getal_tag(id, null, {"id": "ee_tal_%d" % i})
+		return
+	# an upright phone: hanging the same number up again at every hop of the
+	# payoff flashed it in the corner of the picture for a frame
+	if Ui.staand() and _stap() == "af" and Hits.spot("ee_tal_%d" % i) != null:
 		return
 	var waarde := int(e["getal"])
 	if goud and _stap() in ["samen", "af"]:
@@ -359,12 +391,13 @@ func _klaar() -> void:
 	_meld()
 	var p: Dictionary = B["prijs"]
 	ctx.snd.hoera()
+	var bij := gast_plek()
 	# the prize comes off the shelf: it sparkles where the prizes stand
 	ctx.wereld.spetter(KAMER, PLANK_X, PLANK_Z, 8, Color("#FFD84A"), true, 12.0)
 	ctx.ui.wolk({"id": PRIJS_ID, "kamer": KAMER, "op": "aan",
-		"x": GAST_X, "z": GAST_Z, "hoog": 22.0,
+		"x": bij.x, "z": bij.y, "hoog": 22.0,
 		"icoon": str(p["icoon"]), "tekst": str(p["tekst"]), "prio": 12})
-	ctx.wereld.spetter(KAMER, GAST_X, GAST_Z, 10, Color("#FFD84A"), true, 18.0)
+	ctx.wereld.spetter(KAMER, bij.x, bij.y, 10, Color("#FFD84A"), true, 18.0)
 	ctx.wereld.mood(_gast_id(), "blij")
 	_feest()
 	if not await na(PRIJS_S):

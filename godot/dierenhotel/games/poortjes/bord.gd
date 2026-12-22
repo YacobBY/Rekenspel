@@ -139,6 +139,14 @@ static func groepen(beurt: Dictionary) -> Array:
 		uit.append({"n": int(beurt.get("r", 0)), "nieuw": true})
 	return uit
 
+## An upright phone: how wide (units) one group at the table may be — all of them
+## side by side, and the fullest one (rows of three) inside the table's height.
+static func groep_breed(gr: Array, ruim: float) -> float:
+	var rijen := 1
+	for g in gr:
+		rijen = maxi(rijen, ceili(float(int((g as Dictionary)["n"])) / 3.0))
+	return minf(ruim / float(maxi(1, gr.size())), 2.1 / float(rijen) * 3.7)
+
 # ------------------------------------------------------------------ tekenen
 
 func _draw() -> void:
@@ -203,8 +211,13 @@ func _draw() -> void:
 	if voort >= 0.5:
 		var gr := groepen(_b)
 		var a := clampf((voort - 0.5) * 2.0, 0.0, 1.0)
-		var breed_groep := minf(1.5, (BREED - 5.0) / float(maxi(1, gr.size())))
-		var x0 := o.x + (1.2 + (BREED - 5.0 - breed_groep * float(gr.size())) * 0.5) * u
+		var ruim := BREED - 5.0
+		var breed_groep := minf(1.5, ruim / float(maxi(1, gr.size())))
+		if Ui.staand():
+			# an upright phone: as large as the table allows, clear of the flag
+			ruim = BREED - 5.4
+			breed_groep = groep_breed(gr, ruim)
+		var x0 := o.x + (1.2 + (ruim - breed_groep * float(gr.size())) * 0.5) * u
 		for j in gr.size():
 			var g: Dictionary = gr[j]
 			var n := int(g["n"])

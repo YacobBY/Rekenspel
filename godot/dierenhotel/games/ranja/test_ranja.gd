@@ -686,3 +686,64 @@ func _keur(kader: Vector2, wat: String) -> void:
 			var s2: Rect2 = (dbg[id2]["rect"] as Rect2).intersection(r)
 			gelijk(maxf(0.0, s2.size.x) * maxf(0.0, s2.size.y), 0.0, "%s: %s en %s overlappen" % [wat, id, id2])
 	waar(eigen >= 2, "%s: het spel staat op het scherm (%d)" % [wat, eigen])
+
+## The real shell on the S23 in a Chrome tab: a screen of 360 × 660, so a frame
+## of 360 × 536 with a room of 318 (the camera needs the shell's own viewport).
+var _telefoon: SubViewport = null
+
+func _telefoon_op() -> void:
+	_op()
+	var boom := Engine.get_main_loop() as SceneTree
+	_telefoon = SubViewport.new()
+	_telefoon.size = Vector2i(360, 660)
+	_telefoon.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	boom.root.add_child(_telefoon)
+	var shell := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	shell.set_meta("geen_start", true)
+	_telefoon.add_child(shell)
+	for _f in 4:
+		await boom.process_frame
+
+func _telefoon_af() -> void:
+	Games.stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	_telefoon.queue_free()
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	await _af()
+	Ui.vergeet_scherm()
+
+## An upright phone (2026-12-22, a frame of 360 × 536): the cups were three units
+## there.  Now table, cups and jug are drawn twice as large on the open lawn: a
+## cup is at least ten units, every cup, jug and the animal are in the picture,
+## and he stands on no cup — for every table the game can ask.
+func test_staand_elke_beker_is_te_tellen() -> void:
+	await _telefoon_op()
+	for n in range(1, 9):
+		for band in [4, 5]:
+			for dag in range(1, 13):
+				var b := Beurt.maak(n, band, dag)
+				_keur_staand(n, int(b["per"]), int(b["kannen"]), "%d × %d, %d kannen" % [n, int(b["per"]), int(b["kannen"])])
+	await _telefoon_af()
+
+func _keur_staand(n: int, per: int, kannen: int, wat: String) -> void:
+	World.naar(KAMER)
+	World.zet_dichtbij(Games.definitie(SPEL)["dichtbij"], KAMER)
+	var k := float(World.schaal()["k"])
+	waar(4.0 * float(Spel.GROOT) * k >= 10.0, "%s: een beker is minstens 10 breed (%.1f)" % [wat, 4.0 * float(Spel.GROOT) * k])
+	var deel := Ui.kamer_deel()
+	var m := RanjaModellen.maat(n, per)
+	var gast := Spel.gast_staand(n, per)
+	var voet := World.mik_punt(gast.x, gast.y)
+	waar(voet.x <= deel.size.x - 24.0 and voet.y <= deel.size.y, "%s: het dier staat in beeld (%s)" % [wat, str(voet)])
+	for r in n:
+		for c in per:
+			var p := Spel.TAFEL_STAAND + Vector2(-(m.x >> 1) + 2 + 2 * c, -(m.y >> 1) + 5 + 2 * r) * float(Spel.GROOT)
+			var s := World.mik_punt(p.x, p.y, 10.0)
+			waar(deel.grow(-4.0).has_point(s), "%s: beker %d-%d in beeld (%s)" % [wat, r, c, str(s)])
+			waar(p.x < gast.x - 6.0, "%s: beker %d-%d ligt niet onder het dier" % [wat, r, c])
+	for i in kannen:
+		var q := Spel.kan_staand(n, per, i)
+		var r := World.vlak_van(Spel.M_KAN, q.x, q.y, 0.0, {"streep": 5, "vul": 5, "groot": Spel.GROOT})
+		waar(deel.grow(2.0).encloses(r), "%s: kan %d in beeld (%s)" % [wat, i, str(r)])
+	World.zet_dichtbij({})

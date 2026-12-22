@@ -69,6 +69,19 @@ const EEND_STAP := 9.0      ## x − z between two ducks
 const EEND_DIEP := 28.0     ## the ducks: this much more x + z than the last big row
 const DOOS_X := 94.0
 const DOOS_Z := 60.0
+## An upright phone (`Ui.staand`): a row of four beside the rack is a room wide
+## there and a leg four units.  So the camera stands closer (`dichtbij`) and the
+## group stands in rows of three over the whole depth of the lawn: the rack is
+## the right-hand place of the back row, the ducks stand in front of the last
+## one (`plekken_staand`).  All in x + z (depth) and x − z (across).
+const ST_KOL := 3
+const ST_MIDDEN := -8.0         ## x − z of the middle of the picture
+const ST_STAP := 30.0
+const ST_VOOR := [180.0, 192.0, 196.0]    ## the front row with one, two, three rows
+const ST_DIEP := [0.0, 50.0, 42.0]        ## from row to row
+const ST_EEND := 21.0
+const ST_REK := Vector2(-6.0, 3.0)        ## the rack in its place: a little back
+const ST_DOOS := Vector2(26.0, 37.0)      ## the sample box: front right, beside the ducks
 
 const KNOP_HOOG := 26
 const KAART_HOOG := 26.0
@@ -98,6 +111,8 @@ var _gaat: Dictionary = {}
 ## The row at the rack, frozen once per start: an animal's index is its place
 ## AND its boots, so a guest leaving mid-turn may not shift the others.
 var _rij: Array = []
+var _uit_kader: Callable = Callable()
+var _staand := false             ## the layout everything stands in now
 
 # ------------------------------------------------------------- aanmelding
 
@@ -114,6 +129,7 @@ func definitie() -> Dictionary:
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
 		"taak": {"id": TAAK, "icoon": Beurt.ICOON, "tekst": Beurt.T_TAAK, "kamer": KAMER,
 			"prio": 6},
+		"dichtbij": {"van": Vector2(48, 58), "tot": Vector2(98, 108), "hoog": 20},
 	}
 
 # ------------------------------------------------------------ start / stop
@@ -124,6 +140,7 @@ func start(_c: SpelCtx) -> void:
 		if not Art.heeft_model(naam):
 			Art.registreer_model(naam, tabel[naam])
 	_zet_rek(false)
+	_uit_kader = ctx.ui.op_kader(_op_kader)
 	var kies := _kandidaten()
 	var d := ctx.data()
 	var oud = d.get("stand", null)
@@ -161,6 +178,7 @@ func start(_c: SpelCtx) -> void:
 	_gaat.clear()
 	_rij = []
 	_rij = rij()
+	_zet_rek(false)              # its place on an upright phone depends on the group
 	_t0 = Time.get_ticks_msec()
 	if not _gast_id().is_empty() and World.dier(_gast_id()) != null:
 		ctx.speelt(_gast_id())
@@ -174,6 +192,9 @@ func start(_c: SpelCtx) -> void:
 	_begin()
 
 func stop() -> void:
+	if _uit_kader.is_valid():
+		_uit_kader.call()
+		_uit_kader = Callable()
 	if ctx != null:
 		if not S.is_empty():
 			ctx.data()["stand"] = S
@@ -281,7 +302,56 @@ func _plekken() -> Dictionary:
 	for id in wie:
 		if Beurt.poten(str(ctx.state.gast_van(str(id)).get("kind", ""))) == 2:
 			twee += 1
+	if Ui.staand():
+		return plekken_staand(wie.size() - twee, twee, int(B.get("eenden", 0)))
 	return plekken(wie.size() - twee, twee, int(B.get("eenden", 0)))
+
+## The same for an upright phone, with the places of the rack and the sample
+## box: {dieren, eenden, rek, doos}.  Pure, like `plekken`.
+static func plekken_staand(vier: int, twee: int, eenden: int) -> Dictionary:
+	var n := vier + twee
+	var rijen := ceili(float(n + 1) / float(ST_KOL))          # the rack takes a place too
+	var voor: float = ST_VOOR[mini(rijen, 3) - 1]
+	var diep: float = ST_DIEP[mini(rijen, 3) - 1]
+	var dieren: Array = []
+	var over := n
+	for r in rijen:
+		var d := voor - diep * float(rijen - 1 - r)
+		if r == 0:
+			# the back row: up to two animals, the rack on their right
+			for k in mini(ST_KOL - 1, over):
+				dieren.append(_vloer(d, ST_MIDDEN + ST_STAP * float(k - 1)))
+			over -= mini(ST_KOL - 1, over)
+			continue
+		var in_rij := mini(ST_KOL, over)
+		dieren += _rij_van(in_rij, Vector2(d, ST_MIDDEN), ST_STAP)
+		over -= in_rij
+	var achter := voor - diep * float(rijen - 1)
+	var rechts := ST_MIDDEN + ST_STAP
+	return {"dieren": dieren,
+		"eenden": _rij_van(eenden, Vector2(voor + ST_EEND, ST_MIDDEN), EEND_STAP),
+		"rek": _vloer(achter + ST_REK.x, rechts + ST_REK.y),
+		"doos": _vloer(voor + ST_DOOS.x, ST_MIDDEN + ST_DOOS.y)}
+
+## The floor point at x + z = `d`, x − z = `u`.
+static func _vloer(d: float, u: float) -> Vector2:
+	return Vector2((d + u) * 0.5, (d - u) * 0.5)
+
+func _rek_plek() -> Vector2:
+	return _plekken()["rek"] if Ui.staand() else Vector2(REK_X, REK_Z)
+
+func _doos_plek() -> Vector2:
+	return _plekken()["doos"] if Ui.staand() else Vector2(DOOS_X, DOOS_Z)
+
+## The phone was turned while the row stands there: everybody and everything to
+## the places of that layout (the row itself walks, `_houd_bij_het_rek`).
+func _op_kader(_rect: Rect2, _schaal: Dictionary) -> void:
+	if not actief or S.is_empty() or B.is_empty() or _stap() == "af" or _staand == Ui.staand():
+		return
+	_zet_rek(false)
+	_zet_eenden(false)
+	if _stap() == "kaart2":
+		_zet_kaart2_wereld()
 
 ## Where everybody stands: {dieren: [Vector2] in row order (the four-legged,
 ## then the geese), eenden: [Vector2]}.  Pure, so the test can lay it out.
@@ -374,6 +444,10 @@ func _houd_bij_het_rek() -> void:
 				continue
 			if Vector2(d.x, d.z).distance_to(_plek(i)) > 2.0:
 				ctx.wereld.ga(str(wie[i]), _plek(i).x, _plek(i).y, "wacht")
+			elif Ui.staand() and str(d.staat) == "wacht":
+				# an upright phone: a guest who strolls off for a moment is out of
+				# the picture, or over somebody's legs: his wait is renewed
+				ctx.wereld.blijf(str(wie[i]), "wacht")
 
 # ------------------------------------------------------------ de kaarten
 
@@ -459,8 +533,9 @@ func _op_kaart2(n, k) -> void:
 	if str(B["kaart2"]["soort"]) == "doos":
 		# the boxes arrive (the open sample goes), then the boots come out
 		ctx.wereld.decor_weg(KAMER, VOORBEELD_ID)
-		ctx.wereld.decor(KAMER, {"id": DOOS_ID, "model": DOOS_MODEL, "x": DOOS_X,
-			"z": DOOS_Z, "params": {"n": int(B["kaart2"]["goed"])}})
+		var p := _doos_plek()
+		ctx.wereld.decor(KAMER, {"id": DOOS_ID, "model": DOOS_MODEL, "x": p.x,
+			"z": p.y, "params": {"n": int(B["kaart2"]["goed"])}})
 		ctx.snd.plop(1)
 	else:
 		ctx.snd.munt()
@@ -507,12 +582,13 @@ func _zet_kaart2_wereld() -> void:
 	var k: Dictionary = B["kaart2"]
 	if k.is_empty():
 		return
+	var p := _doos_plek()
 	if str(k["soort"]) == "doos":
-		ctx.wereld.decor(KAMER, {"id": VOORBEELD_ID, "model": DOOS_MODEL, "x": DOOS_X,
-			"z": DOOS_Z, "params": {"per": int(k["per"])}})
+		ctx.wereld.decor(KAMER, {"id": VOORBEELD_ID, "model": DOOS_MODEL, "x": p.x,
+			"z": p.y, "params": {"per": int(k["per"])}})
 	else:
-		ctx.wereld.decor(KAMER, {"id": VOORBEELD_ID, "model": LAARS_MODEL, "x": DOOS_X,
-			"z": DOOS_Z, "params": {"n": 1}})
+		ctx.wereld.decor(KAMER, {"id": VOORBEELD_ID, "model": LAARS_MODEL, "x": p.x,
+			"z": p.y, "params": {"n": 1}})
 		ctx.ui.getal_tag(VOORBEELD_ID, "€%d" % int(k["per"]), {"id": PRIJS_ID, "kamer": KAMER,
 			"y": PRIJS_HOOG, "titel": "per laarsje"})
 
@@ -556,7 +632,9 @@ func _laarzen_voor(id: String, i: int) -> void:
 # ------------------------------------------------------------------ tekenen
 
 func _zet_rek(leeg: bool) -> void:
-	ctx.wereld.decor(KAMER, {"id": REK_ID, "model": REK_MODEL, "x": REK_X, "z": REK_Z,
+	_staand = Ui.staand()
+	var p := _rek_plek()
+	ctx.wereld.decor(KAMER, {"id": REK_ID, "model": REK_MODEL, "x": p.x, "z": p.y,
 		"params": {"leeg": leeg}})
 
 ## The visiting ducks of the turn, in their own row.

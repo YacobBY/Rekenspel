@@ -61,6 +61,8 @@ var _s: Dictionary = {}
 var _p: Array = []
 var _kaart = null
 var _probe := false
+var _uit_kader: Callable = Callable()
+var _staand := false                 ## the layout the buttons were drawn for
 
 # =====================================================================
 #  1. AANMELDEN
@@ -197,6 +199,10 @@ func _kies_plek(gekozen: Array) -> Dictionary:
 		var vx := float(v["x"])
 		var vz := float(v["z"])
 		var ok := true
+		# an upright phone: not behind the gardener's watering can (`WereldPersoneel`),
+		# which hid the third tub and its soap there
+		if Ui.staand() and vx - vz > U_MAX_STAAND:
+			continue
 		var sep := INF
 		var rij := 0.0
 		for q in gekozen:
@@ -300,6 +306,42 @@ func _gereedschap_punt(u_px: float) -> Dictionary:
 func _kuip_hoog() -> float:
 	return maxf(1.0, roundf(52.0 / maxf(1.0, World.px_per_hoogte())))
 
+## An upright phone: an extra tub stands no further right (x − z) than this, left of the
+## gardener and his watering can.
+const U_MAX_STAAND := 40.0
+
+## An upright phone (`Ui.staand`): the camera stands closer to the chest and the
+## tubs of THIS turn — two of them need half the lawn, three nearly all of it,
+## so the part is counted from where they really stand instead of fixed in
+## `definitie()`.  On the left of a tub is the place of whoever bathes in it.
+## `Games.stop()` gives the whole garden back; any other frame ignores it.
+const DICHT_LINKS := 34.0
+const DICHT_RECHTS := 18.0
+const DICHT_OP := 16.0
+
+func _kijk_dichtbij() -> void:
+	if _p.is_empty():
+		return
+	World.zet_dichtbij(dichtbij_vak(_p, World.mik("kist", KAMER)), KAMER)
+
+## The square of floor (`World.zet_dichtbij`) whose picture is just as wide as
+## the chest and the row of tubs, with the row a little under its middle.
+static func dichtbij_vak(tobbes: Array, kist: Dictionary) -> Dictionary:
+	var u0 := INF
+	var u1 := -INF
+	var d := 0.0
+	for p in tobbes:
+		var u := float(p["x"]) - float(p["z"])
+		u0 = minf(u0, u - DICHT_LINKS)
+		u1 = maxf(u1, u + DICHT_RECHTS)
+		d += (float(p["x"]) + float(p["z"])) / float(tobbes.size())
+	if not kist.is_empty():
+		u0 = minf(u0, float(kist["x"]) - float(kist["z"]) - DICHT_RECHTS)
+	var um := (u0 + u1) * 0.5
+	var midden := Vector2((d - DICHT_OP + um) * 0.5, (d - DICHT_OP - um) * 0.5)
+	var half := Vector2.ONE * (u1 - u0) * 0.25
+	return {"van": midden - half, "tot": midden + half, "hoog": 0.0}
+
 func _volg_tobbe(i: int) -> Callable:
 	return func() -> Dictionary:
 		if i >= _p.size():
@@ -308,6 +350,54 @@ func _volg_tobbe(i: int) -> Callable:
 		var pz := float(_p[i]["z"])
 		return {"x": px, "z": pz, "kamer": KAMER,
 			"vlak": World.vlak_van("tobbe", px, pz, 0.0)}
+
+## The same tub, but aimed at the middle of the button that hangs straight under
+## it (an upright phone).
+func _volg_onder(i: int) -> Callable:
+	return func() -> Dictionary:
+		if i >= _p.size():
+			return {}
+		var vlak := World.vlak_van("tobbe", float(_p[i]["x"]), float(_p[i]["z"]), 0.0)
+		var hoog := 52.0
+		var s := Hits.spot("tb_kuip%d" % i)
+		if s != null and is_instance_valid(s.knoop):
+			hoog = maxf(48.0, s.knoop.get_combined_minimum_size().y)
+		var v := _vloer_op(Vector2(vlak.get_center().x, vlak.end.y + float(Hits.GAT) + hoog * 0.5))
+		return {"x": v.x, "z": v.y, "y": 0.0, "kamer": KAMER, "vlak": vlak}
+
+## The floor point (x, z) that is drawn at this point of the frame.
+static func _vloer_op(p: Vector2) -> Vector2:
+	var nul: Vector2 = World.mik_punt(0.0, 0.0, 0.0)
+	var sc: Dictionary = World.schaal()
+	var u := (p.x - nul.x) / maxf(0.01, float(sc["pxPerVoxelX"]))
+	var d := (p.y - nul.y) / maxf(0.01, float(sc["pxPerVoxelY"]))
+	return Vector2((d + u) * 0.5, (d - u) * 0.5)
+
+## A bubble about the tubs.  On an upright phone it has one place, where nothing
+## of the turn is: at the foot of the lawn under two tubs, over the facade with
+## three.  The band grid let it take the place of a tub's own button, which then
+## jumped across the garden.
+func _praat(o: Dictionary) -> void:
+	if Ui.staand():
+		o["op"] = "midden"
+		o["volg"] = _volg_praat(str(o["id"]))
+	ctx.ui.wolk(o)
+
+func _volg_praat(id: String) -> Callable:
+	return func() -> Dictionary:
+		var deel := Ui.kamer_deel().size
+		var maat := Vector2(170.0, 52.0)
+		var s := Hits.spot(id)
+		if s != null and is_instance_valid(s.knoop) and s.knoop.has_method("inhoud_maat"):
+			maat = s.knoop.call("inhoud_maat")
+		var punt := Vector2(deel.x * 0.5, deel.y - float(Hits.RAND) - maat.y * 0.5)
+		if _p.size() > 2:
+			punt = Vector2(deel.x - float(Hits.RAND) - maat.x * 0.5, float(Hits.RAND) + maat.y * 0.5)
+		var v := _vloer_op(punt)
+		# its tail points at the middle tub
+		var t: Dictionary = {} if _p.is_empty() else _p[_p.size() >> 1]
+		return {"x": v.x, "z": v.y, "y": 0.0, "kamer": KAMER,
+			"vlak": World.vlak_van("tobbe", float(t.get("x", 0.0)), float(t.get("z", 0.0)), 0.0)}
 
 func _volg_kist() -> Callable:
 	return func() -> Dictionary:
@@ -358,12 +448,56 @@ func start(_c: SpelCtx) -> void:
 		return
 	if _p.size() < int(_s["M"]):
 		_herschaal(_p.size())
+	_kijk_dichtbij()
+	_uit_kader = ctx.ui.op_kader(_op_kader)
 	_bewaar()
 	_teken()
+	_houd_tobbes_vrij()
 	if str(_s["stap"]) == "baden":
 		_bubbels()
 		_haal_baders()              # a reload in the bath step: who is still away comes
 		_baad_zelf()
+
+## An upright phone: a guest who strolls about in the garden is a third of the
+## picture wide there, and stood in front of a tub and its button.  While the
+## child works at the tubs he waits at the back, by the door (`PLEK_ACHTER`,
+## x + z and x − z); `stop()` lets him go.
+const PLEK_ACHTER := [Vector2(92, -22), Vector2(92, 6), Vector2(96, 34), Vector2(74, -8),
+	Vector2(78, 20), Vector2(74, -34), Vector2(90, 52), Vector2(60, 8)]
+const VRIJ_S := 1.5
+var _opzij: Array[String] = []
+
+func _houd_tobbes_vrij() -> void:
+	while actief and not _s.is_empty() and str(_s["stap"]) in ["vraag", "vullen"]:
+		if Ui.staand():
+			var i := 0
+			for d in World.dieren(KAMER):
+				var id := str(d.id)
+				var plek: Vector2 = PLEK_ACHTER[i % PLEK_ACHTER.size()]
+				i += 1
+				if World.slaapt(id) or not str(d.reis_doel).is_empty() or not d.route.is_empty() \
+						or not _staat_ervoor(id):
+					continue
+				if not _opzij.has(id):
+					_opzij.append(id)
+				ctx.wereld.ga(id, (plek.x + plek.y) * 0.5, (plek.x - plek.y) * 0.5, "wacht")
+		if not await na(VRIJ_S):
+			return
+
+## Does this guest cover a tub, its number or its button?
+func _staat_ervoor(id: String) -> bool:
+	var dier: Rect2 = World.vlak_van_dier(id)
+	if dier.size.x <= 0.0:
+		return false
+	for i in _p.size():
+		var ding := World.vlak_van("tobbe", float(_p[i]["x"]), float(_p[i]["z"]), 0.0)
+		for sid in ["tb_kuip%d" % i, "tb_n%d" % i]:
+			var r := Hits.rect_van(sid)
+			if r.size.x > 0.0:
+				ding = ding.merge(r)
+		if ding.intersects(dier):
+			return true
+	return false
 
 ## Zeepbellen boven wie in bad zit, zolang de badstap duurt (review plan
 ## pijler 4).  Eén lus tegelijk; `na()` stopt hem met het spel.
@@ -392,13 +526,26 @@ func _meld_en_sluit(icoon: String, tekst: String) -> void:
 	ctx.ui.wolk_weg("tb_leeg")
 	ctx.sluit()
 
+## The phone was turned: the buttons of that layout.
+func _op_kader(_rect: Rect2, _schaal: Dictionary) -> void:
+	if actief and not _s.is_empty() and _staand != Ui.staand():
+		_teken.call_deferred()
+
 func stop() -> void:
+	if _uit_kader.is_valid():
+		_uit_kader.call()
+		_uit_kader = Callable()
 	if ctx != null:
 		if not _s.is_empty():
 			ctx.data()["stand"] = _s
 			ctx.state.bewaar()
 		World.decor_wis_eigenaar(ctx.id)
 		ctx.hotspots.laat()
+		for id in _opzij:
+			var d := World.dier(id)
+			if d != null and str(d.staat) == "wacht":
+				ctx.wereld.pose(id, "rust")
+	_opzij.clear()
 	_s = {}
 	_p = []
 	_kaart = null
@@ -462,6 +609,7 @@ func _teken() -> void:
 	if ctx == null or not actief or _s.is_empty() or _p.is_empty():
 		return
 	ctx.hotspots.wis_alles()
+	_staand = Ui.staand()
 	_sop_bij()
 	var stap := str(_s["stap"])
 	if stap == "baden" or stap == "af":
@@ -496,6 +644,8 @@ func _teken() -> void:
 		ctx.hotspots.maak({
 			"id": "tb_opnieuw", "kamer": KAMER, "x": opnieuw["x"], "z": opnieuw["z"], "y": 0.0,
 			"op": "onder", "obj": "tobbe", "icoon": "🔄", "label": "opnieuw", "prio": 7,
+			# an upright phone: at the foot of the panel, under the sum
+			"paneel": Ui.staand(),
 			# re-arranging is an in-game free action (wave-2 rule R4)
 			"vrij": true,
 			"titel": "opnieuw beginnen", "aan": func(_spot) -> void: _leeg()})
@@ -532,7 +682,11 @@ func _teken_tobbes() -> void:
 			"icoon": "💦" if mors else "🫧",
 			"label": ("%d %s" % [n, beestjes]).strip_edges(),
 			"klas": "hotkar", "prio": 12, "titel": titel,
-			"volg": _volg_tobbe(i),
+			# an upright phone: each button right under its own tub — the band
+			# grid put them half a room apart there — and the tub itself takes
+			# the tap as well
+			"op": "midden" if Ui.staand() else "auto", "tik_vlak": Ui.staand(),
+			"volg": _volg_onder(i) if Ui.staand() else _volg_tobbe(i),
 			"aan": func(_spot) -> void: _tik_tobbe(i)})
 		# het aantal als cijfer ÓP de tobbe
 		ctx.ui.getal_tag({"x": float(_p[i]["x"]), "z": float(_p[i]["z"])}, n,
@@ -548,12 +702,16 @@ func _teken_rek() -> void:
 		"id": "tb_rek", "kamer": KAMER, "icoon": "🧴", "hoog": 14.0,
 		# prio 11 in plaats van 10: zonder het rek is er geen sop en dus geen
 		# beurt, dus het rek gaat vóór het kraantje (zie het kannetje)
-		"aantal": rek, "hand": int(_s["hand"]) if rek > 0 else 0, "prio": 11,
+		# an upright phone shows the handful also while halving, when the rack is
+		# empty and a tap on a tub pours it (`_giet`)
+		"aantal": rek, "hand": int(_s["hand"]) if rek > 0 \
+			or (Ui.staand() and str(_s["stap"]) == "vullen") else 0, "prio": 11,
 		# picking the size of a handful is a free action (wave-2 rule R4)
 		"vrij": true,
 		"titel": "rek met %s, pak %d" % [_mv(rek, "schepje", "schepjes"), int(_s["hand"])],
 		"tik": func(_spot) -> void: _wissel_hand(),
 		"sleep": "tobbe", "data": {"wat": "schep"},
+		"op": "aan" if Ui.staand() else "auto",
 		"volg": _volg_kist()})
 
 func _teken_som() -> void:
@@ -579,9 +737,15 @@ func _teken_som() -> void:
 
 func _teken_kan() -> void:
 	var plek := _gereedschap_punt(GEREEDSCHAP["kan"])
+	var staand := Ui.staand()
+	if staand and _p.size() > 1:
+		# an upright phone: on the grass between the first two tubs
+		plek = {"x": (float(_p[0]["x"]) + float(_p[1]["x"])) * 0.5,
+			"z": (float(_p[0]["z"]) + float(_p[1]["z"])) * 0.5}
 	ctx.hotspots.maak({
 		"id": "tb_kan", "kamer": KAMER, "x": plek["x"], "z": plek["z"], "y": 0.0,
-		"op": "onder", "obj": "tobbe", "icoon": "🫗", "label": str(int(_s["kan"])),
+		"op": "midden" if staand else "onder", "obj": "" if staand else "tobbe",
+		"icoon": "🫗", "label": str(int(_s["kan"])),
 		"kind": "drop", "drop": "tobbe", "data": {"tob": "kan"},
 		"reken": true,
 		"val": func(lading: Dictionary, data: Dictionary) -> void: _val(lading, data),
@@ -599,7 +763,7 @@ func _teken_zeg() -> void:
 	if z.is_empty():
 		return
 	var rij := _rij_punt()
-	ctx.ui.wolk({"id": "tb_zeg", "kamer": KAMER, "x": rij["x"], "z": rij["z"],
+	_praat({"id": "tb_zeg", "kamer": KAMER, "x": rij["x"], "z": rij["z"],
 		"hoog": 34.0, "icoon": str(z.get("icoon", "")),
 		"getal": z.get("getal", null), "tekst": str(z.get("tekst", "")),
 		"klas": str(z.get("klas", "hulp")), "prio": 11})
@@ -977,7 +1141,7 @@ func _geslaagd() -> void:
 	_teken()
 	_bubbels()
 	var rij := _rij_punt()
-	ctx.ui.wolk({"id": "tb_goed", "kamer": KAMER, "x": rij["x"], "z": rij["z"],
+	_praat({"id": "tb_goed", "kamer": KAMER, "x": rij["x"], "z": rij["z"],
 		"hoog": 34.0, "icoon": "✅", "getal": int(_s["per"]), "tekst": "even hoog",
 		"klas": "goed", "prio": 12})
 	if not await na(2.2):
@@ -1034,12 +1198,12 @@ func _teken_baden() -> void:
 	var rij := _rij_punt()
 	if str(_s["stap"]) == "af":
 		# only words now: the game closes by itself (`_klaar_met_baden`)
-		ctx.ui.wolk({"id": "tb_af", "kamer": KAMER, "x": rij["x"], "z": rij["z"],
+		_praat({"id": "tb_af", "kamer": KAMER, "x": rij["x"], "z": rij["z"],
 			"hoog": 34.0, "icoon": "⭐", "tekst": "blinkend schoon", "klas": "goed",
 			"prio": 13})
 	elif not wacht.is_empty() and (_s.get("zeg", {}) as Dictionary).is_empty():
 		# één praatje tegelijk
-		ctx.ui.wolk({"id": "tb_bad", "kamer": KAMER, "x": rij["x"], "z": rij["z"],
+		_praat({"id": "tb_bad", "kamer": KAMER, "x": rij["x"], "z": rij["z"],
 			"hoog": 34.0, "icoon": "🛁", "getal": wacht.size(),
 			"tekst": "mag in de tobbe" if wacht.size() == 1 else "mogen in de tobbe",
 			"prio": 10})

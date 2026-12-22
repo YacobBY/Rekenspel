@@ -19,6 +19,25 @@ const RANJA := Color("#FF8A3D")
 const GLAS := Color("#E4F3FA")
 const GLAS_D := Color("#BFDCEB")
 
+## An upright phone: the lines on a large jug, and how much of the table's legs
+## goes when it is twice as large (it would stand as high as a guest).
+const STREEP := Color("#5E9DBE")
+const POOT_WEG := 3
+
+## Every voxel `f` times as large, without the lowest `laag` layers.
+static func vergroot(v: Array, f: int, laag := 0) -> Array:
+	var uit: Array = []
+	for q in v:
+		var y := int(q["y"]) - laag
+		if y < 0:
+			continue
+		for i in f:
+			for j in f:
+				for k in f:
+					uit.append({"x": int(q["x"]) * f + i, "y": y * f + j,
+						"z": int(q["z"]) * f + k, "k": q["k"]})
+	return uit
+
 ## The table top is `breed` × `diep` voxels at height 6; the cups stand on it.
 const TOP_Y := 6
 
@@ -27,7 +46,14 @@ const TOP_Y := 6
 static func maat(rijen: int, per: int) -> Vector2i:
 	return Vector2i(maxi(12, 2 * maxi(1, per) + 3), maxi(10, 2 * maxi(1, rijen) + 5))
 
+## `groot` = 2 (an upright phone, where the camera cannot come close enough): a
+## cup of 2 voxels wide with 2 of air between, on shorter legs.
 static func tafel(p := {}) -> Array:
+	var groot := clampi(int(p.get("groot", 1)), 1, 2)
+	if groot > 1:
+		var klein := p.duplicate()
+		klein.erase("groot")
+		return vergroot(tafel(klein), groot, POOT_WEG)
 	var rijen := clampi(int(p.get("rijen", 0)), 0, 8)
 	var per := clampi(int(p.get("per", 0)), 0, 16)
 	var vol := bool(p.get("vol", false))
@@ -62,7 +88,21 @@ static func tafel(p := {}) -> Array:
 
 ## One jug: a glass jug three voxels wide with `streep` marks on its side (the
 ## cups it holds), filled up to `vul` of them with ranja; a handle at the back.
+## `groot` = 2 or 3 (an upright phone): that many times as large, and every cup
+## a line round the glass, so they can be counted.
 static func kan(p := {}) -> Array:
+	var groot := clampi(int(p.get("groot", 1)), 1, 3)
+	if groot > 1:
+		var klein := p.duplicate()
+		klein.erase("groot")
+		var cups := clampi(int(p.get("streep", 5)), 1, 10)
+		var uit := vergroot(kan(klein), groot)
+		for q in uit:
+			var y := int(q["y"])
+			if y >= groot * 2 - 1 and y < groot * (cups + 1) and (y + 1) % groot == 0 \
+					and int(q["x"]) >= -groot and int(q["x"]) < groot * 2:
+				q["k"] = STREEP
+		return uit
 	var streep := clampi(int(p.get("streep", 5)), 1, 10)
 	var vul := clampi(int(p.get("vul", 0)), 0, streep)
 	var v: Array = []

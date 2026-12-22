@@ -121,9 +121,10 @@ const OPZET := [
 ## Lay the table for one band and one soort, and start the game.  Band 3 lies
 ## under the hotel's floor of groep 4 (2026-11-15), so only an opzet of band 3
 ## lowers it (`Proef.groep3()`); 4 and 5 run at the real floor.
-func _begin(opzet: Dictionary, soort: String):
+func _begin(opzet: Dictionary, soort: String, zelf_op := true):
 	State.vloer = mini(State.BAND_MIN, int(opzet["band"]))
-	_op()
+	if zelf_op:
+		_op()
 	_gasten(int(opzet["gasten"]), 1, int(opzet["kunnen"]))
 	var band := State.band()
 	gelijk(band, int(opzet["band"]), "band %d bij %d gasten" % [int(opzet["band"]), int(opzet["gasten"])])
@@ -971,3 +972,83 @@ func test_band_4_is_eind_groep_4() -> void:
 	waar(int(spel._s["T"]) > 20, "band 4: meer dan twintig schepjes")
 	waar(spel._handen().has(10), "het rek kent dan een handje van tien")
 	_af()
+
+# ------------------------------------------------------- de staande telefoon
+
+## The real shell on the S23 in a Chrome tab: a screen of 360 × 660, so a frame
+## of 360 × 536 with a room of 318 (the camera needs the shell's own viewport).
+var _telefoon: SubViewport = null
+
+func _telefoon_op() -> void:
+	_op()
+	var boom := Engine.get_main_loop() as SceneTree
+	_telefoon = SubViewport.new()
+	_telefoon.size = Vector2i(360, 660)
+	_telefoon.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	boom.root.add_child(_telefoon)
+	var shell := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	shell.set_meta("geen_start", true)
+	_telefoon.add_child(shell)
+	for _f in 4:
+		await boom.process_frame
+
+func _telefoon_af() -> void:
+	Games.stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	_telefoon.queue_free()
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	await _af()
+	Ui.vergeet_scherm()
+
+## An upright phone (2026-12-22, the S23 in a Chrome tab: a frame of 360 × 536).
+## The band grid put the buttons of the tubs half a room away from their tubs.
+## Now the camera stands closer, every button hangs straight under its own tub,
+## the number stands on it, nothing lies on anything, and "opnieuw" is in the
+## panel under the sum.
+func test_staand_elke_knop_onder_zijn_eigen_tobbe() -> void:
+	for geval in [[1, "eerlijk"], [1, "half"], [1, "dubbel"], [2, "eerlijk"], [2, "half"], [2, "dubbel"]]:
+		await _telefoon_op()
+		Rooms.herstel()          # the garden as it is: no tubs of an earlier test
+		var spel = _begin(OPZET[int(geval[0])], str(geval[1]), false)
+		if spel == null:
+			await _telefoon_af()
+			continue
+		var s: Dictionary = spel._s
+		var wat := "band %d %s (%d tobbes)" % [int(s["band"]), geval[1], int(s["M"])]
+		waar(Ui.staand(), "%s: het kader is een staande telefoon" % wat)
+		waar(World.kijkt_dichtbij(), "%s: de camera staat dichterbij" % wat)
+		waar(_tik_keuze(_juist(s)), "%s: het goede getal" % wat)
+		await _wacht_mispauze()
+		Hits.plaats()
+		var deel := Ui.kamer_deel()
+		var bezet: Array[Rect2] = [Hits.rect_van("tb_rek")]
+		if spel._kan_nodig():
+			bezet.append(Hits.rect_van("tb_kan"))
+		for i in int(s["M"]):
+			var p: Dictionary = spel.plekken()[i]
+			var tobbe := World.vlak_van("tobbe", float(p["x"]), float(p["z"]), 0.0)
+			var knop := Hits.rect_van("tb_kuip%d" % i)
+			var tal := Hits.rect_van("tb_n%d" % i)
+			waar(deel.encloses(tobbe), "%s: tobbe %d is heel in beeld (%s)" % [wat, i, str(tobbe)])
+			waar(tobbe.size.x >= 40.0, "%s: tobbe %d is groot genoeg (%.0f)" % [wat, i, tobbe.size.x])
+			waar(absf(knop.get_center().x - tobbe.get_center().x) <= 4.0
+				and knop.position.y >= tobbe.end.y and knop.position.y <= tobbe.end.y + 14.0,
+				"%s: knop %d hangt onder zijn tobbe (%s, %s)" % [wat, i, str(knop), str(tobbe)])
+			waar(absf(tal.get_center().x - tobbe.get_center().x) <= 12.0 and tal.intersects(tobbe.grow(6.0)),
+				"%s: getal %d staat op zijn tobbe (%s, %s)" % [wat, i, str(tal), str(tobbe)])
+			var onder := Hits.tik_onder(Ui.knoplaag.get_global_transform() * tobbe.get_center())
+			waar(onder != null and onder.knop == Hits.spot("tb_kuip%d" % i).knoop,
+				"%s: een tik op tobbe %d zelf is een tik op zijn knop" % [wat, i])
+			bezet.append(knop)
+			bezet.append(tal)
+		for a in bezet.size():
+			waar(deel.encloses(bezet[a]), "%s: %s is in beeld" % [wat, str(bezet[a])])
+			for b in range(a + 1, bezet.size()):
+				waar(not bezet[a].intersects(bezet[b]), "%s: %s en %s liggen los" % [wat, str(bezet[a]), str(bezet[b])])
+		spel._tik_tobbe(0)
+		Hits.plaats()
+		waar(Ui.paneel_rect().encloses(Hits.rect_van("tb_opnieuw")),
+			"%s: opnieuw staat in het paneel (%s)" % [wat, str(Hits.rect_van("tb_opnieuw"))])
+		await _telefoon_af()
+	Rooms.herstel()

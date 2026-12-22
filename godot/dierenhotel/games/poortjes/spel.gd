@@ -39,6 +39,11 @@ const HEG_Z := 108.0
 const GAST_X := 66.0
 const GAST_Z := 112.0
 const PLEK_VRIJ := 16.0
+## An upright phone (`Ui.staand`): the animal and the hedge stand further to the
+## front, on one line at the foot of the room, so the large view gets the height
+## over them.
+const HEG_STAAND := Vector2(106.0, 97.0)
+const GAST_STAAND := Vector2(81.0, 126.0)
 
 const KNOP_HOOG := 16
 const KAART_HOOG := 18.0
@@ -65,6 +70,7 @@ var _plek_vast: Dictionary = {}
 ## order (review golf3: after a nap the hedge kept the old four, and the right
 ## gate was the only one on both).
 var _lijst: Array = []
+var _uit_kader: Callable = Callable()
 
 # ------------------------------------------------------------- aanmelding
 
@@ -82,12 +88,20 @@ func definitie() -> Dictionary:
 			"prio": 6},
 	}
 
+static func heg_plek() -> Vector2:
+	return HEG_STAAND if Ui.staand() else Vector2(HEG_X, HEG_Z)
+
+static func gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
+
 # ------------------------------------------------------------ start / stop
 
 func start(_c: SpelCtx) -> void:
 	if not Art.heeft_model(MODEL):
 		Art.registreer_model(MODEL, Callable(PoortjesModellen, "heg"))
 	_zet_heg()
+	# the phone was turned: the hedge goes to that layout's place
+	_uit_kader = ctx.ui.op_kader(func(_r, _s) -> void: _zet_heg())
 	_plek_vast = {}
 	_lijst = []
 	var kies := _kandidaten()
@@ -141,10 +155,14 @@ func _maak_plek() -> void:
 			continue
 		if not d.route.is_empty():
 			continue
-		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) < PLEK_VRIJ:
+		var plek := gast_plek()
+		if absf(d.x - plek.x) + absf(d.z - plek.y) < PLEK_VRIJ:
 			World.solo(id)
 
 func stop() -> void:
+	if _uit_kader.is_valid():
+		_uit_kader.call()
+		_uit_kader = Callable()
 	if ctx != null:
 		if not S.is_empty():
 			ctx.data()["stand"] = S
@@ -171,7 +189,7 @@ func spelers() -> Array:
 
 func _meld_leeg() -> void:
 	ctx.ui.wolk({"id": LEEG_ID, "kamer": KAMER, "op": "aan",
-		"x": HEG_X, "z": HEG_Z, "hoog": 20.0,
+		"x": heg_plek().x, "z": heg_plek().y, "hoog": 20.0,
 		"icoon": Beurt.ICOON_LEEG, "tekst": Beurt.T_LEEG, "prio": 12})
 	if not await na(LEEG_S):
 		return
@@ -213,7 +231,7 @@ func _bewaar() -> void:
 # ------------------------------------------------------------ de gast halen
 
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()
 		return
@@ -234,8 +252,15 @@ func _houd_bij_de_heg() -> void:
 			continue
 		if d.staat in ["sip", "blij", "eet", "slaap", "pose", "loop"]:
 			continue
-		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) > 2.0:
-			ctx.wereld.ga(_gast_id(), GAST_X, GAST_Z, "wacht")
+		if Ui.staand() and str(d.staat) == "wacht" \
+				and Vector2(d.x, d.z).distance_to(gast_plek()) <= 2.0:
+			# an upright phone: strolling off for a moment is out of the picture
+			# there, so his wait is renewed
+			ctx.wereld.blijf(_gast_id(), "wacht")
+			continue
+		var plek := gast_plek()
+		if absf(d.x - plek.x) + absf(d.z - plek.y) > 2.0:
+			ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
 
 # ------------------------------------------------------------------ de beurt
 
@@ -361,10 +386,20 @@ func _klaar() -> void:
 		return
 	if bord != null and is_instance_valid(bord):
 		bord.voort = 1.0
-	ctx.ui.getal_tag(HEG_ID, int(B["doel"]), {"id": TAG_ID, "kamer": KAMER, "y": TAG_HOOG,
-		"titel": "pups"})
-	ctx.ui.wolk({"id": "pt_feest", "kamer": KAMER, "op": "aan", "x": HEG_X, "z": HEG_Z,
-		"hoog": 22.0, "icoon": Beurt.ICOON_AF, "tekst": Beurt.af(B), "prio": 12})
+	# an upright phone has no room for it beside the bubble (it hung behind it):
+	# the bubble and the flag on the large view say the same number
+	if not Ui.staand():
+		ctx.ui.getal_tag(HEG_ID, int(B["doel"]), {"id": TAG_ID, "kamer": KAMER, "y": TAG_HOOG,
+			"titel": "pups"})
+	var heg := heg_plek()
+	var feest := {"id": "pt_feest", "kamer": KAMER, "op": "aan", "x": heg.x, "z": heg.y,
+		"hoog": 22.0, "icoon": Beurt.ICOON_AF, "tekst": Beurt.af(B), "prio": 12}
+	if Ui.staand():
+		# over the hedge, right of the animal: "at" the hedge has no room there
+		# and the bubble landed on the animal
+		feest["op"] = "midden"
+		feest["volg"] = _volg_feest
+	ctx.ui.wolk(feest)
 	var d = World.dier(_gast_id())
 	if d != null:
 		ctx.wereld.mood(_gast_id(), "blij")
@@ -374,13 +409,29 @@ func _klaar() -> void:
 		return
 	ctx.sluit()
 
+## The middle of the strip under the large view, at the right edge of the room.
+func _volg_feest() -> Dictionary:
+	var deel := Ui.kamer_deel().size
+	var maat := Vector2(170.0, 52.0)
+	var s := Hits.spot("pt_feest")
+	if s != null and is_instance_valid(s.knoop):
+		maat = s.knoop.call("inhoud_maat")
+	var plek := _bord_plek()
+	var onder: float = (plek["mid"] as Vector2).y + (plek["maat"] as Vector2).y * 0.5
+	var uit := _wereldpunt(Vector2(deel.x - float(Hits.RAND) - maat.x * 0.5, (onder + deel.y) * 0.5))
+	# its tail points at the party table in the large view
+	uit["vlak"] = Rect2((plek["mid"] as Vector2) - Vector2(1.0, (plek["maat"] as Vector2).y * 0.3),
+		Vector2(2.0, 2.0))
+	return uit
+
 func _nog_af() -> bool:
 	return actief and not S.is_empty() and _stap() == "af"
 
 # ------------------------------------------------------------------ tekenen
 
 func _zet_heg() -> void:
-	ctx.wereld.decor(KAMER, {"id": HEG_ID, "model": MODEL, "x": HEG_X, "z": HEG_Z})
+	var p := heg_plek()
+	ctx.wereld.decor(KAMER, {"id": HEG_ID, "model": MODEL, "x": p.x, "z": p.y})
 
 func _bord_neer() -> void:
 	var af := _stap() == "af"
@@ -487,7 +538,8 @@ func _bord_plek() -> Dictionary:
 		"waar": str(beste["waar"])}
 
 func _heg_vlak() -> Rect2:
-	return World.vlak_van(MODEL, HEG_X, HEG_Z, 0.0, {})
+	var p := heg_plek()
+	return World.vlak_van(MODEL, p.x, p.y, 0.0, {})
 
 func _kaart_ruimte() -> float:
 	var h := 0.0

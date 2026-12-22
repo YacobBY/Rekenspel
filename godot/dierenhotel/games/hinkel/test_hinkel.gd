@@ -1236,6 +1236,11 @@ func test_het_trapje_is_zichtbaar() -> void:
 		for id in dbg.keys():
 			if not str(id).begins_with("hk_"):
 				continue
+			# an upright phone (2026-12-22): `hk_doelbord` and `hk_vrij*` are the
+			# EMPTY places that keep plates off the number boards (`Spel.
+			# _houd_bord_vrij`); they draw nothing, so they hide nothing
+			if _is_leeg(id):
+				continue
 			var r: Rect2 = dbg[id]["rect"]
 			var sn := r.intersection(bord)
 			gelijk(maxf(0.0, sn.size.x) * maxf(0.0, sn.size.y), 0.0,
@@ -1731,3 +1736,78 @@ func _va_eind(wat: String, teller: Dictionary, budget_voor: int) -> void:
 	waar(int(b["goed"]) >= 1, "%s: Reken.goed() vuurde" % wat)
 	waar(Reken.budget() > budget_voor, "%s: het budget steeg (%d -> %d)" % [wat, budget_voor,
 		Reken.budget()])
+
+# ===================================================== de staande telefoon
+
+## Does this hotspot draw nothing at all (a bare Control that only keeps a place)?
+func _is_leeg(id: String) -> bool:
+	var s := Hits.spot(id)
+	return s != null and is_instance_valid(s.knoop) and s.knoop.get_class() == "Control" \
+		and s.knoop.get_script() == null and s.knoop.get_child_count() == 0
+
+## Which part of this rectangle the drawn animal covers (his picture, not his box).
+func _bedekt(id: String, r: Rect2) -> float:
+	var d := World.dier(id)
+	var sc := World.schaal()
+	var pl = Art.plaat(d.model, int(sc["g"]), d.params)
+	var img: Image = pl.tex.get_image()
+	var dicht := float(sc["dicht"])
+	var nul := World.vlak_van_dier(id).position
+	var raak := 0
+	for i in 20:
+		for j in 20:
+			var p := (r.position + r.size * Vector2(i + 0.5, j + 0.5) / 20.0 - nul) * dicht
+			if p.x >= 0.0 and p.y >= 0.0 and p.x < pl.w and p.y < pl.h \
+					and img.get_pixel(int(p.x), int(p.y)).a > 0.5:
+				raak += 1
+	return float(raak) / 400.0
+
+## An upright phone (2026-12-22, the S23 in a Chrome tab: a frame of 360 × 536).
+## The animal stood before the number line and hid three of its six numbers.  Now
+## the plates stand in front of the stones, the target board hangs over his head,
+## and neither his name nor his own number lies on one of them — for every start
+## and target of a week.
+func test_staand_de_getallenlijn_is_heel_te_lezen() -> void:
+	var h: Dictionary = await _shell_op(Vector2i(360, 660))
+	for geval in [[4, 3, 4], [8, 4, 5]]:
+		for dag in range(1, 8):
+			var node := await _speel(int(geval[0]), dag, int(geval[1]))
+			if node == null:
+				continue
+			var st: Dictionary = node.proef_stand()
+			var wat := "band %d dag %d (%d naar %d)" % [int(st["band"]), dag, int(st["s"]), int(st["doel"])]
+			waar(Ui.staand(), "%s: het kader is een staande telefoon" % wat)
+			Hits.plaats()
+			var deel := Ui.kamer_deel()
+			var k := float(World.schaal()["k"])
+			waar(10.0 * k >= 13.0, "%s: een cijfer is minstens 13 hoog (%.1f)" % [wat, 10.0 * k])
+			var gast := str(st["gast"])
+			var d := World.dier(gast)
+			var borden: Array[Rect2] = [Hits.rect_van("hk_doelbord")]
+			var n := 0
+			for i in 21:
+				if node.proef_steen_getal(i, int(st["band"])) < 0:
+					continue
+				n += 1
+				var bord := World.decor_plek("hk_bord%d" % i, "tuin")
+				waar(not bord.is_empty(), "%s: bordje %d staat er" % [wat, i])
+				if bord.is_empty():
+					continue
+				if float(bord["x"]) + float(bord["z"]) <= d.x + d.z:
+					# drawn before him: then he may not stand over it
+					var vlak := World.vlak_van("hinkel_bord", float(bord["x"]), float(bord["z"]),
+						float(bord["hoog"]), bord["params"])
+					waar(_bedekt(gast, vlak) <= 0.1, "%s: hij staat niet over bordje %d (%.2f)"
+						% [wat, i, _bedekt(gast, vlak)])
+				borden.append(Hits.rect_van("hk_vrij%d" % i))
+			gelijk(n, 6, "%s: 0, 20, 40, 60, 80 en 100" % wat)
+			for r in borden:
+				waar(r.size.x > 0.0 and deel.encloses(r), "%s: een bordje is in beeld (%s)" % [wat, str(r)])
+				for id in ["hk_gast", Ui.PLAAT + gast]:
+					waar(not Hits.rect_van(id).intersects(r), "%s: %s ligt niet op een bordje" % [wat, id])
+			var t: Dictionary = node.proef_trap_plek()
+			if float(t["x"]) + float(t["z"]) <= d.x + d.z:
+				waar(_bedekt(gast, borden[0]) <= 0.1, "%s: hij staat niet over het doelbord (%.2f)"
+					% [wat, _bedekt(gast, borden[0])])
+			Games.stop()
+	await _shell_af(h)
