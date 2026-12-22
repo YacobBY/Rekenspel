@@ -2103,12 +2103,12 @@ func test_na_het_eten_rijdt_de_kar_snel_door() -> void:
 	var t0 := Time.get_ticks_msec()
 	waar(_kies(int(spel.K["vraag_goed"])), "het goede antwoord")
 	waar(await _wacht_tot(func() -> bool:
-			if World.kamer_nu() != kamer:
-				return true
+			# first who eats, then whether the cart is gone: it leaves in the very tick
+			# the last one reaches the bowl, and one run in ten missed him
 			for g in eters:
 				if str(World.dier(str(g["id"])).staat) == "eet":
 					eet[str(g["id"])] = true
-			return false, 12.0), "de kar rijdt door")
+			return World.kamer_nu() != kamer, 12.0), "de kar rijdt door")
 	var weg := float(Time.get_ticks_msec() - t0) / 1000.0
 	for g in eters:
 		waar(eet.has(str(g["id"])), "%s at bij het bakje voor de kar ging" % g["naam"])
