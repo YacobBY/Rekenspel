@@ -27,7 +27,8 @@ func winkel() -> Dictionary:
 	return {"id": "kraam", "naam": "Souvenirkraam", "icoon": "🎁", "label": "Souvenirs",
 		"decor": "souvenirkraam", "x": 118.0, "z": 12.0, "top": 10.0, "knop_hoog": 30.0,
 		"plekken": [Vector2(-8, 4), Vector2(0, 4), Vector2(8, 4)],
-		"klant": Vector2(118, 34), "buiten": Vector2(108, 86), "wens": WENS}
+		"klant": Vector2(118, 34), "klant_staand": Vector2(143, 33),
+		"buiten": Vector2(108, 86), "wens": WENS}
 
 ## The shop's registration plus the 🎁 wish and its board card (the garden
 ## stall had them, games-b.md §5.2; the other shops have no card, games-d.md

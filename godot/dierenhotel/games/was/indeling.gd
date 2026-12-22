@@ -160,13 +160,13 @@ static func los(o: Dictionary) -> Dictionary:
 	var hoogste: int = maxi(0, int(o.get("hoogste", 0)))
 	var plaat_h: float = maxf(float(Hits.RIJ) - 4.0, float(o.get("plaat_h", 48.0)))
 	var kaart_top: float = o.get("kaart_top", INF)
-	var stap := WasSoorten.STAP
+	var stap: int = o.get("stap", WasSoorten.STAP)     # taller blocks on an upright phone
 	var v_max := voet_max(vloer, k, pad, plaat_h, stap, hoogste)
 	var v_min := voet_min(vloer, k, pad, kaart_top)
 	# Two voxels per block instead of three: the bar gets shorter, so the plate
 	# fits above it AND every block stays clear of the card.
-	if v_min > v_max and hoogste > 0:
-		stap = WasSoorten.STAP_MIN
+	while v_min > v_max and hoogste > 0 and stap > WasSoorten.STAP_MIN:
+		stap -= 1
 		v_max = voet_max(vloer, k, pad, plaat_h, stap, hoogste)
 	var voet := clampi(v_max, WasSoorten.VOET_MIN, WasSoorten.VOET_MAX)
 	if v_min > voet and v_min <= v_max:

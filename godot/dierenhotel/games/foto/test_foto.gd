@@ -1330,3 +1330,26 @@ func test_een_tweede_foto_op_een_dag() -> void:
 	gelijk(int(_stand().get("nr", -1)), 1, "de tweede foto van de dag")
 	gelijk(_prijs_nu(), Beurt.prijs(4, 4, 2, int(_stand().get("aantal", 0)), 1), "met de prijs van foto 2")
 	_af()
+
+## The upright phone (2026-12-22): the handfuls of money stand two beside each
+## other, whole on one line, not three in a row at the size of a footnote.
+func test_staand_is_het_geld_te_lezen() -> void:
+	_op(Vector2(360, 536))
+	_wereld(4, 4)
+	World.naar("winkels")
+	waar(Games.start(SPEL), "het hokje opent")
+	await _wacht(0.4)
+	waar(Ui.staand(), "staand")
+	_spel().zet_aantal(2)
+	await _naar_de_geldvraag()
+	if str(_stand().get("stap", "")) == "som":
+		_druk("Kn%d" % int(_spel()._goed()))
+		await _wacht(Spel.SOM_S + MARGE)
+	gelijk(str(_stand().get("stap", "")), "betaal", "nu het geld")
+	var rij := _knoop("ft_kaart_keuzes").get_node("Rij") as GridContainer
+	gelijk(rij.columns, 2, "twee knoppen naast elkaar")
+	for k in rij.get_children():
+		waar((k as Button).text.contains("💶") and not (k as Button).text.contains("\n"), "op één regel (%s)" % (k as Button).text)
+		waar((k as Button).get_theme_font_size("font_size") >= 19, "leesbaar (%d)" % (k as Button).get_theme_font_size("font_size"))
+	Games.stop()
+	_af()

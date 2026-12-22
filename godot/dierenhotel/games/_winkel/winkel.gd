@@ -45,6 +45,21 @@ const WEG_MAX := 12.0     ## never wait longer than this for the walk out
 const BLIJF_S := 1.5      ## how often the customer is kept at the counter
 const KAART_BOVEN := 22.0 ## the card's aim over the counter top
 const TAG_Y := [9.0, 15.0]  ## the price tags, alternately low and high
+## The upright phone (`Ui.staand`, owner 2026-12-21).  Three price tags of 38
+## units over goods that stand 21 apart lay on the goods and, a band up, on the
+## awning, and the customer stood in front of the very thing the sum is about.
+## There he stands lower, under the counter (`KLANT_STAAND` from the stall, or the
+## shop's own `klant_staand`); the tags stand in a fan round the goods — the
+## first on its outer side, the second over it, the third on its outer side
+## (`_tag_staand`); and the gift box stands on the counter beside the thing.
+const KLANT_STAAND := Vector2(21, 29)
+const TAG_LUCHT := 3.0      ## units of air between a good and its tag
+const TAG_OPZIJ := 9.0      ## the middle tag this far away from the first good
+## A stall is ONE picture, sorted on its middle: the first good (8 back, 4 to
+## the front) lies behind that and vanished under the whole stall.  A step along
+## the line of sight — x, z and the height each this much — puts it in front of
+## the stall and on the very same spot on the glass.
+const VOORUIT := 6.0
 ## The payoff (2026-12-17, "levendig"; docs/onderzoek/2026-12-17-beloning-per-
 ## spel.md, the next round's first): the money the sums were about changes
 ## hands — the coins hop from the animal onto the counter where the thing
@@ -70,6 +85,8 @@ var _kaart_stap := ""
 var _t0 := 0
 var _feest_n := 0         ## payoffs begun in this game: coins on the counter (test hook)
 var _toon_n := 0          ## ... and the animal showing off its piece (test hook)
+var _staand := false      ## the layout the goods and the tags were put down for
+var _kader_af: Callable = Callable()
 
 # ------------------------------------------------------------- de winkel
 
@@ -80,6 +97,7 @@ var _toon_n := 0          ## ... and the animal showing off its piece (test hook
 ##   plekken                       where the goods stand, relative to x, z
 ##   toon                          how many goods at most (3)
 ##   klant                         where the customer stands
+##   klant_staand                  ... on an upright phone (default: from the stall)
 ##   buiten                        where he walks to when he is sent out
 ##   doos                          (luxe) where the gift box stands
 ##   wens                          (kraam) the guest wish this shop fulfils
@@ -93,11 +111,17 @@ func _w(sleutel: String, terug = null):
 
 ## The stall and its customer: what an upright phone shows of the arcade.
 static func _dichtbij(w: Dictionary) -> Dictionary:
-	var klant: Vector2 = w.get("klant", Vector2(w.get("x", 0.0), 34.0))
+	var klant := klant_staand(w)
 	var x := float(w.get("x", 0.0))
 	var z := float(w.get("z", 0.0))
 	return {"van": Vector2(minf(x, klant.x) - 24.0, maxf(0.0, minf(z, klant.y) - 24.0)),
 		"tot": Vector2(maxf(x, klant.x) + 24.0, maxf(z, klant.y) + 14.0), "hoog": 34.0}
+
+## Where the customer of shop `w` stands on an upright phone: under the goods, not
+## in front of them.
+static func klant_staand(w: Dictionary) -> Vector2:
+	return w.get("klant_staand",
+		Vector2(float(w.get("x", 0.0)), float(w.get("z", 0.0))) + KLANT_STAAND)
 
 func definitie() -> Dictionary:
 	var w := winkel()
@@ -209,6 +233,9 @@ func start(_c: SpelCtx) -> void:
 	_t0 = Time.get_ticks_msec()
 	_kaart = null
 	_kaart_stap = ""
+	_staand = Ui.staand()
+	if not _kader_af.is_valid():
+		_kader_af = ctx.ui.op_kader(_op_kader)
 	_zet_waren()
 	State.bewaar()
 	_begin()
@@ -216,6 +243,9 @@ func start(_c: SpelCtx) -> void:
 		ctx.laat_gaan(weg)
 
 func stop() -> void:
+	if _kader_af.is_valid():
+		_kader_af.call()
+		_kader_af = Callable()
 	if ctx != null:
 		if not S.is_empty():
 			ctx.data()["stand"] = S
@@ -225,6 +255,18 @@ func stop() -> void:
 	O = {}
 	_kaart = null
 	_kaart_stap = ""
+
+## The phone was turned: the goods and their tags take the other layout's places
+## (the customer follows by himself, `_houd_bij_de_toonbank`).
+func _op_kader(_rect: Rect2, _schaal: Dictionary) -> void:
+	if S.is_empty() or O.is_empty() or Ui.staand() == _staand:
+		return
+	_staand = Ui.staand()
+	for i in ["0", "1", "2", "3", "doos"]:
+		ctx.hotspots.weg("wk_v" + i)
+	_zet_waren()
+	if _kaart != null:
+		_teken_prijzen()
 
 ## Who shops: everyone with a bed.  Nobody yet: the game says so and closes.
 ## A shop that fulfils a wish (`winkel().wens`, the souvenir stall) asks the
@@ -341,6 +383,8 @@ func _sommen() -> Dictionary:
 # ------------------------------------------------------------ de klant halen
 
 func _klant() -> Vector2:
+	if Ui.staand():
+		return klant_staand(winkel())
 	return _w("klant", Vector2(60, 40))
 
 ## The customer first, then the card (owner, 2026-09-23: "Zorg dat de minigame
@@ -428,12 +472,62 @@ func _zet_waren() -> void:
 		var naam := str(paar[0]["naam"])
 		var i := int(paar[1])
 		var p := _plek(i)
-		ctx.wereld.decor(KAMER, {"id": "wk_w%d" % i, "model": "waar_" + naam,
-			"x": p.x, "z": p.y, "hoog": top})
+		_zet_op_de_toonbank("wk_w%d" % i, "waar_" + naam, p, top)
 	if _stap() in ["som", "betaal", "terug"] and int(O.get("doosje", 0)) > 0:
-		var dp: Vector2 = _w("doos", Vector2(20, 40))
-		ctx.wereld.decor(KAMER, {"id": "wk_doos", "model": "cadeaudoos", "x": dp.x, "z": dp.y})
+		if Ui.staand():
+			_zet_op_de_toonbank("wk_doos", "cadeaudoos", _plek(_doos_vak()), top)
+		else:
+			var dp: Vector2 = _w("doos", Vector2(20, 40))
+			ctx.wereld.decor(KAMER, {"id": "wk_doos", "model": "cadeaudoos", "x": dp.x, "z": dp.y})
 	ctx.wereld.vuil()
+
+func _zet_op_de_toonbank(id: String, model: String, p: Vector2, top: float) -> void:
+	var voor := VOORUIT if Ui.staand() else 0.0
+	ctx.wereld.decor(KAMER, {"id": id, "model": model,
+		"x": p.x + voor, "z": p.y + voor, "hoog": top + voor})
+
+## On an upright phone the gift box stands ON the counter (on the floor before it
+## the customer hid it): on the free spot at the other end from the thing chosen.
+func _doos_vak() -> int:
+	return 0 if int(S.get("plek", 0)) == 2 else 2
+
+## The price tag of an upright phone, at the model on spot `i`: the first and the
+## third beside their good, on the outer side; the second over it, a little away
+## from the first good.  Worked out on the glass again at every placement.
+func _tag_staand(id: String, i: int, model: String, bedrag: int, titel: String) -> void:
+	var p := _plek(i)
+	var top := float(_w("top", 10.0))
+	# which way along the glass the row runs: a stall to the right, the luxury
+	# counter to the left
+	var kant := signf((_plek(1).x - _plek(1).y) - (_plek(0).x - _plek(0).y))
+	var volg := func() -> Dictionary:
+		var pph := World.px_per_hoogte()
+		var ding := World.vlak_van(model, p.x, p.y, top)
+		var tag := Hits.spot(id)
+		if pph <= 0.001 or ding.size.y <= 0.0 or tag == null or not is_instance_valid(tag.knoop):
+			return {}
+		var half: Vector2 = tag.knoop.get_combined_minimum_size() * 0.5
+		var weg := Vector2(kant * TAG_OPZIJ, -(ding.size.y * 0.5 + TAG_LUCHT + half.y))
+		if i != 1:
+			weg = Vector2((-kant if i == 0 else kant) * (ding.size.x * 0.5 + TAG_LUCHT + half.x), 0.0)
+		# x and z the same step in opposite directions: straight along the glass
+		var dx := weg.x / (2.0 * pph)
+		return {"x": p.x + dx, "z": p.y - dx, "kamer": KAMER,
+			"y": (World.mik_punt(p.x, p.y, 0.0).y - ding.get_center().y - weg.y) / pph}
+	ctx.hotspots.maak({"id": id, "kind": "tag", "kamer": KAMER, "x": p.x, "z": p.y, "y": top,
+		"getal": Beurt.euro(bedrag), "op": "midden", "geen_vlak": true, "vast": true, "prio": 8,
+		"titel": titel, "klas": "hotgetal ", "volg": volg})
+	# the good itself holds its place on the glass with an empty tag: the
+	# customer's name plate slides along the row over his head, over the goods
+	var vrij := "wk_v" + id.trim_prefix("wk_p")
+	var ding := World.vlak_van(model, p.x, p.y, top)
+	ctx.hotspots.maak({"id": vrij, "kind": "tag", "kamer": KAMER, "x": p.x, "z": p.y, "y": top,
+		"getal": "", "op": "midden", "geen_vlak": true, "vast": true, "prio": 7,
+		"maat": Vector2(minf(ding.size.x, 18.0), ding.size.y), "volg": func() -> Dictionary:
+			var nu := World.vlak_van(model, p.x, p.y, top)
+			return {"x": p.x, "z": p.y, "kamer": KAMER,
+				"y": (World.mik_punt(p.x, p.y, 0.0).y - nu.get_center().y) / World.px_per_hoogte()}})
+	Hits.spot(vrij).knoop.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 
 ## The price tags: every good carries its price as a number ON the thing
 ## (HOTEL.md §9).  Not buttons — the strip under the card is where you choose.
@@ -448,6 +542,10 @@ func _teken_prijzen() -> void:
 			getoond[i] = true
 			var p := _plek(i)
 			var w: Dictionary = ArtGasten.KLEDING.get(naam, {})
+			if Ui.staand():
+				_tag_staand("wk_p%d" % i, i, "waar_" + naam, prijs, "%s %s kost %d euro" % [
+					str(w.get("lid", "de")), str(w.get("naam", naam)), prijs])
+				continue
 			ctx.ui.getal_tag({"x": p.x, "z": p.y, "kamer": KAMER}, Beurt.euro(prijs),
 				{"id": "wk_p%d" % i, "y": top + float(TAG_Y[i % 2]), "prio": 8,
 					"titel": "%s %s kost %d euro" % [str(w.get("lid", "de")),
@@ -455,13 +553,19 @@ func _teken_prijzen() -> void:
 	for i in 4:
 		if not getoond.has(i):
 			ctx.hotspots.weg("wk_p%d" % i)
+			ctx.hotspots.weg("wk_v%d" % i)
 	if _stap() in ["som", "betaal", "terug"] and int(O.get("doosje", 0)) > 0:
+		if Ui.staand():
+			_tag_staand("wk_pdoos", _doos_vak(), "cadeaudoos", int(O["doosje"]),
+				"het doosje kost %d euro" % int(O["doosje"]))
+			return
 		var dp: Vector2 = _w("doos", Vector2(20, 40))
 		ctx.ui.getal_tag({"x": dp.x, "z": dp.y, "kamer": KAMER}, Beurt.euro(int(O["doosje"])),
 			{"id": "wk_pdoos", "y": 8.0, "prio": 8,
 				"titel": "het doosje kost %d euro" % int(O["doosje"])})
 	else:
 		ctx.hotspots.weg("wk_pdoos")
+		ctx.hotspots.weg("wk_vdoos")
 
 func _teken() -> void:
 	if not actief or ctx == null or S.is_empty() or O.is_empty():
@@ -503,7 +607,10 @@ func _kaart_neer() -> void:
 		_:
 			o["icoon"] = Beurt.ICOON_AF
 	var plek := {"x": float(_w("x", 60.0)), "z": float(_w("z", 60.0)), "kamer": KAMER}
-	_kaart = ctx.ui.somkaart(plek, str(zin[1]), o)
+	# in the panel of an upright phone the sentence already says the amount to
+	# pay; the line it saves goes to the money on the buttons
+	var som := "" if stap == "betaal" and Ui.staand() else str(zin[1])
+	_kaart = ctx.ui.somkaart(plek, som, o)
 	if _kaart != null and stap == "af":
 		_kaart.klaar()
 
@@ -552,11 +659,19 @@ func _geld_keuzes(s: Dictionary) -> Array:
 		# portrait phone (360×740) still fits four of them side by side for
 		# every amount a stall can ask — the button is as wide as "10+5+2+1"
 		uit.append({"id": "g%d" % som, "icoon": "",
-			"tekst": "%s %s" % [Beurt.ICOON_GELD, Beurt.stapel_tekst(st)],
-			"kort": Beurt.stapel_knop_kort(st),
+			"tekst": geld_tekst(st), "kort": geld_kort(st),
 			"titel": "betaal %s" % Beurt.stapel_tekst(st),
 			"kies": func(_id, k) -> void: _antwoord(som, k)})
 	return uit
+
+## The words of a money button.  On an upright phone both are "💶 20+10+2" on one
+## line: two buttons beside each other then carry them at the size of any other
+## answer, where three narrow ones had them at half of that (`foto` too).
+static func geld_tekst(st: Array) -> String:
+	return "%s %s" % [Beurt.ICOON_GELD, Beurt.stapel_kort(st) if Ui.staand() else Beurt.stapel_tekst(st)]
+
+static func geld_kort(st: Array) -> String:
+	return geld_tekst(st) if Ui.staand() else Beurt.stapel_knop_kort(st)
 
 # ---------------------------------------------------------------- de beurt
 
@@ -648,7 +763,7 @@ func _klaar() -> void:
 		ctx.wereld.spetter(KAMER, d.x, d.z, ArtEffect.STER_N * 3, ArtEffect.STER_KL[0], true, 14.0)
 		ctx.ui.wolk({"id": "wk_blij", "kamer": KAMER, "volg": _volg_dier(id), "hoog": 46.0,
 			"icoon": str((ArtGasten.KLEDING.get(naam, {}) as Dictionary).get("icoon", "✨")),
-			"tekst": Beurt.T_BLIJ, "klas": "goed", "prio": 12})
+			"tekst": Beurt.T_BLIJ, "klas": "goed", "prio": 12, "op": _wolk_op()})
 		_feest(id, naam)
 	if not await na(AF_S):
 		return
@@ -707,7 +822,7 @@ func _weggestuurd() -> void:
 	# its own sad little "aww", in the place of the `zacht()` above (Snd §de dieren)
 	ctx.snd.dier_sip(id)
 	ctx.ui.wolk({"id": "wk_weg", "kamer": KAMER, "volg": _volg_dier(id), "hoog": 46.0,
-		"icoon": Beurt.ICOON_WEG, "tekst": Beurt.T_WEG, "prio": 12})
+		"icoon": Beurt.ICOON_WEG, "tekst": Beurt.T_WEG, "prio": 12, "op": _wolk_op()})
 	_meld()
 	if not await na(SIP_S):
 		return
@@ -732,6 +847,11 @@ func _weggestuurd() -> void:
 ## so it goes on when the game closes on the way.
 func _loop_weg(id: String, naar: Vector2) -> void:
 	await World.stappen(id, [naar], {"pose": "sjok", "tempo": WEG_TEMPO, "na": "sip"})
+
+## What an animal says hangs right beside him on an upright phone (`op: "gast"`):
+## the stalls take the bands around him, and it ended at the foot of the room.
+func _wolk_op() -> String:
+	return "gast" if Ui.staand() else "auto"
 
 func _volg_dier(id: String) -> Callable:
 	return func() -> Dictionary:

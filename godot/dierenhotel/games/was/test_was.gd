@@ -1482,3 +1482,52 @@ func test_beloning_niet_levendig_zoals_vroeger() -> void:
 	await _spoel(SpelWas.AF_S - 1.0)
 	gelijk(Games.actief(), "", "het spel sluit zoals vroeger")
 	_licht_af()
+
+# ------------------------------------------------------ de staande telefoon
+
+## An upright phone (2026-12-22): the camera stands closer to the crates, a block
+## is at least 10 units high (it was 5), every plate carries its whole word and
+## stands clear of the next, and while the pile sorts itself the broom and the
+## legend are not on top of each other in the corner.
+func test_staand_zijn_de_blokjes_te_tellen() -> void:
+	for maat in [Vector2i(360, 660), Vector2i(360, 780)]:
+		for band in [4, 5]:
+			var wat := "%s band %d" % [str(maat), band]
+			var h: Dictionary = await _shell_op(maat, band)
+			waar(Games.start(ID), "%s: was start" % wat)
+			waar(Ui.staand() and World.kijkt_dichtbij(), "%s: staand en dichtbij" % wat)
+			if band == 5:
+				waar(_door_de_opening(), "%s: de openingsvraag" % wat)
+			waar(await _wacht_tot_stap("sorteren"), "%s: de berg sorteert zich" % wat)
+			for _i in 5:
+				_spel().sorteer_een()
+				var nu := Hits.debug()
+				var plekken := []
+				for id in ["ws_berg", "ws_legenda", "ws_k0", "ws_k1", "ws_k2"]:
+					if not nu.has(id):
+						continue
+					waar(not bool(nu[id]["krap"]), "%s: %s heeft een plek" % [wat, id])
+					for r in plekken:
+						waar(not (r as Rect2).grow(-0.5).intersects(nu[id]["rect"]), "%s: %s ligt nergens op" % [wat, id])
+					plekken.append(nu[id]["rect"])
+			_sorteer_alles()
+			await _spoel(0.4)
+			gelijk(str(_stand().get("stap", "")), "vraag1", "%s: de vraag" % wat)
+			var ind: Dictionary = _spel().indeling()
+			var hoog := float(ind["stap"]) * World.px_per_hoogte()
+			waar(hoog >= 10.0, "%s: een blokje is %.1f hoog" % [wat, hoog])
+			gelijk(int(ind["tier"]), WasIndeling.TIER_WOORD, "%s: hele woorden op de kratten" % wat)
+			var kamer := Ui.kamer_deel()
+			var m := int(_stand()["m"])
+			var dbg := Hits.debug()
+			for i in m:
+				var plaat: Rect2 = dbg["ws_k%d" % i]["rect"]
+				waar(kamer.encloses(plaat), "%s: plaatje %d in de kamer (%s)" % [wat, i, str(plaat)])
+				var q: Vector2 = _spel()._krat_plek(m, i)
+				var krat := WasIndeling.krat_vlak(World.mik_punt(q.x, q.y, 0.0), float(World.schaal()["k"]),
+					int(ind["voet"]), int(ind["stap"]), int(_stand()["vak"][i]))
+				waar(kamer.encloses(krat), "%s: stapel %d staat helemaal in beeld (%s)" % [wat, i, str(krat)])
+				waar(plaat.end.y <= krat.position.y + 1.0, "%s: plaatje %d boven zijn stapel" % [wat, i])
+				if i > 0:
+					waar(not plaat.intersects(dbg["ws_k%d" % (i - 1)]["rect"]), "%s: plaatjes %d los" % [wat, i])
+			await _shell_af(h)

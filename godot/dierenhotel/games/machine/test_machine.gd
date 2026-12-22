@@ -918,3 +918,55 @@ func test_twee_stappen_voorbeelden_dichtbij() -> void:
 			var vb: Array = b["voorbeelden"]
 			var gat := int(vb[1][0]) - int(vb[0][0])
 			waar(gat >= 1 and gat <= 2, "N%d dag%d: voorbeelden %d uit elkaar" % [int(b["n"]), int(b["dag"]), gat])
+
+## The upright phone (2026-12-22): the view takes the width of the room over the
+## head of the animal, who stands in front — it was 180 wide with numbers of
+## 10 — and he is called back when he strolls off behind it.
+func test_staand_is_de_machine_groot() -> void:
+	var bewaard: Dictionary = State.s.duplicate(true)
+	var scherm_terug = Ui.get("_scherm")
+	var rust_voor := Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	var boom := Engine.get_main_loop() as SceneTree
+	for kader in [Vector2i(360, 660), Vector2i(360, 780)]:
+		var vp := SubViewport.new()
+		vp.size = kader
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		boom.root.add_child(vp)
+		var shell = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+		shell.set_meta("geen_start", true)
+		vp.add_child(shell)
+		for _f in 4:
+			await boom.process_frame
+		_wereld(4, 4)
+		Hotel.start()
+		World.naar("wasserij")
+		waar(Games.start(SPEL), "%s: het spel start" % str(kader))
+		await _wacht(0.4)
+		waar(Ui.staand(), "%s: staand" % str(kader))
+		Hits.plaats()
+		var bord: Rect2 = Hits.debug()[GLAS]["rect"]
+		var gast := str(_stand()["gast"])
+		var dier := World.vlak_van_dier(gast)
+		waar(bord.size.x >= 250.0, "%s: het bord is groot (%s)" % [str(kader), str(bord)])
+		# the smallest number on it: the tag over the funnel (`_teken_trechter`)
+		waar(bord.size.y * 0.25 * 0.42 * 0.66 >= 12.0, "%s: elk cijfer minstens 12" % str(kader))
+		waar(Ui.kamer_deel().encloses(bord), "%s: in de kamer (%s)" % [str(kader), str(bord)])
+		waar(Ui.kamer_deel().encloses(dier), "%s: het dier staat in beeld (%s)" % [str(kader), str(dier)])
+		waar(not bord.intersects(dier), "%s: het bord ligt niet over het dier (%s, %s)" % [str(kader), str(bord), str(dier)])
+		var d = World.dier(gast)
+		d.x = 30.0
+		d.z = 40.0
+		d.staat = "wacht"
+		await _wacht(1.9)
+		waar(Vector2(d.x, d.z).distance_to(Spel.GAST_STAAND) <= 2.0, "%s: hij komt terug" % str(kader))
+		Games.stop()
+		Ui.naamplaten_leeg()
+		Hits.wis_alles()
+		vp.queue_free()
+		await boom.process_frame
+		Ui.registreer_lagen(null, null, null)
+	State.s = bewaard
+	Ui.set("_scherm", scherm_terug)
+	Ui.zet_rust_modus(rust_voor)
+	Games.hersteek()

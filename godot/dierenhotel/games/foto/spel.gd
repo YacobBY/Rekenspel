@@ -751,8 +751,7 @@ func _munt_keuzes() -> Array:
 		var stapel: Array = st
 		var som := Geld.tel(stapel)
 		uit.append({"id": "g%d" % som, "icoon": "",
-			"tekst": "%s %s" % [Geld.ICOON_GELD, Geld.stapel_tekst(stapel)],
-			"kort": Geld.stapel_knop_kort(stapel),
+			"tekst": WinkelSpel.geld_tekst(stapel), "kort": WinkelSpel.geld_kort(stapel),
 			"titel": "gooi %s erin" % Geld.stapel_tekst(stapel),
 			"kies": func(_id, k) -> void: _antwoord(som, k)})
 	return uit

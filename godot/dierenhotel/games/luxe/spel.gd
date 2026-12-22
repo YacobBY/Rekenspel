@@ -13,4 +13,5 @@ func winkel() -> Dictionary:
 	return {"id": "luxe", "naam": "Luxe winkel", "icoon": "💎", "label": "Luxe",
 		"decor": "luxepuiz", "x": 30.0, "z": 62.0, "top": 9.0, "knop_hoog": 24.0,
 		"plekken": [Vector2(0, -8), Vector2(0, 0), Vector2(0, 8)], "toon": 3,
-		"klant": Vector2(52, 62), "buiten": Vector2(84, 64), "doos": Vector2(40, 46)}
+		"klant": Vector2(52, 62), "klant_staand": Vector2(58, 60),
+		"buiten": Vector2(84, 64), "doos": Vector2(40, 46)}

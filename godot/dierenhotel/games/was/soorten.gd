@@ -40,6 +40,8 @@ const VOET_MAX := 18
 ## child can really count the blocks on screen.
 const STAP := 3
 const STAP_MIN := 2
+## On an upright phone a block is a voxel taller: 12 units instead of 9.
+const STAP_STAAND := 4
 ## The wall of the wasserij is 52 voxels; a stack never goes through it.
 const WAND := 50
 
@@ -57,7 +59,7 @@ static func krat(params: Dictionary) -> Array:
 	var v: Array = []
 	var so := soort(int(params.get("soort", 0)))
 	var y0: int = clampi(JsGetal.rond(float(params.get("voet", VOET))), VOET_MIN, VOET_MAX)
-	var stap: int = clampi(JsGetal.rond(float(params.get("stap", STAP))), STAP_MIN, STAP)
+	var stap: int = clampi(JsGetal.rond(float(params.get("stap", STAP))), STAP_MIN, STAP_STAAND)
 	var n: int = clampi(JsGetal.rond(float(params.get("n", 0))), 0,
 		int(floor(float(WAND - y0 - 2) / float(stap))))
 	var hout := kleur(HOUT)

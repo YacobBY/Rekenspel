@@ -34,6 +34,10 @@ const TAAK := "machine"
 const GAST_X := 24.0
 const GAST_Z := 22.0
 const PLEK_VRIJ := 14.0
+## ... on an upright phone in the front of the room: the view gets the whole
+## width over his head (beside the machine it was 180 wide, its numbers 10 px).
+const GAST_STAAND := Vector2(56, 80)
+const DIER_HOOG := 30.0
 
 const KNOP_HOOG := 20
 const KAART_HOOG := 22.0
@@ -121,7 +125,8 @@ func _maak_plek() -> void:
 			continue
 		if not d.route.is_empty():
 			continue
-		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) < PLEK_VRIJ:
+		var plek := _gast_plek()
+		if absf(d.x - plek.x) + absf(d.z - plek.y) < PLEK_VRIJ:
 			World.solo(id)
 
 func stop() -> void:
@@ -192,8 +197,12 @@ func _bewaar() -> void:
 
 # ------------------------------------------------------------ de gast halen
 
+## Where the animal of the turn stands.
+func _gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
+
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), _gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()
 		return
@@ -207,15 +216,38 @@ func _houd_bij_de_machine() -> void:
 	while actief and not S.is_empty():
 		if not await na(BLIJF_S):
 			return
-		if S.is_empty() or _stap() != "som":
+		if S.is_empty() or (_stap() != "som" and not Ui.staand()):
 			return
 		var d = World.dier(_gast_id())
 		if d == null or d.kamer != KAMER or not d.route.is_empty():
 			continue
+		if Ui.staand():
+			_houd_staand(d)
+			continue
 		if d.staat in ["sip", "blij", "eet", "slaap", "pose", "loop"]:
 			continue
-		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) > 2.0:
-			ctx.wereld.ga(_gast_id(), GAST_X, GAST_Z, "wacht")
+		var plek := _gast_plek()
+		if absf(d.x - plek.x) + absf(d.z - plek.y) > 2.0:
+			ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+
+## On an upright phone the large view hangs over the room behind him, so he may
+## not stroll off, not even a few steps (he ended up behind it): on his way to
+## somewhere else he turns back, and he is told to wait again before he gets
+## the idea — also while the answer is shown.
+var _thuis_n := 0
+
+func _houd_staand(d) -> void:
+	if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
+		return
+	_thuis_n += 1
+	var plek := _gast_plek()
+	var doel := plek
+	if not (d.punten as Array).is_empty():
+		doel = d.punten[(d.punten as Array).size() - 1]
+	var thuis: bool = absf(d.x - plek.x) + absf(d.z - plek.y) <= 2.0
+	if doel.distance_to(plek) > 2.0 or (not thuis and d.staat != "loop") \
+			or (thuis and d.staat == "wacht" and _thuis_n % 4 == 0):
+		ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
 
 # ------------------------------------------------------------------ de beurt
 
@@ -344,6 +376,8 @@ func _wereldpunt(p: Vector2) -> Dictionary:
 func _bord_plek() -> Dictionary:
 	if not _plek_vast.is_empty():
 		return _plek_vast
+	if Ui.staand():
+		return _bord_plek_staand()
 	var kader := World.speel_rect().size
 	var boven := float(Hits.RAND)
 	var onder := kader.y - float(Hits.RAND)
@@ -384,6 +418,19 @@ func _bord_plek() -> Dictionary:
 		x = (links + rechts) * 0.5
 	return {"mid": Vector2(x, float(beste["top"]) + maat.y * 0.5), "maat": maat,
 		"waar": str(beste["waar"])}
+
+## On an upright phone: over the head of the animal of the turn, as large as the
+## width and that height allow, in the middle of it.  Over the room's own
+## machine: the view IS that machine.  Worked out from his place, not from his
+## pose, so a wag of his tail never moves it.
+func _bord_plek_staand() -> Dictionary:
+	var kamer := Ui.kamer_deel().size
+	var rand := float(Hits.RAND)
+	var kop: float = World.mik_punt(GAST_STAAND.x, GAST_STAAND.y, DIER_HOOG).y
+	var hoog := clampf(kop, rand, kamer.y) - 2.0 * rand
+	var breed := clampf(minf(kamer.x - 2.0 * rand, hoog * MachineBord.VERHOUDING), BORD_MIN, BORD_MAX)
+	var maat := Vector2(floorf(breed), floorf(breed / MachineBord.VERHOUDING))
+	return {"mid": Vector2(kamer.x * 0.5, rand + hoog * 0.5), "maat": maat, "waar": "boven"}
 
 func _machine_vlak() -> Rect2:
 	return World.vlak_van(MACHINE, MACHINE_X, MACHINE_Z, 0.0, {})

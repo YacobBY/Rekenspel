@@ -18,6 +18,7 @@ const KAART_ID := "pk_kaart"
 const LEEG_ID := "pk_leeg"
 const LEEG_S := 1.8
 const KAART_HOOG := 30.0
+const BLIJF_S := 1.5               ## how often he is kept at the mirror (upright phone)
 
 const T_REGEL := "Wat trekt %s aan?"          ## 4 woorden
 const T_LEEG := "nog niets gekocht"
@@ -46,6 +47,8 @@ func definitie() -> Dictionary:
 		"hotspot": {"obj": SPIEGEL, "icoon": "🪞", "label": "Paskamer", "hoog": 34},
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
 		"kan": kan,
+		# an upright phone stands closer: he and the big mirror, not the whole street
+		"dichtbij": {"van": Vector2(0, 70), "tot": Vector2(46, 112), "hoog": 44.0},
 		# dressing up is free play, no maths: the rekenwacht treats it as such
 		"vrij": true,
 	}
@@ -98,6 +101,30 @@ func _begin() -> void:
 	if not actief or _gast.is_empty():
 		return
 	_kaart_neer()
+	_houd_bij_de_spiegel()
+
+## A guest who waits starts to wander after a while (world.md §2.6).  On an
+## upright phone the camera stands close to the mirror, and he walked out of the
+## picture while the child was dressing him: there he is kept in front of it.
+func _houd_bij_de_spiegel() -> void:
+	var tel := 0
+	while actief and not _gast.is_empty():
+		if not await na(BLIJF_S):
+			return
+		if not Ui.staand() or _gast.is_empty():
+			continue
+		var d = World.dier(_gast)
+		if d == null or d.kamer != KAMER or not (d.route as Array).is_empty() \
+				or d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
+			continue
+		tel += 1
+		var thuis: bool = absf(d.x - PLEK.x) + absf(d.z - PLEK.y) <= 2.0
+		var doel := PLEK
+		if not (d.punten as Array).is_empty():
+			doel = d.punten[(d.punten as Array).size() - 1]
+		if doel.distance_to(PLEK) > 2.0 or (not thuis and d.staat != "loop") \
+				or (thuis and d.staat == "wacht" and tel % 8 == 0):
+			ctx.wereld.ga(_gast, PLEK.x, PLEK.y, "wacht")
 
 ## The slots this animal owns something for, in the fixed order.
 func sloten() -> Array:
@@ -128,8 +155,10 @@ func _kaart_neer() -> void:
 		var icoon := str(kl.get("icoon", SLOT_ICOON.get(slot, "✨")))
 		var woord := T_GEEN if nu.is_empty() else str(kl.get("naam", nu)).split(" ")[-1]
 		var s := str(slot)
+		var lang := woord.substr(0, 1).to_upper() + woord.substr(1)
+		# the panel of an upright phone has room for the word (two by two)
 		keuzes.append({"id": "s_" + s, "icoon": icoon,
-			"tekst": woord.substr(0, 1).to_upper() + woord.substr(1), "kort": icoon,
+			"tekst": lang, "kort": lang if Ui.staand() else icoon,
 			"titel": "trek iets anders aan", "kies": func(_id, _k) -> void: wissel(s)})
 	_kaart = ctx.ui.somkaart({"x": PLEK.x - 16.0, "z": PLEK.y, "kamer": KAMER}, "", {
 		"id": KAART_ID, "kamer": KAMER, "hoog": KAART_HOOG, "icoon": "🪞",

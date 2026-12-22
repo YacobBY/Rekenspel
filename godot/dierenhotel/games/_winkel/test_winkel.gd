@@ -1629,3 +1629,170 @@ func test_beloning_niet_levendig_zoals_vroeger() -> void:
 	await _wacht(0.9)
 	gelijk(Games.actief(), "", "dicht zoals vroeger")
 	_af()
+
+# ------------------------------------------------------ de staande telefoon
+
+## Every good on the counter with the rectangle its middle is drawn on: {"0":
+## Rect2, …, "doos": the gift box}.  Its whole plate is a diamond with empty
+## corners, 40 wide on a row that steps 21; the middle 18 are always the thing.
+func _waren_op_het_glas() -> Dictionary:
+	var uit := {}
+	for stuk in World.decor_lijst(KAMER):
+		var id := str(stuk["id"])
+		if id.begins_with("wk_w") or id == "wk_doos":
+			var r := World.vlak_van(str(stuk["model"]), float(stuk["x"]), float(stuk["z"]),
+				float(stuk["hoog"])).grow(-2.0)
+			uit[id.trim_prefix("wk_w").trim_prefix("wk_")] = r.grow_individual(
+				9.0 - r.size.x * 0.5, 0.0, 9.0 - r.size.x * 0.5, 0.0)
+	return uit
+
+func _snijdt(a: Rect2, b: Rect2) -> bool:
+	var s := a.intersection(b)
+	return s.size.x > 0.5 and s.size.y > 0.5
+
+## On an upright phone everything the sum is about is in sight: the good stands in
+## front of its stall (it was drawn behind it), its price tag beside it and on no
+## good at all, the customer and his name plate not over it.
+func _keur_staand(wat: String, winkel: String) -> void:
+	var w := _winkel(winkel)
+	var kamer := Ui.kamer_deel()
+	var waren := _waren_op_het_glas()
+	waar(not waren.is_empty(), "%s: er staat iets op de toonbank" % wat)
+	for stuk in World.decor_lijst(KAMER):
+		if str(stuk["id"]).begins_with("wk_"):
+			waar(float(stuk["x"]) + float(stuk["z"]) > float(w["x"]) + float(w["z"]),
+				"%s: %s staat vóór de kraam" % [wat, stuk["id"]])
+	var dbg := Hits.debug()
+	var tags := {}
+	for id in dbg:
+		var s := Hits.spot(id)
+		var r: Rect2 = dbg[id]["rect"]
+		if str(id).begins_with("wk_p"):
+			tags[str(id).trim_prefix("wk_p")] = r
+			waar(not bool(dbg[id]["krap"]) and kamer.encloses(r), "%s: %s staat in de kamer" % [wat, id])
+		elif s != null and s.kind == "naam":
+			for i in waren:
+				waar(not _snijdt(r, waren[i]), "%s: het naamplaatje ligt niet op %s" % [wat, i])
+	gelijk(tags.size(), waren.size(), "%s: elk ding zijn prijs" % wat)
+	for i in tags:
+		for j in waren:
+			waar(not _snijdt(tags[i], waren[j]), "%s: prijs %s ligt niet op %s" % [wat, i, j])
+		for j in tags:
+			waar(i == j or not _snijdt(tags[i], tags[j]), "%s: prijs %s en %s los" % [wat, i, j])
+		if waren.has(i):
+			waar((tags[i] as Rect2).grow(18.0).intersects(waren[i]), "%s: prijs %s hangt bij zijn ding (%s, %s)" % [
+				wat, i, str(tags[i]), str(waren[i])])
+	var klant := World.vlak_van_dier(str(_stand(winkel).get("gast", "")))
+	waar(klant.size.x > 0.0 and kamer.encloses(klant), "%s: de klant staat in beeld (%s)" % [wat, str(klant)])
+	for i in waren:
+		var ding: Rect2 = waren[i]
+		waar(ding.intersection(klant).get_area() <= ding.get_area() * 0.12,
+			"%s: de klant staat niet voor %s (%s, %s)" % [wat, i, str(klant), str(ding)])
+
+func test_staand_ziet_het_kind_de_waren() -> void:
+	var bewaard: Dictionary = State.s.duplicate(true)
+	var scherm_terug = Ui.get("_scherm")
+	var rust_voor := Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	var boom := Engine.get_main_loop() as SceneTree
+	for maat in [Vector2i(360, 660), Vector2i(360, 780)]:
+		var vp := SubViewport.new()
+		vp.size = maat
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		boom.root.add_child(vp)
+		var shell = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+		shell.set_meta("geen_start", true)
+		vp.add_child(shell)
+		for _f in 4:
+			await boom.process_frame
+		_wereld(4, 4)
+		Hotel.start()
+		World.naar(KAMER)
+		for winkel in WINKELS:
+			var wat := "%s %s" % [str(maat), winkel]
+			waar(Games.start(winkel), "%s start" % wat)
+			await _wacht(0.4)
+			waar(Ui.staand() and World.kijkt_dichtbij(), "%s: staand en dichtbij" % wat)
+			_keur_staand(wat + " kies", winkel)
+			# the first good: the one that stood behind its stall
+			_kies(_keuzes()[0])
+			await _wacht(0.3)
+			var stap := str(_stand(winkel).get("stap", ""))
+			_keur_staand("%s %s" % [wat, stap], winkel)
+			if stap == "betaal":
+				# the money: two buttons beside each other, the amount in the sentence
+				gelijk((_knoop(STROOK).get_node("Rij") as GridContainer).columns, 2, "%s: twee naast elkaar" % wat)
+				waar(_kaart_tekst("Kolom/Regel").contains("€"), "%s: het bedrag staat in de zin" % wat)
+			if winkel == "luxe":
+				waar(_waren_op_het_glas().has("doos"), "%s: het doosje staat op de toonbank" % wat)
+			# turned on its side: the goods, the tags and the box take the old places
+			if winkel == "luxe" and maat == Vector2i(360, 660):
+				vp.size = Vector2i(660, 360)
+				for _f in 6:
+					await boom.process_frame
+				waar(not Ui.staand(), "%s: gedraaid" % wat)
+				var ding := World.decor_plek("wk_w0", KAMER)
+				gelijk(Vector2(ding["x"], ding["z"]), Vector2(30, 54), "%s: het ding op zijn oude plek" % wat)
+				gelijk(float(World.decor_plek("wk_doos", KAMER)["hoog"]), 0.0, "%s: het doosje op de vloer" % wat)
+				gelijk(Hits.spot("wk_p0").op, "rand", "%s: de prijs zoals op elk ander scherm" % wat)
+				waar(Hits.spot("wk_v0") == null, "%s: niets van de staande indeling blijft" % wat)
+				vp.size = maat
+				for _f in 6:
+					await boom.process_frame
+			Games.stop()
+		Ui.naamplaten_leeg()
+		Hits.wis_alles()
+		vp.queue_free()
+		await boom.process_frame
+		Ui.registreer_lagen(null, null, null)
+	State.s = bewaard
+	Ui.set("_scherm", scherm_terug)
+	Ui.zet_rust_modus(rust_voor)
+	Games.hersteek()
+
+## The fitting room of an upright phone: close to the mirror, whole words on the
+## buttons, and an animal that strolls off is called back to the mirror.
+func test_staand_de_paskamer() -> void:
+	var bewaard: Dictionary = State.s.duplicate(true)
+	var scherm_terug = Ui.get("_scherm")
+	var rust_voor := Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	var boom := Engine.get_main_loop() as SceneTree
+	var vp := SubViewport.new()
+	vp.size = Vector2i(360, 660)
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	boom.root.add_child(vp)
+	var shell = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	shell.set_meta("geen_start", true)
+	vp.add_child(shell)
+	for _f in 4:
+		await boom.process_frame
+	var gasten := _wereld(4, 4)
+	Hotel.start()
+	var id := str(gasten[0]["id"])
+	for stuk in ["pet", "sjaaltje", "gympjes"]:
+		State.in_kast(id, stuk)
+	State.s["speler"] = id
+	World.naar(KAMER)
+	waar(Games.start("paskamer"), "de paskamer start")
+	await _wacht(0.3)
+	waar(Ui.staand() and World.kijkt_dichtbij(), "de camera staat bij de spiegel")
+	for k in _knoop(PK).get_node("Rij").get_children():
+		waar((k as Button).text.length() > 4, "een woord op de knop (%s)" % (k as Button).text)
+	var d = World.dier(id)
+	waar(Ui.kamer_deel().encloses(World.vlak_van_dier(id)), "hij staat in beeld")
+	d.x = 60.0
+	d.z = 90.0
+	d.staat = "wacht"
+	await _wacht(1.9)
+	waar(Vector2(d.x, d.z).distance_to(Vector2(20, 94)) <= 2.0, "hij staat weer voor de spiegel (%.0f, %.0f)" % [d.x, d.z])
+	Games.stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	vp.queue_free()
+	await boom.process_frame
+	Ui.registreer_lagen(null, null, null)
+	State.s = bewaard
+	Ui.set("_scherm", scherm_terug)
+	Ui.zet_rust_modus(rust_voor)
+	Games.hersteek()

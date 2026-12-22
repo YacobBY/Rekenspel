@@ -68,6 +68,15 @@ const LEGENDA_F := Vector2(0.12, 0.30)   ## (12, 27)
 const KAART_HOOG := 0.0
 const GROND := 0.347                     ## the ground line: round(190 * 0.347) = 66
 
+## The upright phone (`Ui.staand`): the camera stands closer to the crates and the
+## pile, and to win that width the crates stand closer together — a gap of a
+## few voxels, their plates still clear of each other.  `DICHTBIJ` holds the
+## widest row (four crates, 104 voxels on the glass), the finished stacks with
+## their plates, and the pile.
+const DICHTBIJ := {"van": Vector2(4, 14), "tot": Vector2(62, 68), "hoog": 39.0}
+const KRAT_STAP_STAAND := 18.0           ## two or three crates
+const KRAT_STAP_STAAND_4 := 13.0         ## four
+
 ## The crate bounces once, three voxels, in a little over a quarter second.
 ## The state lives here and NOT in the decor record, because `_teken()` rewrites
 ## every record on every tap and would put a loose `hoog: 3` straight back to 0.
@@ -112,6 +121,7 @@ func definitie() -> Dictionary:
 		"naam": "Wasmandtoren",
 		"kamer": KAMER,
 		"stub": false,
+		"dichtbij": DICHTBIJ,
 		# There is no fixed "pile of washing" in `rooms.gd` and loose decor only
 		# exists once the game runs, so the entry button hangs on the wash tub
 		# with a nudge to where the pile will be: (80,74) − (20,20) = (60,54).
@@ -348,6 +358,8 @@ func _krat_plek(m: int, i: int) -> Vector2:
 	var diep := 90.0 if r == null else float(r.d)
 	var som := float(JsGetal.rond((w + diep) * GROND))
 	var stap := 16.0 if m > 3 else 22.0
+	if Ui.staand():
+		stap = KRAT_STAP_STAAND_4 if m > 3 else KRAT_STAP_STAAND
 	var x := float(JsGetal.rond(som / 2.0 - 4.0 + (float(i) - float(m - 1) / 2.0) * stap))
 	return Vector2(x, som - x)
 
@@ -382,6 +394,11 @@ func _teken() -> void:
 		_berg_weg()
 	_teken_legenda()
 	ctx.wereld.vuil()
+	# The plates, the broom and the legend are new Controls every time, and a new
+	# one lies in the corner of the glass until it is placed: while the pile
+	# sorts itself that is a flash per piece.
+	if Ui.staand() and stap == "sorteren":
+		Hits.plaats()
 
 func _zet_decor() -> void:
 	var p := _plek(BERG_F)
@@ -411,7 +428,8 @@ func _teken_kratten() -> void:
 			# anchor rect that turns `rand`'s tenth into GAT units of air
 			"vlak": WasIndeling.anker_vlak(World.mik_punt(q.x, q.y, 0.0), k,
 				_voet, _stap, n),
-			"icoon": str(so["ico"]), "label": _plaat_tekst(idx, _tier),
+			"icoon": "" if Ui.staand() else str(so["ico"]),
+			"label": _plaat_op_twee_regels(idx, _tier) if Ui.staand() else _plaat_tekst(idx, _tier),
 			# every crate stands at the same depth (x + z); with its own `d`
 			# they keep the same left-to-right order every pass
 			"d": q.x + q.y + float(idx) / 100.0,
@@ -439,6 +457,11 @@ func _plaat_tekst(i: int, tier: int) -> String:
 	if tier == WasIndeling.TIER_EV:
 		return str(so["ev"])
 	return ""
+
+## An upright phone: the pictogram over its word, so that four plates keep their
+## words side by side (beside each other only the pictograms fitted).
+func _plaat_op_twee_regels(i: int, tier: int) -> String:
+	return ("%s\n%s" % [str(WasSoorten.soort(i)["ico"]), _plaat_tekst(i, tier)]).strip_edges()
 
 ## The pile is a drag source with a counter.  The COUNT belongs to the pile
 ## ("🧺 26 nog te sorteren") and what you hold belongs to your hands
@@ -550,6 +573,10 @@ func _teken_legenda() -> void:
 		and (_stap_nu() == "sorteren" or not _legenda_op_kaart())
 	if not wil:
 		ctx.hotspots.weg(HOT_LEGENDA)
+		return
+	# one bubble for the whole sorting on an upright phone: a new one per piece
+	# never finished fading in
+	if Ui.staand() and Hits.spot(HOT_LEGENDA) != null:
 		return
 	var p := _plek(LEGENDA_F)
 	ctx.ui.wolk({"id": HOT_LEGENDA, "kamer": KAMER, "x": p.x, "z": p.y,
@@ -1021,10 +1048,13 @@ func _regel_indeling() -> void:
 		"vloer": World.mik_punt(q0.x, q0.y, 0.0).y,
 		"k": k, "pad": float(Art.PAD) / dicht,
 		"hoogste": hoogste,
+		"stap": WasSoorten.STAP_STAAND if Ui.staand() else WasSoorten.STAP,
 		"plaat_h": _plaat_maat(m).y,
 		"kaart_top": _kaart_top(),
 		"mikken": mikken, "breedtes": _plaat_breedtes(m),
-		"kolommen": maxi(1, int((kader.size.x - 2.0 * Hits.RAND) / Hits.KOL)),
+		# (an upright phone: `rand` places a plate exactly over its crate, off
+		# the grid of columns, so only the crates' own distance counts)
+		"kolommen": 99 if Ui.staand() else maxi(1, int((kader.size.x - 2.0 * Hits.RAND) / Hits.KOL)),
 	})
 	# every solve starts from the roomy assumption again, so a frame that grows
 	# gets its words back
@@ -1033,7 +1063,9 @@ func _regel_indeling() -> void:
 	# During the opening sum the card asks the question, so the pile does not
 	# have to say it too: the number stays, the words go.  That frees the band
 	# cells the second line of the card needs (games-b.md §4.6).
-	if _stap_nu() == "vraag0":
+	# On an upright phone the whole sentence was as wide as the room: it lay over
+	# the legend while the pile sorted itself.  The broom at the pile is enough.
+	if _stap_nu() == "vraag0" or Ui.staand():
 		_berg_kort = true
 	_voet = int(uit["voet"])
 	_stap = int(uit["stap"])
@@ -1142,7 +1174,8 @@ func _plaat_breedtes(m: int) -> Array:
 		knop.custom_minimum_size = Vector2(Ui.tap_maat(), Ui.tap_maat())
 		var ico := str(WasSoorten.soort(i)["ico"])
 		for t in 3:
-			knop.text = ("%s %s" % [ico, _plaat_tekst(i, t)]).strip_edges()
+			knop.text = _plaat_op_twee_regels(i, t) if Ui.staand() \
+				else ("%s %s" % [ico, _plaat_tekst(i, t)]).strip_edges()
 			uit[t] = maxf(float(uit[t]), knop.get_combined_minimum_size().x)
 		knop.text = oud
 		knop.custom_minimum_size = oud_maat
@@ -1200,6 +1233,8 @@ func _kaart_maat() -> Vector2:
 func _kaart_top() -> float:
 	if _kaart == null:
 		return INF
+	if Ui.staand():
+		return Ui.kamer_deel().size.y      # the card stands in the panel
 	var maat := _kaart_maat()
 	if maat.y <= 0.0:
 		return INF
