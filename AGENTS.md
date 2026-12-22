@@ -484,6 +484,11 @@ check-in or the bill is over (`Hotel._balie_camera`), the families of the evenin
 are tiles, and the bill's coins are laid with tiles (`HotelRekening.
 _munten_staand`).  A game's upright test starts with `tests/telefoonproef.gd`
 (the real shell, one game, any phone size).
+*Turning* the phone between upright and lying opens the running game again on its
+own saved turn (`scenes/main.gd::_na_draaien`, `Games.herstart`): boards, things
+on the floor and the animal's place are chosen for one frame.  A tile shows its
+thing, its word and, small in the corner, the pictogram that also marks the thing
+in the room.
 *Chrome*: one row of badges, and `ui/tabbalk.gd` at the thumb: 🗺 Kaart,
 📋 Prikbord, 🌙 Avond, 🏨 Hotels (the chrome's own buttons, moved, same names)
 instead of the room chips; the game bar takes its place.  The start sheet offers
@@ -883,7 +888,17 @@ after a nap they too show new wrong choices).
   sky of sterren and jar of snoeppot, just under 10 px an item); on a TABLET the
   first item on every market stall is drawn behind the stall (fixed upright only,
   the tablet had to stay as it was: `WinkelSpel._zet_op_de_toonbank`); nothing was
-  seen on a real phone yet, only Chromium's emulation.
+  seen on a real phone yet, only Chromium's emulation.  Four blind checkers played
+  it and compared 1024x768, 768x1024 and 1280x800 with the version before: no
+  difference.  Fixed on every screen on the way: turning a long phone during six
+  games hung (the frame may never be higher than the screen, `_op_kader`), and
+  tobbe refused the scoop size and "opnieuw" while pouring once the free budget
+  was out.  Small things they left: after a game with all guests the "eten"
+  bubbles crowd a small room; the map at 360x640 needs a small swipe; the toy
+  basket itself takes no tap (its button does); on the Prikbord "Reken af: Muis"
+  keeps the tick of the guest before; on a tablet hekjes' card floats after a
+  miss with a strip twice too wide; a new hotel starts without the start sheet,
+  so "⬆ Volledig scherm" is first seen at the second visit (or under Hotels).
 
 - 2026-12-20: **het personeel** (§4) — the rooms are no longer empty: twenty-two
   staff animals in costume, at least one in every room but the bedrooms.  Left
