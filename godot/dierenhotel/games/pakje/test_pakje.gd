@@ -1079,3 +1079,117 @@ func test_na_een_dutje_andere_dieren() -> void:
 			else:
 				waar(oud <= 3, "%s: aangevuld met de oude waar de kring te klein is" % wat)
 
+# ------------------------------------------------- de staande telefoon
+
+## An upright phone (AGENTS.md §4 "Staand"), in the real shell: the S23 in a
+## Chrome tab (the room 318 high in a game) and full screen (422).
+const STAANDE := [Vector2i(360, 660), Vector2i(360, 780)]
+var _st_vp: SubViewport = null
+var _st_bewaard: Dictionary = {}
+var _st_rust := false
+
+func _st_beelden(n: int) -> void:
+	for _f in n:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+func _staand_op(maat: Vector2i) -> void:
+	_st_bewaard = State.s.duplicate(true)
+	_st_rust = Ui.rust_modus()
+	Ui.zet_rust_modus(true)                 # a walk is a teleport: no waiting
+	_st_vp = SubViewport.new()
+	_st_vp.size = maat
+	_st_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	(Engine.get_main_loop() as SceneTree).root.add_child(_st_vp)
+	var shell := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	shell.set_meta("geen_start", true)
+	_st_vp.add_child(shell)
+	await _st_beelden(4)
+
+## A fresh hotel of `n` guests in this shell, and the game started in it.
+func _staand_beurt(n: int, band: int, dag := 2) -> bool:
+	Games.stop()
+	_wereld(n, band, dag)
+	Hotel.start()
+	await _st_beelden(3)
+	var ok := Games.start(SPEL)
+	await _st_beelden(6)
+	Hits.plaats()
+	return ok
+
+func _staand_af() -> void:
+	Games.stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	_st_vp.queue_free()
+	await _st_beelden(1)
+	Ui.registreer_lagen(null, null, null)
+	Ui.vergeet_scherm()
+	Ui.zet_rust_modus(_st_rust)
+	State.nieuw_spel()
+	State.s = _st_bewaard
+	Games.hersteek()
+
+
+## The circle fills the room (the camera stands closer) and the stave lies in
+## the panel, empty while the band plays: every seat of eight in view, the stave
+## over none of them, and the end card has the panel to itself again.
+func test_staand_ligt_de_notenbalk_in_het_paneel() -> void:
+	for maat in STAANDE:
+		await _staand_op(maat)
+		for n in [4, 5, 7, 8]:
+			var wat := "%s N %d" % [str(maat), n]
+			waar(await _staand_beurt(n, 5 if n >= 7 else 4), "%s: het spel start" % wat)
+			await _wacht_op_strook(5.0)
+			Hits.plaats()
+			waar(Ui.staand() and World.kijkt_dichtbij(), "%s: de camera staat dichterbij" % wat)
+			var spel = _spel()
+			var kamer := Ui.kamer_deel()
+			for id in _stand().get("kring", []):
+				var r := World.vlak_van_dier(str(id))
+				waar(kamer.grow(3.0).encloses(r), "%s: %s %s zit in beeld" % [wat, str(id), str(r)])
+			var t: Dictionary = Hits.debug().get("pakje_tikken", {})
+			waar(not t.is_empty() and kamer.encloses(t["rect"]), "%s: het aantal tikken staat in de kamer" % wat)
+			if not t.is_empty():
+				var standaard := World.vlak_van("band_standaard", Spel.STANDAARD.x, Spel.STANDAARD.y, 0.0)
+				var r: Rect2 = t["rect"]
+				waar(r.end.y <= standaard.position.y and standaard.position.y - r.end.y <= 130.0,
+					"%s: boven de muziekstandaard (%s, %s)" % [wat, str(r), str(standaard)])
+				for id in _stand().get("kring", []):
+					waar(not r.intersects(World.vlak_van_dier(str(id))), "%s: %s niet voor %s" % [wat, str(r), str(id)])
+					var plaat: Dictionary = Hits.debug().get(Ui.PLAAT + str(id), {})
+					waar(not plaat.is_empty(), "%s: %s heeft zijn naam" % [wat, str(id)])
+					if not plaat.is_empty():
+						# over his own head: a plate pushed aside names another animal
+						var dier := World.vlak_van_dier(str(id))
+						var c: Vector2 = (plaat["rect"] as Rect2).get_center()
+						waar(c.x >= dier.position.x and c.x <= dier.end.x and c.y <= dier.get_center().y,
+							"%s: de naam van %s bij hem (%s, %s)" % [wat, str(id), str(plaat["rect"]), str(dier)])
+			spel._kaart.weg()
+			spel._kaart = null
+			spel.S["stap"] = "speel"
+			spel._balk_neer()
+			Hits.plaats()
+			var b: Dictionary = Hits.debug().get(BALK, {})
+			waar(not b.is_empty(), "%s: de notenbalk staat er" % wat)
+			if not b.is_empty():
+				waar(Ui.paneel_rect().grow(0.5).encloses(b["rect"]), "%s: in het paneel (%s)" % [wat, str(b["rect"])])
+		await _staand_af()
+
+## The pulled circle of an upright phone: the top seat stays, every seat on the
+## floor clear of the cushion corner, and none behind the conductor at the wall.
+func test_staand_is_de_kring_hoger_en_zit_niemand_achter_de_dirigent() -> void:
+	var dirigent := WereldPersoneel.van(KAMER)[0] as Dictionary
+	var diep := float(dirigent["x"]) + float(dirigent["z"])
+	for n in range(Beurt.KRING_MIN, Beurt.KRING_MAX + 1):
+		waar(Beurt.plek(0, n, Spel.REK_STAAND).distance_to(Beurt.plek(0, n)) < 1.0, "N %d: de bovenste blijft" % n)
+		for i in n:
+			gelijk(Beurt.plek(i, n), Beurt.plek(i, n, 1.0), "N %d: zonder rek blijft alles wat het was" % n)
+			var p := Beurt.plek(i, n, Spel.REK_STAAND)
+			var q := Beurt.plek(i, n)
+			waar(absf((p.x - p.y) - (q.x - q.y)) < 0.01, "N %d plek %d: even breed" % [n, i])
+			waar(p.x + p.y >= q.x + q.y - 0.5, "N %d plek %d: naar voren, nooit naar achteren" % [n, i])
+			# the cushion corner is x ≥ 79 and z ≥ 71 (`Rooms`)
+			waar(p.x < 79.0 or p.y < 71.0, "N %d plek %d %s: niet in de kussenhoek" % [n, i, str(p)])
+			waar(p.x >= 8.0 and p.y >= 8.0 and p.x <= 92.0 and p.y <= 84.0, "N %d plek %d %s: op de vloer" % [n, i, str(p)])
+			if absf((p.x - p.y) - (float(dirigent["x"]) - float(dirigent["z"]))) < 20.0:
+				waar(p.x + p.y > diep, "N %d plek %d %s: vóór de dirigent" % [n, i, str(p)])

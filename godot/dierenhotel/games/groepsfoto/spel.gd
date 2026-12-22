@@ -40,6 +40,10 @@ const CAMERA_X := 60.0
 const CAMERA_Z := 84.0
 const GAST_X := 72.0
 const GAST_Z := 80.0
+## On an upright phone (`Ui.staand`) he stands a step further to the front, low
+## on the glass: the view has the whole room over his head.
+const GAST_STAAND := Vector2(78.0, 88.0)
+const WACHT_BIJ := 45        ## world ticks: a wait this close to its end is renewed
 const PLEK_VRIJ := 16.0
 
 const KAART_HOOG := 30.0
@@ -126,7 +130,8 @@ func _maak_plek() -> void:
 		var id := str(dd.id)
 		if id == _gast_id() or World.slaapt(id) or not str(dd.reis_doel).is_empty():
 			continue
-		if absf(dd.x - GAST_X) + absf(dd.z - GAST_Z) < PLEK_VRIJ \
+		var plek := _gast_plek()
+		if absf(dd.x - plek.x) + absf(dd.z - plek.y) < PLEK_VRIJ \
 				or absf(dd.x - CAMERA_X) + absf(dd.z - CAMERA_Z) < PLEK_VRIJ:
 			World.solo(id)
 
@@ -200,7 +205,7 @@ func _bewaar() -> void:
 # ------------------------------------------------------------ de gast halen
 
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), _gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()
 		return
@@ -219,10 +224,33 @@ func _houd_bij_de_camera() -> void:
 		var d = World.dier(_gast_id())
 		if d == null or d.kamer != KAMER or not d.route.is_empty():
 			continue
+		if Ui.staand():
+			_houd_vast(d)
+			continue
 		if d.staat in ["sip", "blij", "eet", "slaap", "pose", "loop"]:
 			continue
-		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) > 2.0:
-			ctx.wereld.ga(_gast_id(), GAST_X, GAST_Z, "wacht")
+		var plek := _gast_plek()
+		if absf(d.x - plek.x) + absf(d.z - plek.y) > 2.0:
+			ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+
+## Where the photographer stands: it follows the way the phone is held.
+static func _gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
+
+## An upright phone: the board covers the room behind him, so an animal who
+## strolls off after a sulk is GONE.  Whoever walks anywhere but to his place is
+## turned back at once, and a wait is renewed before it runs out (world.md §2.6).
+func _houd_vast(d) -> void:
+	if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
+		return
+	var plek := _gast_plek()
+	var doel := Vector2(d.x, d.z)
+	if not (d.punten as Array).is_empty():
+		doel = d.punten[(d.punten as Array).size() - 1]
+	if doel.distance_to(plek) > 2.0:
+		ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+	elif (d.punten as Array).is_empty() and (d.staat != "wacht" or int(d.tikken) < WACHT_BIJ):
+		World.blijf(_gast_id(), "wacht")
 
 # ------------------------------------------------------------------ de beurt
 
@@ -387,6 +415,7 @@ func _beeld_neer() -> void:
 		(s.knoop as GroepsfotoBeeld).zet(B, _soorten(), _stap() == "af")
 		return
 	var beeld := GroepsfotoBeeld.new()
+	beeld.smal = Ui.staand()
 	beeld.meet = _beeld_maat
 	beeld.zet(B, _soorten(), _stap() == "af")
 	ctx.hotspots.maak({"id": BEELD_ID, "kind": "eigen", "knoop": beeld, "kamer": KAMER,
@@ -403,6 +432,9 @@ func _volg_beeld() -> Callable:
 	return func() -> Dictionary:
 		if World.px_per_hoogte() <= 0.001:
 			return {}
+		var b := _beeld()
+		if b != null and b.smal != Ui.staand():
+			b.smal = Ui.staand()
 		var mid: Vector2 = _beeld_plek()["mid"]
 		return _wereldpunt(mid)
 
@@ -429,6 +461,18 @@ func _beeld_plek() -> Dictionary:
 		onder -= _kaart_ruimte()
 	var links := float(Hits.RAND)
 	var rechts := kader.x - float(Hits.RAND)
+	if Ui.staand():
+		# the whole width over his head, measured on where he STANDS in the turn:
+		# the view never moves while he walks, hops or sulks
+		var plek := _gast_plek()
+		var dier := World.vlak_in_rust(_gast_id(), plek.x, plek.y)
+		if dier.size.y > 0.0:
+			onder = clampf(dier.position.y - float(Hits.GAT), boven + 48.0, onder)
+		var cel := minf((rechts - links) / GroepsfotoBeeld.KOLOMMEN_SMAL,
+			(onder - boven) / GroepsfotoBeeld.RIJEN)
+		var vak := (Vector2(GroepsfotoBeeld.KOLOMMEN_SMAL, GroepsfotoBeeld.RIJEN) * cel).floor()
+		return {"mid": Vector2((links + rechts) * 0.5, (boven + onder) * 0.5), "maat": vak,
+			"waar": "boven"}
 	var opzij := rechts
 	var erboven := onder
 	for vlak in [World.vlak_van_dier(_gast_id()),

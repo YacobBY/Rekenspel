@@ -893,7 +893,13 @@ func _keur_bord(wat: String) -> void:
 		waar(not b.has_point(dier.get_center()),
 			"%s: het dier zit niet achter het bord (%s, %s)" % [wat, str(b), str(dier)])
 	var scherm := World.vlak_van("film_scherm", Spel.SCHERM_X, Spel.SCHERM_Z, 0.0, {"open": 1, "beeld": 0})
-	if scherm.size.x > 0.0:
+	if Ui.staand():
+		# an upright phone (2026-12-22): the board lies OVER the small sheet, or its
+		# clock has numbers of nine units; the film plays on the poster (`_film`),
+		# which is far larger than the sheet ever was there
+		waar(_bord() != null and _bord().affiche_rect().size.x >= 2.0 * scherm.size.x,
+			"%s: de film is groot te zien op de affiche (%s)" % [wat, str(scherm)])
+	elif scherm.size.x > 0.0:
 		waar(not b.has_point(scherm.get_center()),
 			"%s: de film is te zien (%s, %s)" % [wat, str(b), str(scherm)])
 	for id in [KAART_UIT, STROOK_UIT, KAART_DUUR, STROOK_DUUR]:
@@ -1111,3 +1117,95 @@ func test_na_een_dutje_nieuwe_foute_keuzes() -> void:
 			waar(nieuw2.has(int(b["duur2"])), "%s: de goede duur staat op kaart 2" % wat)
 			gelijk(nieuw2.size(), 4, "%s: vier duren" % wat)
 
+# ------------------------------------------------- de staande telefoon
+
+## An upright phone (AGENTS.md §4 "Staand"), in the real shell: the S23 in a
+## Chrome tab (the room 318 high in a game) and full screen (422).
+const STAANDE := [Vector2i(360, 660), Vector2i(360, 780)]
+var _st_vp: SubViewport = null
+var _st_bewaard: Dictionary = {}
+var _st_rust := false
+
+func _st_beelden(n: int) -> void:
+	for _f in n:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+func _staand_op(maat: Vector2i) -> void:
+	_st_bewaard = State.s.duplicate(true)
+	_st_rust = Ui.rust_modus()
+	Ui.zet_rust_modus(true)                 # a walk is a teleport: no waiting
+	_st_vp = SubViewport.new()
+	_st_vp.size = maat
+	_st_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	(Engine.get_main_loop() as SceneTree).root.add_child(_st_vp)
+	var shell := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	shell.set_meta("geen_start", true)
+	_st_vp.add_child(shell)
+	await _st_beelden(4)
+
+## A fresh hotel of `n` guests in this shell, and the game started in it.
+func _staand_beurt(n: int, band: int, dag := 2) -> bool:
+	Games.stop()
+	_wereld(n, band, dag)
+	Hotel.start()
+	await _st_beelden(3)
+	var ok := Games.start(SPEL)
+	await _st_beelden(6)
+	Hits.plaats()
+	return ok
+
+func _staand_af() -> void:
+	Games.stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	_st_vp.queue_free()
+	await _st_beelden(1)
+	Ui.registreer_lagen(null, null, null)
+	Ui.vergeet_scherm()
+	Ui.zet_rust_modus(_st_rust)
+	State.nieuw_spel()
+	State.s = _st_bewaard
+	Games.hersteek()
+
+## The board, laid out on an upright phone, lies whole in the ROOM part, never
+## over the animal of the turn, and the animal stands whole in the room.
+func _keur_staand(bord_id: String, gast: String, wat: String) -> Rect2:
+	Hits.plaats()
+	waar(Ui.staand(), "%s: een staande telefoon" % wat)
+	var d: Dictionary = Hits.debug().get(bord_id, {})
+	waar(not d.is_empty(), "%s: het bord staat er" % wat)
+	if d.is_empty():
+		return Rect2()
+	var b: Rect2 = d["rect"]
+	var kamer := Ui.kamer_deel()
+	waar(kamer.grow(0.5).encloses(b), "%s: het bord %s in de kamer %s" % [wat, str(b), str(kamer)])
+	var dier := World.vlak_van_dier(gast)
+	var snij := b.intersection(dier)
+	waar(snij.size.x <= 0.5 or snij.size.y <= 0.5,
+		"%s: het bord %s ligt niet over het dier van de beurt %s" % [wat, str(b), str(dier)])
+	waar(kamer.grow(2.0).encloses(dier), "%s: het dier %s staat heel in de kamer" % [wat, str(dier)])
+	return b
+
+func test_staand_is_de_klok_groot_en_zit_het_dier_eronder() -> void:
+	for maat in STAANDE:
+		await _staand_op(maat)
+		for band in [4, 5]:
+			var wat := "%s groep %d" % [str(maat), band]
+			waar(await _staand_beurt(5 if band == 4 else 7, band), "%s: het spel start" % wat)
+			var b := _keur_staand(BORD, str(_stand().get("gast", "")), wat)
+			# in the corner beside the screen the clock was 88 wide, its numbers 9 high
+			waar(_bord() != null and _bord().klok_rect().size.x >= 160.0, "%s: de klok is groot (%s)" % [wat, str(b)])
+		await _staand_af()
+
+## The chairs of an upright phone: on the deck, apart from each other, and off
+## the lift's way out.
+func test_staand_staan_de_stoelen_op_het_dak() -> void:
+	gelijk(Spel.STOELEN_STAAND.size(), Spel.STOELEN.size(), "evenveel stoelen")
+	var r := Rooms.get_kamer(KAMER)
+	for i in Spel.STOELEN_STAAND.size():
+		var p: Vector2 = Spel.STOELEN_STAAND[i]
+		waar(p.x - 5.0 >= 0.0 and p.x + 5.0 <= float(r.w) and p.y <= float(r.d) and p.y - 17.0 >= 0.0, "stoel %d %s op het dak" % [i, str(p)])
+		waar(p.y - 17.0 > 20.0, "stoel %d laat de lift vrij" % i)
+		for j in range(i + 1, Spel.STOELEN_STAAND.size()):
+			var q: Vector2 = Spel.STOELEN_STAAND[j]
+			waar(absf(p.x - q.x) >= 11.0 or absf(p.y - q.y) >= 17.0, "stoel %d en %d los van elkaar" % [i, j])

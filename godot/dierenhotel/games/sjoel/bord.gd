@@ -31,6 +31,11 @@ const KL_PUNT := Color("#FFFFFF")
 const KL_GOUD := Color("#E3B04B")
 
 const VERHOUDING := 0.82   ## width / height of the view
+## A view at least this much wider than it is high lays itself out WIDE (an
+## upright phone, where it gets the whole width over the animal's head): the
+## gates take the height, the plate of groep 5 stands beside the loose discs.
+const VERHOUDING_BREED := 1.1
+const LETTER_MIN := 12.0   ## wide: a disc's value smaller than this is not written
 
 var meet: Callable = Callable()
 var _vakken: Array = [0, 0, 0, 0]
@@ -151,6 +156,17 @@ func indeling() -> Dictionary:
 	var binnen := Rect2(m, m, w - 2.0 * m, h - 2.0 * m)
 	var hh := binnen.size.y
 	var y := binnen.position.y
+	if is_breed():
+		var delen := [0.12, 0.5, 0.12] if _bonus else [0.12, 0.54, 0.11]
+		var r: Array[Rect2] = []
+		for deel in delen:
+			r.append(Rect2(binnen.position.x, y, binnen.size.x, hh * float(deel)))
+			y += hh * float(deel)
+		var over := Rect2(binnen.position.x, y, binnen.size.x, binnen.end.y - y)
+		var baan_b := over.size.x * (0.2 if _bonus else 1.0)
+		return {"kop": r[0], "vakken": r[1], "punten": r[2],
+			"baan": Rect2(over.position, Vector2(baan_b, over.size.y)),
+			"bordje": Rect2(over.position + Vector2(baan_b, 0.0), Vector2(over.size.x - baan_b, over.size.y))}
 	var kop := Rect2(binnen.position.x, y, binnen.size.x, hh * 0.11)
 	y += kop.size.y
 	var vakken := Rect2(binnen.position.x, y, binnen.size.x, hh * 0.44)
@@ -161,6 +177,16 @@ func indeling() -> Dictionary:
 	var baan := Rect2(binnen.position.x, y, binnen.size.x, rest * (0.45 if _bonus else 1.0))
 	var bordje := Rect2(binnen.position.x, y + baan.size.y, binnen.size.x, rest - baan.size.y)
 	return {"kop": kop, "vakken": vakken, "punten": punten, "baan": baan, "bordje": bordje}
+
+## Is this the wide view of an upright phone?
+func is_breed() -> bool:
+	return size.x >= size.y * VERHOUDING_BREED
+
+## The radius of a disc in a gate now, in frame units.
+func schijf_straal() -> float:
+	var vk: Rect2 = indeling()["vakken"]
+	var bw := vk.size.x / 4.0
+	return minf((bw - 2.0 * maxf(2.0, bw * 0.06)) / 4.6, vk.size.y / 10.6)
 
 func _draw() -> void:
 	if size.x < 8.0 or size.y < 8.0:
@@ -199,6 +225,8 @@ func _draw() -> void:
 	# the discs that slid back: loose on the board, in a row
 	var baan: Rect2 = d["baan"]
 	var rb := minf(baan.size.y * 0.22, bw * 0.16)
+	if is_breed():
+		rb = minf(baan.size.y * 0.3, minf(schijf_straal(), baan.size.x * 0.13))
 	for k in _terug:
 		_schijf(Vector2(baan.position.x + baan.size.x * (0.25 + 0.22 * k),
 			baan.position.y + baan.size.y * (0.4 + 0.15 * (k % 2))), rb)
@@ -207,6 +235,11 @@ func _draw() -> void:
 	if _score >= 0:
 		var rr := minf(size.x, size.y) * 0.14
 		var mid := Vector2(size.x - rr * 1.2, baan.position.y + rr * 0.2)
+		if is_breed():
+			# wide: the rosette in a corner at the foot, off the points per gate —
+			# in groep 5 over the loose discs (they count nothing), not the plate
+			rr = minf(baan.size.y * 0.52, size.y * 0.17)
+			mid = Vector2(rr * 1.3 if _bonus else size.x - rr * 1.4, baan.get_center().y)
 		draw_circle(mid, rr, KL_GOUD)
 		draw_circle(mid, rr * 0.8, KL_BORDJE)
 		_tekst(str(_score), Rect2(mid.x - rr, mid.y - rr, rr * 2.0, rr * 2.0), rr * 0.8)
@@ -235,6 +268,36 @@ func _teken_voorbeeld(vk: Rect2, bw: float, wand: float) -> void:
 		draw_arc(m, straal * 1.3, 0.0, TAU, 24, KL_GOUD, dikte, true)
 		_schijf(m, straal)
 
+## The plate in the wide view: the rows of four in one, two or three columns,
+## whichever gives the largest discs.
+func _teken_bordje_breed(pl: Rect2, rijen: int) -> void:
+	var links := Rect2(pl.position.x, pl.position.y, pl.size.x * 0.74, pl.size.y)
+	var kolommen := 1
+	var hoog := 1
+	var r_s := 0.0
+	for k in [1, 2, 3]:
+		var n := int(ceil(float(maxi(1, rijen)) / float(k)))
+		var r := minf(links.size.x / (9.4 * float(k)), links.size.y / (2.3 * float(n) + 0.5))
+		if r > r_s + 0.01:
+			r_s = r
+			kolommen = k
+			hoog = n
+	r_s = minf(r_s, links.size.y * 0.36)
+	var kol_b := links.size.x / float(kolommen)
+	for j in rijen:
+		@warning_ignore("integer_division")
+		var kol := j / hoog
+		var rij := j % hoog
+		for i in 4:
+			var m := Vector2(links.position.x + kol_b * (float(kol) + 0.5) + (float(i) - 1.5) * r_s * 2.2,
+				links.get_center().y + (float(rij) - float(hoog - 1) * 0.5) * r_s * 2.3)
+			_schijf(m, r_s)
+			if r_s * 1.25 >= LETTER_MIN:
+				_tekst(str(SjoelBeurt.WAARDEN[i]), Rect2(m.x - r_s, m.y - r_s, r_s * 2.0, r_s * 2.0),
+					r_s * 1.25, KL_PUNT)
+	var rechts := Rect2(links.end.x, pl.position.y, pl.size.x - links.size.x, pl.size.y)
+	_tekst(str(SjoelBeurt.RIJTJE * rijen), rechts, minf(rechts.size.y * 0.6, rechts.size.x * 0.46))
+
 ## The plate of groep 5: rows of four discs (one per gate value, the value on
 ## each disc) and its points.
 func _teken_bordje(r: Rect2, bw: float) -> void:
@@ -243,6 +306,9 @@ func _teken_bordje(r: Rect2, bw: float) -> void:
 	draw_rect(pl, KL_BORDJE)
 	draw_rect(pl, KL_GOUD, false, maxf(2.0, bw * 0.05))
 	var rijen := _rijtjes if _rijtjes_op_bord else 1
+	if is_breed():
+		_teken_bordje_breed(pl, rijen)
+		return
 	var links := Rect2(pl.position.x, pl.position.y, pl.size.x * 0.62, pl.size.y)
 	var r_s := minf(links.size.x / 11.0, links.size.y / (2.4 * float(maxi(1, rijen)) + 0.6))
 	r_s = minf(r_s, links.size.y * 0.2)

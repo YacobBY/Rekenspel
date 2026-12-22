@@ -273,22 +273,34 @@ static func strook_na_dutje(o: Dictionary, wissel: int) -> Array:
 		strook[j] = t
 	return strook
 
-## Where seat `i` of a circle of `n` is on the floor (voxels).
-static func plek(i: int, n: int) -> Vector2:
+## Where seat `i` of a circle of `n` is on the floor (voxels).  `rek` pulls the
+## circle taller on the SCREEN, its width stays: down from the top seat (along
+## x + z), so nobody ends up behind the conductor at the left wall.  An upright
+## phone has height to spare, and in a circle of seven the name of the animal in
+## front lay over the parcel on the back of the one behind.
+static func plek(i: int, n: int, rek := 1.0) -> Vector2:
 	var hoek := deg_to_rad(BEGIN_GRADEN + 360.0 * float(i) / float(maxi(1, n)))
-	return MIDDEN + Vector2(RX * cos(hoek), RZ * sin(hoek))
+	var v := Vector2(RX * cos(hoek), RZ * sin(hoek))
+	return midden(rek) + v + Vector2.ONE * ((v.x + v.y) * 0.5 * (rek - 1.0))
+
+## The middle of the circle pulled by `rek`.
+static func midden(rek := 1.0) -> Vector2:
+	return MIDDEN + Vector2.ONE * REK_TOP * (rek - 1.0)
+
+## How far the top seat lies from the middle along x and z (half of RX + RZ, at 45°).
+const REK_TOP := 20.0
 
 ## The floor arrows inside the circle: one between every two seats, pulled
 ## in towards the middle (clear of the animals), pointing from seat i to seat
 ## i + 1 — the way the parcel goes.  `[{x, z, hoek}]`, `hoek` in whole degrees.
 const PIJL_IN := 0.62
 
-static func pijlen(n: int) -> Array:
+static func pijlen(n: int, rek := 1.0) -> Array:
 	var uit: Array = []
 	for i in n:
-		var a := plek(i, n)
-		var b := plek(posmod(i + 1, n), n)
-		var m := MIDDEN + ((a + b) * 0.5 - MIDDEN) * PIJL_IN
+		var a := plek(i, n, rek)
+		var b := plek(posmod(i + 1, n), n, rek)
+		var m := midden(rek) + ((a + b) * 0.5 - midden(rek)) * PIJL_IN
 		var r := b - a
 		uit.append({"x": m.x, "z": m.y, "hoek": int(round(rad_to_deg(atan2(r.y, r.x))))})
 	return uit

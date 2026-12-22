@@ -43,6 +43,10 @@ const PLEK_Z := 30
 ## and hid it while it grew.  Clear of the lift (z 0) and the dance zone.
 const GAST_X := 62.0
 const GAST_Z := 40.0
+## On an upright phone (`Ui.staand`) he stands in the front of the room, low on
+## the glass: the plan has the whole room over his head, and the castle grows on
+## the plan (`BouwplanBord`), for the one in the room is a few millimetres.
+const GAST_STAAND := Vector2(94.0, 70.0)
 
 const PLEK_ID := "bp_plek"
 const RUST_PLEK := "rust_bp_plek"
@@ -252,7 +256,7 @@ func _bewaar() -> void:
 
 ## The builder first, then the question.
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), _gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()
 		return
@@ -279,7 +283,7 @@ func _houd_bij() -> void:
 			continue
 		if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
 			continue
-		var plek := Vector2(GAST_X, GAST_Z)
+		var plek := _gast_plek()
 		var doel := plek
 		if not (d.punten as Array).is_empty():
 			doel = d.punten[(d.punten as Array).size() - 1]
@@ -287,6 +291,10 @@ func _houd_bij() -> void:
 		if doel.distance_to(plek) > 2.0 or (not thuis and d.staat != "loop") \
 				or (thuis and d.staat == "wacht" and tel % 8 == 0):
 			ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+
+## Where the builder stands: it follows the way the phone is held.
+static func _gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
 
 # ------------------------------------------------------------------ de kaart
 
@@ -482,6 +490,15 @@ func bord_params() -> Dictionary:
 		var g := int(S.get("gebouwd", 0))
 		if g > 0 and g <= lijst.size():
 			p["licht"] = lijst[g - 1].x
+	if Ui.staand() and _stap() != "vraag":
+		# only after the right answer (R2): what stands, on the plan itself
+		var g := int(S.get("gebouwd", 0))
+		if str(p["soort"]) == "rij":
+			p["toren"] = true
+			p["gebouwd"] = g
+		else:
+			@warning_ignore("integer_division")
+			p["lagen"] = g / maxi(1, int(p["a"]) * int(p["b"]))
 	return p
 
 func _teken() -> void:
@@ -508,6 +525,8 @@ func _groot_bord() -> void:
 
 func _volg_bord() -> Callable:
 	return func() -> Dictionary:
+		if Ui.staand():
+			return _punt_op(_bord_staand().get_center())
 		var vak := _bord_regio()
 		var maat := _bord_maat()
 		if vak.size.x <= 0.0 or maat.x <= 0.0:
@@ -580,7 +599,30 @@ func _bord_regio() -> Rect2:
 			beste_cel = cel
 	return beste if beste_cel > 0.0 else vrij
 
+## An upright phone: the plan as large as the room over the builder's head
+## allows.  The tiles keep one size and one place from the question to the
+## castle: there is room for the highest tower from the start, and the paper
+## grows upwards with it.  Measured on where he STANDS in the turn, so the plan
+## never moves while he walks, hops or sulks.
+func _bord_staand() -> Rect2:
+	var vrij := _bord_vrij()
+	var plek := _gast_plek()
+	var dier := World.vlak_in_rust(_gast_id(), plek.x, plek.y)
+	if dier.size.y > 0.0:
+		vrij.size.y = clampf(dier.position.y - float(Hits.GAT) - vrij.position.y, 48.0, vrij.size.y)
+	var p := bord_params()
+	var vol := p.duplicate()
+	vol["toren"] = true
+	var c := BouwplanBord.cellen(vol)
+	var cel := floorf(minf(minf(vrij.size.x / c.x, vrij.size.y / c.y), CEL_MAX))
+	var maat := BouwplanBord.maat_bij(cel, p)
+	var hoogste := BouwplanBord.maat_bij(cel, vol)
+	var voet := vrij.end.y - (vrij.size.y - hoogste.y) * 0.5
+	return Rect2(Vector2(vrij.get_center().x - maat.x * 0.5, voet - maat.y), maat)
+
 func _bord_maat() -> Vector2:
+	if Ui.staand():
+		return _bord_staand().size
 	var p := bord_params()
 	var c := BouwplanBord.cellen(p)
 	var vak := _bord_regio()

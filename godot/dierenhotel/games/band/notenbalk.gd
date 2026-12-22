@@ -64,6 +64,9 @@ var maten: Array = []
 var kleuren: Array = []
 ## What the size is: `func() -> Vector2`, from the game.
 var meet: Callable = Callable()
+## A sheet of paper over my WHOLE size under the stave (`pakje` on an upright
+## phone, where it lies in the panel under the room), transparent = none.
+var ondergrond := Color(0, 0, 0, 0)
 
 var _aan := 0              ## how many notes are lit (a prefix: they light in order)
 var _t := 0.0              ## the clock
@@ -320,6 +323,8 @@ func _draw() -> void:
 	var cel: float = l["cel"]
 	if cel <= 0.5:
 		return
+	if ondergrond.a > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), ondergrond)
 	var vol: Rect2 = l["vol"]
 	var rand := RAND * cel
 	draw_style_box(_vlak(KL_SCHADUW, rand * 0.9), vol.grow_individual(0, 0, 0, rand * 0.25))

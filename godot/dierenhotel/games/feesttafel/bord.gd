@@ -31,6 +31,18 @@ const GAT := 0.6           ## between two rows
 const TEKST_H := 0.8       ## the sign over the row of ten
 const LABEL := 1.6         ## the count right of a row
 
+## An upright phone (`staand`): the three rows of the pattern side by side with
+## their count over them, under them the row of ten under its sign, and the party
+## row over the whole width at a size of its own — a stool of the row of ten was
+## three millimetres when the rows stood under each other beside the host.
+const TUSSEN := 0.5        ## between two groups on the top line, and between two lines
+const KOP_H := 0.95        ## the count over a group
+const RAND_S := 0.4
+
+var staand := false:
+	set(w):
+		staand = w
+		queue_redraw()
 var p: Dictionary = {}
 var meet: Callable = Callable()
 var _font: Font = null
@@ -82,6 +94,33 @@ static func cellen(q: Dictionary) -> Vector2:
 		hoog += RIJ_H + GAT + (TEKST_H if not str(r["bordje"]).is_empty() else 0.0)
 	return Vector2(2.0 * PAD + 2.0 * KOP + float(breed) + LABEL, 2.0 * PAD + hoog - GAT)
 
+## The upright layout for a place of `vak`: {cel, feest (the party row's own
+## cell), maat}.
+static func staand_maat(q: Dictionary, vak: Vector2) -> Dictionary:
+	var lijst := rijen(q)
+	var top := -TUSSEN
+	var cel := CEL_STAAND_MAX
+	var hoog := 2.0 * RAND_S + KOP_H + RIJ_H
+	var feest := 0.0
+	for r in lijst:
+		if bool(r.get("feest", false)):
+			feest = vak.x / (float(int(r["vol"])) + 2.0 * KOP + 2.0 * RAND_S)
+		elif str(r["bordje"]).is_empty():
+			top += float(int(r["t"])) + 2.0 * KOP + TUSSEN
+		else:
+			cel = minf(cel, vak.x / (float(int(r["t"])) + 2.0 * KOP + 2.0 * RAND_S))
+			hoog += TUSSEN + TEKST_H + RIJ_H
+	cel = minf(cel, vak.x / (top + 2.0 * RAND_S))
+	feest = minf(feest, cel)
+	var samen := cel * hoog + feest * (TUSSEN + KOP_H + RIJ_H)
+	if samen > vak.y:
+		cel *= vak.y / samen
+		feest *= vak.y / samen
+		samen = vak.y
+	return {"cel": cel, "feest": feest, "maat": Vector2(vak.x, samen).floor()}
+
+const CEL_STAAND_MAX := 44.0
+
 static func maat_bij(cel: float, q: Dictionary) -> Vector2:
 	return (cellen(q) * cel).floor()
 
@@ -97,6 +136,9 @@ func _draw() -> void:
 	draw_style_box(_vlak(KL_SCHADUW, cel * 0.45), heel.grow_individual(0, 0, 0, cel * 0.1))
 	draw_style_box(_vlak(KL_PAPIER_D, cel * 0.4), heel)
 	draw_style_box(_vlak(KL_PAPIER, cel * 0.35), heel.grow_individual(0, 0, 0, -cel * 0.1))
+	if staand:
+		_teken_staand()
+		return
 	var o := (size - cellen(p) * cel) * 0.5
 	var k := 4 if int(p.get("k", 2)) == 4 else 2
 	var y := o.y + PAD * cel
@@ -113,6 +155,47 @@ func _draw() -> void:
 			var bx := o.x + (cellen(p).x - PAD - LABEL) * cel
 			_tekst(f, str(r["label"]), Rect2(Vector2(bx, y), Vector2(LABEL * cel, RIJ_H * cel)), cel * 0.8)
 		y += (RIJ_H + GAT) * cel
+
+## The upright layout (`staand_maat`), every line in the middle.
+func _teken_staand() -> void:
+	var lay := staand_maat(p, size)
+	var cel := float(lay["cel"])
+	var k := 4 if int(p.get("k", 2)) == 4 else 2
+	var f := _lettertype()
+	var lijst := rijen(p)
+	var top := -TUSSEN
+	for r in lijst:
+		if str(r["bordje"]).is_empty() and not bool(r.get("feest", false)):
+			top += float(int(r["t"])) + 2.0 * KOP + TUSSEN
+	var x := (size.x - top * cel) * 0.5
+	var y := RAND_S * cel
+	for r in lijst:
+		var t := int(r["t"])
+		if bool(r.get("feest", false)) or not str(r["bordje"]).is_empty():
+			continue
+		var b := (float(t) + 2.0 * KOP) * cel
+		_tekst(f, str(r["label"]), Rect2(x, y, b, KOP_H * cel), cel * 0.85)
+		_teken_rij(Vector2(x + KOP * cel, y + (KOP_H + (RIJ_H - 1.0) * 0.5) * cel), cel, t, t, k,
+			int(r["kruk"]), false)
+		x += b + TUSSEN * cel
+	y += (KOP_H + RIJ_H + TUSSEN) * cel
+	for r in lijst:
+		var t := int(r["t"])
+		if str(r["bordje"]).is_empty():
+			continue
+		_tekst(f, str(r["bordje"]), Rect2(0.0, y, size.x, TEKST_H * cel), maxf(12.0, cel * 0.62))
+		_teken_rij(Vector2((size.x - float(t) * cel) * 0.5, y + (TEKST_H + (RIJ_H - 1.0) * 0.5) * cel),
+			cel, t, t, k, int(r["kruk"]), false)
+		y += (TEKST_H + RIJ_H + TUSSEN) * cel
+	for r in lijst:
+		if not bool(r.get("feest", false)):
+			continue
+		var c := float(lay["feest"])
+		var vol := int(r["vol"])
+		if not str(r["label"]).is_empty():
+			_tekst(f, str(r["label"]), Rect2(0.0, y, size.x, KOP_H * c), c * 0.95)
+		_teken_rij(Vector2((size.x - float(vol) * c) * 0.5, y + (KOP_H + (RIJ_H - 1.0) * 0.5) * c), c,
+			int(r["t"]), vol, k, int(r["kruk"]), true)
 
 ## One row: `gezet` tables of a row of `vol`, from the left, and `kruk` stools
 ## round it in the counting order.

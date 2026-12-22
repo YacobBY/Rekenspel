@@ -44,6 +44,10 @@ const WIP_X := 48.0
 const WIP_Z := 32.0
 const GAST_X := 62.0
 const GAST_Z := 60.0
+## On an upright phone (`Ui.staand`; the camera stands closer, `dichtbij`) he
+## stands further to the front: his head and his name plate stay under the plank.
+const GAST_STAAND := Vector2(84.0, 64.0)
+const WACHT_BIJ := 45        ## world ticks: a wait this close to its end is renewed
 const PLEK_VRIJ := 14.0
 
 const KNOP_HOOG := 26
@@ -69,7 +73,9 @@ func definitie() -> Dictionary:
 	return {
 		"naam": "De wip",
 		"kamer": KAMER,
-		"dichtbij": {"van": Vector2(14, 14), "tot": Vector2(84, 68), "hoog": 34},   # an upright phone (`World.zet_dichtbij`)
+		# an upright phone (`World.zet_dichtbij`): the plank from end to end, the
+		# tags over it and the animal of the turn under it
+		"dichtbij": {"van": Vector2(34, 18), "tot": Vector2(86, 70), "hoog": 34},
 		"stub": false,
 		"hotspot": {"obj": RUST_WIP, "icoon": Beurt.ICOON, "label": Beurt.T_KNOP,
 			"hoog": KNOP_HOOG, "rust": RUST_WIP},
@@ -141,7 +147,8 @@ func _maak_plek() -> void:
 			continue
 		if not d.route.is_empty():
 			continue
-		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) < PLEK_VRIJ:
+		var plek := _gast_plek()
+		if absf(d.x - plek.x) + absf(d.z - plek.y) < PLEK_VRIJ:
 			World.solo(id)
 
 func stop() -> void:
@@ -220,7 +227,7 @@ func _bewaar() -> void:
 
 ## The animal of the turn first, then the question.
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), _gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()
 		return
@@ -239,10 +246,34 @@ func _houd_bij_de_wip() -> void:
 		var d = World.dier(_gast_id())
 		if d == null or d.kamer != KAMER or not d.route.is_empty():
 			continue
+		if Ui.staand():
+			_houd_vast(d)
+			continue
 		if d.staat in ["sip", "blij", "eet", "slaap", "pose", "loop"]:
 			continue
-		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) > 2.0:
-			ctx.wereld.ga(_gast_id(), GAST_X, GAST_Z, "wacht")
+		var plek := _gast_plek()
+		if absf(d.x - plek.x) + absf(d.z - plek.y) > 2.0:
+			ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+
+## Where the animal of the turn stands: it follows the way the phone is held.
+static func _gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
+
+## An upright phone: the camera stands close, so an animal who strolls off after a
+## sulk walks in front of the plank or out of the picture.  Whoever walks anywhere
+## but to his place is turned back at once, and a wait is renewed before it runs
+## out (world.md §2.6).
+func _houd_vast(d) -> void:
+	if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
+		return
+	var plek := _gast_plek()
+	var doel := Vector2(d.x, d.z)
+	if not (d.punten as Array).is_empty():
+		doel = d.punten[(d.punten as Array).size() - 1]
+	if doel.distance_to(plek) > 2.0:
+		ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+	elif (d.punten as Array).is_empty() and (d.staat != "wacht" or int(d.tikken) < WACHT_BIJ):
+		World.blijf(_gast_id(), "wacht")
 
 # ------------------------------------------------------------------ de beurt
 
@@ -358,10 +389,23 @@ func _teken() -> void:
 	_zet_wip(_params(0))
 	var l := WipModellen.plek_links()
 	var r := WipModellen.plek_rechts()
+	var keer := str(B["soort"]) == "keer"
 	ctx.ui.getal_tag({"x": WIP_X + l.x, "z": WIP_Z + l.y}, Beurt.tag_links(B),
-		{"id": TAG_L, "kamer": KAMER, "y": TAG_HOOG, "titel": "links"})
+		{"id": TAG_L, "kamer": KAMER, "y": _tag_hoog(int(B["links_aantal"])), "titel": "links"})
 	ctx.ui.getal_tag({"x": WIP_X + r.x, "z": WIP_Z + r.y}, Beurt.tag_rechts(B, _stap() == "af"),
-		{"id": TAG_R, "kamer": KAMER, "y": TAG_HOOG, "titel": "rechts"})
+		{"id": TAG_R, "kamer": KAMER, "y": _tag_hoog(int(B["rechts_aantal"]) if keer else 5),
+			"titel": "rechts"})
+
+## How high a tag hangs over `zakken` bags (the crate is as high as two layers).
+## On an upright phone the camera stands closer, so a fixed height leaves a hand
+## of air between the tag and its bags: there it hangs just over the top layer
+## (a tag hangs at twice its `y`, `Hits`: over the aim point by its height).
+static func _tag_hoog(zakken: int) -> float:
+	if not Ui.staand():
+		return TAG_HOOG
+	@warning_ignore("integer_division")
+	var lagen := (maxi(1, zakken) + WipModellen.PLEKKEN.size() - 1) / WipModellen.PLEKKEN.size()
+	return float(WipModellen.PY + 2 + lagen * WipModellen.ZAK) * 0.5
 
 ## A probe line for `tools/speel.js` (web only).
 func _meld() -> void:

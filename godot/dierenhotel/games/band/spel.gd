@@ -65,6 +65,11 @@ const DOOS_Z := 84
 const PLEK := Vector2(74.0, 56.0)
 ## Where "🔁 Nog een keer luisteren" aims: in front of the drum.
 const NOG := Vector2(40.0, 70.0)
+## On an upright phone (`Ui.staand`) the stave has the width of the room over
+## the drum: the animal stands beside the drum on the left, in front, where
+## nothing lies over him, and the button beside him on the right.
+const PLEK_STAAND := Vector2(48.0, 84.0)
+const NOG_STAAND := Vector2(98.0, 50.0)
 const VONK := Color("#F5D37A")
 
 const KAART_HOOG := 30.0
@@ -268,7 +273,7 @@ func _bewaar() -> void:
 ## climb up the stairs with the hotel's "komt eraan" bubble when he comes from
 ## another floor.  A turn that already asked (a reload) asks again at once.
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), PLEK):
+	if not await ctx.wacht_op(_gast_id(), _plek()):
 		if actief:
 			ctx.sluit.call_deferred()      # the animal is gone
 		return
@@ -425,17 +430,22 @@ func _houd_bij_de_trommel() -> void:
 			continue
 		if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
 			continue
-		var thuis: bool = absf(d.x - PLEK.x) + absf(d.z - PLEK.y) <= 2.0
+		var plek := _plek()
+		var thuis: bool = absf(d.x - plek.x) + absf(d.z - plek.y) <= 2.0
 		var doel := Vector2(d.x, d.z)
 		if not (d.punten as Array).is_empty():
 			doel = d.punten[(d.punten as Array).size() - 1]
-		if doel.distance_to(PLEK) > 2.0:
+		if doel.distance_to(plek) > 2.0:
 			# wandering off, or standing elsewhere: back to the drum
-			ctx.wereld.ga(_gast_id(), PLEK.x, PLEK.y, "wacht")
+			ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
 		elif thuis and (d.staat != "wacht" or int(d.tikken) < WACHT_BIJ):
 			# a wait runs out after 16 s and then he may wander: renew it
 			World.blijf(_gast_id(), "wacht")
 			_kijk_naar_de_trommel()
+
+## Where the animal of the turn stands: it follows the way the phone is held.
+static func _plek() -> Vector2:
+	return PLEK_STAAND if Ui.staand() else PLEK
 
 # ------------------------------------------------------------------ de kaart
 
@@ -584,12 +594,15 @@ func _zet_spullen() -> void:
 func _knop_nog() -> void:
 	if Hits.spot(KNOP_NOG) != null:
 		return
-	ctx.hotspots.maak({"id": KNOP_NOG, "kamer": KAMER, "x": NOG.x, "z": NOG.y, "y": 6.0,
+	var bij := NOG_STAAND if Ui.staand() else NOG
+	ctx.hotspots.maak({"id": KNOP_NOG, "kamer": KAMER, "x": bij.x, "z": bij.y, "y": 6.0,
 		"icoon": Beurt.ICOON_NOG, "label": Beurt.T_NOG, "titel": "luister nog een keer",
 		# wave 2, R4: the first replay is the drum's own (`_gratis_nog_eens`);
 		# a tap on 🔁 is a free action, refused when the maths budget is out
 		"vrij": true,
-		"prio": 9, "aan": func(_s) -> void: nog_eens()})
+		# an upright phone: its place first, then the 👂 bubble's (they want the same
+		# strip of floor, and the button jumped to the top of the room and back)
+		"prio": 13 if Ui.staand() else 9, "aan": func(_s) -> void: nog_eens()})
 
 ## The stave, large and straight on, from the start of the turn until the
 ## game closes: in the free space over the drum and the animal of the turn, or
@@ -627,7 +640,7 @@ func _volg_balk() -> Callable:
 		var y: float = (r.end.y - maat.y * 0.5) if bool(vak["boven"]) \
 			else (r.position.y + maat.y * 0.5)
 		var groep := _groep_rect()
-		var x := groep.get_center().x if groep.size.x > 0.0 else r.get_center().x
+		var x := groep.get_center().x if groep.size.x > 0.0 and not Ui.staand() else r.get_center().x
 		x = clampf(x, r.position.x + maat.x * 0.5, maxf(r.position.x + maat.x * 0.5, r.end.x - maat.x * 0.5))
 		return _punt_op(Vector2(x, y))
 
@@ -698,7 +711,7 @@ func _groep_rect() -> Rect2:
 		punten.append(Vector3(float(TROMMEL_X), 0.0, float(TROMMEL_Z)) + hoek)
 	for hoek in [Vector3(-14, 0, -8), Vector3(14, 0, -8), Vector3(-14, 0, 8),
 			Vector3(14, 0, 8), Vector3(-14, 26, 0), Vector3(14, 26, 0)]:
-		punten.append(Vector3(PLEK.x, 0.0, PLEK.y) + hoek)
+		punten.append(Vector3(_plek().x, 0.0, _plek().y) + hoek)
 	for p in punten:
 		var q: Vector2 = World.mik_punt(p.x, p.z, p.y)
 		if eerste:

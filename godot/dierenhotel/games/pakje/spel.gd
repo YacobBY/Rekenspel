@@ -75,6 +75,8 @@ const UIT_S := 0.5              ## the parcel lands, then it is opened
 const AF_S := 3.6               ## the end is readable this long before it closes
 const LEEG_S := 1.8
 const BLIJF_S := 1.0            ## how often the circle is kept in place
+const TIKKEN_LUCHT := 110.0      ## ... and the number of ticks (its middle) this far over the stand, frame units
+const REK_STAAND := 1.25        ## an upright phone: the circle this much taller on the screen
 const ZIT_TIKKEN := 600         ## a sit lasts 40 s (15 world ticks a second) …
 const ZIT_BIJ := 90             ## … and is renewed this close to its end
 const SIP_VOOR_S := 0.15
@@ -95,6 +97,7 @@ var _gaat: Dictionary = {}      ## guest id -> true while his walk to the seat r
 var _houdt := false
 var _speelt := false
 var _pakje_bij := -1            ## the seat the parcel is at now
+var _rek := 1.0                 ## how tall the circle is pulled, for the whole turn (`Beurt.plek`)
 
 # ------------------------------------------------------------- aanmelding
 
@@ -112,6 +115,9 @@ func definitie() -> Dictionary:
 		"naam": "Pakje doorgeven",
 		"kamer": KAMER,
 		"namen": true,          # every guest keeps his name plate on an upright phone
+		# ... and the camera stands closer there: the circle from side to side and
+		# the music stand with its number, eight animals a child can tell apart
+		"dichtbij": {"van": Vector2(18, 8), "tot": Vector2(95, 70), "hoog": 34},
 		"stub": false,
 		"hotspot": {"obj": HOEK, "dx": 0, "dz": 0, "icoon": Beurt.ICOON,
 			"label": Beurt.T_KNOP, "hoog": 22, "rust": RUST_PAKJE},
@@ -127,6 +133,7 @@ func definitie() -> Dictionary:
 # ------------------------------------------------------------ start / stop
 
 func start(_c: SpelCtx) -> void:
+	_rek = REK_STAAND if Ui.staand() else 1.0
 	for naam in Modellen.tabel():
 		if not Art.heeft_model(naam):
 			Art.registreer_model(naam, Modellen.tabel()[naam])
@@ -254,7 +261,7 @@ func _doel_id() -> String:
 	return _id_op(int(O.get("doel", -1)))
 
 func _plek(i: int) -> Vector2:
-	return Beurt.plek(i, _kring().size())
+	return Beurt.plek(i, _kring().size(), _rek)
 
 func _bewaar() -> void:
 	if ctx != null and not S.is_empty():
@@ -637,6 +644,8 @@ func _pak_uit() -> void:
 		ctx.ui.wolk({"id": BLIJ_ID, "kamer": KAMER, "volg": _volg_dier(id),
 			"hoog": 46.0, "icoon": Beurt.ICOON_BLIJ, "tekst": Beurt.T_BLIJ,
 			"klas": "goed", "prio": 12})
+	if Ui.staand():
+		ctx.hotspots.weg(BALK_ID)      # it lay in the panel, where the end card goes
 	_kaart_neer()
 	print("[probe] spel=klaar sterren=", State.s["sterren"], " missers=", int(S["missers"]),
 		" doel=", id)
@@ -663,7 +672,7 @@ func _zet_spullen() -> void:
 	# the way round, on the floor inside the circle (found in play: the one
 	# jump before the question is over in a second, and on a phone it is
 	# small — the arrows stay, for every child, from the start)
-	var pijlen := Beurt.pijlen(_kring().size())
+	var pijlen := Beurt.pijlen(_kring().size(), _rek)
 	for i in pijlen.size():
 		var pl: Dictionary = pijlen[i]
 		ctx.wereld.decor(KAMER, {"id": PIJL + str(i), "model": "pakje_pijl", "door": ctx.id,
@@ -671,10 +680,29 @@ func _zet_spullen() -> void:
 	if _stap() == "af":
 		return
 	_zet_pakje(int(O["houder"]))
-	ctx.ui.wolk({"id": TIKKEN_ID, "kamer": KAMER, "obj": STANDAARD_ID, "op": "aan",
+	var o := {"id": TIKKEN_ID, "kamer": KAMER, "obj": STANDAARD_ID, "op": "aan",
 		"x": STANDAARD.x, "z": STANDAARD.y, "hoog": 30.0, "icoon": Beurt.ICOON_TIKKEN,
 		"getal": int(O["tikken"]), "tekst": Beurt.T_TIKKEN, "titel": "het aantal tikken",
-		"prio": 11})
+		"prio": 11}
+	if Ui.staand():
+		o["op"] = "midden"
+		o["volg"] = _volg_tikken()
+	ctx.ui.wolk(o)
+	var spot := Hits.spot(TIKKEN_ID)
+	if spot != null and Ui.staand():
+		spot.vast = true          # placed before the names and the bubble of a miss
+
+## On an upright phone the number hangs high over its stand, against the wall,
+## and never moves: the closer camera puts the animals right up to the stand, and
+## at its foot or its top the bubble pushed the name of one animal onto the next.
+func _volg_tikken() -> Callable:
+	return func() -> Dictionary:
+		var r := World.vlak_van("band_standaard", STANDAARD.x, STANDAARD.y, 0.0)
+		if not Ui.staand() or r.size.y <= 0.0:
+			return {}
+		var plek := _punt_op(Vector2(r.get_center().x, r.position.y - TIKKEN_LUCHT))
+		plek["vlak"] = r
+		return plek
 
 func _zet_pakje(plek: int) -> void:
 	_zet_pakje_op(_plek(plek) + PAKJE_VOOR, PAKJE_HOOG)
@@ -692,6 +720,10 @@ func pakje_bij() -> int:
 ## must see every animal to count.
 func _volg_kaart() -> Callable:
 	return func() -> Dictionary:
+		if Ui.staand():
+			# the card stands in the panel: the circle is no box to stay off, or the
+			# number of ticks leaves the music stand for the top of the room
+			return {"x": STANDAARD.x, "z": STANDAARD.y, "y": KAART_HOOG, "kamer": KAMER}
 		return {"x": STANDAARD.x, "z": STANDAARD.y, "y": KAART_HOOG, "kamer": KAMER,
 			"vlak": _kring_rect()}
 
@@ -703,6 +735,14 @@ func _balk_neer() -> void:
 	var b := BandNotenbalk.new()
 	b.meet = _balk_maat
 	b.zet(Beurt.maten(O), {"kleuren": Beurt.kleuren(O)})
+	if Ui.staand():
+		# an upright phone: the panel under the room is empty while the band plays
+		# (the card went), so the stave lies there and the whole room is the circle's
+		b.ondergrond = UiThema.PAPIER
+		ctx.hotspots.maak({"id": BALK_ID, "kind": "eigen", "knoop": b, "kamer": KAMER,
+			"x": Beurt.MIDDEN.x, "z": Beurt.MIDDEN.y, "y": BALK_HOOG, "op": "voet",
+			"geen_vlak": true, "vast": true, "prio": 20})
+		return
 	ctx.hotspots.maak({"id": BALK_ID, "kind": "eigen", "knoop": b, "kamer": KAMER,
 		"x": Beurt.MIDDEN.x, "z": Beurt.MIDDEN.y, "y": BALK_HOOG, "op": "midden",
 		"geen_vlak": true, "vast": true, "prio": 20, "volg": _volg_balk()})
@@ -797,6 +837,8 @@ func _kring_rect() -> Rect2:
 func _balk_maat() -> Vector2:
 	if O.is_empty():
 		return Vector2(48.0, 48.0)
+	if Ui.staand():
+		return (Ui.paneel_rect().size - Vector2(24.0, 2.0 * float(Hits.RAND) + 4.0)).floor()
 	var vak: Rect2 = _balk_band()["rect"]
 	var maat := BandNotenbalk.past(minf(vak.size.x * 0.96, BALK_MAX), vak.size.y * 0.96, Beurt.maten(O))
 	return maat.floor()

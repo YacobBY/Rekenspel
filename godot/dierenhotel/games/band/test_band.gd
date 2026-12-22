@@ -1284,3 +1284,92 @@ func test_regel2_raad_niet_op_de_strook() -> void:
 		Raad.keur(self, "band %d ×" % band, keer)
 		# M is one digit: its last digit is M itself, no rule
 		Raad.keur(self, "band %d :" % band, deel, false)
+
+# ------------------------------------------------- de staande telefoon
+
+## An upright phone (AGENTS.md §4 "Staand"), in the real shell: the S23 in a
+## Chrome tab (the room 318 high in a game) and full screen (422).
+const STAANDE := [Vector2i(360, 660), Vector2i(360, 780)]
+var _st_vp: SubViewport = null
+var _st_bewaard: Dictionary = {}
+var _st_rust := false
+
+func _st_beelden(n: int) -> void:
+	for _f in n:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+func _staand_op(maat: Vector2i) -> void:
+	_st_bewaard = State.s.duplicate(true)
+	_st_rust = Ui.rust_modus()
+	Ui.zet_rust_modus(true)                 # a walk is a teleport: no waiting
+	_st_vp = SubViewport.new()
+	_st_vp.size = maat
+	_st_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	(Engine.get_main_loop() as SceneTree).root.add_child(_st_vp)
+	var shell := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	shell.set_meta("geen_start", true)
+	_st_vp.add_child(shell)
+	await _st_beelden(4)
+
+## A fresh hotel of `n` guests in this shell, and the game started in it.
+func _staand_beurt(n: int, band: int, dag := 2) -> bool:
+	Games.stop()
+	_wereld(n, band, dag)
+	Hotel.start()
+	await _st_beelden(3)
+	var ok := Games.start(SPEL)
+	await _st_beelden(6)
+	Hits.plaats()
+	return ok
+
+func _staand_af() -> void:
+	Games.stop()
+	Ui.naamplaten_leeg()
+	Hits.wis_alles()
+	_st_vp.queue_free()
+	await _st_beelden(1)
+	Ui.registreer_lagen(null, null, null)
+	Ui.vergeet_scherm()
+	Ui.zet_rust_modus(_st_rust)
+	State.nieuw_spel()
+	State.s = _st_bewaard
+	Games.hersteek()
+
+## The board, laid out on an upright phone, lies whole in the ROOM part, never
+## over the animal of the turn, and the animal stands whole in the room.
+func _keur_staand(bord_id: String, gast: String, wat: String) -> Rect2:
+	Hits.plaats()
+	waar(Ui.staand(), "%s: een staande telefoon" % wat)
+	var d: Dictionary = Hits.debug().get(bord_id, {})
+	waar(not d.is_empty(), "%s: het bord staat er" % wat)
+	if d.is_empty():
+		return Rect2()
+	var b: Rect2 = d["rect"]
+	var kamer := Ui.kamer_deel()
+	waar(kamer.grow(0.5).encloses(b), "%s: het bord %s in de kamer %s" % [wat, str(b), str(kamer)])
+	var dier := World.vlak_van_dier(gast)
+	var snij := b.intersection(dier)
+	waar(snij.size.x <= 0.5 or snij.size.y <= 0.5,
+		"%s: het bord %s ligt niet over het dier van de beurt %s" % [wat, str(b), str(dier)])
+	waar(kamer.grow(2.0).encloses(dier), "%s: het dier %s staat heel in de kamer" % [wat, str(dier)])
+	return b
+
+func test_staand_staat_het_dier_vrij_naast_de_trommel() -> void:
+	for maat in STAANDE:
+		await _staand_op(maat)
+		for band in [4, 5]:
+			var wat := "%s groep %d" % [str(maat), band]
+			waar(await _staand_beurt(5 if band == 4 else 7, band), "%s: het spel start" % wat)
+			var gast := str(_stand().get("gast", ""))
+			_keur_staand(BALK, gast, wat)
+			var b := _knoop(BALK) as BandNotenbalk
+			if b != null:
+				waar(b.noot_rect(0).size.x >= 10.0, "%s: een noot is te tellen (%.1f)" % [wat, b.noot_rect(0).size.x])
+			var dier := World.vlak_van_dier(gast)
+			var d: Dictionary = Hits.debug().get(NOG, {})
+			waar(not d.is_empty(), "%s: 🔁 staat er" % wat)
+			if not d.is_empty():
+				var r: Rect2 = d["rect"]
+				waar(Ui.kamer_deel().encloses(r), "%s: 🔁 %s in de kamer" % [wat, str(r)])
+				waar(not r.intersects(dier), "%s: 🔁 %s niet over het dier %s" % [wat, str(r), str(dier)])
+		await _staand_af()

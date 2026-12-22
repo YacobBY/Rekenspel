@@ -57,6 +57,13 @@ const SCHERM_Z := 2.0
 ## big clock and the poster have the top left corner of the view.
 const STOELEN := [Vector2(33, 34), Vector2(44, 34), Vector2(22, 34),
 	Vector2(33, 52), Vector2(44, 52), Vector2(22, 52), Vector2(33, 70), Vector2(44, 70)]
+## The same chairs on an upright phone (`Ui.staand`): at the front of the deck,
+## low on the glass.  The big clock and the poster have the room over them and
+## lie over the screen — the film plays on the poster as well (`_film`) — for in
+## the corner beside the screen the clock's numbers were nine units high.
+## The animal of the turn has the front to himself: no chair hides his face.
+const STOELEN_STAAND := [Vector2(104, 80), Vector2(104, 62), Vector2(93, 62), Vector2(82, 62),
+	Vector2(71, 62), Vector2(60, 62), Vector2(49, 62), Vector2(38, 62)]
 const ZIT_VOOR := 8.0        ## an animal sits this far in front of his chair's back edge
 
 const KAART_HOOG := 30.0     ## the card's aim over the screen (when it floats)
@@ -82,6 +89,7 @@ var _t0 := 0
 var _bezig := false          ## the film plays: no answer, no second film
 ## Who sits where: guest id -> chair index (0 = the animal of the turn).
 var _stoel_van: Dictionary = {}
+var _stoelen_staand := false ## the chairs stand as on an upright phone
 
 # ------------------------------------------------------------- aanmelding
 
@@ -249,15 +257,21 @@ func _bewaar() -> void:
 
 ## One chair per guest of the hotel (at most eight): that is N on the deck.
 func _zet_stoelen() -> void:
+	_stoelen_staand = Ui.staand()
 	var n := clampi(int(S.get("N", 1)), 1, STOELEN.size())
 	for i in n:
-		var p: Vector2 = STOELEN[i]
+		var p := stoelplek(i)
 		ctx.wereld.decor(KAMER, {"id": STOEL_ID + str(i), "model": MODEL_STOEL,
 			"x": p.x, "z": p.y, "params": {}})
 
+## Where chair `i` stands: it follows the way the phone is held.
+static func stoelplek(i: int) -> Vector2:
+	var rij: Array = STOELEN_STAAND if Ui.staand() else STOELEN
+	return rij[clampi(i, 0, rij.size() - 1)]
+
 ## Where the animal in chair `i` sits.
 static func zitplek(i: int) -> Vector2:
-	var p: Vector2 = STOELEN[clampi(i, 0, STOELEN.size() - 1)]
+	var p := stoelplek(i)
 	return Vector2(p.x, p.y - ZIT_VOOR)
 
 ## The animal of the turn gets the first chair; every other guest with a bed
@@ -301,6 +315,8 @@ func _houd_zitten() -> void:
 			return
 		if S.is_empty():
 			return
+		if _stoelen_staand != Ui.staand():
+			_zet_stoelen()           # the phone was turned
 		for id in _stoel_van.keys():
 			_naar_de_stoel(str(id))
 
@@ -645,6 +661,15 @@ func _bord_plek() -> Dictionary:
 		onder -= _kaart_ruimte()
 	var vrij := Rect2(Vector2(float(Hits.RAND), boven),
 		Vector2(maxf(0.0, kader.x - 2.0 * float(Hits.RAND)), maxf(0.0, onder - boven)))
+	if Ui.staand():
+		# the whole width, down to the head of the animal of the turn at most —
+		# measured on his seat, so the board never moves while he walks or sulks
+		var plek := zitplek(0)
+		var dier := World.vlak_in_rust(_gast_id(), plek.x, plek.y)
+		if dier.size.y > 0.0:
+			vrij.size.y = clampf(dier.position.y - float(Hits.GAT) - vrij.position.y, 48.0, vrij.size.y)
+		var b := floorf(minf(vrij.size.x, vrij.size.y * FilmBord.verhouding()))
+		return {"mid": vrij.get_center(), "maat": Vector2(b, floorf(b / FilmBord.verhouding()))}
 	var mijd: Array = []
 	var vlakken: Array = [World.vlak_van_dier(_gast_id())]
 	# while the film plays it is on the poster too: then the board may keep its
@@ -654,7 +679,7 @@ func _bord_plek() -> Dictionary:
 		vlakken.append(World.vlak_van(MODEL_SCHERM, SCHERM_X, SCHERM_Z, 0.0, _scherm_params(0)))
 	# ... nor a chair somebody sits in: the audience stays in view
 	for id in _stoel_van.keys():
-		var p: Vector2 = STOELEN[int(_stoel_van[id])]
+		var p := stoelplek(int(_stoel_van[id]))
 		vlakken.append(World.vlak_van(MODEL_STOEL, p.x, p.y, 0.0))
 	for vlak in vlakken:
 		var r: Rect2 = vlak

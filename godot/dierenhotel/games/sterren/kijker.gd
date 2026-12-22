@@ -125,6 +125,10 @@ func waarde() -> int:
 		n += int((p as Dictionary).get("waarde", 0))
 	return n
 
+## How wide a cell of a star is now (a pattern of `schaal` 1), in frame units.
+func cel_maat() -> float:
+	return float(_plaats(size)["cel"])
+
 ## Where each pattern is drawn, in my own coordinates.
 func indeling() -> Array[Rect2]:
 	var uit: Array[Rect2] = []
@@ -147,13 +151,17 @@ static func verhouding(patronen: Array) -> float:
 ## How many cells wide and high the stars of `patronen` are, margins included,
 ## laid out for a view about 1.7 times as wide as it is tall: with a largest
 ## cell the game keeps a few stars from growing into dinner plates.
-static func cellen(patronen: Array) -> Vector2:
-	var lay := _kies(patronen, Vector2(1.7, 1.0))
+## `vorm`: another view, as width : height (an upright phone gives it a place
+## of its own shape, `spel.gd:_kijker_plek`).
+static func cellen(patronen: Array, vorm := Vector2(1.7, 1.0)) -> Vector2:
+	var lay := _kies(patronen, vorm)
 	var maat: Vector2 = lay["maat"]
 	return maat + Vector2(2.0 * MARGE, 2.0 * MARGE)
 
 ## A pattern's size in cells, with the gap after five in a row of ten and in a
-## block of a hundred.
+## block of a hundred.  `schaal` on a pattern draws it in smaller cells (an
+## upright phone: a block of a hundred is ONE thing to count, nobody counts its
+## stars, and the ten-frames and loose stars beside it get the room).
 static func maat_van(p: Dictionary) -> Vector2:
 	var b := float(int(p.get("breed", 5)))
 	var h := float(int(p.get("hoog", 1)))
@@ -161,7 +169,7 @@ static func maat_van(p: Dictionary) -> Vector2:
 		b += SPLEET
 	if str(p.get("vorm", "")) == "honderd":
 		h += SPLEET
-	return Vector2(b, h)
+	return Vector2(b, h) * float(p.get("schaal", 1.0))
 
 ## The middle of cell `c` of pattern `p`, in cells from the pattern's corner.
 static func cel_midden(p: Dictionary, c: Vector2i) -> Vector2:
@@ -171,7 +179,7 @@ static func cel_midden(p: Dictionary, c: Vector2i) -> Vector2:
 		x += SPLEET
 	if str(p.get("vorm", "")) == "honderd" and c.y >= 5:
 		y += SPLEET
-	return Vector2(x + 0.5, y + 0.5)
+	return Vector2(x + 0.5, y + 0.5) * float(p.get("schaal", 1.0))
 
 ## The patterns in lines no wider than `w_max` cells, every line centred:
 ## {plekken: [Rect2 in cells], maat: Vector2 cells}.
@@ -287,7 +295,7 @@ func _draw() -> void:
 					draw_line(Vector2(x, kader.position.y), Vector2(x, kader.end.y), Color(KL_RAAM, 0.28), lijn)
 				var y := hoek_p.y + cel
 				draw_line(Vector2(kader.position.x, y), Vector2(kader.end.x, y), Color(KL_RAAM, 0.28), lijn)
-		var r := cel * (0.36 if vorm == "honderd" else 0.42)
+		var r := cel * (0.36 if vorm == "honderd" else 0.42) * float(p.get("schaal", 1.0))
 		for c in p.get("leeg", []):
 			var m := hoek_p + cel_midden(p, c) * cel
 			draw_arc(m, r * 0.7, 0.0, TAU, 20, Color(KL_LEEG, 0.6), maxf(1.5, cel * 0.07), true)

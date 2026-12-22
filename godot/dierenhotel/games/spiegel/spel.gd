@@ -47,6 +47,10 @@ const EZEL_X := 26
 const EZEL_Z := 66
 const GAST_X := 80.0
 const GAST_Z := 44.0
+## On an upright phone (`Ui.staand`) he stands in the front of the room, low on
+## the glass, and the board has everything over his head.
+const GAST_STAAND := Vector2(104.0, 64.0)
+const WACHT_BIJ := 45        ## world ticks: a wait this close to its end is renewed
 
 const KAART_HOOG := 36.0     ## the card's aim over the board (when it floats)
 const BORD_HOOG := 20.0      ## the big board comes forward from this high on the easel
@@ -227,7 +231,7 @@ func _bewaar() -> void:
 ## — after a climb up the stairs with the hotel's "komt eraan" bubble when he
 ## comes from another floor (`ctx.wacht_op`).
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), _gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()      # the guest is gone
 		return
@@ -250,10 +254,33 @@ func _houd_bij_de_ezel() -> void:
 		var d = World.dier(_gast_id())
 		if d == null or d.kamer != KAMER or not d.route.is_empty():
 			continue
+		if Ui.staand():
+			_houd_vast(d)
+			continue
 		if d.staat in ["sip", "blij", "eet", "slaap", "pose", "loop"]:
 			continue
-		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) > 2.0:
-			ctx.wereld.ga(_gast_id(), GAST_X, GAST_Z, "wacht")
+		var plek := _gast_plek()
+		if absf(d.x - plek.x) + absf(d.z - plek.y) > 2.0:
+			ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+
+## Where the guest of the turn stands: it follows the way the phone is held.
+static func _gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
+
+## An upright phone: the board covers the room behind him, so an animal who
+## strolls off after a sulk is GONE.  Whoever walks anywhere but to his place is
+## turned back at once, and a wait is renewed before it runs out (world.md §2.6).
+func _houd_vast(d) -> void:
+	if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
+		return
+	var plek := _gast_plek()
+	var doel := Vector2(d.x, d.z)
+	if not (d.punten as Array).is_empty():
+		doel = d.punten[(d.punten as Array).size() - 1]
+	if doel.distance_to(plek) > 2.0:
+		ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+	elif (d.punten as Array).is_empty() and (d.staat != "wacht" or int(d.tikken) < WACHT_BIJ):
+		World.blijf(_gast_id(), "wacht")
 
 # ------------------------------------------------------------------ de kaart
 
@@ -297,7 +324,7 @@ func _kaart_neer() -> void:
 				var m: Dictionary = Beurt.MERKEN[j]
 				keuzes.append({"id": str(m["id"]), "icoon": str(m["icoon"]),
 					"tekst": str(m["tekst"]), "kort": str(m["tekst"]),
-					"kies": _kies_knop(j)})
+					"rij": true, "kies": _kies_knop(j)})
 			o["keuzes"] = keuzes
 			# no sum line while the dots are placed: the sum is done, and a
 			# choice card has no box to count on in (`4 + 0 =` hung there)
@@ -485,6 +512,8 @@ func _volg_bord() -> Callable:
 		var hoog: float = World.px_per_hoogte()
 		if hoog <= 0.001:
 			return {}
+		if Ui.staand():
+			return _punt_op(_bord_staand().get_center())
 		var vrij := _bord_vrij()
 		var maat := _bord_maat()
 		var ezel: Vector2 = World.mik_punt(float(EZEL_X), float(EZEL_Z), BORD_HOOG)
@@ -492,6 +521,32 @@ func _volg_bord() -> Callable:
 			maxf(vrij.position.y + maat.y * 0.5, vrij.end.y - maat.y * 0.5))
 		var vloer: float = World.mik_punt(float(EZEL_X), float(EZEL_Z), 0.0).y
 		return {"x": float(EZEL_X), "z": float(EZEL_Z), "y": (vloer - y_mid) / hoog, "kamer": KAMER}
+
+## The world point that `World.mik_punt` puts on the frame point `doel` (the
+## projection is affine; the way `hekjes` places its plan).
+func _punt_op(doel: Vector2) -> Dictionary:
+	var o: Vector2 = World.mik_punt(0.0, 0.0, 0.0)
+	var ax: Vector2 = World.mik_punt(1.0, 0.0, 0.0) - o
+	var ay: Vector2 = World.mik_punt(0.0, 0.0, 1.0) - o
+	if absf(ax.x) < 0.0001 or absf(ay.y) < 0.0001:
+		return {}
+	var x := (doel.x - o.x) / ax.x
+	return {"x": x, "z": 0.0, "y": (doel.y - o.y - x * ax.y) / ay.y, "kamer": KAMER}
+
+## An upright phone: the board as large as the room over the guest's head
+## allows, in the middle of it.  Measured on where he STANDS in the turn, not on
+## the frame he is drawn in, so it never moves while he walks, hops or sulks.
+func _bord_staand() -> Rect2:
+	var vrij := _bord_vrij()
+	var plek := _gast_plek()
+	var dier := World.vlak_in_rust(_gast_id(), plek.x, plek.y)
+	if dier.size.y > 0.0:
+		vrij.size.y = clampf(dier.position.y - float(Hits.GAT) - vrij.position.y, 48.0, vrij.size.y)
+	var r := int(O.get("R", 4))
+	var k := int(O.get("K", 6))
+	var een := SpiegelBord.maat_bij(100.0, r, k)
+	var maat := SpiegelBord.maat_bij(floorf(minf(vrij.size.x, vrij.size.y * 100.0 / een.y)), r, k)
+	return Rect2(vrij.get_center() - maat * 0.5, maat)
 
 ## Where the big board may stand: the frame over the maths bar, or — without a
 ## bar — over the floating card and its strip.
@@ -520,6 +575,8 @@ func _kaart_ruimte() -> float:
 ## As large as the free space allows: its whole height, and at most three
 ## fifths of the width (the guest stands beside it).
 func _bord_maat() -> Vector2:
+	if Ui.staand():
+		return _bord_staand().size
 	var vrij := _bord_vrij()
 	var r := int(O.get("R", 4))
 	var k := int(O.get("K", 6))

@@ -42,6 +42,12 @@ const TELESCOOP_X := 94.0
 const TELESCOOP_Z := 74.0
 const GAST_X := 104.0
 const GAST_Z := 90.0
+## On an upright phone (`Ui.staand`) the view has the whole room over the head of
+## the animal of the turn — it may lie over the telescope, whose sky it is — and
+## a block of a hundred is drawn in smaller cells than a ten-frame.
+const GAST_STAAND := Vector2(104.0, 70.0)
+const WACHT_BIJ := 45        ## world ticks: a wait this close to its end is renewed
+const HONDERD_STAAND := 0.6
 const PLEK_VRIJ := 18.0      ## another animal this close (voxels, |dx| + |dz|) steps aside
 
 const KAART_HOOG := 30.0     ## the card's aim over the telescope (when it floats)
@@ -150,7 +156,8 @@ func _maak_plek() -> void:
 		var id := str(d.id)
 		if id == _gast_id() or World.slaapt(id) or not str(d.reis_doel).is_empty():
 			continue
-		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) < PLEK_VRIJ \
+		var plek := _gast_plek()
+		if absf(d.x - plek.x) + absf(d.z - plek.y) < PLEK_VRIJ \
 				or absf(d.x - TELESCOOP_X) + absf(d.z - TELESCOOP_Z) < PLEK_VRIJ:
 			World.solo(id)
 
@@ -235,7 +242,7 @@ func _bewaar() -> void:
 ## the roof with the hotel's "komt eraan" bubble (`ctx.wacht_op`) and stands
 ## beside the telescope; then the telescope shows its sky and the card asks.
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), _gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()      # the guest is gone
 		return
@@ -258,10 +265,33 @@ func _houd_bij_de_telescoop() -> void:
 		var d = World.dier(_gast_id())
 		if d == null or d.kamer != KAMER or not d.route.is_empty():
 			continue
+		if Ui.staand():
+			_houd_vast(d)
+			continue
 		if d.staat in ["sip", "blij", "eet", "slaap", "pose", "loop"]:
 			continue
-		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) > 2.0:
-			ctx.wereld.ga(_gast_id(), GAST_X, GAST_Z, "wacht")
+		var plek := _gast_plek()
+		if absf(d.x - plek.x) + absf(d.z - plek.y) > 2.0:
+			ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+
+## Where the animal of the turn stands: it follows the way the phone is held.
+static func _gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
+
+## An upright phone: the board covers the room behind him, so an animal who
+## strolls off after a sulk is GONE.  Whoever walks anywhere but to his place is
+## turned back at once, and a wait is renewed before it runs out (world.md §2.6).
+func _houd_vast(d) -> void:
+	if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
+		return
+	var plek := _gast_plek()
+	var doel := Vector2(d.x, d.z)
+	if not (d.punten as Array).is_empty():
+		doel = d.punten[(d.punten as Array).size() - 1]
+	if doel.distance_to(plek) > 2.0:
+		ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+	elif (d.punten as Array).is_empty() and (d.staat != "wacht" or int(d.tikken) < WACHT_BIJ):
+		World.blijf(_gast_id(), "wacht")
 
 # ------------------------------------------------------------------ de beurt
 
@@ -352,14 +382,23 @@ func _zet_telescoop() -> void:
 func _kijker_neer() -> void:
 	var s := Hits.spot(KIJKER_ID)
 	if s != null and is_instance_valid(s.knoop) and s.knoop is SterrenKijker:
-		(s.knoop as SterrenKijker).zet(B["patronen"])
+		(s.knoop as SterrenKijker).zet(_patronen())
 		return
 	var kijker := SterrenKijker.new()
 	kijker.meet = _kijker_maat
-	kijker.zet(B["patronen"])
+	kijker.zet(_patronen())
 	ctx.hotspots.maak({"id": KIJKER_ID, "kind": "eigen", "knoop": kijker, "kamer": KAMER,
 		"x": TELESCOOP_X, "z": TELESCOOP_Z, "y": 40.0, "op": "midden",
 		"geen_vlak": true, "vast": true, "prio": 20, "volg": _volg_kijker()})
+
+## The patterns of the turn as the view draws them.
+func _patronen() -> Array:
+	var uit: Array = (B.get("patronen", []) as Array).duplicate(true)
+	if Ui.staand():
+		for p in uit:
+			if str((p as Dictionary).get("vorm", "")) == "honderd":
+				(p as Dictionary)["schaal"] = HONDERD_STAAND
+	return uit
 
 func _kijker() -> SterrenKijker:
 	var s := Hits.spot(KIJKER_ID)
@@ -404,6 +443,20 @@ func _kijker_plek() -> Dictionary:
 		onder -= _kaart_ruimte()
 	var links := float(Hits.RAND)
 	var rechts := kader.x - float(Hits.RAND)
+	if Ui.staand():
+		# measured on where he STANDS in the turn: the view never moves while he
+		# walks, hops or sulks.  As large as the stars allow, in the middle.
+		var plek := _gast_plek()
+		var dier := World.vlak_in_rust(_gast_id(), plek.x, plek.y)
+		if dier.size.y > 0.0:
+			onder = clampf(dier.position.y - float(Hits.GAT), boven + 48.0, onder)
+		var vak := Vector2(rechts - links, onder - boven)
+		var m := SterrenKijker.cellen(_patronen(), vak)
+		var c := minf(minf(vak.x / m.x, vak.y / m.y), KIJKER_CEL)
+		var groot := Vector2(minf(vak.x, maxf(m.x * c * 1.05, KIJKER_MIN)),
+			minf(vak.y, maxf(m.y * c * 1.05, KIJKER_MIN * 0.6)))
+		return {"mid": Vector2((links + rechts) * 0.5, (boven + onder) * 0.5),
+			"maat": groot.floor(), "waar": "boven"}
 	var opzij := rechts        # the right edge of a view beside them
 	var erboven := onder       # the bottom edge of a view above them
 	for vlak in [World.vlak_van_dier(_gast_id()),

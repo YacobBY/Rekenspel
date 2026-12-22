@@ -40,6 +40,11 @@ const BAK_X := 101.0
 const BAK_Z := 52.0
 const GAST_X := 86.0
 const GAST_Z := 70.0
+## On an upright phone (`Ui.staand`) he stands further to the front, low on the
+## glass: the board has the whole width over his head (it shows the bak large,
+## so it may lie over the bak itself).
+const GAST_STAAND := Vector2(80.0, 84.0)
+const WACHT_BIJ := 45        ## world ticks: a wait this close to its end is renewed
 const PLEK_VRIJ := 16.0
 
 const KAART_HOOG := 12.0
@@ -132,7 +137,8 @@ func _maak_plek() -> void:
 		var id := str(d.id)
 		if id == _gast_id() or World.slaapt(id) or not str(d.reis_doel).is_empty():
 			continue
-		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) < PLEK_VRIJ:
+		var plek := _gast_plek()
+		if absf(d.x - plek.x) + absf(d.z - plek.y) < PLEK_VRIJ:
 			World.solo(id)
 
 func stop() -> void:
@@ -207,7 +213,7 @@ func _bewaar() -> void:
 # ------------------------------------------------------------ de gast halen
 
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), _gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()
 		return
@@ -218,7 +224,9 @@ func _begin() -> void:
 	_onthul()
 	# groep 5: the rule, said while the rows card is open (the plate and the
 	# outlined row show it too) — also after a miss; it goes with the right answer
-	if int(B["band"]) >= 5 and _nr() == 0:
+	# (an upright phone says it on the card, `_kaart_neer`: a bubble would lie
+	# over the animal under the board)
+	if int(B["band"]) >= 5 and _nr() == 0 and not Ui.staand():
 		ctx.ui.wolk({"id": REGEL_ID, "kamer": KAMER, "op": "aan",
 			"x": BAK_X, "z": BAK_Z, "hoog": 14.0, "icoon": Beurt.ICOON,
 			"tekst": Beurt.T_REGEL, "prio": 11})
@@ -234,10 +242,33 @@ func _houd_bij_de_bak() -> void:
 		var d = World.dier(_gast_id())
 		if d == null or d.kamer != KAMER or not d.route.is_empty():
 			continue
+		if Ui.staand():
+			_houd_vast(d)
+			continue
 		if d.staat in ["sip", "blij", "eet", "slaap", "pose", "loop"]:
 			continue
-		if absf(d.x - GAST_X) + absf(d.z - GAST_Z) > 2.0:
-			ctx.wereld.ga(_gast_id(), GAST_X, GAST_Z, "wacht")
+		var plek := _gast_plek()
+		if absf(d.x - plek.x) + absf(d.z - plek.y) > 2.0:
+			ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+
+## Where the animal of the turn stands: it follows the way the phone is held.
+static func _gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
+
+## An upright phone: the board covers the room behind him, so an animal who
+## strolls off after a sulk is GONE.  Whoever walks anywhere but to his place is
+## turned back at once, and a wait is renewed before it runs out (world.md §2.6).
+func _houd_vast(d) -> void:
+	if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
+		return
+	var plek := _gast_plek()
+	var doel := Vector2(d.x, d.z)
+	if not (d.punten as Array).is_empty():
+		doel = d.punten[(d.punten as Array).size() - 1]
+	if doel.distance_to(plek) > 2.0:
+		ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+	elif (d.punten as Array).is_empty() and (d.staat != "wacht" or int(d.tikken) < WACHT_BIJ):
+		World.blijf(_gast_id(), "wacht")
 
 # ------------------------------------------------------------------ de beurt
 
@@ -271,6 +302,7 @@ func _kaart_neer() -> void:
 	_kaart = ctx.ui.somkaart(BAK_ID, str(k.get("som", "")), {
 		"id": KAART_ID, "kamer": KAMER, "hoog": KAART_HOOG, "icoon": Beurt.ICOON,
 		"regel": str(k["regel"]), "goed": goed, "liever": k["liever"], "min": 1,
+		"regel2": Beurt.T_REGEL if Ui.staand() and int(B["band"]) >= 5 and _nr() == 0 else "",
 		# the place of the right answer comes from the seed, not from the slips
 		"spreid": true,
 		"max": 3 if goed >= 100 else 2, "dier": _gast_id(), "titel": "de sjoelbak",
@@ -392,6 +424,17 @@ func _bord_plek() -> Dictionary:
 		onder -= _kaart_ruimte()
 	var links := float(Hits.RAND)
 	var rechts := kader.x - float(Hits.RAND)
+	if Ui.staand():
+		# the whole room over his head, measured on where he STANDS in the turn:
+		# the board never moves while he walks, hops or sulks
+		var plek := _gast_plek()
+		var dier := World.vlak_in_rust(_gast_id(), plek.x, plek.y)
+		if dier.size.y > 0.0:
+			onder = clampf(dier.position.y - float(Hits.GAT), boven + 48.0, onder)
+		var vak := Vector2(rechts - links, onder - boven)
+		vak.y = minf(vak.y, floorf(vak.x / SjoelBord.VERHOUDING_BREED))
+		return {"mid": Vector2(links + vak.x * 0.5, (boven + onder) * 0.5), "maat": vak.floor(),
+			"waar": "boven"}
 	var opzij := rechts
 	var erboven := onder
 	for vlak in [World.vlak_van_dier(_gast_id()),

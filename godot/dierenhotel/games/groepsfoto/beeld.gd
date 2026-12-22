@@ -25,8 +25,21 @@ const KL_SOORT := {"hond": Color("#B07A4A"), "poes": Color("#F0A04B"), "konijn":
 const VERHOUDING := 2.0
 const KOLOMMEN := 24.0       ## cells across: 11 waiting + 1 gap + 12 photo
 const RIJEN := 13.0          ## cells high
+const FOTO_X := 12.0         ## the photo frame starts here ...
+const FOTO_B := 11.8         ## ... and is this wide
+## An upright phone (`smal`): the same picture without the spare paper at the
+## sides, and the animals a little larger in their cells — the view is as wide
+## as the phone, and a cuddly toy must stay something a child can count.
+const KOLOMMEN_SMAL := 22.1
+const FOTO_X_SMAL := 11.0
+const FOTO_B_SMAL := 10.9
 
 var meet: Callable = Callable()
+## The narrow layout of an upright phone, set by the game before `zet`.
+var smal := false:
+	set(w):
+		smal = w
+		queue_redraw()
 var flits := 0.0:
 	set(w):
 		flits = w
@@ -78,6 +91,25 @@ func stel_op() -> void:
 static func verhouding() -> float:
 	return VERHOUDING
 
+## Cells across, for this layout.
+func _kolommen() -> float:
+	return KOLOMMEN_SMAL if smal else KOLOMMEN
+
+func _foto_x() -> float:
+	return FOTO_X_SMAL if smal else FOTO_X
+
+func _foto_b() -> float:
+	return FOTO_B_SMAL if smal else FOTO_B
+
+## Air over the first row of the photo (the larger heads of `smal` stay inside the
+## frame).
+func _lucht() -> float:
+	return 0.35 if smal else 0.0
+
+## How wide a cuddly toy is drawn now, in frame units.
+func knuffel_maat() -> float:
+	return minf(size.x / _kolommen(), size.y / RIJEN) * 2.0 * (0.41 if smal else 0.34)
+
 # ------------------------------------------------------------- voor de tests
 
 func opgesteld() -> bool:
@@ -128,7 +160,7 @@ func _wachtend() -> Array:
 		@warning_ignore("integer_division")
 		var blok := i / 10
 		var j := i % 10
-		var bx := float(blok % 2) * 5.6
+		var bx := float(blok % 2) * (5.4 if smal else 5.6)
 		@warning_ignore("integer_division")
 		var by := float(blok / 2) * 2.5
 		uit.append(Vector2(0.5 + bx + float(j % 5), 0.6 + by + floorf(float(j) / 5.0)))
@@ -141,10 +173,11 @@ func _in_rijen() -> Array:
 	var o := _opstelling()
 	var d := int(o["rijen"])
 	var q := int(o["per"])
-	var stap := minf(1.0, 11.0 / float(maxi(1, q)))
+	var stap := minf(1.0, (_foto_b() - 0.8) / float(maxi(1, q)))
+	var eerst := 0.8 if smal else 0.5      # smal: over the marked seats, off the frame
 	for r in d:
 		for k in q:
-			uit.append(Vector2(12.5 + float(k) * stap, 0.6 + float(r) * minf(1.2, 11.5 / float(maxi(1, d)))))
+			uit.append(Vector2(_foto_x() + eerst + float(k) * stap, 0.6 + _lucht() + float(r) * minf(1.2, 11.5 / float(maxi(1, d)))))
 	return uit
 
 func _ernaast() -> Array:
@@ -163,11 +196,13 @@ func _draw() -> void:
 	var h := size.y
 	if w <= 1.0 or h <= 1.0:
 		return
-	var cel := minf(w / KOLOMMEN, h / RIJEN)
-	var o := Vector2((w - cel * KOLOMMEN) * 0.5, (h - cel * RIJEN) * 0.5)
+	var cel := minf(w / _kolommen(), h / RIJEN)
+	var fx := _foto_x()
+	var bank_b := _foto_b() - 0.6
+	var o := Vector2((w - cel * _kolommen()) * 0.5, (h - cel * RIJEN) * 0.5)
 	draw_rect(Rect2(Vector2.ZERO, size), KL_ACHTER)
 	# the photo frame on the right
-	var vlak := Rect2(o + Vector2(12.0, 0.2) * cel, Vector2(11.8, 12.6) * cel)
+	var vlak := Rect2(o + Vector2(fx, 0.2) * cel, Vector2(_foto_b(), 12.6) * cel)
 	draw_rect(vlak, KL_VLAK)
 	draw_rect(vlak, KL_RAND, false, maxf(2.0, cel * 0.15))
 	if _b.is_empty():
@@ -177,22 +212,22 @@ func _draw() -> void:
 	if not _opgesteld and soort != "niet":
 		if een_bank(soort):
 			var q := int(_b["per"])
-			var y := o.y + 1.2 * cel
-			draw_rect(Rect2(o.x + 12.3 * cel, y, float(q) * cel, cel * 0.35), KL_BANK)
+			var y := o.y + (1.2 + _lucht()) * cel
+			draw_rect(Rect2(o.x + (fx + 0.3) * cel, y, float(q) * cel, cel * 0.35), KL_BANK)
 			for k in q:
-				draw_circle(Vector2(o.x + (12.8 + float(k)) * cel, y + cel * 0.17), cel * 0.12, KL_BANK_D)
+				draw_circle(Vector2(o.x + (fx + 0.8 + float(k)) * cel, y + cel * 0.17), cel * 0.12, KL_BANK_D)
 		else:
 			var d := int(_b["rijen"])
 			var dy := minf(1.2, 11.5 / float(maxi(1, d)))
 			for r in d:
-				var y := o.y + (1.2 + float(r) * dy) * cel
-				draw_rect(Rect2(o.x + 12.3 * cel, y, 11.2 * cel, cel * 0.3), KL_BANK)
+				var y := o.y + (1.2 + _lucht() + float(r) * dy) * cel
+				draw_rect(Rect2(o.x + (fx + 0.3) * cel, y, bank_b * cel, cel * 0.3), KL_BANK)
 	elif _opgesteld:
 		var od := _opstelling()
 		var dy2 := minf(1.2, 11.5 / float(maxi(1, int(od["rijen"]))))
 		for r in int(od["rijen"]):
-			var y := o.y + (1.2 + float(r) * dy2) * cel
-			draw_rect(Rect2(o.x + 12.3 * cel, y, 11.2 * cel, cel * 0.3), KL_BANK)
+			var y := o.y + (1.2 + _lucht() + float(r) * dy2) * cel
+			draw_rect(Rect2(o.x + (fx + 0.3) * cel, y, bank_b * cel, cel * 0.3), KL_BANK)
 	# the animals: the guests first, then the cuddly toys
 	var plekken: Array = _wachtend() + _in_rijen() + _ernaast()
 	for i in plekken.size():
@@ -201,7 +236,7 @@ func _draw() -> void:
 		var gast := i < _soorten.size()
 		if gast:
 			kl = KL_SOORT.get(str(_soorten[i]), KL_KNUFFEL)
-		var r := cel * (0.42 if gast else 0.34)
+		var r := cel * ((0.46 if gast else 0.41) if smal else (0.42 if gast else 0.34))
 		draw_circle(p + Vector2(-r * 0.6, -r * 0.7), r * 0.38, kl.darkened(0.15))
 		draw_circle(p + Vector2(r * 0.6, -r * 0.7), r * 0.38, kl.darkened(0.15))
 		draw_circle(p, r, kl)

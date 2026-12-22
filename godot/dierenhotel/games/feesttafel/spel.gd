@@ -41,6 +41,9 @@ const RIJ_Z := 36
 ## in front of the tables.
 const GAST_X := 110.0
 const GAST_Z := 28.0
+## On an upright phone (`Ui.staand`) the board has the whole width of the room,
+## over the party floor: the host stands in the front, low on the glass.
+const GAST_STAAND := Vector2(102.0, 78.0)
 
 const RIJ_ID := "ft_rij"
 const RUST_ID := "rust_ft_stapel"
@@ -225,7 +228,7 @@ func _bewaar() -> void:
 ## The host first, then the question: the stack stands there at once; the card
 ## comes the moment the host stands beside it.
 func _begin() -> void:
-	if not await ctx.wacht_op(_gast_id(), Vector2(GAST_X, GAST_Z)):
+	if not await ctx.wacht_op(_gast_id(), _gast_plek()):
 		if actief:
 			ctx.sluit.call_deferred()
 		return
@@ -252,7 +255,7 @@ func _houd_bij() -> void:
 			continue
 		if d.staat in ["sip", "blij", "eet", "slaap", "pose"]:
 			continue
-		var plek := Vector2(GAST_X, GAST_Z)
+		var plek := _gast_plek()
 		var doel := plek
 		if not (d.punten as Array).is_empty():
 			doel = d.punten[(d.punten as Array).size() - 1]
@@ -260,6 +263,10 @@ func _houd_bij() -> void:
 		if doel.distance_to(plek) > 2.0 or (not thuis and d.staat != "loop") \
 				or (thuis and d.staat == "wacht" and tel % 8 == 0):
 			ctx.wereld.ga(_gast_id(), plek.x, plek.y, "wacht")
+
+## Where the host stands: it follows the way the phone is held.
+static func _gast_plek() -> Vector2:
+	return GAST_STAAND if Ui.staand() else Vector2(GAST_X, GAST_Z)
 
 # ------------------------------------------------------------------ de kaart
 
@@ -463,6 +470,7 @@ func _groot_bord() -> void:
 		return
 	var bord := FeesttafelBord.new()
 	bord.meet = _bord_maat
+	bord.staand = Ui.staand()
 	bord.zet(p)
 	ctx.hotspots.maak({"id": BORD_ID, "kind": "eigen", "knoop": bord, "kamer": KAMER,
 		"x": float(RIJ_X), "z": float(RIJ_Z), "y": BORD_HOOG, "op": "midden",
@@ -470,6 +478,12 @@ func _groot_bord() -> void:
 
 func _volg_bord() -> Callable:
 	return func() -> Dictionary:
+		var s := Hits.spot(BORD_ID)
+		if s != null and is_instance_valid(s.knoop) and s.knoop is FeesttafelBord \
+				and (s.knoop as FeesttafelBord).staand != Ui.staand():
+			(s.knoop as FeesttafelBord).staand = Ui.staand()
+		if Ui.staand():
+			return _punt_op(_bord_staand().get_center())
 		var vak := _bord_regio()
 		var maat := _bord_maat()
 		if vak.size.x <= 0.0 or maat.x <= 0.0:
@@ -544,7 +558,21 @@ func _bord_regio() -> Rect2:
 			beste_cel = cel
 	return beste if beste_cel > 0.0 else vrij
 
+## An upright phone: the board over the whole width, from the top of the room
+## down to the host's head at most.  Measured on where he STANDS in the turn, so
+## it never moves while he walks, hops or sulks.
+func _bord_staand() -> Rect2:
+	var vrij := _bord_vrij()
+	var plek := _gast_plek()
+	var dier := World.vlak_in_rust(_gast_id(), plek.x, plek.y)
+	if dier.size.y > 0.0:
+		vrij.size.y = clampf(dier.position.y - float(Hits.GAT) - vrij.position.y, 48.0, vrij.size.y)
+	var maat: Vector2 = FeesttafelBord.staand_maat(bord_params(), vrij.size)["maat"]
+	return Rect2(vrij.get_center() - maat * 0.5, maat)
+
 func _bord_maat() -> Vector2:
+	if Ui.staand():
+		return _bord_staand().size
 	var p := bord_params()
 	var c := FeesttafelBord.cellen(p)
 	var vak := _bord_regio()

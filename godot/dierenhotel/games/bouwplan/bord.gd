@@ -27,6 +27,14 @@ const KL_LIJN := Color(0.29, 0.231, 0.2, 0.35)
 const PAD := 0.5
 const MAAT := 0.8          ## room for a size number (blok)
 const DIEP := 0.4          ## how far one row of depth slants back (blok)
+## An upright phone (`toren` / `lagen` in the params, `spel.gd:bord_params`): the
+## castle in the room is a few millimetres there, so after the right answer it
+## grows on the plan as well — a stack of bricks on every tile, or the block
+## filling layer by layer.
+const TOREN_H := 0.42      ## one brick of a tower
+const TOREN_LUCHT := 0.2   ## air over the highest one
+const KL_LEEG := Color("#F6EBD3")      ## a layer of the block that is not built yet
+const KL_LEEG_ZIJ := Color("#E9DBBD")
 
 var p: Dictionary = {}
 var meet: Callable = Callable()
@@ -56,7 +64,16 @@ static func cellen(q: Dictionary) -> Vector2:
 		var h := float(maxi(1, int(q.get("h", 1))))
 		return Vector2(b + a * DIEP + 2.0 * PAD + 2.0 * MAAT, h + a * DIEP + 2.0 * PAD + 2.0 * MAAT)
 	var n := float(maxi(1, (q.get("hoogtes", []) as Array).size()))
-	return Vector2(n + 2.0 * PAD, 1.0 + 2.0 * PAD)
+	return Vector2(n + 2.0 * PAD, 1.0 + 2.0 * PAD + toren_cellen(q))
+
+## The room for the towers over the tiles, in cells (0 while none grows).
+static func toren_cellen(q: Dictionary) -> float:
+	if not bool(q.get("toren", false)) or str(q.get("soort", "rij")) == "blok":
+		return 0.0
+	var hoogste := 0
+	for h in q.get("hoogtes", []):
+		hoogste = maxi(hoogste, int(h))
+	return float(hoogste) * TOREN_H + TOREN_LUCHT
 
 static func maat_bij(cel: float, q: Dictionary) -> Vector2:
 	return (cellen(q) * cel).floor()
@@ -70,7 +87,7 @@ func tegel_vak(i: int) -> Rect2:
 	var cel := _cel()
 	var heel := cellen(p) * cel
 	var o := (size - heel) * 0.5
-	return Rect2(o + Vector2(PAD + float(i), PAD) * cel, Vector2(cel, cel))
+	return Rect2(o + Vector2(PAD + float(i), PAD + toren_cellen(p)) * cel, Vector2(cel, cel))
 
 func _draw() -> void:
 	if size.x < 16.0 or size.y < 16.0 or p.is_empty():
@@ -95,6 +112,21 @@ func _teken_rij(cel: float) -> void:
 		draw_rect(binnen, KL_LICHT if i == licht else KL_TEGEL)
 		draw_rect(binnen, KL_TEGEL_D, false, maxf(1.0, cel * 0.05))
 		_tekst(f, str(int(hoogtes[i])), binnen, cel * 0.62)
+	if bool(p.get("toren", false)):
+		_teken_torens(cel, hoogtes, int(p.get("gebouwd", 0)))
+
+## The bricks that stand, tower by tower from the left (`BouwplanBeurt.blokjes`).
+func _teken_torens(cel: float, hoogtes: Array, gebouwd: int) -> void:
+	var over := gebouwd
+	for i in hoogtes.size():
+		var r := tegel_vak(i)
+		for laag in mini(over, int(hoogtes[i])):
+			var steen := Rect2(r.position.x + cel * 0.1, r.position.y - float(laag + 1) * cel * TOREN_H,
+				cel * 0.8, cel * TOREN_H)
+			draw_rect(steen, KL_VOOR if laag % 2 == 0 else KL_ZIJ)
+			draw_rect(Rect2(steen.position, Vector2(steen.size.x, steen.size.y * 0.3)), KL_BOVEN)
+			draw_rect(steen, KL_LIJN, false, maxf(1.0, cel * 0.04))
+		over -= mini(over, int(hoogtes[i]))
 
 ## The closed block at a slant: the front face b × h, the top a deep, the side.
 func _teken_blok(cel: float) -> void:
@@ -112,11 +144,20 @@ func _teken_blok(cel: float) -> void:
 	# the top face
 	var tl := voor.position
 	var tr := voor.position + Vector2(voor.size.x, 0.0)
-	draw_colored_polygon(PackedVector2Array([tl, tr, tr + terug, tl + terug]), KL_BOVEN)
+	# `lagen` (an upright phone, while it is built): so many layers stand
+	var vol := clampi(int(p.get("lagen", h)), 0, h)
+	draw_colored_polygon(PackedVector2Array([tl, tr, tr + terug, tl + terug]),
+		KL_BOVEN if vol >= h else KL_LEEG)
 	# the side face
 	var br := voor.end
-	draw_colored_polygon(PackedVector2Array([tr, tr + terug, br + terug, br]), KL_ZIJ)
-	draw_rect(voor, KL_VOOR)
+	draw_colored_polygon(PackedVector2Array([tr, tr + terug, br + terug, br]),
+		KL_ZIJ if vol >= h else KL_LEEG_ZIJ)
+	draw_rect(voor, KL_VOOR if vol >= h else KL_LEEG)
+	if vol > 0 and vol < h:
+		var hoog_v := float(vol) * cel
+		draw_rect(Rect2(voor.position.x, voor.end.y - hoog_v, voor.size.x, hoog_v), KL_VOOR)
+		var sr := Vector2(tr.x, voor.end.y - hoog_v)
+		draw_colored_polygon(PackedVector2Array([sr, sr + terug, br + terug, br]), KL_ZIJ)
 	# the cube lines: front grid, top rows, side layers
 	for i in range(0, b + 1):
 		var x := voor.position.x + float(i) * cel
