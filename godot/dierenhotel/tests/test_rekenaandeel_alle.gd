@@ -54,8 +54,13 @@ func _gedeelde_tests(id: String) -> Array[String]:
 ## Does this test file prove R1 with the real classifier?  It has a
 ## `test_rekenaandeel` (or one per band) and it reads `Reken.beurt()`, and it
 ## compares that with `reken >= spel + 1`.
+## A tall game (`BordSpel`) proves it in the exam they share: its test extends
+## `BordProef` and plays the turns of `keur_beurt`, where that comparison stands.
 func _bewijst(pad: String) -> bool:
 	var bron := FileAccess.get_file_as_string(pad)
+	if bron.begins_with("extends BordProef") and bron.contains("await keur_beurt()"):
+		var examen := FileAccess.get_file_as_string("res://tests/bordproef.gd")
+		return examen.contains("Reken.beurt()") and examen.contains('>= int(r["spel"]) + 1')
 	return bron.contains("func test_rekenaandeel") and bron.contains("Reken.beurt()") \
 		and bron.contains(">= s + 1")
 

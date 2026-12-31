@@ -462,12 +462,14 @@ func test_het_dakterras_is_de_top_van_de_toren() -> void:
 	gelijk(r.etage, 4, "verdieping 4, boven de speelzaal")
 	waar(r.erf, "buiten, onder de hemel")
 	waar(r.nacht, "en het is er nacht: de vloer tekent de sterrenhemel")
+	# 2026-12-31: the fair behind it and the rocket at the top of the tower that
+	# grew on this roof are night too; everything else stays in daylight
 	for id in Rooms.lijst():
 		if id != KAMER:
-			waar(not Rooms.get_kamer(id).nacht, "%s blijft overdag" % id)
-	gelijk(Rooms.etages()[0], 4, "de bovenste verdieping van de toren")
+			gelijk(Rooms.get_kamer(id).nacht, id in ["kermis", "raketbasis"], "%s: nacht of dag" % id)
+	gelijk(Rooms.etages()[0], 8, "de toren loopt boven het dak door tot de raket")
 	waar(not r.lift.is_empty(), "de lift stopt op het dak")
-	gelijk(Rooms.lift_kamer(4), KAMER, "het dakterras is de liftkamer van de bovenste verdieping")
+	gelijk(Rooms.lift_kamer(4), KAMER, "het dakterras is de liftkamer van het dak")
 	waar(Rooms.via_lift("speelzaal", KAMER), "vanuit de speelzaal met de lift naar boven")
 	waar(Rooms.via_lift("receptie", KAMER), "en vanuit de lobby in één rit")
 	waar(r.zones.has("sterren"), "de zone voor de telescoop")
