@@ -374,6 +374,18 @@ func keur_schermen() -> void:
 		await tot_vraag(0)
 		await beelden(5)
 		_keur_plaatje(str(kader), Rect2(Vector2.ZERO, World.speel_rect().size))
+		# ... and the card lies beside or under the picture, never on what the child
+		# has to read or tap (`uitstap`, found by the play round of 2026-12-31)
+		var lk := Hits.debug().get("%s_kaart" % spel(), {}) as Dictionary
+		var lb := Hits.debug().get("%s_bord" % spel(), {}) as Dictionary
+		var g := draait()
+		if not lk.is_empty() and not lb.is_empty() and g != null and str(g.vraag().get("soort", "")) == "beeld":
+			var o: Vector2 = (lb["rect"] as Rect2).position
+			for d in g.bord().doelen():
+				var r := Rect2((d["vak"] as Rect2).position + o, (d["vak"] as Rect2).size)
+				var s := r.intersection(lk["rect"])
+				waar(s.size.x < 2.0 or s.size.y < 2.0, "%s %s: de kaart ligt niet op %s (%s, %s)"
+					% [spel(), str(kader), d["id"], str(lk["rect"]), str(r)])
 		af()
 	for maat in STAAND:
 		for band in [4, 5]:

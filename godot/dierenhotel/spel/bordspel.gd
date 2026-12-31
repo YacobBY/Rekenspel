@@ -262,8 +262,10 @@ func _begin() -> void:
 		return
 	if not actief or S.is_empty():
 		return
-	teken()
+	# the card first: lying, the picture is as high as what it leaves (drawn the
+	# other way round it shrank under the finger a moment later)
 	_kaart_neer()
+	teken()
 	_houd_bij()
 	if fase() == "feest":
 		_vier()
@@ -462,8 +464,8 @@ func _vier() -> void:
 		S["stap"] = stap() + 1
 		S["fase"] = "vraag"
 		_bewaar()
-		teken()
 		_kaart_neer()
+		teken()
 		return
 	_klaar()
 
