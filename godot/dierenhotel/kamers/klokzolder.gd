@@ -502,7 +502,7 @@ static func _klokken(laag: AchterLaag, t: float) -> void:
 	_duif_op(laag, a.lerp(b, 0.40), "zit", fmod(t, 9.0) > 6.0)
 	# one flutters from the beam to the rim of the dial and back
 	var f := fmod(t, 14.0)
-	var van := a.lerp(b, 0.96)
+	var van := a.lerp(b, 0.94)
 	var naar := VloerPenseel.proj(PLAAT.x + 24.0, 0.0, PLAAT.y + 23.0)
 	if f < 9.0:
 		_duif_op(laag, van, "zit", true)
@@ -528,10 +528,8 @@ static func _duif_op(laag: AchterLaag, voet: Vector2, pose: String, spiegel: boo
 	if pl == null:
 		return
 	var m := Vector2(pl.w, pl.h) / float(maxi(1, g)) * 0.82
-	var r := Rect2(voet + Vector2(-m.x * 0.5, -m.y - 5.0), m)
-	if spiegel:
-		r = Rect2(r.position + Vector2(m.x, 0.0), Vector2(-m.x, m.y))
-	laag.draw_texture_rect(pl.tex, r, false)
+	# a negative width flips the picture where it is
+	laag.draw_texture_rect(pl.tex, Rect2(voet + Vector2(-m.x * 0.5, -m.y - 5.0), Vector2(-m.x if spiegel else m.x, m.y)), false)
 
 ## Every twelve seconds the cuckoo is out for one, in front of its house.
 static func _vogel(laag: AchterLaag, t: float) -> void:

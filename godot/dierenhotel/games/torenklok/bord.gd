@@ -234,7 +234,12 @@ func _vaart(ms: int) -> float:
 
 ## Where everything lies, from the size alone.
 static func plan(m: Vector2) -> Dictionary:
-	return _staand(m) if m.y > m.x * 0.98 else _liggend(m)
+	return _staand(m) if is_staand(m) else _liggend(m)
+
+## One tower with everything in it, also in a picture that is nearly square (an
+## upright tablet); only a clearly lying one has the display beside the dial.
+static func is_staand(m: Vector2) -> bool:
+	return m.y > m.x * 0.8
 
 static func _staand(m: Vector2) -> Dictionary:
 	var kol := clampf(m.x * 0.25, 84.0, 128.0)
@@ -299,7 +304,7 @@ static func _af(pl: Dictionary, m: Vector2) -> Dictionary:
 ## again when the turn is over (the panel comes back): the tower stands still
 ## then, and only its foot goes out of sight.
 func _maat_plan(v: Rect2) -> Vector2:
-	if not _bezig() and v.size.x == _breed_vol and v.size.y < _hoog_vol and _hoog_vol > v.size.x:
+	if not _bezig() and v.size.x == _breed_vol and v.size.y < _hoog_vol and is_staand(Vector2(v.size.x, _hoog_vol)):
 		return Vector2(v.size.x, _hoog_vol)
 	_breed_vol = v.size.x
 	_hoog_vol = v.size.y
@@ -317,7 +322,7 @@ func _k(c: Color) -> Color:
 func _teken(v: Rect2) -> void:
 	var m := _maat_plan(v)
 	var pl := plan(m)
-	if str(p.get("fase", "")) == "af" and m.y <= m.x * 0.98 and (pl["greep"] as Rect2).size.x < 130.0:
+	if str(p.get("fase", "")) == "af" and not is_staand(m) and (pl["greep"] as Rect2).size.x < 130.0:
 		pl = _liggend(m, true)
 	_lucht(pl)
 	_toren(pl)
@@ -704,7 +709,7 @@ func _touw_en_gast(pl: Dictionary) -> void:
 	var dh: float = pl["dier"]
 	var trek := _trek()
 	# the ledge they stand on
-	var rand := Rect2(minf(voet.x - dh * 0.55, t.end.x + 2.0) if m.y > m.x else (pl["scherm"] as Rect2).end.x + 16.0, m.y - 12.0, m.x, 14.0)
+	var rand := Rect2(minf(voet.x - dh * 0.55, t.end.x + 2.0) if is_staand(m) else (pl["scherm"] as Rect2).end.x + 16.0, m.y - 12.0, m.x, 14.0)
 	draw_rect(rand, _k(MUUR_D))
 	draw_rect(Rect2(rand.position, Vector2(rand.size.x, 4.0)), _k(MUUR_L))
 	var greep := voet.y - dh - 46.0
@@ -761,7 +766,7 @@ func _gast(voet: Vector2, hoog: float, breed: float, pose: String) -> void:
 ## sight also when the panel comes back over the foot of the picture.
 func _hang_y(pl: Dictionary) -> float:
 	var m: Vector2 = pl["maat"]
-	if m.y > m.x:
+	if is_staand(m):
 		return minf((pl["bordje"] as Rect2).end.y + 6.0, m.y * 0.66 - float(pl["dier"]))
 	return m.y - 10.0 - float(pl["dier"]) * 1.42
 

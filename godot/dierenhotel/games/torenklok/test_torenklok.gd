@@ -203,7 +203,7 @@ func test_de_klokken_slaan_het_uur() -> void:
 ## The picture is laid out from its size: on every shape its parts lie in it and the
 ## display never covers the dial.
 func test_het_plan_past_op_elke_vorm() -> void:
-	for m in [Vector2(352, 444), Vector2(352, 565), Vector2(352, 408), Vector2(472, 500), Vector2(472, 630),
+	for m in [Vector2(352, 444), Vector2(352, 565), Vector2(352, 408), Vector2(472, 500), Vector2(472, 630), Vector2(472, 454), Vector2(734, 610),
 			Vector2(984, 540), Vector2(984, 600), Vector2(724, 232), Vector2(640, 260), Vector2(1240, 620)]:
 		var pl := TorenklokBord.plan(m)
 		var vak := Rect2(Vector2.ZERO, m)
@@ -215,6 +215,8 @@ func test_het_plan_past_op_elke_vorm() -> void:
 		waar(not dial.grow(-3.0).intersects(pl["scherm"]), "%s: het scherm dekt de klok niet" % str(m))
 		waar(not (pl["bordje"] as Rect2).intersects(pl["scherm"]), "%s: het bordje dekt het scherm niet" % str(m))
 		waar((pl["bordje"] as Rect2).size.x >= 68.0, "%s: `minuten` past op het bordje (%s)" % [str(m), str(pl["bordje"])])
+		waar((pl["greep"] as Rect2).size.x >= 80.0 and (pl["greep"] as Rect2).size.y >= 90.0,
+			"%s: het touw is breed genoeg voor het dier en een hand (%s)" % [str(m), str(pl["greep"])])
 		for w in pl["wiel"]:
 			waar((w as Rect2).size.y / 3.0 >= 44.0, "%s: een rij is een vinger hoog (%s)" % [str(m), str(w)])
 

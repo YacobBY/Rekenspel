@@ -41,7 +41,7 @@ minutenwiel en het bordje roze.
 
 **Goed**: (na vraag 2 lopen eerst de wijzers door, met het voorbije stuk roze op de plaat) de klokken
 slaan het uur, hooguit zes keer; bij elke slag gaat het dier aan het touw omhoog; de duiven barsten
-naar buiten; bij de laatste slag schiet de koekoek uit zijn deurtje; het dier blijft aan het touw
+naar buiten (bij de volgende vraag landen ze weer); bij de laatste slag schiet de koekoek uit zijn deurtje; het dier blijft aan het touw
 bungelen.  Slotzin `⭐ De klok loopt weer!`.
 
 **Vrij**: het deurtje van de koekoek (`vrij_actie`, telt als `spel`).
@@ -62,7 +62,7 @@ R2: de wielen staan in `eigen` ({u, m}) en komen terug zoals ze stonden.
   de beurt over het uur heen; de goede stand is altijd minstens twee rijen draaien ver.
 - **Zon of maan** (band 5): zon = 7:00 t/m 18:59.  De uren 6, 7, 18 en 19 komen in vraag 1 niet voor: daar
   zouden zon en maan allebei kunnen.  Het urenwiel begint even ver van 3 als van 15, dus het begin
-  verraadt de dagdeel niet.
+  verraadt het dagdeel niet.
 - Middernacht mag: 23:50 + 80 → 1:10.  Twaalf uur is in band 4 `12:00`, in band 5 `0:..` of `12:..`.
 - Fouten die je hier ziet: het uur zoals je het zegt (kwart voor vier → 4:45), de wijzers verwisseld, 3:20
   in plaats van 15:20, het uur niet mee omhoog bij de minuten.
@@ -74,7 +74,8 @@ liggend een toren met het scherm en het touw ernaast.  Een rij van een wiel is n
 - Na het goede antwoord groeit de kaart (staand): het plan bevriest dan, de voet van het plaatje schuift
   onder de kaart; het dier hangt zo hoog dat het in beeld blijft.
 - Liggend zweeft de kaart in de strook die het plaatje vrijlaat (`_kaart_plek` als `rechthoek` van
-  de kaartspot): anders hing hij over de klokken.
+  de kaartspot): anders hing hij over de klokken.  Na het goede antwoord groeit hij en ligt hij over de
+  onderste rij van de wielen; het plaatje zelf verspringt niet.
 - Aan het eind op een liggende telefoon (de kaart neemt een kolom) valt het scherm weg: toren en dier.
 - Rustmodus: niets zwaait of vliegt; de stand, de geluiden en de tijden blijven.
 
