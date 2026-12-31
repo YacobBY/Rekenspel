@@ -1,12 +1,127 @@
 class_name TorenklokBeurt
 extends RefCounted
-## De torenklok — the maths, pure and static (`docs/ontwerp/tien-kamers.md`).  SHELL: a
-## stand-in sum, still to build.
+## De torenklok — the maths, pure and static (`docs/ontwerp/tien-kamers.md`, spec
+## `.fanout/specs/godot/games-i-torenklok.md`).
+##
+## Two questions, both answered by setting a display of two wheels (hours,
+## minutes) and pulling the bell rope:
+##   1. the dial shows a time: set the display to it;
+##   2. a sign says how much later: the dial keeps its OLD time, set the new one.
+##
+## Times are minutes since midnight (band 4: since twelve, `uur` 1..12).  An
+## answer is what stands on the display, as a child reads it: "3:45", "15:20".
+##
+## Per question, for the picture (never `goed`):
+##   wijzer   what the dial shows, minutes
+##   later    what the sign adds, minutes (0 = no sign)
+##   begin    [hour index, minute index] the wheels start on
+## and per turn `uren` / `minuten` (the numbers on the wheels) and `hemel`
+## ("" band 4, else "zon" | "maan": which half of the day the dial means).
+
+const KWART := [0, 15, 30, 45]
+## The quarter of question 1: seven in a ring with one whole hour in it, and a
+## step (a day 1, a turn 3) that never lands on it twice in a row.
+const KWART_RING := [45, 15, 30, 0, 15, 45, 30]
+## Band 5: the hours that are surely day or surely night — at six and seven the
+## sun and the moon could both be right.
+const UREN_5 := [15, 9, 21, 13, 2, 17, 11, 22, 14, 4, 20, 8, 16, 0, 10, 23, 12, 3, 5, 1]
+const ZON_VAN := 7
+const ZON_TOT := 19
 
 static func maak(n: int, band: int, dag: int, nr: int) -> Dictionary:
-	var r := Sommen.Prng.new(n * 7919 + dag * 104729 + nr * 1299709 + band * 31)
-	var a := 11 + int(r.volgende() * (40.0 if band == 4 else 400.0))
-	var b := 11 + n + int(r.volgende() * (30.0 if band == 4 else 300.0))
-	return {"vragen": [{"soort": "getal", "zin": "Hoeveel is het samen?", "icoon": "🕒",
-		"som": "%d + %d =" % [a, b], "goed": a + b, "liever": [a + b + 10, a + b - 10],
-		"min": 0, "max": 100 if band == 4 else 1000}]}
+	return _groep5(n, dag, nr) if band >= 5 else _groep4(n, dag, nr)
+
+# ------------------------------------------------------------- groep 4 (eind)
+
+## Twelve-hour digits and quarters; the later time across the hour at least
+## every other turn, and never one step of a wheel away.
+static func _groep4(n: int, dag: int, nr: int) -> Dictionary:
+	var r := Sommen.Prng.new(n * 7919 + dag * 104729 + nr * 1299709 + 4)
+	var uur := 1 + posmod(3 * n + dag + 5 * nr, 12)
+	var m: int = KWART_RING[posmod(2 * n + dag + 3 * nr, KWART_RING.size())]
+	var nu := (uur % 12) * 60 + m
+	var kan: Array = []
+	for d in [15, 30, 45, 75]:
+		var over: bool = m + d >= 60
+		if stappen(nu, nu + d, 4) >= 2 and (over or posmod(dag + nr, 2) == 0):
+			kan.append(d)
+	var later: int = kan[int(r.volgende() * kan.size())]
+	return _beurt(4, nu, later, _begin(nu, 4, r), "")
+
+# ------------------------------------------------------------------- groep 5
+
+## The 24-hour time, minutes per five; the later time always across the hour.
+static func _groep5(n: int, dag: int, nr: int) -> Dictionary:
+	var r := Sommen.Prng.new(n * 7919 + dag * 104729 + nr * 1299709 + 5)
+	var uur: int = UREN_5[posmod(3 * n + 7 * dag + 5 * nr, UREN_5.size())]
+	var m := 5 * (1 + posmod(4 * n + 7 * dag + 5 * nr, 11))
+	var nu := uur * 60 + m
+	var kan: Array = []
+	for d in range(20, 100, 5):
+		if m + d >= 60 and d != 60:
+			kan.append(d)
+	var later: int = kan[int(r.volgende() * kan.size())]
+	return _beurt(5, nu, later, _begin(nu, 5, r), "zon" if is_dag(uur) else "maan")
+
+# --------------------------------------------------------------- hulpstukken
+
+static func uren(band: int) -> Array:
+	return range(0, 24) if band >= 5 else range(1, 13)
+
+static func minuten(band: int) -> Array:
+	return range(0, 60, 5) if band >= 5 else KWART
+
+static func is_dag(uur: int) -> bool:
+	return uur >= ZON_VAN and uur < ZON_TOT
+
+## The day a wheel goes round in: twelve hours or twenty-four.
+static func rond(band: int) -> int:
+	return 1440 if band >= 5 else 720
+
+## [hour index, minute index] of a time on the two wheels.
+static func op_wielen(tijd: int, band: int) -> Array:
+	var t := posmod(tijd, rond(band))
+	var stap := 5 if band >= 5 else 15
+	var u := int(t / 60.0)
+	return [u if band >= 5 else posmod(u - 1, 12), int((t % 60) / float(stap))]
+
+## What the display says: "3:45".
+static func tekst(tijd: int, band: int) -> String:
+	var w := op_wielen(tijd, band)
+	return op_scherm(int(w[0]), int(w[1]), band)
+
+static func op_scherm(ui: int, mi: int, band: int) -> String:
+	var u := uren(band)
+	var m := minuten(band)
+	return "%d:%02d" % [u[posmod(ui, u.size())], m[posmod(mi, m.size())]]
+
+## How many rows the wheels have to turn from one time to the other.
+static func stappen(van: int, naar: int, band: int) -> int:
+	var a := op_wielen(van, band)
+	var b := op_wielen(naar, band)
+	return _af(int(a[0]), int(b[0]), uren(band).size()) + _af(int(a[1]), int(b[1]), minuten(band).size())
+
+static func _af(a: int, b: int, rond_: int) -> int:
+	var d := posmod(a - b, rond_)
+	return mini(d, rond_ - d)
+
+## Where the wheels stand at first: BOTH off.  Band 5: five to seven hours off,
+## so as far from 15 as from 3 — where they start says nothing about the half
+## of the day.
+static func _begin(nu: int, band: int, r: Sommen.Prng) -> Array:
+	var goed := op_wielen(nu, band)
+	var u := uren(band).size()
+	var m := minuten(band).size()
+	var du := 5 + int(r.volgende() * 3.0) if band >= 5 else 2 + int(r.volgende() * 4.0)
+	if band < 5 and r.volgende() < 0.5:
+		du = -du
+	var dm := 2 + int(r.volgende() * 4.0) if band >= 5 else 1 + int(r.volgende() * 3.0)
+	return [posmod(int(goed[0]) + du, u), posmod(int(goed[1]) + dm, m)]
+
+static func _beurt(band: int, nu: int, later: int, begin: Array, hemel: String) -> Dictionary:
+	return {"band": band, "uren": uren(band), "minuten": minuten(band), "hemel": hemel, "vragen": [
+		{"soort": "beeld", "icoon": "🕒", "zin": "Hoe laat is het op de klok?",
+			"goed": tekst(nu, band), "wijzer": nu, "later": 0, "begin": begin},
+		# the display still says the time of question 1: from there the child counts on
+		{"soort": "beeld", "icoon": "🕒", "zin": "Hoe laat is het %d minuten later?" % later,
+			"goed": tekst(nu + later, band), "wijzer": nu, "later": later, "begin": op_wielen(nu, band)}]}

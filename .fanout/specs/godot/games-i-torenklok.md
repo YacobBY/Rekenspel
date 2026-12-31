@@ -1,0 +1,86 @@
+# Godot-spec — games I: De torenklok (`torenklok`, klokzolder)
+
+2026-12-31.  Een van de tien hoge spellen (`docs/ontwerp/tien-kamers.md`): het kind **draait twee
+wielen** (uren, minuten) naar de tijd en **trekt aan het klokkentouw**.  Domein: **analoge en
+digitale tijd, en een tijdsduur erbij over het uur heen**.  Leerlijn `klok`.  Code:
+`games/torenklok/beurt.gd` (`TorenklokBeurt`, puur), `spel.gd` (`extends BordSpel`), `bord.gd`
+(`TorenklokBord`), `test_torenklok.gd`; de kamer `kamers/klokzolder.gd` (`KamerKlokzolder`).
+
+## 1. De kamer
+
+Etage 6, liftkamer, 102 × 94, wand 58, kern [-74, 78].  De binnenkant van de torenspits.
+- **Achterwand**: de grote glazen wijzerplaat van ACHTEREN gezien; de wijzers lopen andersom, het
+  daglicht ligt met de uurstrepen op de vloer (`schilder`).  Rechts ervan de slinger.
+- **Linkerwand**: drie tandwielen die in elkaar draaien, het koekoekshuisje, de lift.
+- **Over de hoek** een balk met drie klokken en duiven; hun touwen lopen naar de **torenklok**
+  (`klokzolder_klok`, (28, 26)): het ding waar het spel aan hangt.  `mijd` x 14..42, z 12..40.
+- Boven de muren loopt het dak naar een punt; eromheen lucht, en wolken tot onder de vloer.
+- Werkbank (72, 8), kist met onderdelen (88, 76).  Personeel: de klokkenmaker (konijn, groen vest
+  met een gouden randje, strik, pet) bij zijn bank op (69, 23).
+- `achter`: tandwielen, wijzers, slinger, klokken, één duif die heen en weer vliegt, elke twaalf tellen
+  de koekoek.  Bij t = 0 staat alles stil en is het een heel plaatje.  Kamergeluid `tiktak`.
+
+## 2. De beurt
+
+Twee vragen, allebei soort `beeld`; het dier van de beurt staat naast het touw.
+1. `🕒 Hoe laat is het op de klok?` — de wijzerplaat toont een tijd, het kind zet de wielen.
+2. `🕒 Hoe laat is het 45 minuten later?` — een bordje aan de toren zegt `+ 45 minuten`, met een
+   klokje waarin dat stuk van het uur gekleurd is (boven de 60: een vol klokje en een deel).  De
+   wijzerplaat houdt de OUDE tijd; de wielen staan nog op die tijd, het kind telt vanaf daar.
+
+**De handeling.**  Elk wiel is een grip (`uur`, `min`; `los`): slepen draait het mee met de vinger, een
+zwiep rolt door, loslaten valt in een rij.  Of tikken op de rij erboven / eronder (`uur_op`, `uur_af`,
+`min_op`, `min_af`).  Tik op het touw of het dier, of trek het touw 24 eenheden omlaag (`touw`): alleen
+dan wordt er geoordeeld.  Draaien is een rekenstap, nooit een misser.  De minuten nemen het uur NIET mee.
+
+**Kleur in plaats van woorden**: de uurwijzer en het urenwiel zijn blauw, de minutenwijzer, het
+minutenwiel en het bordje roze.
+
+**Mis**: een doffe `klonk`, de duif kijkt met een vraagteken naar beneden, het dier is sip
+(`Ui.misser`).  De wielen blijven staan waar het kind ze zette.  Geen hulp.
+
+**Goed**: (na vraag 2 lopen eerst de wijzers door, met het voorbije stuk roze op de plaat) de klokken
+slaan het uur, hooguit zes keer; bij elke slag gaat het dier aan het touw omhoog; de duiven barsten
+naar buiten; bij de laatste slag schiet de koekoek uit zijn deurtje; het dier blijft aan het touw
+bungelen.  Slotzin `⭐ De klok loopt weer!`.
+
+**Vrij**: het deurtje van de koekoek (`vrij_actie`, telt als `spel`).
+
+R1: het touw is twee keer een rekentik en elke rij ook; de minste beurt heeft er zes.
+R2: de wielen staan in `eigen` ({u, m}) en komen terug zoals ze stonden.
+
+## 3. De getallen (`TorenklokBeurt`)
+
+| | band 4 (eind groep 4) | band 5 |
+|---|---|---|
+| wielen | 1..12 en 00 15 30 45 | 0..23 en 00, 05 .. 55 |
+| tijd | uur `1 + (3N + dag + 5nr) mod 12`; kwartier uit een ring van zeven met één heel uur | uur uit 20 uren, minuten 5..55 |
+| later | 15, 30, 45, 75 | 20..95 per 5, nooit 60, altijd over het uur |
+| begin van de wielen | uur 2..5 ernaast, minuten ook | uur 5..7 ernaast, minuten ook |
+
+- Nooit twee keer achter elkaar een heel uur (volgende beurt of volgende dag); in band 4 minstens om
+  de beurt over het uur heen; de goede stand is altijd minstens twee rijen draaien ver.
+- **Zon of maan** (band 5): zon = 7:00 t/m 18:59.  De uren 6, 7, 18 en 19 komen in vraag 1 niet voor: daar
+  zouden zon en maan allebei kunnen.  Het urenwiel begint even ver van 3 als van 15, dus het begin
+  verraadt de dagdeel niet.
+- Middernacht mag: 23:50 + 80 → 1:10.  Twaalf uur is in band 4 `12:00`, in band 5 `0:..` of `12:..`.
+- Fouten die je hier ziet: het uur zoals je het zegt (kwart voor vier → 4:45), de wijzers verwisseld, 3:20
+  in plaats van 15:20, het uur niet mee omhoog bij de minuten.
+
+## 4. Het plaatje
+
+`TorenklokBord.plan(maat)` legt alles uit de maat: staand een toren met een strook lucht ernaast,
+liggend een toren met het scherm en het touw ernaast.  Een rij van een wiel is nooit lager dan 45.
+- Na het goede antwoord groeit de kaart (staand): het plan bevriest dan, de voet van het plaatje schuift
+  onder de kaart; het dier hangt zo hoog dat het in beeld blijft.
+- Liggend zweeft de kaart in de strook die het plaatje vrijlaat (`_kaart_plek` als `rechthoek` van
+  de kaartspot): anders hing hij over de klokken.
+- Aan het eind op een liggende telefoon (de kaart neemt een kolom) valt het scherm weg: toren en dier.
+- Rustmodus: niets zwaait of vliegt; de stand, de geluiden en de tijden blijven.
+
+## 5. Besloten / open
+
+- Besloten: de wielen beginnen bij vraag 2 op de oude tijd (niet op een willekeurige).
+- Besloten: na een misser komt er geen getal in beeld, ook niet wat het kind zette als "fout".
+- Open: nooit door een kind gespeeld; of 6..12 tikken op het urenwiel in band 5 veel is voor wie niet veegt.
+- Open: de duur in het klokje boven de 60 minuten (vol + deel) laat zien dat het een uur en een stuk is.
