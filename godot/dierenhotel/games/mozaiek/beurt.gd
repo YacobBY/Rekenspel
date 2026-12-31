@@ -7,7 +7,10 @@ extends RefCounted
 ## with T tiles.  The child pulls out the rectangle that takes exactly T: the array
 ## IS the product, looked for backwards (T is given, a × b is the find).
 ##   groep 4   T itself on the crate:  28            (3 × 4 … 5 × 7)
-##   groep 5   T as a product that does NOT fit on the wall:  2 × 14  →  4 × 7
+##   groep 5   turn and turn about:
+##             one tile is TEN stones and the crate counts stones:  280  →  28 tens
+##             →  4 × 7;
+##             T as a product that does NOT fit on the wall:  2 × 14  →  4 × 7
 ##             (halve one side, double the other)
 ## Two walls a turn, the second with more tiles than the first; more guests, more
 ## tiles.  A rectangle is written "4x7": four wide, seven high.
@@ -28,6 +31,11 @@ const REEKS := 30                ## so many turns before the order starts again
 ## large in T.
 const TELAAT := [[2, 8], [2, 9], [2, 10], [3, 8], [2, 12], [2, 14], [3, 10], [2, 15]]
 
+## Groep 5, the other turn: so many stones in one tile.
+const STENEN := 10
+## The first of its eight sizes (`TEGELS`) per number of guests.
+const VENSTER_TIEN := [2, 2, 2, 3, 3, 3, 4, 4]
+
 ## What the tiles turn out to be (`beest.gd`), by the shape of the rectangle the
 ## child made (4 × 5 and 5 × 4 are both right).
 const SMAL := ["zeepaard", "kwal"]
@@ -36,10 +44,11 @@ const RUIM := ["vis", "walvis", "eend", "krab"]
 
 static func maak(n: int, band: int, dag: int, nr: int) -> Dictionary:
 	var g := clampi(n, 1, 8)
-	var paren := _reeks(_paren(g, band), g * 7919 + band * 31 + 17)
+	var paren := _reeks(_soorten(g, band), g * 7919 + band * 31 + 17)
 	# `nr` counts the turns of the whole hotel: the next turn is one pair on, the turn
 	# of tomorrow three (a day two and a turn one), and neither brings a wall of the
-	# last one back while there are others (`_reeks`)
+	# last one back while there are others (`_reeks`).  Both are odd steps, so in groep
+	# 5 the two kinds of crate take turns.
 	var i := posmod(2 * dag + nr, paren.size())
 	var vragen: Array = []
 	for j in 2:
@@ -49,23 +58,29 @@ static func maak(n: int, band: int, dag: int, nr: int) -> Dictionary:
 
 static func _vraag(w: Dictionary, k: int) -> Dictionary:
 	var t := int(w["t"])
+	var per := int(w["per"])
 	var goed: String = vormen(t)[k % vormen(t).size()]
-	return {"soort": "beeld", "icoon": "🟦", "zin": "Welke rechthoek heeft %s tegels?" % w["op"],
-		"t": t, "op": str(w["op"]), "goed": goed, "k": k,
+	return {"soort": "beeld", "icoon": "🟦",
+		"zin": "Welke rechthoek heeft %s %s?" % [w["op"], "tegels" if per == 1 else "stenen"],
+		"t": t, "per": per, "op": str(w["op"]), "goed": goed, "k": k,
 		"juist": func(waarde) -> bool: return past(str(waarde), t)}
 
-## The two walls of a turn: every pair (fewer tiles, more tiles) this hotel can get.
-static func _paren(g: int, band: int) -> Array:
-	var rij: Array = []
-	if band == 5:
-		var van := 0 if g <= 4 else 2
-		for k in 6:
-			var p: Array = TELAAT[van + k]
-			rij.append({"t": p[0] * p[1], "op": "%d × %d" % [p[0], p[1]]})
-	else:
-		for k in VENSTER_BREED:
-			var t: int = TEGELS[VENSTER[g - 1] + k]
-			rij.append({"t": t, "op": str(t)})
+## The kinds of turn that take turns, each as all the pairs of walls this hotel can get.
+static func _soorten(g: int, band: int) -> Array:
+	var tegels: Array = []
+	var van: int = VENSTER_TIEN[g - 1] if band == 5 else VENSTER[g - 1]
+	for t in TEGELS.slice(van, van + VENSTER_BREED):
+		tegels.append({"t": t, "per": 1, "op": str(t)} if band != 5
+			else {"t": t, "per": STENEN, "op": str(t * STENEN)})
+	if band != 5:
+		return [_paren(tegels)]
+	var producten: Array = []
+	for p in TELAAT.slice(0 if g <= 4 else 2, 6 if g <= 4 else 8):
+		producten.append({"t": p[0] * p[1], "per": 1, "op": "%d × %d" % [p[0], p[1]]})
+	return [_paren(tegels), _paren(producten)]
+
+## Every pair (fewer tiles, more tiles) of a list of walls: the two of a turn.
+static func _paren(rij: Array) -> Array:
 	var uit: Array = []
 	for a in rij.size():
 		for b in range(a + 1, rij.size()):
@@ -76,24 +91,27 @@ static func _paren(g: int, band: int) -> Array:
 ## The turns of this hotel in order: each time the pair with the fewest walls in
 ## common with the one and the three before it (28 today was 28 again tomorrow in
 ## three turns out of four), weighed against how often its two sizes came already
-## (or groep 5, with four sizes, would swing between two turns); then the draw.
-static func _reeks(paren: Array, zaad: int) -> Array:
+## (or a product of groep 5, with four sizes, would swing between two turns); then the
+## draw.  With more kinds of turn each takes its turn.
+static func _reeks(soorten: Array, zaad: int) -> Array:
 	var r := Sommen.Prng.new(zaad)
 	var vaak := {}
 	var maten_van := func(q: Array) -> String: return "%d-%d" % [q[0]["t"], q[1]["t"]]
 	var uit: Array = []
-	for _k in REEKS:
+	for k in REEKS:
+		var paren: Array = soorten[k % soorten.size()]
+		var sl := func(i: int) -> String: return "%d.%d" % [k % soorten.size(), i]
 		var beste := 0
 		var laagst := INF
 		for i in paren.size():
-			var last := float(vaak.get(maten_van.call(paren[i]), 0)) + float(vaak.get(i, 0)) * 0.5 + r.volgende() * 0.5
+			var last := float(vaak.get(maten_van.call(paren[i]), 0)) + float(vaak.get(sl.call(i), 0)) * 0.5 + r.volgende() * 0.5
 			for terug in [1, 3]:
 				if uit.size() >= terug:
 					last += GEWICHT * float(_gelijk(paren[i], uit[-terug]))
 			if last < laagst:
 				laagst = last
 				beste = i
-		vaak[beste] = int(vaak.get(beste, 0)) + 1
+		vaak[sl.call(beste)] = int(vaak.get(sl.call(beste), 0)) + 1
 		vaak[maten_van.call(paren[beste])] = int(vaak.get(maten_van.call(paren[beste]), 0)) + 1
 		uit.append(paren[beste])
 	return uit

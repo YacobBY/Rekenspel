@@ -2,7 +2,8 @@ extends BordSpel
 ## Het mozaïek 🟦 — Badhuis (2026-12-31; design `docs/ontwerp/tien-kamers.md`, spec
 ## `.fanout/specs/godot/games-i-mozaiek.md`).
 ##
-## A crate with T tiles and a wall of 5 × 7 places.  The child pulls a frame from
+## A crate with T tiles (or, in groep 5, with ten times as many stones: ten in a tile)
+## and a wall of 5 × 7 places.  The child pulls a frame from
 ## the shell in the corner to the place that makes the rectangle of exactly T
 ## tiles (`MozaiekBord`), twice a turn.  Right: the tiles fly out of the crate, row
 ## by row, the count climbs beside them, they turn round, and what was laid is an
@@ -38,7 +39,7 @@ func gast_plek() -> Vector2:
 
 ## Only what the child may know: the crate's number and its own frame.
 func bord_params() -> Dictionary:
-	return {"stap": stap(), "fase": fase(), "gast": gast_id(), "op": str(vraag().get("op", "")),
+	return {"stap": stap(), "fase": fase(), "gast": gast_id(), "op": str(vraag().get("op", "")), "per": int(vraag().get("per", 1)),
 		"kader": _kader, "mis": _mis, "film": _film, "piep": _piep, "muren": S.get("muren", [])}
 
 ## A right answer clears the card's own tick at once: the box would make the card
@@ -137,7 +138,7 @@ func feest(i: int) -> void:
 		var vorm := _kader if Beurt.past(_kader, int(v["t"])) else str(v["goed"])
 		var m := Beurt.maten(vorm)
 		var eerder := str(muren[0][1]) if muren.size() > 0 else ""
-		muren.append([vorm, Beurt.beest(vorm, int(v["k"]), eerder), "%d × %d = %d" % [m.y, m.x, m.x * m.y]])
+		muren.append([vorm, Beurt.beest(vorm, int(v["k"]), eerder), _som(m, int(v["per"]))])
 		S["muren"] = muren
 		_bewaar()
 	_kader = ""
@@ -181,6 +182,10 @@ func feest(i: int) -> void:
 		if not await na(0.1 if kort else WEG_S):
 			return
 	_film = {}
+
+## Rows times what is in a row; with ten stones in a tile that is `7 × 40 = 280`.
+static func _som(m: Vector2i, per: int) -> String:
+	return "%d × %d = %d" % [m.y, m.x * per, m.x * m.y * per]
 
 func slotzin() -> String:
 	return "Wat een mooie muur!"

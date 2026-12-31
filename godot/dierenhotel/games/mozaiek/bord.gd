@@ -8,8 +8,8 @@ extends BordVlak
 ## rectangle; the frame runs along from the shell to the finger and is judged when
 ## it is let go (a tap on a place is the same thing).  Beside the wall is nothing.
 ##
-## What the picture shows before the answer: the wall, the crate's number, the
-## child's own frame.  Tiles, counts, the sum over the wall and the animal in the
+## What the picture shows before the answer: the wall, the crate's number, how many
+## stones are in a tile (groep 5) and the child's own frame.  Tiles, counts, the sum over the wall and the animal in the
 ## tiles come only with `film` (`spel.gd::feest`).
 ##
 ## The film is state-driven: `p.film` says HOW FAR it is (rows laid, turned round,
@@ -107,7 +107,8 @@ func maat(v: Rect2) -> Dictionary:
 	m["staand"] = staand
 	if staand:
 		var pil := 27.0
-		var kop := clampf(h * 0.075, 32.0, 44.0)
+		# (a higher beam where it carries the sign: the sum hangs on it)
+		var kop := clampf(h * 0.075, 32.0, 44.0) if per() <= 1 else clampf(h * 0.115, 48.0, 60.0)
 		var voet := clampf(h * 0.215, 84.0, 126.0)
 		var ch := floorf((h - kop - voet) / H)
 		var cw := floorf(minf((b - 2.0 * pil) / W, ch * 1.36))
@@ -120,6 +121,8 @@ func maat(v: Rect2) -> Dictionary:
 	else:
 		var kop2 := clampf(h * 0.085, 30.0, 42.0)
 		var sok := clampf(h * 0.035, 5.0, 18.0)
+		if per() > 1:
+			kop2 = maxf(kop2, minf(clampf(h * 0.12, 34.0, 60.0), h - sok - 28.0 * H))
 		var ch2 := floorf((h - kop2 - sok) / H)
 		var cw2 := floorf(clampf(ch2 * 1.2, 46.0, 92.0))
 		var pil2 := clampf(ch2 * 0.62, 27.0, 40.0)
@@ -278,11 +281,11 @@ func _muur(m: Dictionary, vol: bool) -> void:
 	var pil := float(m["pil"])
 	var c: Vector2 = m["cel"]
 	draw_rect(r.grow(3.0), LIJN.darkened(0.12))
+	draw_rect(r, LIJN.lerp(KALK, 0.35))
 	for y in H:
 		for x in W:
 			var q := plek(m, x, y)
-			draw_rect(q.grow(-0.8), KALK if (x + y) % 2 == 0 else KALK_D)
-			draw_rect(Rect2(q.position + Vector2(0.8, 0.8), Vector2(q.size.x - 1.6, 2.0)), Color(LIJN, 0.45))
+			draw_rect(q.grow(-0.8), KALK if (x + y) % 2 == 0 else KALK.lerp(KALK_D, 0.45))
 	_balk(m, vol)
 	for kant in 2:
 		var px := r.position.x - pil if kant == 0 else r.end.x
@@ -305,7 +308,8 @@ func _muur(m: Dictionary, vol: bool) -> void:
 	_schelp(plek(m, 0, 0))
 	_kader(m)
 
-## The beam over the wall; after the answer the sum stands on it.
+## The beam over the wall; after the answer the sum stands on it.  Where a tile is ten
+## stones it says so, drawn and as a number, from the start.
 func _balk(m: Dictionary, vol: bool) -> void:
 	var r: Rect2 = m["muur"]
 	var pil := float(m["pil"])
@@ -313,7 +317,16 @@ func _balk(m: Dictionary, vol: bool) -> void:
 	var b := Rect2(r.position.x - pil - 3.0, 3.0, r.size.x + 2.0 * pil + 6.0, maxf(8.0, hoog - 3.0))
 	paneel(b, ZUIL, 6.0, ZUIL_D)
 	var som := str(film().get("som", "")) if vol else ""
-	if som == "":
+	if som == "" and per() > 1:
+		var hoog_ := b.size.y - 7.0
+		var letter_ := clampf(b.size.y * 0.62, 18.0, 27.0)
+		var zin := "= %d stenen" % per()
+		var breed := hoog_ * 1.35
+		var x0 := b.get_center().x - (breed + 9.0 + tekst_breed(zin, letter_)) * 0.5
+		_tegel(Rect2(x0, b.get_center().y - hoog_ * 0.5, breed, hoog_), RIJ[0])
+		_voegen(Rect2(x0, b.get_center().y - hoog_ * 0.5, breed, hoog_))
+		tekst(Vector2(x0 + breed + 9.0 + tekst_breed(zin, letter_) * 0.5, b.get_center().y), zin, letter_, INKT)
+	elif som == "":
 		var n := int(b.size.x / 24.0)
 		for i in n:
 			var x := b.position.x + (float(i) + 0.5) * b.size.x / n
@@ -321,8 +334,27 @@ func _balk(m: Dictionary, vol: bool) -> void:
 	else:
 		tekst(b.get_center(), som, clampf(b.size.y * 0.80, 18.0, 30.0), INKT)
 
+## Stones in one tile: 1 = the tile is one piece.
+func per() -> int:
+	return int(p.get("per", 1))
+
+## The ten stones of a tile: two rows of five.
+func _voegen(q: Rect2, schaal := Vector2.ONE) -> void:
+	if per() <= 1:
+		return
+	var r := q.grow(-1.6)
+	r = Rect2(r.get_center() - r.size * schaal * 0.5, r.size * schaal)
+	if r.size.x < 12.0:
+		return
+	var kl := Color(1.0, 1.0, 1.0, 0.75)
+	var d := clampf(r.size.x * 0.035, 1.0, 2.0)
+	for i in range(1, 5):
+		draw_rect(Rect2(r.position.x + r.size.x * float(i) / 5.0 - d * 0.5, r.position.y, d, r.size.y), kl)
+	draw_rect(Rect2(r.position.x, r.get_center().y - d * 0.5, r.size.x, d), kl)
+
 func _schelp(q: Rect2) -> void:
 	_tegel(q, KORAAL)
+	_voegen(q)
 	var c := q.get_center() + Vector2(0.0, q.size.y * 0.24)
 	var r := minf(q.size.x, q.size.y) * 0.52
 	var pt := PackedVector2Array()
@@ -346,8 +378,9 @@ func _tegel(q: Rect2, kl: Color, schaal := Vector2.ONE) -> void:
 	draw_rect(Rect2(r.position, r.size - Vector2(0.0, minf(3.0, r.size.y * 0.2))), kl)
 	draw_rect(Rect2(r.position + r.size * Vector2(0.10, 0.12), r.size * Vector2(0.62, 0.13)), kl.lightened(0.38))
 
-## The gold frame from the shell to the finger, and the knob it is pulled by.  The
-## places in it look like tiles to be: so the child sees rows, not an area.
+## The gold frame from the shell to the finger, and the knob it is pulled by.  Inside
+## it is one plain surface: no tiles to count one by one.  Notches along its sides say
+## how wide and how high it is, and that is the sum.
 func _kader(m: Dictionary) -> void:
 	var mis := str(p.get("mis", ""))
 	var vorm := MozaiekBeurt.maten(mis if mis != "" else str(p.get("kader", "")))
@@ -358,12 +391,8 @@ func _kader(m: Dictionary) -> void:
 	if mis != "":
 		var t := _na("mis")
 		tril = sin(t * 26.0) * 4.0 * maxf(0.0, 1.0 - t / 0.5) if t < 5.0 else 0.0
-	for y in vorm.y:
-		for x in vorm.x:
-			if x + y > 0:
-				var q := plek(m, x, y).grow(-3.0)
-				q.position.x += tril
-				draw_rect(q, Color(RIJ[y % 7], 0.16 if mis != "" else 0.42))
+	if not los:
+		_vulling(m, vorm, Color("#DCD3C4") if mis != "" else Color("#BFE6E2"), tril)
 	# at rest it shows now and then what it can: a place wider and higher and back
 	# (2 × 2 is never an answer)
 	var rek := 0.0
@@ -383,6 +412,23 @@ func _kader(m: Dictionary) -> void:
 		_knop(k, 13.0 + 1.6 * f)
 	else:
 		_knop(k, 13.0)
+
+func _vulling(m: Dictionary, vorm: Vector2i, kl: Color, dx: float) -> void:
+	var c: Vector2 = m["cel"]
+	var r: Rect2 = m["muur"]
+	var q := Rect2(r.position.x + dx, r.end.y - c.y * vorm.y, c.x * vorm.x, c.y * vorm.y)
+	draw_rect(q, kl)
+	var donker := kl.darkened(0.38)
+	var l := minf(9.0, minf(c.x, c.y) * 0.2)
+	for x in range(1, vorm.x):
+		for y in [q.position.y + 2.0, q.end.y - 2.0 - l]:
+			draw_rect(Rect2(q.position.x + c.x * x - 1.5, y, 3.0, l), donker)
+	for y in range(1, vorm.y):
+		for x in [q.position.x + 2.0, q.end.x - 2.0 - l]:
+			draw_rect(Rect2(x, q.end.y - c.y * y - 1.5, l, 3.0), donker)
+	var s := plek(m, 0, 0)
+	s.position.x += dx
+	_schelp(s)
 
 func _lijst(m: Dictionary, vorm: Vector2, kl: Color, vul := 0.0, dx := 0.0) -> void:
 	var c: Vector2 = m["cel"]
@@ -455,6 +501,7 @@ func _gelegd(m: Dictionary, vorm: Vector2i) -> void:
 				continue
 			var plof := 1.0 + 0.16 * maxf(0.0, 1.0 - t / 0.14)
 			_tegel(q, RIJ[y % 7].lightened(0.07 * float(x % 2)), Vector2(plat, 1.0) * plof)
+			_voegen(q, Vector2(plat, 1.0) * plof)
 
 ## Little stones in one tile: across, and down (five where a place is flat).
 func _steen(m: Dictionary) -> Vector2i:
@@ -487,7 +534,7 @@ func _beest(soort: String, vorm: Vector2i, n: Vector2i, t: float, spuit: bool) -
 		_dieren[sleutel] = [b, b.plaat()]
 	return _dieren[sleutel]
 
-## The count climbs along the left pillar: 4, 8, 12 …
+## The count climbs along the left pillar: 4, 8, 12 … or in stones 40, 80, 120 …
 func _tellers(m: Dictionary, vorm: Vector2i) -> void:
 	var r: Rect2 = m["muur"]
 	var pil := float(m["pil"])
@@ -499,10 +546,14 @@ func _tellers(m: Dictionary, vorm: Vector2i) -> void:
 		var laatst := y == vorm.y - 1
 		var g := _veer(t / 0.22)
 		var mid := Vector2(r.position.x - pil * 0.5, r.end.y - c.y * (y + 0.5))
-		var maatje := Vector2(pil - 1.0, minf(c.y - 5.0, 30.0)) * maxf(0.1, g)
+		var getal := str(vorm.x * (y + 1) * per())
+		var letter_ := (18.0 if pil < 32.0 else 21.0) if getal.length() < 3 else 17.0
+		var maatje := Vector2(maxf(pil - 1.0, tekst_breed(getal, letter_) + 7.0), minf(c.y - 5.0, 30.0)) * maxf(0.1, g)
+		# (three figures are wider than the pillar: over the edge of the wall, not off the paper)
+		mid.x = maxf(mid.x, maatje.x * 0.5 + 1.0)
 		paneel(Rect2(mid - maatje * 0.5, maatje), GOUD if laatst else Color.WHITE, 7.0, GOUD_D)
 		if g > 0.5:
-			tekst(mid, str(vorm.x * (y + 1)), 18.0 * g if pil < 32.0 else 21.0 * g, INKT)
+			tekst(mid, getal, letter_ * g, INKT)
 
 ## Tiles on their way from the crate to their place.
 func _vliegend(m: Dictionary) -> void:
@@ -522,6 +573,7 @@ func _vliegend(m: Dictionary) -> void:
 			var g := lerpf(0.55, 1.08, f)
 			draw_set_transform(pt, (1.0 - f) * 2.6 * (1.0 if x % 2 == 0 else -1.0), Vector2(g, g))
 			_tegel(Rect2(-q.size * 0.5, q.size), RIJ[y % 7].lightened(0.07 * float(x % 2)))
+			_voegen(Rect2(-q.size * 0.5, q.size))
 			draw_set_transform(Vector2.ZERO)
 
 # -------------------------------------------------------------------- de voet

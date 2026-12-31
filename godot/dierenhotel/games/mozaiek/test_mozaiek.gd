@@ -38,8 +38,8 @@ func test_zonder_gasten() -> void:
 # ------------------------------------------------------------------ de sommen
 
 ## Of the 35 places one to three are right, never the shell's row or column alone;
-## the second wall is always the larger; groep 5 asks a product that no side of the
-## wall can hold.
+## the second wall is always the larger; groep 5 asks ten times the tiles in stones, or
+## a product that no side of the wall can hold.
 func test_de_rechthoeken() -> void:
 	elke_beurt(func(b: Dictionary, n: int, band: int, dag: int, nr: int) -> void:
 		var wat := "groep %d, %d gasten, dag %d, beurt %d" % [band, n, dag, nr]
@@ -62,7 +62,12 @@ func test_de_rechthoeken() -> void:
 			waar(BordSpel.is_juist(q, q["goed"]), "%s: het voorbeeld klopt zelf" % wat)
 			for mis in ["weg", "eend", "", "0x0", "4x", "7x4x1"]:
 				waar(not BordSpel.is_juist(q, mis), "%s: '%s' is geen rechthoek" % [wat, mis])
-			if band == 5:
+			gelijk(int(q["per"]), 10 if band == 5 and not str(q["op"]).contains("×") else 1, "%s: stenen in een tegel" % wat)
+			gelijk(str(q["zin"]).ends_with("stenen?"), int(q["per"]) == 10, "%s: de zin zegt waarin de krat telt (%s)" % [wat, q["zin"]])
+			gelijk(int(q["per"]), int(v[0]["per"]), "%s: de twee muren van een beurt zijn van een soort" % wat)
+			if int(q["per"]) == 10:
+				gelijk(int(q["op"]), t * 10, "%s: het getal van de krat telt stenen" % wat)
+			elif band == 5:
 				var p: PackedStringArray = str(q["op"]).split(" × ")
 				gelijk(int(p[0]) * int(p[1]), t, "%s: het product van de krat" % wat)
 				waar(not BordSpel.is_juist(q, "%sx%s" % [p[0], p[1]]) and not BordSpel.is_juist(q, "%sx%s" % [p[1], p[0]]),
@@ -80,6 +85,14 @@ func test_meer_gasten_meer_tegels() -> void:
 				for q in beurt(n, band, dag, 0)["vragen"]:
 					som[n] += int(q["t"])
 		waar(int(som[8]) > int(som[1]) * 1.1, "groep %d: 8 gasten leggen meer dan 1 (%s)" % [band, str(som)])
+
+## Groep 5: the two kinds of crate take turns, by the turn and by the day.
+func test_groep_5_wisselt_stenen_en_producten() -> void:
+	for n in range(1, 9):
+		for k in 40:
+			var nu := int(beurt(n, 5, 1 + k, k)["vragen"][0]["per"])
+			waar(int(beurt(n, 5, 1 + k, k + 1)["vragen"][0]["per"]) != nu, "%d gasten, beurt %d: de volgende is van de andere soort" % [n, k])
+			waar(int(beurt(n, 5, 2 + k, k + 1)["vragen"][0]["per"]) != nu, "%d gasten, dag %d: morgen ook" % [n, k + 1])
 
 ## The next turn and the turn of tomorrow (`nr` counts on) lay other walls: 28 today
 ## and 28 again tomorrow is a thing to remember, not a sum.
@@ -168,6 +181,7 @@ func test_beide_kanten_zijn_goed() -> void:
 func test_het_plaatje_weet_het_antwoord_niet() -> void:
 	var g := await _start(6, 5)
 	var p := g.bord_params()
+	gelijk(int(p["per"]), int(g.vraag()["per"]), "wel hoeveel stenen een tegel heeft")
 	for k in ["beurt", "goed", "t", "juist"]:
 		waar(not p.has(k), "geen '%s' in het plaatje" % k)
 	waar((p["film"] as Dictionary).is_empty(), "geen film voor het antwoord")
@@ -218,24 +232,47 @@ func test_het_feest_komt_terug() -> void:
 	gelijk(str(stand()["muren"]), muren, "dezelfde muur")
 	af()
 
+## The sum in stones: rows times the stones in a row, also at the end.
+func test_de_som_in_stenen() -> void:
+	var dag := 1
+	while int(beurt(6, 5, dag, 0)["vragen"][0]["per"]) != 10:
+		dag += 1
+	op()
+	wereld(6, 5, dag)
+	waar(Games.start(spel()), "het spel start")
+	waar(await tot_vraag(0), "de eerste muur")
+	await beelden(3)
+	var g := draait()
+	var v := g.vraag()
+	gelijk(str(g.bord_params()["op"]), str(int(v["t"]) * 10), "de krat telt stenen")
+	var m := Beurt.maten(str(v["goed"]))
+	await antwoord_goed(g, v)
+	await wacht(BordSpel.SOM_S + 0.2)
+	gelijk(str(State.spel_data(spel())["stand"]["muren"][0][2]), "%d × %d = %d" % [m.y, m.x * 10, int(v["t"]) * 10], "7 × 40 = 280")
+	af()
+
 # ------------------------------------------------------------------ het plaatje
 
 ## The wall lies whole in the picture on every size, its places finger-sized, the
 ## foot under or beside it.
 func test_de_maten() -> void:
 	var b := MozaiekBord.new()
-	for m in [Vector2(352, 440), Vector2(352, 560), Vector2(472, 480), Vector2(472, 600), Vector2(984, 560),
-			Vector2(724, 236), Vector2(660, 330), Vector2(1240, 640)]:
-		var v := Rect2(Vector2.ZERO, m)
-		var q := b.maat(v)
-		var muur: Rect2 = q["muur"]
-		var c: Vector2 = q["cel"]
-		waar(v.encloses(muur.grow_individual(float(q["pil"]) - 1.0, 0, float(q["pil"]) - 1.0, 0)), "%s: de muur met zijn zuilen past (%s)" % [str(m), str(muur)])
-		waar(c.x >= 44.0 and c.y >= 28.0, "%s: een plek is een vinger groot (%s)" % [str(m), str(c)])
-		waar(v.grow(1.0).encloses(b.eend_vak(q)), "%s: de eend past" % str(m))
-		waar(not muur.intersects(b.eend_vak(q)), "%s: de eend staat los van de muur" % str(m))
-		if not q["staand"]:
-			waar(b.krat_plaat(q, "2 × 10").end.y <= b.eend_vak(q).position.y + 4.5, "%s: het getal van de krat ligt niet over de eend" % str(m))
+	for per in [1, 10]:
+		b.zet({"per": per, "fase": "vraag"})
+		for m in [Vector2(352, 440), Vector2(352, 560), Vector2(472, 480), Vector2(472, 600), Vector2(984, 560),
+				Vector2(724, 236), Vector2(660, 330), Vector2(1240, 640)]:
+			var v := Rect2(Vector2.ZERO, m)
+			var q := b.maat(v)
+			var muur: Rect2 = q["muur"]
+			var c: Vector2 = q["cel"]
+			waar(v.encloses(muur.grow_individual(float(q["pil"]) - 1.0, 0, float(q["pil"]) - 1.0, 0)), "%s: de muur met zijn zuilen past (%s)" % [str(m), str(muur)])
+			waar(c.x >= 44.0 and c.y >= 28.0, "%s: een plek is een vinger groot (%s)" % [str(m), str(c)])
+			if per > 1:
+				waar(muur.position.y >= 31.0, "%s: de balk draagt het bordje (%.0f)" % [str(m), muur.position.y])
+			waar(v.grow(1.0).encloses(b.eend_vak(q)), "%s: de eend past" % str(m))
+			waar(not muur.intersects(b.eend_vak(q)), "%s: de eend staat los van de muur" % str(m))
+			if not q["staand"]:
+				waar(b.krat_plaat(q, "2 × 10").end.y <= b.eend_vak(q).position.y + 4.5, "%s: het getal van de krat ligt niet over de eend" % str(m))
 	b.free()
 
 ## Every animal in every rectangle it can get: a colour for every stone, its own
