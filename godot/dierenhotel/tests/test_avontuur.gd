@@ -818,9 +818,10 @@ func test_de_kleding_van_het_avontuur() -> void:
 			stukken.append(str(st["stuk"]))
 	# 2026-12-28, later that day: every room gives a piece (the owner asked for
 	# "meer unlockables and rewards", and for more clothes)
-	gelijk(stukken, ["zwemband", "tuinbroek", "medaille", "schort", "pyjama", "rugzak", "cape",
-		"vleugeltjes", "sterrenkroon"], "elke kamer geeft een stuk")
-	gelijk(stukken.size(), Avontuur.STAPPEN.size(), "negen kamers, negen stukken")
+	gelijk(stukken, ["zwemband", "tuinbroek", "bouwhelm", "medaille", "duikfles", "schort", "pyjama",
+		"koffertje", "rugzak", "handdoek", "cape", "vleugeltjes", "sterrenkroon", "suikerspin",
+		"clownskraag", "duikbril", "zakhorloge", "skis", "ruimtepak"], "elke kamer geeft een stuk")
+	gelijk(stukken.size(), Avontuur.STAPPEN.size(), "negentien kamers, negentien stukken")
 	for stuk in stukken:
 		waar(ArtGasten.KLEDING.has(stuk), "%s is een kledingstuk" % stuk)
 		waar(ArtGasten.ACC_NAMEN.has(stuk), "%s zit in de sleutelvolgorde" % stuk)

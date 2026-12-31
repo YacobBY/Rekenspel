@@ -642,7 +642,7 @@ func test_de_nieuwe_waren() -> void:
 ## 2026-12-28 (owner: "Kan je ook nog extra dieren en kleren bijmaken?"): the
 ## pieces of that day.  Eight are sold — three hats, a jumper, a dress and a
 ## raincoat at the scarf stall, roller skates, a cuddly toy — and seven are the
-## adventure's presents, which no stall sells.  Every piece has its pictogram in
+## adventure's presents, which no stall sells (seventeen since 2026-12-31).  Every piece has its pictogram in
 ## the font, its model on the counter and its place on the animal; the old
 ## goods keep their place in every list, so yesterday's prices stay; and no
 ## stall holds more things than its groep-3 range has prices.
@@ -652,7 +652,10 @@ func test_de_kleren_van_december() -> void:
 	var verkocht := {"cowboyhoed": "hoeden", "muts": "hoeden", "bloemenkrans": "hoeden",
 		"trui": "sjaals", "jurkje": "sjaals", "regenjas": "sjaals",
 		"rolschaatsen": "schoenen", "knuffel": "kraam"}
-	var kado := ["zwemband", "tuinbroek", "schort", "pyjama", "rugzak", "cape", "vleugeltjes"]
+	var kado := ["zwemband", "tuinbroek", "schort", "pyjama", "rugzak", "cape", "vleugeltjes",
+		# 2026-12-31: the presents of the ten new rooms
+		"bouwhelm", "duikfles", "koffertje", "handdoek", "suikerspin", "clownskraag", "duikbril",
+		"zakhorloge", "skis", "ruimtepak"]
 	var te_koop := {}
 	for winkel in Beurt.WAREN:
 		for naam in Beurt.WAREN[winkel]:
@@ -751,6 +754,46 @@ func test_de_paskamer_met_lijf_en_rug() -> void:
 	gelijk(str(_keuzes(PK)), str(["s_hoofd", "s_lijf", "s_rug", "s_poten"]), "vier sloten: vier knoppen, geen Meer")
 	State.s.erase("speler")
 	_af()
+
+## 2026-12-31: an animal with all ten presents of the new rooms in his wardrobe,
+## on the tablet, the upright phone and the phone on its side: every slot he owns
+## something for is on a page, every button says one pictogram and the piece's
+## whole word — a phone on its side showed the pictogram twice and no word.
+func test_de_paskamer_met_de_tien_cadeaus() -> void:
+	var tien := ["bouwhelm", "duikfles", "koffertje", "handdoek", "suikerspin", "clownskraag",
+		"duikbril", "zakhorloge", "skis", "ruimtepak"]
+	for kader in [Vector2(1000, 648), Vector2(360, 560), Vector2(717, 340)]:
+		_op(kader)
+		var gasten := _wereld(1, 4)
+		var id := str(gasten[0]["id"])
+		for naam in tien:
+			State.in_kast(id, naam)
+		for naam in tien:
+			World.accessoire(id, naam)       # one per slot: the last one of each
+		gelijk(World.accessoires(id).size(), 7, "%s: zeven sloten, zeven stukken aan" % str(kader))
+		State.s["speler"] = id
+		waar(Games.start("paskamer"), "%s: de paskamer start" % str(kader))
+		await _wacht(0.3)
+		var gezien := {}
+		for blad in 3:
+			for keuze in _keuzes(PK):
+				if keuze == "meer":
+					continue
+				var knop := _knoop(PK).get_node("Rij/K" + keuze) as Button
+				var delen := knop.text.split(" ", false)
+				gelijk(delen.size(), 2, "%s: '%s' is een pictogram en een woord" % [str(kader), knop.text])
+				var stuk := ""
+				for naam in World.accessoires(id):
+					if "s_" + ArtGasten.slot_van(str(naam)) == keuze:
+						stuk = str(naam)
+				gelijk(knop.text.to_lower(), "%s %s" % [ArtGasten.KLEDING[stuk]["icoon"], ArtGasten.KLEDING[stuk]["naam"]],
+					"%s: de knop zegt wat hij draagt" % str(kader))
+				gezien[keuze] = true
+			_kies("meer", PK)
+			await _wacht(0.05)
+		gelijk(gezien.size(), 7, "%s: elk slot komt langs (%s)" % [str(kader), str(gezien.keys())])
+		State.s.erase("speler")
+		_af()
 
 ## The strip says a piece by the LAST word of its name (`_kies_keuzes`), so no
 ## two pieces of one stall may share that word: "⚽ Bal" stood beside "🎾 Bal"

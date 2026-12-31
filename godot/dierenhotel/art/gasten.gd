@@ -63,7 +63,11 @@ const ACC_NAMEN := ["hoedje", "sjaaltje", "bal",
 	"cowboyhoed", "muts", "bloemenkrans",
 	"trui", "jurkje", "regenjas", "zwemband", "tuinbroek", "schort", "pyjama",
 	"rugzak", "cape", "vleugeltjes",
-	"rolschaatsen", "knuffel"]
+	"rolschaatsen", "knuffel",
+	# the ten presents of 2026-12-31, one for each of the ten new rooms, in the
+	# order in which those open — last once more
+	"bouwhelm", "duikfles", "koffertje", "handdoek", "suikerspin",
+	"clownskraag", "duikbril", "zakhorloge", "skis", "ruimtepak"]
 const HOED := BAND
 const HOED_LINT := WIT
 const SJAAL := Color("#F6A957")      ## PAL.gans.e
@@ -81,9 +85,12 @@ const BAL_KL_VARKEN := Color("#6FA8DC")     ## = PET_KL
 ## stays small on purpose:
 ##   hoofd  at most three layers over the head, and never lower than the top
 ##          of the eyes (`_kop_vrij`), so the face always stays in view;
-##   nek    at most one voxel off the skin;
-##   poten  only repaints the paws (the bottom layers), nothing is added;
-##   ogen   one voxel in front of the face, the eyes' own size;
+##   nek    at most one voxel off the skin (since 2026-12-31 two exceptions
+##          that are the joke: a clown's ruff and a watch as big as a plate);
+##   poten  only repaints the paws (the bottom layers), nothing is added —
+##          but for the skis, a plank under them;
+##   ogen   one voxel in front of the face, the eyes' own size (the diving
+##          mask is wider and has a snorkel, the eyes are drawn on its glass);
 ##   speel  the ball of the HTML, held against the chest;
 ##   lijf   (2026-12-28) clothes: the TRUNK repainted between haunch and neck —
 ##          never the head, the tail or the paws below the knee — plus at most
@@ -146,6 +153,23 @@ const KLEDING := {
 	"vleugeltjes": {"slot": "rug", "icoon": "🦋", "naam": "vleugeltjes", "lid": "de", "meer": true},
 	"rolschaatsen": {"slot": "poten", "icoon": "🛼", "naam": "rolschaatsen", "lid": "de", "veel": true},
 	"knuffel": {"slot": "speel", "icoon": "🧸", "naam": "knuffel", "lid": "de"},
+	# 2026-12-31, the ten new rooms (`Avontuur.STAPPEN`): earned, never sold.
+	# These are JOKES a child sees across the room on a phone, so each is one
+	# big shape in one clear colour: a hard hat (liftkamer), an air tank
+	# (aquarium), a suitcase (kelder), a towel round the head (badhuis), candy
+	# floss (kermis), a clown's ruff (circus), a diving mask with a snorkel
+	# (glijbaan), a watch as big as a plate (klokzolder), skis (berghut) and a
+	# space suit (raketbasis)
+	"bouwhelm": {"slot": "hoofd", "icoon": "⛑️", "naam": "bouwhelm", "lid": "de"},
+	"duikfles": {"slot": "rug", "icoon": "🤿", "naam": "duikfles", "lid": "de"},
+	"koffertje": {"slot": "speel", "icoon": "🧳", "naam": "koffertje", "lid": "het"},
+	"handdoek": {"slot": "hoofd", "icoon": "🛁", "naam": "handdoek", "lid": "de"},
+	"suikerspin": {"slot": "speel", "icoon": "🍭", "naam": "suikerspin", "lid": "de"},
+	"clownskraag": {"slot": "nek", "icoon": "🤡", "naam": "clownskraag", "lid": "de"},
+	"duikbril": {"slot": "ogen", "icoon": "🥽", "naam": "duikbril", "lid": "de"},
+	"zakhorloge": {"slot": "nek", "icoon": "⌚", "naam": "zakhorloge", "lid": "het"},
+	"skis": {"slot": "poten", "icoon": "🎿", "naam": "ski’s", "lid": "de", "veel": true, "meer": true},
+	"ruimtepak": {"slot": "lijf", "icoon": "🚀", "naam": "ruimtepak", "lid": "het"},
 }
 ## `lijf` and `rug` (2026-12-28) stand where a child looks from top to toe; no
 ## save holds a slot, only piece names.
@@ -225,6 +249,40 @@ const ROL := Color("#5CC4D6")
 const ROL_WIEL := Color("#F28BB0")
 const KNUFFEL := Color("#F0B455")
 const KNUFFEL_L := Color("#FBE3B0")
+
+## the ten presents of 2026-12-31
+const HELM := Color("#FFC928")
+const HELM_D := Color("#F0A41A")
+const HELM_L := Color("#FFE48A")
+const HELM_LAMP := Color("#FFFFFF")
+const FLES := Color("#FFD23C")
+const FLES_D := Color("#3E4A5E")       ## the band, the straps and the tap
+const FLES_L := Color("#FFF0B8")       ## its shoulder
+const KOFFER := Color("#E2483F")
+const KOFFER_L := Color("#FFE9C2")     ## the straps and the corners
+const KOFFER_D := Color("#8C2F33")     ## the handle
+const DOEK := Color("#35C2B4")
+const DOEK_L := Color("#F4FFFB")
+const SPIN := Color("#FF86BE")
+const SPIN_L := Color("#FFC0DE")
+const SPIN_VARKEN := Color("#7CC4F5")  ## pink on the pink pig vanishes, as the ball did
+const SPIN_VARKEN_L := Color("#C4E6FF")
+const SPIN_STOK := Color("#FFF7EC")
+const KRAAG_A := Color("#EF4A4A")
+const KRAAG_B := Color("#FFD84A")
+const BRIL := Color("#F4502F")
+const BRIL_GLAS := Color("#BDEBFA")
+const HORLOGE := Color("#F5C03A")
+const HORLOGE_D := Color("#C98F1E")
+const HORLOGE_W := Color("#FFFDF4")
+const WIJZER := Color("#3B3550")
+const SKI := Color("#E8413C")
+const SKI_L := Color("#FFF1DC")
+const RUIMTE := Color("#EEF3FA")
+const RUIMTE_O := Color("#F37A2B")
+const RUIMTE_P := Color("#3C5FA8")
+const KNOP_A := Color("#FF5A4A")
+const KNOP_B := Color("#FFD84A")
 
 ## How many paws a guest stands on — shoes are sold one per paw.
 static func poten_van(kind: String) -> int:
@@ -1465,8 +1523,9 @@ static func bloem(v: Array, k: Array, y0: int) -> void:
 
 # ------------------------------------------------- de kleren van 2026-12-28
 
-const LIJF_NAMEN := ["trui", "jurkje", "regenjas", "zwemband", "tuinbroek", "schort", "pyjama"]
-const RUG_NAMEN := ["rugzak", "cape", "vleugeltjes"]
+const LIJF_NAMEN := ["trui", "jurkje", "regenjas", "zwemband", "tuinbroek", "schort", "pyjama",
+	"ruimtepak"]
+const RUG_NAMEN := ["rugzak", "cape", "vleugeltjes", "duikfles"]
 
 ## The trunk of every kind: the numbers of its body ellipsoid in the model
 ## function above — [cx, cy, rx, ry, rz, roundness, flat bottom] at z 7.5.
@@ -1560,7 +1619,7 @@ static func lijf(v: Array, kind: String, p: Dictionary, naam: String) -> void:
 	# where the cloth begins (the haunch, the hip) and ends (the neck)
 	var van := a0 + (3 if staand else 2)
 	var tot := a1 - (3 if staand else 0)
-	if naam == "regenjas":
+	if naam == "regenjas" or naam == "ruimtepak":
 		van -= 1
 	var n := tot - van
 	var m := n / 2
@@ -1623,8 +1682,10 @@ static func lijf(v: Array, kind: String, p: Dictionary, naam: String) -> void:
 					q["k"] = SCHORT_BAND
 			"pyjama":
 				q["k"] = WIT if i == n or i % 3 == 1 else PYJ
+			"ruimtepak":
+				q["k"] = RUIMTE_O if i == n else RUIMTE
 	# sleeves and trouser legs: the tops of the legs under the trunk
-	var rijen := {"trui": 2, "regenjas": 2, "tuinbroek": 3, "pyjama": 3}
+	var rijen := {"trui": 2, "regenjas": 2, "tuinbroek": 3, "pyjama": 3, "ruimtepak": 3}
 	var hoog := int(rijen.get(naam, 0))
 	if hoog > 0 and not staand and kind != "kikker":
 		var ymin := int(R["ymin"])
@@ -1646,6 +1707,8 @@ static func lijf(v: Array, kind: String, p: Dictionary, naam: String) -> void:
 						q["k"] = DENIM_D if zoom else DENIM
 				"pyjama":
 					q["k"] = WIT if zoom else PYJ
+				"ruimtepak":
+					q["k"] = RUIMTE_O if zoom else RUIMTE
 	if naam == "jurkje":
 		# the skirt: two frills round the hips, the lower one wider, a white hem
 		var laag := 1 if staand else int(R["ymin"]) - 2
@@ -1656,6 +1719,8 @@ static func lijf(v: Array, kind: String, p: Dictionary, naam: String) -> void:
 			var a := int(q["y"]) if staand else int(q["x"])
 			if a > van:
 				q["k"] = JURK_ROK
+	elif naam == "ruimtepak":
+		_ruimtepak(v, kind, p, R, van, tot)
 	elif naam == "regenjas":
 		# the hood, folded on the nape
 		var h: Array = ankers(kind, p)["hals"]
@@ -1675,6 +1740,49 @@ static func lijf(v: Array, kind: String, p: Dictionary, naam: String) -> void:
 				"k": REGENJAS_D if kz.x == hx0 - 2 else REGENJAS})
 			if kz.x == hx0 - 1:
 				v.append({"x": kz.x, "y": int(toppen[kz]) + 2, "z": kz.y, "k": REGENJAS})
+
+## What makes the white suit a SPACE suit (de raketbasis): the fat orange ring
+## at the neck where the helmet clicks on, a narrow belt, and a blue box with
+## coloured buttons at the side — on the upright penguin in front.
+static func _ruimtepak(v: Array, kind: String, p: Dictionary, R: Dictionary, van: int, tot: int) -> void:
+	var staand: bool = R["staand"]
+	var n := tot - van
+	# (the frog and the penguin are too short for a belt AND a ring: white wins)
+	if not staand and kind != "kikker":
+		_om_het_lijf(v, R, float(van) + 2.0, 0.6, 1.0, RUIMTE_O, int(R["ymin"]) - 1)
+	var h: Array = ankers(kind, p)["hals"]
+	var t: Array = []
+	ring(t, h[0], h[1], h[2], h[3], 7.5, float(h[4]) + 2.1, float(h[5]) + 2.1, RUIMTE_O, 0.12, 0.9, {})
+	_erbij(v, t, 1)
+	# the box, flat on the widest skin at the viewer's side, so it is a box and
+	# does not follow every step of the belly
+	var a0 := (10 if staand else van + n / 2)
+	var b0 := (5 if staand else JsGetal.rond(R["cy"]) - 2)
+	var vlak := -99
+	if staand:
+		# his belly alone: bowing, his beak is in front of it
+		for c in R["cel"]:
+			if c.y >= a0 - 3 and c.y <= a0 and c.z >= b0 and c.z < b0 + 6:
+				vlak = maxi(vlak, c.x)
+	else:
+		for q in v:
+			var x := int(q["x"])
+			var y := int(q["y"])
+			if x >= a0 and x < a0 + 5 and y >= b0 and y < b0 + 4:
+				vlak = maxi(vlak, int(q["z"]))
+	if vlak < 0:
+		return
+	var doos: Array = []
+	for i in 5:
+		for j in 4:
+			var kl := RUIMTE_P
+			if j == 1 or j == 2:
+				kl = [RUIMTE_P, KNOP_A, RUIMTE_P, KNOP_B, RUIMTE_P][i]
+			if staand:
+				doos.append({"x": vlak + 1, "y": a0 - 3 + j, "z": 10 - i, "k": kl})
+			else:
+				doos.append({"x": a0 + i, "y": b0 + j, "z": vlak + 1, "k": kl})
+	_erbij(v, doos)
 
 ## ON THE BACK (slot `rug`): a backpack, a cape or a pair of wings.  On four
 ## legs it lies on the back behind the neck; on the upright penguin it hangs
@@ -1776,6 +1884,17 @@ static func rug(v: Array, kind: String, p: Dictionary, naam: String) -> void:
 					for y in range(zoom, ytop + 1):
 						erbij.append({"x": a0, "y": y, "z": z, "k": CAPE_D if y == zoom else CAPE})
 						erbij.append({"x": a0 - 1, "y": y, "z": z, "k": CAPE_D if y == zoom else CAPE})
+		"duikfles":
+			duikfles(v, R)
+			# its two straps round the belly, as the backpack has one
+			for q in v:
+				var c := Vector3i(int(q["x"]), int(q["y"]), int(q["z"]))
+				if not cel.has(c):
+					continue
+				if (staand and (c.z == 4 or c.z == 11) and c.y >= 9) \
+						or (not staand and (c.x == mx - 4 or c.x == mx + 1)):
+					q["k"] = FLES_D
+			return
 		"vleugeltjes":
 			# two lobes a side, one voxel thin: a white rim, lilac inside, a pink spot
 			for kant in [0, 1]:
@@ -1895,6 +2014,356 @@ static func knuffel(v: Array, h: Array) -> void:
 		elif int(q["y"]) == cy + 3 and int(q["x"]) >= sx + 3:
 			q["k"] = KNUFFEL_L
 
+# ----------------------------------- de tien cadeaus van 2026-12-31
+# One per new room, earned and never sold.  Each is ONE big shape in one clear
+# colour, because a child sees it across a room on a phone; the rules of the
+# wardrobe hold (the face free, at most a fifth of the animal, `test_world`).
+
+## The cells the animal and its clothes fill now.
+static func _bezet(v: Array) -> Dictionary:
+	var m := {}
+	for q in v:
+		m[Vector3i(int(q["x"]), int(q["y"]), int(q["z"]))] = true
+	return m
+
+## Put `stuk` into `v`, only where nothing is yet and never under the floor.
+static func _erbij(v: Array, stuk: Array, laag := 0) -> void:
+	var bezet := _bezet(v)
+	for q in stuk:
+		var key := Vector3i(int(q["x"]), int(q["y"]), int(q["z"]))
+		if bezet.has(key) or key.y < laag:
+			continue
+		bezet[key] = true
+		v.append(q)
+
+## Lift what was added from index `n0` on until it hangs no lower on the glass
+## than the animal did: a sleeper would hold it through the edge of his bed.
+static func _niet_onder_hem(v: Array, n0: int) -> void:
+	if n0 <= 0 or n0 >= v.size():
+		return
+	var zak := JsGetal.plafond((py_max(v, n0, v.size()) - py_max(v, 0, n0) + 1) / float(ArtVorm.HG))
+	if zak > 0:
+		for i in range(n0, v.size()):
+			v[i]["y"] = int(v[i]["y"]) + zak
+
+## A builder's hard hat (de liftkamer): a high yellow dome with a pale ridge
+## over the middle, a brim with a short peak in front, and a lamp.  `y0` is the
+## layer over the eyes; one layer of lining under it, so it never floats.
+static func bouwhelm(v: Array, k: Array, y0: int) -> void:
+	var cx := float(k[0]) - 0.2
+	# the goose's small head, and the frog whose eyes are the top of his: no ridge
+	var klein: bool = float(k[3]) < 4.0
+	var plat: bool = klein or float(k[2]) < 3.7
+	var rx := maxf(2.6, float(k[2]) - 0.1)
+	var rz := maxf(3.0, float(k[3]) - 0.4)
+	ArtVorm.ell(v, cx, y0 - 1, 7.5, rx - 1.0, 0.5, rz - 1.0, HELM_D, {"e": 2.4})
+	ArtVorm.ell(v, cx, y0, 7.5, rx + 0.7, 0.5, rz + 0.8, HELM_D, {"e": 2.4})
+	ArtVorm.ell(v, cx + rx - 0.6, y0, 7.5, 2.2, 0.5, rz - 1.4, HELM_D, {"e": 2.6})
+	var n0 := v.size()
+	ArtVorm.ell(v, cx, y0, 7.5, rx, 3.4, rz, HELM, {"e": 2.4, "ymin": y0})
+	var top := {}
+	for i in range(n0, v.size()):
+		var x := int(v[i]["x"])
+		var z := int(v[i]["z"])
+		if z == 7 or z == 8:
+			var key := Vector2i(x, z)
+			top[key] = maxi(int(top.get(key, -99)), int(v[i]["y"]))
+			if plat:
+				v[i]["k"] = HELM_L
+	if not plat:
+		for key in top:
+			v.append({"x": key.x, "y": int(top[key]) + 1, "z": key.y, "k": HELM_L})
+	# the lamp on its front
+	ArtVorm.bx(v, JsGetal.vloer(cx + rx), y0 + 1, 6 if not klein else 7, 2 if not klein else 1, 2,
+		4 if not klein else 2, HELM_LAMP)
+
+## An air tank (het aquarium): one fat yellow bottle with a dark band and a tap,
+## lying along the back of an animal on four legs and standing behind the
+## upright penguin.
+static func duikfles(v: Array, R: Dictionary) -> void:
+	var stuk: Array = []
+	var cx: float = R["cx"]
+	if bool(R["staand"]):
+		var lean := int(R["lean"])
+		var bx0 := JsGetal.rond(cx - float(R["rx"])) - 2
+		for y in range(4, 19):
+			var rr := 2.9 if y > 4 and y < 17 else 1.8
+			for x in range(-3, 4):
+				for z in range(-3, 4):
+					if x * x + z * z > rr * rr:
+						continue
+					stuk.append({"x": bx0 + x + JsGetal.rond(lean * float(y) / 18.0), "y": y, "z": 9 + z,
+						"k": FLES_D if y == 12 else (FLES_L if y > 15 else FLES)})
+		ArtVorm.bx(stuk, bx0 + lean, 19, 9, 1, 2, 1, FLES_D)
+		ArtVorm.bx(stuk, bx0 - 1 + lean, 21, 8, 3, 1, 3, FLES_D)
+	else:
+		# its lowest layer sinks into the back, so it lies there and does not float
+		var y0 := JsGetal.vloer(float(R["cy"]) + float(R["ry"]))
+		var x0 := JsGetal.rond(cx) - 7
+		for x in range(x0, x0 + 9):
+			var eind: bool = x == x0 or x == x0 + 8
+			for j in 6:
+				for z in 6:
+					var dy := absf(float(j) - 2.5)
+					var dz := absf(float(z) - 2.5)
+					if dy + dz > (3.0 if eind else 4.0):
+						continue
+					stuk.append({"x": x, "y": y0 + j, "z": 5 + z,
+						"k": FLES_D if x == x0 + 3 else (FLES_L if x >= x0 + 7 else FLES)})
+		# the tap: a neck, and a wheel that stands up over it
+		ArtVorm.bx(stuk, x0 + 9, y0 + 2, 7, 2, 2, 2, FLES_D)
+		ArtVorm.bx(stuk, x0 + 9, y0 + 4, 6, 2, 1, 4, FLES_D)
+	_erbij(v, stuk)
+
+## A suitcase (de kelder), carried at the side: red with two pale straps, pale
+## corners and a handle on top.
+static func koffertje(v: Array, h: Array) -> void:
+	var sx := JsGetal.rond(h[0])
+	var k := huid(v, sx - 4, sx + 3, -(1 << 30), 1 << 30)
+	if k.is_empty():
+		return
+	var n0 := v.size()
+	var z := int(k[0]) + 1
+	var x := sx - 4
+	ArtVorm.bx(v, x, 1, z, 9, 6, 3, KOFFER)
+	for i in range(n0, v.size()):
+		var qx := int(v[i]["x"]) - x
+		var qy := int(v[i]["y"])
+		if qx == 2 or qx == 6:
+			v[i]["k"] = KOFFER_L
+		elif (qx == 0 or qx == 8) and (qy == 1 or qy == 6):
+			v[i]["k"] = KOFFER_L
+	ArtVorm.bx(v, x + 3, 7, z + 1, 1, 2, 1, KOFFER_D)
+	ArtVorm.bx(v, x + 5, 7, z + 1, 1, 2, 1, KOFFER_D)
+	ArtVorm.bx(v, x + 4, 8, z + 1, 1, 1, 1, KOFFER_D)
+	_niet_onder_hem(v, n0)
+
+## A towel wound round the head (het badhuis): a thick fold over the brow and
+## a twisted bun on top like a whipped ice cream, leaning back a little.
+static func handdoek(v: Array, k: Array, y0: int) -> void:
+	var cx: float = k[0]
+	var klein: bool = float(k[3]) < 4.0
+	var rx := maxf(2.7, float(k[2]))
+	var rz := maxf(3.1, float(k[3]))
+	var n0 := v.size()
+	ArtVorm.ell(v, cx - 0.4, y0 - 1, 7.5, rx - 0.9, 0.5, rz - 0.7, DOEK, {"e": 2.4})
+	# on the goose and on the frog (flat on top) a layer less
+	var maat := [1.06, 1.06, 0.82, 0.55] if klein or float(k[2]) < 3.7 else [1.06, 1.06, 0.88, 0.7, 0.42]
+	for i in maat.size():
+		ArtVorm.ell(v, cx - 0.4 - 0.3 * i, y0 + i, 7.5, rx * float(maat[i]), 0.5,
+			(rz - 0.2) * float(maat[i]), DOEK, {"e": 2.3})
+	for i in range(n0, v.size()):
+		var q: Dictionary = v[i]
+		var laag := int(q["y"]) - y0
+		# broad slanting stripes that run on round the corner: the twist
+		if posmod(int(q["z"]) - int(q["x"]) + laag * 2, 8) < 3:
+			q["k"] = DOEK_L
+
+## Candy floss (de kermis), as big as the head: a pink cloud, wide on top and
+## narrow where the thin stick goes in, held at the side.  Blue on the pink pig.
+static func suikerspin(v: Array, h: Array, kind: String) -> void:
+	var sx := JsGetal.rond(h[0])
+	var k := huid(v, sx - 2, sx + 1, -(1 << 30), 1 << 30)
+	if k.is_empty():
+		return
+	var kl := SPIN_VARKEN if kind == "varken" else SPIN
+	var kl_l := SPIN_VARKEN_L if kind == "varken" else SPIN_L
+	var n0 := v.size()
+	var z := int(k[0]) + 3
+	ArtVorm.bx(v, sx, 0, z, 1, 6, 1, SPIN_STOK)
+	var wolk: Array = []
+	ArtVorm.ell(wolk, sx, 6.4, z, 2.4, 1.9, 2.4, kl, {"e": 2.0})
+	ArtVorm.ell(wolk, sx, 10.0, z, 4.2, 3.0, 3.6, kl, {"e": 2.2})
+	ArtVorm.ell(wolk, sx - 0.6, 13.0, z, 2.6, 1.9, 2.4, kl, {"e": 2.0})
+	for q in wolk:
+		# a few light tufts, in twos so they read as fluff and not as spots
+		if posmod(int(q["x"]) / 2 * 3 + int(q["y"]) * 5 + int(q["z"]) / 2 * 4, 7) == 0:
+			q["k"] = kl_l
+	_erbij(v, wolk)
+	_niet_onder_hem(v, n0)
+
+## A clown's ruff (het circus): a wide pleated disc in red and yellow petals
+## with a scalloped edge.  On four legs it stands up behind the eyes like a
+## flower round the face — an animal without a neck wears it as well as one with
+## big ears; on the goose and the penguin, whose neck goes up, it lies round the
+## neck like a plate.  `k` is the head, `h` the neck (`ankers`).
+static func clownskraag(v: Array, kind: String, k: Array, h: Array) -> void:
+	var as_ := Vector2(0.94, 0.34)
+	var m := Vector2(float(k[0]) - float(k[2]) * 0.75, float(k[1]) - 5.6)
+	var ra := 8.6
+	var rb := float(k[3]) + 4.4
+	match kind:
+		"gans", "pinguin":
+			var d := Vector2(float(h[2]) - float(h[0]), float(h[3]) - float(h[1]))
+			as_ = d.normalized()
+			m = Vector2(float(h[0]), float(h[1])) + d * (0.3 if kind == "gans" else 0.5)
+			ra = 5.6 if kind == "gans" else 7.2
+			rb = 7.0 if kind == "gans" else 8.4
+		"olifant":
+			rb += 1.2
+			ra = 9.4
+		"kikker":
+			ra = 8.0
+	var stuk: Array = []
+	var na := JsGetal.plafond(ra) + 2
+	var nb := JsGetal.plafond(rb) + 1
+	for x in range(JsGetal.vloer(m.x) - na, JsGetal.plafond(m.x) + na + 1):
+		for y in range(JsGetal.vloer(m.y) - na, JsGetal.plafond(m.y) + na + 1):
+			var p := Vector2(x, y) - m
+			if absf(p.dot(as_)) > 0.75:
+				continue
+			var u := p.dot(Vector2(-as_.y, as_.x))
+			for z in range(7 - nb, 9 + nb):
+				var a := u / ra
+				var b := (float(z) - 7.5) / rb
+				var hoek := atan2(a, b)
+				var s := sqrt(a * a + b * b)
+				if s > 0.93 + 0.08 * cos(hoek * 12.0) or s < 0.45:
+					continue
+				stuk.append({"x": x, "y": y, "z": z,
+					"k": KRAAG_A if posmod(int(floor((hoek / TAU) * 12.0 + 0.5)), 2) == 0 else KRAAG_B})
+	_erbij(v, stuk, 1)
+
+## A diving mask with a snorkel (de glijbaan): one wide window over both eyes in
+## a thick orange-red frame, a voxel off the face.  The eyes are drawn ON the
+## glass, so the face keeps its look — and he stares at you like a fish.
+static func duikbril(v: Array, kind: String, p: Dictionary) -> void:
+	var e := _ogen_van(kind, p)
+	var ex: int = e[0]
+	var ey: int = e[1]
+	var eh: int = e[2]
+	var z1: int = e[4]
+	var z2: int = e[5]
+	# how far the face sticks out behind the glass, and what colour it has there
+	var voor := {}
+	var vlak := ex + 1
+	for q in v:
+		var y := int(q["y"])
+		var x := int(q["x"])
+		if x < ex - 1 or x > ex + 3 or y < ey - 1 or y > ey + eh:
+			continue
+		var key := y * 64 + int(q["z"])
+		if not voor.has(key) or x > int(voor[key][0]):
+			voor[key] = [x, q["k"]]
+		if y >= ey and y < ey + eh:
+			vlak = maxi(vlak, x)
+	var stuk: Array = []
+	for y in range(ey - 1, ey + eh + 1):
+		for z in range(z1 - 1, z2 + 2):
+			var rand: bool = y == ey - 1 or y == ey + eh or z == z1 - 1 or z == z2 + 1
+			var kl := BRIL if rand else BRIL_GLAS
+			if not rand:
+				var key := y * 64 + z
+				if voor.has(key) and (voor[key][1] == OOG or voor[key][1] == NEUS):
+					kl = voor[key][1]
+			stuk.append({"x": vlak + 1, "y": y, "z": z, "k": kl})
+			if rand:
+				stuk.append({"x": vlak, "y": y, "z": z, "k": kl})
+	# the strap to the snorkel, and the snorkel itself beside the head
+	var zs := -99
+	for q in v:
+		if int(q["x"]) >= ex - 2 and int(q["x"]) <= ex and int(q["y"]) >= ey and int(q["y"]) <= ey + eh:
+			zs = maxi(zs, int(q["z"]))
+	for x in range(ex - 1, vlak + 1):
+		stuk.append({"x": x, "y": ey + 1, "z": zs + 1, "k": BRIL})
+	# (shorter where the eyes already are the top of the animal)
+	var hoog := eh + (8 if kind in ["gans", "kikker"] else 9)
+	ArtVorm.bx(stuk, ex - 2, ey - 3, zs + 1, 2, hoog, 2, BRIL)
+	for q in stuk:
+		if int(q["y"]) >= ey - 3 + hoog - 2 and int(q["x"]) < ex:
+			q["k"] = WIT
+	_erbij(v, stuk, 1)
+
+## The chain of the watch below: the pearls' ring in two golds.
+static func horlogeketting(v: Array, h: Array) -> void:
+	parels(v, h, HORLOGE, HORLOGE_D)
+
+## The dial as flat cells [i, j, colour] round its middle, the crown on top:
+## eight wide and eight high with the corners off — round, not a gear wheel.
+static func wijzerplaat() -> Array:
+	var plat: Array = []
+	for i in 8:
+		for j in 8:
+			var a := absf(float(i) - 3.5)
+			var b := absf(float(j) - 3.5)
+			if a + b > 5.0:
+				continue
+			var kl := HORLOGE_W
+			if a > 3.0 or b > 3.0 or a + b > 4.0:
+				kl = HORLOGE
+			elif (i == 3 and j >= 3) or (j == 3 and i >= 3 and i <= 5):
+				kl = WIJZER
+			plat.append([i - 3, j - 3, kl])
+	for i in 2:
+		plat.append([i, 5, HORLOGE_D])
+		plat.append([i, 6, HORLOGE])
+	return plat
+
+## A pocket watch as big as a plate (de klokzolder): at the side — on the
+## upright penguin on his white belly — a round gold watch with a white face and
+## two hands.  It hangs on the skin of the finished pose, as the ball does;
+## `opzij`: further back, for an animal who also holds something at that side.
+static func zakhorloge(v: Array, kind: String, p: Dictionary, h: Array, opzij := false) -> void:
+	var n0 := v.size()
+	var plat := wijzerplaat()
+	var stuk: Array = []
+	if kind == "pinguin":
+		# on his belly: the trunk's own front, for bowing his beak hangs before it
+		var x := -99
+		for c in romp(kind, p)["cel"]:
+			if c.z >= 5 and c.z <= 10 and c.y >= 4 and c.y <= 12:
+				x = maxi(x, c.x)
+		var cy := 4 if p["lig"] else 8
+		for c in plat:
+			stuk.append({"x": x + 1, "y": cy + int(c[1]), "z": 8 - int(c[0]), "k": c[2]})
+	else:
+		var sx := JsGetal.rond(h[0]) - (1 if kind == "kikker" else 3) - (5 if opzij else 0)
+		var k := huid(v, sx - 3, sx + 4, -(1 << 30), 1 << 30)
+		if k.is_empty():
+			return
+		var cy := JsGetal.rond(k[1] + (k[2] - k[1]) * 0.42)
+		for c in plat:
+			stuk.append({"x": sx + int(c[0]), "y": cy + int(c[1]), "z": int(k[0]) + 1, "k": c[2]})
+			if c[2] != HORLOGE and int(c[1]) < 5:
+				stuk.append({"x": sx + int(c[0]), "y": cy + int(c[1]), "z": int(k[0]), "k": HORLOGE_D})
+	_erbij(v, stuk)
+	_niet_onder_hem(v, n0)
+
+## Skis (de berghut): one long red plank under the paws of each side, its tip
+## curled up in front.  In the walk the two slide past each other.  They go under
+## the finished pose, so they stay straight under a sitter and a sleeper; the
+## soles are painted before it (`bouw`), when a paw is still a paw.
+static func skis(v: Array, kind: String, p: Dictionary) -> void:
+	var rand := [[99, -99, 99, -99], [99, -99, 99, -99]]
+	for q in soort(kind, pose_van("rust")):
+		if int(q["y"]) > 0:
+			continue
+		var r: Array = rand[0 if int(q["z"]) < 8 else 1]
+		r[0] = mini(r[0], int(q["x"]))
+		r[1] = maxi(r[1], int(q["x"]))
+		r[2] = mini(r[2], int(q["z"]))
+		r[3] = maxi(r[3], int(q["z"]))
+	var stap := int(p["stap"])
+	var stuk: Array = []
+	for kant in 2:
+		var r: Array = rand[kant]
+		if int(r[1]) < 0:
+			continue
+		var uit := 0
+		if stap > 0:
+			uit = 2 if (stap == 1) == (kant == 0) else -2
+		var x0 := int(r[0]) - 3 + uit
+		var x1 := int(r[1]) + 7 + uit
+		# three wide, at the outer side of the paw: a gap shows between the two
+		var z0 := int(r[2]) if kant == 0 else int(r[3]) - 2
+		for z in range(z0, z0 + 3):
+			for x in range(x0, x1 + 1):
+				var kl := SKI_L if x == x1 - 5 or x == x1 - 4 else SKI
+				stuk.append({"x": x, "y": maxi(0, x - x1 + 3) if x > x1 - 3 else 0, "z": z, "k": kl})
+				if x == x1 - 2 or x == x1 - 1:
+					stuk.append({"x": x, "y": x - x1 + 2, "z": z, "k": kl})
+	_erbij(v, stuk)
+
 ## The fixed order turns a list into one cache key; unknown names drop out.
 static func acc_sleutel(lijst) -> String:
 	if lijst == null:
@@ -1970,14 +2439,24 @@ static func bouw(kind: String, pose: String, sleutel: String, pak := "", vacht :
 		belletjes(v, a["hals"])
 	if acc.has("medaille"):
 		medaille(v, a["hals"])
+	if acc.has("clownskraag"):
+		clownskraag(v, kind, a["kop"], a["hals"])
+	if acc.has("zakhorloge"):
+		horlogeketting(v, a["hals"])
 	for naam in ["gympjes", "laarsjes", "sokjes", "slofjes",
 			"zwemvliezen", "pantoffels", "regenlaarsjes", "rolschaatsen"]:
 		if acc.has(naam):
 			schoenen(v, naam, kind)
+	if acc.has("skis"):
+		for q in v:
+			if int(q["y"]) == 0:
+				q["k"] = SKI
 	if acc.has("zonnebril"):
 		zonnebril(v, kind, p)
 	if acc.has("sterrenbril"):
 		zonnebril(v, kind, p, GOUD, STER_GLAS)
+	if acc.has("duikbril"):
+		duikbril(v, kind, p)
 	if acc.has("hoedje"):
 		if kind == "gans":
 			hoedje(v, a["kop"], 1, 0.6)
@@ -2008,6 +2487,14 @@ static func bouw(kind: String, pose: String, sleutel: String, pak := "", vacht :
 		muts(v, a["kop"], hoed_y)
 	if acc.has("bloemenkrans"):
 		bloemenkrans(v, a["kop"], hoed_y + 1)
+	# the two big ones sit a layer over the eyes, so their brim hides neither (on
+	# the cat two: her eyes stand right under the edge of her head)
+	var oog := _ogen_van(kind, p)
+	var hoed_g := maxi(hoed_y, int(oog[1]) + int(oog[2]) + (2 if kind == "poes" else 1))
+	if acc.has("bouwhelm"):
+		bouwhelm(v, a["kop"], hoed_g)
+	if acc.has("handdoek"):
+		handdoek(v, a["kop"], hoed_g)
 	if not pak.is_empty():
 		ArtPersoneel.kleed(v, kind, p, a, pak, hoed_y)
 	# Hat and scarf sit on the animal and sink with the pose; the ball goes on
@@ -2020,6 +2507,13 @@ static func bouw(kind: String, pose: String, sleutel: String, pak := "", vacht :
 		v = bukken(v, buk)
 	if not pak.is_empty():
 		ArtPersoneel.kleed(v, kind, p, a, pak, hoed_y, true)
+	if acc.has("skis"):
+		skis(v, kind, p)
+	if acc.has("zakhorloge"):
+		var houdt := false
+		for naam in acc:
+			houdt = houdt or slot_van(naam) == "speel"
+		zakhorloge(v, kind, p, a["hals"], houdt)
 	if acc.has("bal"):
 		bal(v, a["hals"], BAL_KL_VARKEN if kind == "varken" else BAL_KL)
 	if acc.has("pompoen"):
@@ -2028,6 +2522,10 @@ static func bouw(kind: String, pose: String, sleutel: String, pak := "", vacht :
 		bal(v, a["hals"], GOUD, WIT)
 	if acc.has("knuffel"):
 		knuffel(v, a["hals"])
+	if acc.has("koffertje"):
+		koffertje(v, a["hals"])
+	if acc.has("suikerspin"):
+		suikerspin(v, a["hals"], kind)
 	return v
 
 # ------------------------------------------------------------------- voerbakje

@@ -179,6 +179,7 @@ func _kaart_neer() -> void:
 		return
 	var g: Dictionary = ctx.state.gast_van(_gast)
 	var keuzes: Array = []
+	var woorden: bool = Ui.staand() or Ui.balk_vorm() == "zij"
 	for slot in sloten_nu():
 		var nu := draagt(str(slot))
 		var kl: Dictionary = ArtGasten.KLEDING.get(nu, {})
@@ -186,13 +187,15 @@ func _kaart_neer() -> void:
 		var woord := T_GEEN if nu.is_empty() else str(kl.get("naam", nu)).split(" ")[-1]
 		var s := str(slot)
 		var lang := woord.substr(0, 1).to_upper() + woord.substr(1)
-		# the panel of an upright phone has room for the word (two by two)
+		# the panel of an upright phone has room for the word (two by two), and so
+		# has the column of a phone on its side (one under the other); a strip that
+		# floats shows the pictogram alone — once (until 2026-12-31 twice)
 		keuzes.append({"id": "s_" + s, "icoon": icoon,
-			"tekst": lang, "kort": lang if Ui.staand() else icoon,
+			"tekst": lang, "kort": lang if woorden else "",
 			"titel": "trek iets anders aan", "kies": func(_id, _k) -> void: wissel(s)})
 	if bladen() > 1:
 		keuzes.append({"id": "meer", "icoon": ICOON_MEER, "tekst": T_MEER,
-			"kort": T_MEER if Ui.staand() else ICOON_MEER,
+			"kort": T_MEER if woorden else "",
 			"titel": "meer kleren", "kies": func(_id, _k) -> void: meer()})
 	_kaart = ctx.ui.somkaart({"x": PLEK.x - 16.0, "z": PLEK.y, "kamer": KAMER}, "", {
 		"id": KAART_ID, "kamer": KAMER, "hoog": KAART_HOOG, "icoon": "🪞",

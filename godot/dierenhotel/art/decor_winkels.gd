@@ -395,6 +395,11 @@ static func _op_hoofdje(naam: String, voet := true) -> Array:
 			ArtGasten.muts(v, k, y0)
 		"bloemenkrans":
 			ArtGasten.bloemenkrans(v, k, y0 + 1)
+		# the two of 2026-12-31 (`waar`)
+		"bouwhelm":
+			ArtGasten.bouwhelm(v, k, y0 + 1)
+		"handdoek":
+			ArtGasten.handdoek(v, k, y0 + 1)
 	for q in v:
 		q["z"] = int(q["z"]) - 7
 	return v
@@ -665,6 +670,82 @@ static func waar(naam: String) -> Array:
 					q["k"] = band
 			if naam == "pompoen":
 				ArtVorm.bx(v, 0, 6, 0, 1, 1, 1, ArtGasten.POMPOEN_STEEL)    # the stalk
+		# ---- the ten presents of 2026-12-31 (the ten new rooms): earned, never
+		# sold, and each with its model all the same
+		"bouwhelm", "handdoek":
+			return _op_hoofdje(naam)
+		"duikfles":
+			for y in 9:
+				var rr := 5 if y < 7 else 3
+				for x in range(-2, 3):
+					for z in range(-2, 3):
+						if x * x + z * z <= rr:
+							v.append({"x": x, "y": y, "z": z, "k": ArtGasten.FLES_D if y == 4
+								else (ArtGasten.FLES_L if y > 6 else ArtGasten.FLES)})
+			ArtVorm.bx(v, 0, 9, 0, 1, 1, 1, ArtGasten.FLES_D)
+			ArtVorm.bx(v, -1, 10, -1, 3, 1, 3, ArtGasten.FLES_D)
+		"koffertje":
+			ArtVorm.bx(v, -4, 0, -1, 8, 6, 3, ArtGasten.KOFFER)
+			for q in v:
+				var hoek: bool = (int(q["x"]) == -4 or int(q["x"]) == 3) and (int(q["y"]) == 0 or int(q["y"]) == 5)
+				if int(q["x"]) == -2 or int(q["x"]) == 1 or hoek:
+					q["k"] = ArtGasten.KOFFER_L
+			ArtVorm.bx(v, -1, 6, 0, 1, 2, 1, ArtGasten.KOFFER_D)
+			ArtVorm.bx(v, 1, 6, 0, 1, 2, 1, ArtGasten.KOFFER_D)
+			ArtVorm.bx(v, 0, 7, 0, 1, 1, 1, ArtGasten.KOFFER_D)
+		"suikerspin":
+			# in a little wooden block, so it stands
+			ArtVorm.bx(v, -1, 0, -1, 3, 1, 3, HOUT_D)
+			ArtVorm.bx(v, 0, 1, 0, 1, 4, 1, ArtGasten.SPIN_STOK)
+			var n0 := v.size()
+			ArtVorm.ell(v, 0.0, 5.0, 0.0, 1.9, 1.4, 1.9, ArtGasten.SPIN, {"e": 2.0})
+			ArtVorm.ell(v, 0.0, 7.6, 0.0, 3.4, 2.3, 3.2, ArtGasten.SPIN, {"e": 2.2})
+			for i in range(n0, v.size()):
+				var q: Dictionary = v[i]
+				if posmod(int(floor(int(q["x"]) / 2.0)) * 3 + int(q["y"]) * 5 + int(floor(int(q["z"]) / 2.0)) * 4, 7) == 0:
+					q["k"] = ArtGasten.SPIN_L
+		"clownskraag":
+			# flat on a cushion, the hole for the neck in the middle
+			ArtVorm.bx(v, -2, 0, -2, 5, 1, 5, KUSSEN)
+			for x in range(-4, 5):
+				for z in range(-4, 5):
+					var hoek := atan2(float(z), float(x))
+					var s := Vector2(float(x), float(z)).length()
+					if s > 4.0 + 0.4 * cos(hoek * 8.0) or s < 1.5:
+						continue
+					v.append({"x": x, "y": 1, "z": z, "k": ArtGasten.KRAAG_A
+						if posmod(int(floor(hoek / TAU * 8.0 + 0.5)), 2) == 0 else ArtGasten.KRAAG_B})
+		"duikbril":
+			# the sunglasses' stand, one wide window and the snorkel beside it
+			ArtVorm.bx(v, -1, 0, -1, 2, 3, 2, HOUT_D)
+			ArtVorm.bx(v, 0, 3, -3, 1, 4, 6, ArtGasten.BRIL)
+			ArtVorm.verf(v, 0, 0, 4, 5, -2, 1, ArtGasten.BRIL_GLAS)
+			ArtVorm.bx(v, 0, 3, 3, 1, 7, 1, ArtGasten.BRIL)
+			ArtVorm.verf(v, 0, 0, 8, 9, 3, 3, ArtGasten.WIT)
+		"zakhorloge":
+			# standing on a cushion, the dial to the child
+			ArtVorm.bx(v, -3, 0, -2, 7, 1, 4, KUSSEN)
+			for c in ArtGasten.wijzerplaat():
+				v.append({"x": int(c[0]), "y": 4 + int(c[1]), "z": 0, "k": c[2]})
+		"skis":
+			# a pair side by side on their tails, the tips curling forward
+			ArtVorm.bx(v, -3, 0, -1, 7, 1, 3, HOUT_D)
+			for x in [-2, 1]:
+				ArtVorm.bx(v, x, 1, 0, 2, 11, 1, ArtGasten.SKI)
+				ArtVorm.verf(v, x, x + 1, 7, 8, 0, 0, ArtGasten.SKI_L)
+				ArtVorm.bx(v, x, 12, 1, 2, 1, 1, ArtGasten.SKI)
+				ArtVorm.bx(v, x, 11, 1, 2, 1, 1, ArtGasten.SKI)
+		"ruimtepak":
+			# standing by itself: legs, a belt, the box and the neck ring
+			ArtVorm.bx(v, -3, 0, -1, 3, 3, 3, ArtGasten.RUIMTE)
+			ArtVorm.bx(v, 1, 0, -1, 3, 3, 3, ArtGasten.RUIMTE)
+			ArtVorm.verf(v, -3, 3, 0, 0, -1, 1, ArtGasten.RUIMTE_O)
+			ArtVorm.bx(v, -3, 3, -1, 7, 5, 3, ArtGasten.RUIMTE)
+			ArtVorm.verf(v, -3, 3, 3, 3, -1, 1, ArtGasten.RUIMTE_O)
+			ArtVorm.bx(v, -1, 5, 2, 3, 2, 1, ArtGasten.RUIMTE_P)
+			ArtVorm.verf(v, -1, -1, 6, 6, 2, 2, ArtGasten.KNOP_A)
+			ArtVorm.verf(v, 1, 1, 6, 6, 2, 2, ArtGasten.KNOP_B)
+			ArtVorm.bx(v, -2, 8, -1, 5, 1, 3, ArtGasten.RUIMTE_O)
 	return v
 
 ## Het cadeaudoosje van de luxe winkel: roze met een gouden lint en een strik.

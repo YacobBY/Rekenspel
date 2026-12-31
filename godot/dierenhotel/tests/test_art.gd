@@ -535,6 +535,10 @@ const NIEUWE_SOORTEN := ["beer", "kikker", "pinguin", "olifant"]
 const NIEUWE_KLEREN := ["cowboyhoed", "muts", "bloemenkrans", "trui", "jurkje", "regenjas",
 	"zwemband", "tuinbroek", "schort", "pyjama", "rugzak", "cape", "vleugeltjes",
 	"rolschaatsen", "knuffel"]
+## 2026-12-31: a present for each of the ten new rooms
+const TIEN_CADEAUS := {"bouwhelm": "liftkamer", "duikfles": "aquarium", "koffertje": "kelder",
+	"handdoek": "badhuis", "suikerspin": "kermis", "clownskraag": "circus", "duikbril": "glijbaan",
+	"zakhorloge": "klokzolder", "skis": "berghut", "ruimtepak": "raketbasis"}
 
 static func _doos(v: Array) -> Array:
 	var lo := Vector3i(1 << 20, 1 << 20, 1 << 20)
@@ -651,8 +655,10 @@ func test_de_romp_is_het_lijf_van_het_model() -> void:
 ## head, and the animal keeps every voxel it had.  A piece on the BACK only adds.
 ## Every piece shows (a real number of voxels in its own colour), in every pose.
 func test_de_kleren_op_alle_tien() -> void:
-	gelijk(ArtGasten.ACC_NAMEN.slice(ArtGasten.ACC_NAMEN.size() - NIEUWE_KLEREN.size()), NIEUWE_KLEREN,
-		"de nieuwe stukken staan ACHTERAAN in de sleutelvolgorde: geen oude sleutel verschuift")
+	var na := ArtGasten.ACC_NAMEN.size() - TIEN_CADEAUS.size()
+	gelijk(ArtGasten.ACC_NAMEN.slice(na - NIEUWE_KLEREN.size(), na), NIEUWE_KLEREN,
+		"de stukken van december staan achter alle oude in de sleutelvolgorde: geen oude sleutel verschuift")
+	gelijk(ArtGasten.ACC_NAMEN.slice(na), TIEN_CADEAUS.keys(), "en de tien cadeaus van de tien kamers daar weer achter")
 	gelijk(ArtGasten.ACC_NAMEN.size(), ArtGasten.KLEDING.size(), "elk stuk één keer")
 	gelijk(ArtGasten.SLOTEN.size(), 7, "zeven sloten: lijf en rug erbij")
 	for naam in ArtGasten.LIJF_NAMEN:
@@ -704,3 +710,87 @@ func test_de_kleren_op_alle_tien() -> void:
 	gelijk(ArtGasten.slot_van("trui"), ArtGasten.slot_van("jurkje"), "trui en jurkje: hetzelfde slot")
 	var samen := ArtGasten.bouw("hond", "rust", ArtGasten.acc_sleutel(["trui", "rugzak", "muts", "sjaaltje"]))
 	waar(samen.size() > ArtGasten.bouw("hond", "rust", "trui").size(), "trui, rugzak, muts en sjaal samen")
+
+## How many faces of the eyes the child sees: the eye cells of the animal (the
+## first `n` voxels) of which no voxel stands on the line to the viewer.
+static func _ogen_te_zien(v: Array, n: int) -> int:
+	var bezet := {}
+	var ogen: Array = []
+	for i in v.size():
+		var c := Vector3i(int(v[i]["x"]), int(v[i]["y"]), int(v[i]["z"]))
+		bezet[c] = true
+		if i < n and v[i]["k"] == ArtGasten.OOG:
+			ogen.append(c)
+	var uit := {}
+	for c in ogen:
+		for kant in [Vector3i(1, 0, 0), Vector3i(0, 0, 1)]:
+			var vrij: bool = not bezet.has(c + kant)
+			for s in range(1, 14):
+				vrij = vrij and not bezet.has(c + Vector3i(s, s, s)) and not bezet.has(c + Vector3i(s, s, s) + kant)
+			if vrij:
+				uit[[c, kant]] = true
+	return uit.size()
+
+## The ten presents of the ten new rooms (2026-12-31), on all ten kinds in the
+## poses a child sees most: one big shape that shows, still a small thing beside
+## the animal, the eyes in view (under the hats seen from where the child looks,
+## not only by colour), nothing under the floor and nothing that hangs out of a
+## sleeper's bed.  No stall sells one; each room gives its own.
+func test_de_tien_cadeaus_van_de_tien_kamers() -> void:
+	for naam in TIEN_CADEAUS:
+		gelijk(str(Avontuur.stap(str(TIEN_CADEAUS[naam])).get("stuk", "")), naam,
+			"%s: het cadeau van de %s" % [naam, TIEN_CADEAUS[naam]])
+		var w: Dictionary = ArtGasten.KLEDING.get(naam, {})
+		waar(ArtGasten.SLOTEN.has(str(w.get("slot", ""))), "%s heeft een slot" % naam)
+		waar(("Stampertje draagt nu %s %s!" % [w["lid"], w["naam"]]).length() <= 40, "%s: de zin past" % naam)
+		var model := ArtDecorWinkels.waar(naam)
+		waar(model.size() >= 20, "%s heeft een model" % naam)
+		var d := _doos(model)
+		waar(d[0].y == 0 and d[1].x - d[0].x <= 9 and d[1].z - d[0].z <= 9,
+			"het model van %s is klein en staat op de grond (%s)" % [naam, str(d)])
+	for kind in ArtGasten.SOORTEN:
+		for pose in ["rust", "zit", "lig", "blijA", "loopA", "hap2"]:
+			var kaal := ArtGasten.bouw(kind, pose, "")
+			var top: int = _doos(kaal)[1].y
+			var laag := ArtGasten.py_max(kaal, 0, kaal.size())
+			var gezicht := _ogen_te_zien(kaal, kaal.size()) if pose in ["rust", "blijA"] else 0
+			for naam in TIEN_CADEAUS:
+				var aan := ArtGasten.bouw(kind, pose, naam)
+				var wat := "%s op de %s (%s)" % [naam, kind, pose]
+				var bij := aan.size() - kaal.size()
+				waar(bij >= 40, "%s is van ver te zien (%d erbij)" % [wat, bij])
+				waar(bij <= kaal.size() / 4, "%s: hooguit een kwart van het dier (%d bij %d)" % [wat, bij, kaal.size()])
+				# (sitting sinks along the whole length, a tank on the back counts in it)
+				var blijft := true
+				for i in kaal.size() if pose != "zit" else 0:
+					blijft = blijft and aan[i]["x"] == kaal[i]["x"] and aan[i]["y"] == kaal[i]["y"] \
+						and aan[i]["z"] == kaal[i]["z"]
+				waar(blijft, "%s: het dier houdt elke voxel op zijn plaats" % wat)
+				var da := _doos(aan)
+				waar(da[0].y >= 0, "%s zakt niet door de vloer" % wat)
+				waar(da[1].y - top <= (4 if pose == "rust" else 5), "%s: niet hoog boven het dier (%d)" % [wat, da[1].y - top])
+				if pose == "lig":
+					var uit := ArtGasten.py_max(aan, 0, aan.size()) - laag
+					waar(uit <= 7.0, "%s: hangt niet uit zijn bed (%.0f)" % [wat, uit])
+				if gezicht > 0 and naam != "duikbril":
+					var ziet := _ogen_te_zien(aan, kaal.size())
+					waar(ziet * 2 >= gezicht, "%s: zijn ogen blijven te zien (%d van %d)" % [wat, ziet, gezicht])
+				if naam == "duikbril" and pose == "rust":
+					# the eyes themselves stand on the glass
+					var op := 0
+					for i in range(kaal.size(), aan.size()):
+						if aan[i]["k"] == ArtGasten.OOG:
+							op += 1
+					waar(op >= 2, "%s: zijn ogen staan op het glas (%d)" % [wat, op])
+	# the pink candy floss would vanish on the pink pig
+	for q in ArtGasten.bouw("varken", "rust", "suikerspin"):
+		waar(q["k"] != ArtGasten.SPIN, "op het varken is de suikerspin blauw")
+	# he can wear one of each slot at once, and the watch moves over for a suitcase
+	var alles := ArtGasten.acc_sleutel(["bouwhelm", "zakhorloge", "ruimtepak", "duikfles", "skis", "duikbril", "koffertje"])
+	gelijk(alles.split(",").size(), 7, "zeven stukken, zeven sloten")
+	waar(Art.dier("hond", "rust", 3, alles) != null, "alles tegelijk bakt")
+	var wijzers := 0
+	for q in ArtGasten.bouw("olifant", "rust", "zakhorloge,suikerspin"):
+		if q["k"] == ArtGasten.HORLOGE_W and int(q["x"]) < 11:
+			wijzers += 1
+	waar(wijzers >= 12, "met een suikerspin schuift het horloge naar achteren (%d)" % wijzers)
