@@ -1,6 +1,6 @@
 extends BordProef
 ## Glijden maar! (`games/glijden`): the exam of every tall game (`tests/bordproef.gd`) and
-## what only this game has to prove: one ring for every pool, traps, a ride that ends
+## what only this game has to prove: one ring of the four for the friend, traps, a ride that ends
 ## where the gates send it and gives nothing away, and a ride broken off that counts.
 
 const Baan := preload("res://games/glijden/baan.gd")
@@ -61,10 +61,11 @@ static func _waarde(t: String) -> int:
 static func _soort(t: String) -> String:
 	return "keer" if t.contains("×") else ("som" if t.contains("+") or t.contains("−") else "getal")
 
-## One ring for every pool, so exactly one goes to the friend; what is written on a
-## ring is its number; no number IS a gate; each round a table, a plus or minus and a
-## bare number, each of them once the right one; the friend in another pool each time.
-func test_een_band_per_bad() -> void:
+## Four rings and exactly one goes to the friend; two of the others end together in the pool
+## next to his; what is written on a ring is its number, no number twice, none IS a gate;
+## each round a table, a plus or minus, a bare number and one more table or sum; a bare
+## number is at most once the right one; the friend in another pool each time.
+func test_een_band_naar_de_vriend() -> void:
 	elke_beurt(func(b: Dictionary, n: int, band: int, dag: int, nr: int) -> void:
 		var wat := "groep %d, %d gasten, dag %d, beurt %d" % [band, n, dag, nr]
 		var g := [int(b["poorten"][0]["g"]), int(b["poorten"][1]["g"])]
@@ -73,34 +74,46 @@ func test_een_band_per_bad() -> void:
 			gelijk(_waarde(str(q["t"])), int(q["g"]), "%s: het bordje klopt" % wat)
 		gelijk((b["vragen"] as Array).size(), 3, "%s: drie rondes" % wat)
 		var baden := {}
-		var goede := {}
+		var kaal := [0]
 		var teksten := {}
 		for v in b["vragen"]:
 			baden[int(v["bad"])] = true
-			var per_bad := {}
-			var soorten := {}
+			var per_bad := [0, 0, 0]
+			var soorten := {"keer": 0, "som": 0, "getal": 0}
+			var waarden := {}
 			for r in v["ringen"]:
 				var w := int(r["w"])
 				gelijk(_waarde(str(r["t"])), w, "%s: %s" % [wat, r["t"]])
 				waar(not g.has(w), "%s: %d is geen poort" % [wat, w])
 				waar(w >= 10 and w <= (100 if band == 4 else 1000), "%s: %d past bij de groep" % [wat, w])
 				gelijk(GlijdenBeurt.bad_van(w, g), int(r["bad"]), "%s: %d glijdt naar bad %d" % [wat, w, r["bad"]])
-				per_bad[int(r["bad"])] = true
-				soorten[_soort(str(r["t"]))] = true
+				per_bad[int(r["bad"])] += 1
+				soorten[_soort(str(r["t"]))] += 1
+				waarden[w] = true
 				teksten[str(r["t"])] = true
 				if int(r["bad"]) == int(v["bad"]):
 					gelijk(int(v["goed"]), w, "%s: dat is de goede band" % wat)
-					goede[_soort(str(r["t"]))] = true
-			gelijk(per_bad.size(), 3, "%s: een band per bad" % wat)
-			gelijk(soorten.size(), 3, "%s: een keer, een plus of min, een getal" % wat)
+					kaal[0] += 1 if _soort(str(r["t"])) == "getal" else 0
+			var vr := int(v["bad"])
+			gelijk((v["ringen"] as Array).size(), 4, "%s: vier banden" % wat)
+			gelijk(int(per_bad[vr]), 1, "%s: een band naar de vriend" % wat)
+			var paar := per_bad.find(2)
+			waar(paar >= 0 and absi(paar - vr) == 1 and not per_bad.has(0), "%s: twee in het bad ernaast, een in het andere (%s)" % [wat, str(per_bad)])
+			gelijk(waarden.size(), 4, "%s: vier verschillende getallen" % wat)
+			gelijk(int(soorten["getal"]), 1, "%s: een kaal getal" % wat)
+			waar(int(soorten["som"]) >= 1 and int(soorten["keer"]) + int(soorten["som"]) == 3, "%s: verder tafels en sommen (%s)" % [wat, str(soorten)])
 		gelijk(baden.size(), 3, "%s: de vriend zit elke keer ergens anders" % wat)
-		gelijk(goede.size(), 3, "%s: elke soort is een keer de goede" % wat)
-		gelijk(teksten.size(), 9, "%s: negen verschillende banden" % wat))
+		waar(int(kaal[0]) <= 1, "%s: hooguit een keer is het kale getal goed" % wat)
+		gelijk(teksten.size(), 12, "%s: twaalf verschillende banden" % wat))
 
-## The right ring lies as often left as in the middle or right, and so do the pools.
+## The right ring lies as often in each of the four places, the friend as often in each
+## pool, and the look of a ring says nothing: a bare number (one of the four) is right one
+## time in four, and the kind that is there twice (two of the four) one time in two.
 func test_de_goede_band_ligt_overal() -> void:
 	for band in [4, 5]:
-		var plek := [0, 0, 0]
+		var plek := [0, 0, 0, 0]
+		var kaal := 0
+		var dubbel := 0
 		var bad := [0, 0, 0]
 		var tot := 0
 		for n in range(1, 9):
@@ -109,12 +122,41 @@ func test_de_goede_band_ligt_overal() -> void:
 					for v in beurt(n, band, dag, nr)["vragen"]:
 						tot += 1
 						bad[int(v["bad"])] += 1
-						for i in 3:
+						var soorten: Array = (v["ringen"] as Array).map(func(q) -> String: return _soort(str(q["t"])))
+						for i in 4:
 							if int(v["ringen"][i]["bad"]) == int(v["bad"]):
 								plek[i] += 1
+								kaal += 1 if soorten[i] == "getal" else 0
+								dubbel += 1 if soorten.count(soorten[i]) == 2 else 0
+		for i in 4:
+			waar(plek[i] > tot * 0.21 and plek[i] < tot * 0.29, "groep %d: plek %d %d van %d" % [band, i, plek[i], tot])
 		for i in 3:
-			waar(plek[i] > tot * 0.28 and plek[i] < tot * 0.39, "groep %d: plek %d %d van %d" % [band, i, plek[i], tot])
 			gelijk(bad[i], tot / 3, "groep %d: bad %d even vaak" % [band, i])
+		waar(kaal > tot * 0.21 and kaal < tot * 0.29, "groep %d: het kale getal is goed in %d van %d" % [band, kaal, tot])
+		waar(dubbel > tot * 0.45 and dubbel < tot * 0.55, "groep %d: de dubbele soort is goed in %d van %d" % [band, dubbel, tot])
+
+## The two that end together in one wrong pool both look as if they could be the friend's:
+## a known mistake leads there or the number lies close to the gate between.
+func test_het_paar_is_geloofwaardig() -> void:
+	for band in [4, 5]:
+		var goed := 0
+		var tot := 0
+		for n in range(1, 9):
+			for dag in range(1, 31):
+				var b := beurt(n, band, dag, dag % 3)
+				var g := [int(b["poorten"][0]["g"]), int(b["poorten"][1]["g"])]
+				for v in b["vragen"]:
+					var vr := int(v["bad"])
+					var baden: Array = (v["ringen"] as Array).map(func(q) -> int: return int(q["bad"]))
+					for r in v["ringen"]:
+						if baden.count(int(r["bad"])) < 2:
+							continue
+						tot += 1
+						var lokt := GlijdenBeurt.dichtbij(int(r["w"]), int(r["bad"]), vr, g, band)
+						for m in _missers(str(r["t"]), band):
+							lokt = lokt or GlijdenBeurt.bad_van(m, g) == vr
+						goed += 1 if lokt else 0
+		waar(tot > 0 and goed * 100 >= tot * 97, "groep %d: %d van %d zijn geloofwaardig" % [band, goed, tot])
 
 ## Most questions have a trap: a wrong ring whose known mistake would lead to the
 ## friend (the ten forgotten, a table beside it, the digits turned round).
@@ -134,7 +176,7 @@ func test_er_ligt_een_valstrik() -> void:
 							for m in _missers(str(r["t"]), band):
 								valt = valt or GlijdenBeurt.bad_van(m, g) == int(v["bad"])
 					met += 1 if valt else 0
-		waar(float(met) >= 0.6 * float(tot), "groep %d: %d van %d vragen met een valstrik" % [band, met, tot])
+		waar(float(met) >= 0.9 * float(tot), "groep %d: %d van %d vragen met een valstrik" % [band, met, tot])
 
 static func _missers(t: String, band: int) -> Array:
 	var w := _waarde(t)
@@ -196,7 +238,14 @@ func test_de_banden_liggen_los() -> void:
 		b.size = maat
 		b.zet({"stap": 0, "fase": "vraag", "beurt": beurt(5, 5, 2, 0), "emmer_mag": true, "vrienden": [], "gast": ""})
 		var ds := b.doelen()
-		gelijk(ds.size(), 4, "%s: drie banden en de emmer" % str(maat))
+		gelijk(ds.size(), 5, "%s: vier banden en de emmer" % str(maat))
+		# a finger wide, and the longest sum there is in a readable letter
+		for i in 4:
+			var vk: Rect2 = Baan.plan(maat)["ringen"][i]
+			waar(vk.size.x >= 100.0 and vk.size.y >= 44.0, "%s: band %d is met een vinger te raken (%s)" % [str(maat), i, str(vk.size)])
+			var m: float = b.film.letter_ring(vk, [{"t": "1000 − 880"}])
+			waar(m >= 17.0, "%s: de som is te lezen (%.1f)" % [str(maat), m])
+			waar(b.film.tekst_breed("1000 − 880", m) <= vk.size.x - (Baan.ring_maat(vk) + 14.0 if Baan.naast(vk) else 4.0), "%s: en past op zijn band" % str(maat))
 		for i in ds.size():
 			waar(Rect2(Vector2.ZERO, maat).encloses(ds[i]["vak"]), "%s: %s in het plaatje" % [str(maat), ds[i]["id"]])
 			for j in range(i + 1, ds.size()):
@@ -286,9 +335,9 @@ func test_weglopen_uit_een_rit_telt() -> void:
 	gelijk(gezien(g), voor, "onveranderd")
 	af()
 
-## Three rings: at the second miss only the right one is left, so then he takes his nap
-## (AGENTS §1 rule 3, play round 2026-12-31: it came at the third).
-func test_na_twee_missers_een_dutje() -> void:
+## Four rings: at the third miss only the right one is left, so then he takes his nap
+## (AGENTS §1 rule 3).
+func test_na_drie_missers_een_dutje() -> void:
 	op()
 	wereld(5, 4)
 	waar(Games.start(spel()), "het spel start")
@@ -300,15 +349,15 @@ func test_na_twee_missers_een_dutje() -> void:
 	for d in g.bord().doelen():
 		if str(d["id"]).begins_with("r") and int(d["waarde"]) != int(g.vraag()["goed"]):
 			fout_.append(str(d["id"]))
-	gelijk(fout_.size(), 2, "twee verkeerde banden")
-	for i in 2:
+	gelijk(fout_.size(), 3, "drie verkeerde banden")
+	for i in 3:
 		# not a quick miss: those count double by themselves
 		g._kaart.set_meta(Ui.OPEN_META, Ui.dutje.nu() - 30.0)
 		waar(g.bord().proef_tik(fout_[i]), "band %s" % fout_[i])
-		await _rit_uit(g, i == 0)
+		await _rit_uit(g, i < 2)
 		gelijk(int(stand()["missers"]), i + 1, "misser %d" % (i + 1))
-		gelijk(Ui.dutje.slaapt(), i == 1, "na misser %d" % (i + 1))
-		if i == 0:
+		gelijk(Ui.dutje.slaapt(), i == 2, "na misser %d" % (i + 1))
+		if i < 2:
 			var tot := Time.get_ticks_msec() + 6000
 			while Time.get_ticks_msec() < tot and not g.mag_tikken():
 				await beelden(1)

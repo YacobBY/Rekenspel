@@ -3,8 +3,8 @@ extends RefCounted
 ## Glijden maar! — where everything lies in the picture and how a ride goes, pure
 ## and static: `GlijdenBord` paints it, `GlijdenFilm` moves in it.
 ##
-## Everything comes from the SIZE of the picture.  Upright the tray with the three
-## rings is its foot; lying it is a column on the right.  What is left, the FIELD,
+## Everything comes from the SIZE of the picture.  Upright the tray with the four
+## rings is its foot, two rows of two; lying it is a column on the right.  What is left, the FIELD,
 ## holds the tower with its slide: from the platform down to fork 1, left into pool
 ## 0 or on to fork 2, there left into pool 1 or right into pool 2.
 
@@ -24,18 +24,19 @@ static func plan(v: Vector2) -> Dictionary:
 	var bak := Rect2()
 	var hoog_ := v.y > v.x * 0.85       # an upright tablet too: nearly square
 	if hoog_:
-		var h := clampf(v.y * 0.2, 80.0, 124.0)
+		var h := clampf(v.y * 0.235, 104.0, 150.0)
 		bak = Rect2(4.0, v.y - h - 4.0, v.x - 8.0, h)
-		var b := (bak.size.x - 24.0) / 3.0
-		for i in 3:
-			ringen.append(Rect2(bak.position + Vector2(6.0 + float(i) * (b + 6.0), 4.0), Vector2(b, h - 8.0)))
+		var b := (bak.size.x - 18.0) / 2.0
+		var rij := (h - 14.0) / 2.0
+		for i in 4:
+			ringen.append(Rect2(bak.position + Vector2(6.0 + float(i % 2) * (b + 6.0), 4.0 + float(int(i / 2.0)) * (rij + 6.0)), Vector2(b, rij)))
 		veld = Rect2(0.0, 0.0, v.x, bak.position.y - 2.0)
 	else:
 		var b := clampf(v.x * 0.2, 124.0, 210.0)
-		var h := minf(132.0, (v.y - 8.0 - 8.0) / 3.0 - 6.0)
-		var hoog := 3.0 * h + 2.0 * 6.0 + 8.0
+		var h := minf(120.0, (v.y - 8.0 - 8.0) / 4.0 - 6.0)
+		var hoog := 4.0 * h + 3.0 * 6.0 + 8.0
 		bak = Rect2(v.x - b - 4.0, (v.y - hoog) * 0.5, b, hoog)
-		for i in 3:
+		for i in 4:
 			ringen.append(Rect2(bak.position + Vector2(5.0, 4.0 + float(i) * (h + 6.0)), Vector2(b - 10.0, h)))
 		veld = Rect2(0.0, 0.0, bak.position.x - 4.0, v.y)
 	var u := clampf(minf(veld.size.x / 352.0, veld.size.y / 352.0), 0.6, 1.8)
@@ -84,6 +85,20 @@ static func plan(v: Vector2) -> Dictionary:
 		"sta": Vector2(veld.size.x * (0.295 + tx), start.y), "vloer": Rect2(f.call(0.155 + tx * 0.7, 0.225), Vector2(veld.size.x * (0.30 + tx * 0.3), 9.0 * u)),
 		"ladder": Vector2(veld.size.x * (0.105 + tx * 0.55), top + 6.0 * u), "breed": 27.0 * u,
 		"emmer": f.call(0.80 if hoog_ else 0.875, 0.055), "emmer_maat": Vector2(minf(veld.size.x * 0.24, veld.size.y * 0.27), veld.size.y * 0.185)}
+
+## In a wide low place the ring lies left and its number on a plate beside it: a number
+## right across so small a ring would hide it.
+static func naast(vk: Rect2) -> bool:
+	return vk.size.x > vk.size.y * 2.4 and vk.size.x >= 150.0
+
+## How much of place `vk` the ring takes: beside its number never more than 48, for the
+## number has to be read (`1000 − 670` on a phone).
+static func ring_maat(vk: Rect2) -> float:
+	return minf(vk.size.y, 48.0) if naast(vk) else minf(vk.size.x, vk.size.y)
+
+## The middle of the ring that lies in place `vk`.
+static func ring_mid(vk: Rect2) -> Vector2:
+	return vk.position + Vector2(ring_maat(vk) * 0.5 + 4.0, vk.size.y * 0.5) if naast(vk) else vk.get_center()
 
 static func _bocht(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> PackedVector2Array:
 	var uit := PackedVector2Array()

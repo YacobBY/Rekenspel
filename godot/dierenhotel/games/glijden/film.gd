@@ -2,7 +2,7 @@ class_name GlijdenFilm
 extends BordVlak
 ## Glijden maar! — everything that moves in the picture, drawn over `GlijdenBord`:
 ## the animals, the water in the slide, the two gates, the pools' front walls, the
-## three rings, the bucket.  It has its own clock; `spel.gd` starts a film with
+## four rings, the bucket.  It has its own clock; `spel.gd` starts a film with
 ## `speel(name, seconds, …)` and waits for it:
 ##   rit     the ring over his head, down the slide, into pool `bad` (`GlijdenBaan.rit_op`)
 ##   klim    out of pool `bad` and up the ladder; `vriend`: the friend dives under
@@ -301,7 +301,7 @@ func _rijder(pl: Dictionary, rit: Dictionary) -> void:
 	if str(rit["fase"]) == "gooi":
 		# the ring flies up out of the tray and comes down over his head
 		var q: float = rit["deel"]
-		var van: Vector2 = (pl["ringen"][int(_film["ring"])] as Rect2).get_center()
+		var van := GlijdenBaan.ring_mid(pl["ringen"][int(_film["ring"])])
 		var c := van.lerp(plek + Vector2(0, -a * 0.95), minf(1.0, q / 0.72))
 		if q > 0.72:
 			c = plek + Vector2(0, -a * lerpf(0.95, 0.3, (q - 0.72) / 0.28))
@@ -569,31 +569,38 @@ func _bak(pl: Dictionary, naam: String, t: float, fase: String) -> void:
 	var weg := int(_film.get("ring", -1)) if naam in ["rit", "mis", "klim", "juich"] else -1
 	if fase == "feest" and weg < 0:
 		weg = _goede_ring()
-	# one size of letter for all three: the longest sum decides
-	var m := clampf((pl["ringen"][0] as Rect2).size.y * 0.29, 20.0, 34.0)
-	for q in r:
-		while m > 18.0 and tekst_breed(str(q["t"]), m) > (pl["ringen"][0] as Rect2).size.x - 9.0:
-			m -= 0.5
+	# one size of letter for all four: the longest sum decides
+	var m := letter_ring(pl["ringen"][0], r)
 	for i in r.size():
 		var vk: Rect2 = pl["ringen"][i]
-		var c := vk.get_center()
+		var c := GlijdenBaan.ring_mid(vk)
 		var s := 1.0
 		if i == weg:
 			# back in its place when he climbs up again after a miss
 			if naam == "klim" and not bool(_film.get("vriend", false)) and t > KLIM * 0.55:
 				s = clampf((t / KLIM - 0.55) / 0.35, 0.0, 1.0)
 			else:
-				var leeg := minf(vk.size.y, vk.size.x) * 0.36
+				var leeg := GlijdenBaan.ring_maat(vk) * (0.40 if GlijdenBaan.naast(vk) else 0.36)
 				draw_arc(c, leeg, 0, TAU, 30, Color("#E6C48F", 0.6), 2.0, true)
 				continue
 		if naam == "nieuw":
 			var q := clampf((t - float(i) * 0.09) / 0.28, 0.0, 1.0)
-			c.y -= (1.0 - q) * vk.size.y * 0.5
+			c.y -= (1.0 - q) * minf(vk.size.y * 0.5, 30.0)
 			s = 0.6 + 0.4 * q
 		elif naam == "" and not _slaapt():
 			# one after the other they breathe: tap me
 			s = 1.0 + 0.035 * maxf(0.0, _golf(0.45, -float(i) * 1.3))
-		_ring_plat(c, vk.size, str(r[i]["t"]), m, s, naam in ["", "nieuw", "klim"] and not _slaapt())
+		_ring_plat(c, vk, str(r[i]["t"]), m, s, naam in ["", "nieuw", "klim"] and not _slaapt())
+
+## How large the numbers in the tray are: the longest one fits its place, all alike.
+func letter_ring(vk: Rect2, ringen: Array) -> float:
+	var naast := GlijdenBaan.naast(vk)
+	var m := clampf(vk.size.y * (0.52 if naast else 0.29), 20.0, 34.0)
+	var ruim := vk.size.x - (GlijdenBaan.ring_maat(vk) + 20.0 if naast else 9.0)
+	for q in ringen:
+		while m > 16.0 and tekst_breed(str(q["t"]), m) > ruim:
+			m -= 0.5
+	return m
 
 func _goede_ring() -> int:
 	var r := bord.ringen()
@@ -602,13 +609,25 @@ func _goede_ring() -> int:
 			return i
 	return -1
 
-## A swim ring seen from above, its number on a white band across it.
-func _ring_plat(c: Vector2, vk: Vector2, wat: String, m: float, s: float, helder: bool) -> void:
-	var straal := (minf(vk.y, vk.x) * 0.5 - 3.0)
+## A swim ring seen from above, its number on a white band across it — or, in a low
+## place, on a plate that sticks out from under it (`GlijdenBaan.naast`).
+func _ring_plat(c: Vector2, plek: Rect2, wat: String, m: float, s: float, helder: bool) -> void:
+	var vk := plek.size
+	var naast := GlijdenBaan.naast(plek)
+	var ring := GlijdenBaan.ring_maat(plek)
+	var straal := ring * 0.5 - 3.0
 	var dik := straal * 0.46
 	var r := straal - dik * 0.5
 	draw_set_transform(c, 0.0, Vector2(s, s))
+	if naast:
+		# as wide in every place: its length says nothing
+		var hoog := maxf(m * 1.64, vk.y - 14.0)
+		var pr := Rect2(0.0, -hoog * 0.5, vk.x - ring * 0.5 - 6.0, hoog)
+		paneel(Rect2(pr.position + Vector2(0, 2), pr.size), Color("#D9B98C"), pr.size.y * 0.42)
+		paneel(pr, Color("#FFFFFF"), pr.size.y * 0.42, Color("#E0A96A"), 2)
 	draw_circle(Vector2(0, 3), straal, Color(0.3, 0.22, 0.18, 0.16), true, -1.0, true)
+	if naast:
+		draw_circle(Vector2.ZERO, straal * 0.6, Color("#FFFDF6"), true, -1.0, true)
 	draw_arc(Vector2.ZERO, r, 0, TAU, 40, ROOD_D, dik, true)
 	draw_arc(Vector2.ZERO, r, 0, TAU, 40, ROOD, dik * 0.84, true)
 	for i in 4:
@@ -616,13 +635,17 @@ func _ring_plat(c: Vector2, vk: Vector2, wat: String, m: float, s: float, helder
 		draw_arc(Vector2.ZERO, r, h - 0.3, h + 0.3, 8, Color("#F1E6DC"), dik, true)
 		draw_arc(Vector2.ZERO, r, h - 0.3, h + 0.3, 8, WIT, dik * 0.84, true)
 	draw_arc(Vector2.ZERO, r + dik * 0.2, PI * 1.12, PI * 1.6, 12, Color(1, 1, 1, 0.5), dik * 0.13, true)
-	var b := Vector2(minf(vk.x + 2.0, maxf(straal * 1.5, tekst_breed(wat, m) + 14.0)), m * 1.5)
-	paneel(Rect2(-b * 0.5 + Vector2(0, 2), b), Color("#D9B98C"), b.y * 0.42)
-	paneel(Rect2(-b * 0.5, b), Color("#FFFFFF"), b.y * 0.42, Color("#E0A96A"), 2)
-	tekst(Vector2.ZERO, wat, m, GlijdenBord.INKT)
+	if naast:
+		# (a number has no tail: it sits a little lower than `tekst` puts it)
+		tekst(Vector2((straal + vk.x - ring * 0.5 - 8.0) * 0.5, m * 0.07), wat, m, GlijdenBord.INKT)
+	else:
+		var b := Vector2(minf(vk.x + 2.0, maxf(straal * 1.5, tekst_breed(wat, m) + 14.0)), m * 1.5)
+		paneel(Rect2(-b * 0.5 + Vector2(0, 2), b), Color("#D9B98C"), b.y * 0.42)
+		paneel(Rect2(-b * 0.5, b), Color("#FFFFFF"), b.y * 0.42, Color("#E0A96A"), 2)
+		tekst(Vector2(0.0, m * 0.07), wat, m, GlijdenBord.INKT)
 	draw_set_transform(Vector2.ZERO)
 	if not helder:
-		paneel(Rect2(c - vk * 0.5, vk), Color("#FFFDF6", 0.55), 10.0)
+		paneel(plek, Color("#FFFDF6", 0.55), 10.0)
 
 # ------------------------------------------------------------------ de emmer
 

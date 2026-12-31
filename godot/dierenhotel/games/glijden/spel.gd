@@ -2,7 +2,7 @@ extends BordSpel
 ## Glijden maar! 🛟 — Glijbaan (2026-12-31; design `docs/ontwerp/tien-kamers.md`, spec
 ## `.fanout/specs/godot/games-i-glijden.md`).
 ##
-## Three swim rings with a number or a sum on them; the child TAPS a ring and the
+## Four swim rings with a number or a sum on them; the child TAPS a ring and the
 ## animal of the turn rides it down.  At each fork a gate looks at the number (`< 45 |
 ## > 45`) and lets him go left or right — so < and > and the number decide, and the
 ## judgement falls when he lands: in the pool of the friend who waits, or in an empty
@@ -71,10 +71,10 @@ func _kaart_neer() -> void:
 	if fase() == "af" and _kaart != null and Ui.staand():
 		_kaart.set_meta(Ui.VOET_META, true)
 		ctx.wereld.vuil()
-	# three rings are a strip of three to the dutje: he lies down at the second miss, when
-	# only the right one is left (play round 2026-12-31: it came at the third, too late)
+	# the rings are a strip of four to the dutje: he lies down at the third miss, when only
+	# the right one is left
 	if fase() == "vraag" and _kaart != null:
-		_kaart.set_meta(Ui.KEUZES_META, 3)
+		_kaart.set_meta(Ui.KEUZES_META, Beurt.RINGEN)
 
 func bord_params() -> Dictionary:
 	var q := super()

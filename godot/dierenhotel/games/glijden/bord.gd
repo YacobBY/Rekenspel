@@ -1,14 +1,14 @@
 class_name GlijdenBord
 extends BordVlak
 ## Glijden maar! — the tall picture: a tower high in the sky, one water slide with
-## two forks, three paddling pools at its foot and the three swim rings.
+## two forks, three paddling pools at its foot and the four swim rings.
 ##
 ## This paints what stands still (sky, tower, slide, gates' planks, tray); what
 ## moves — animals, water, gates, rings, bucket — is its child `GlijdenFilm`, drawn
 ## over it.  Where everything lies: `GlijdenBaan.plan`.
 ##
 ## NOTHING here says where a ring goes: the gates stand in the middle, no value of a
-## sum is shown, and the three rings look the same but for what is written on them.
+## sum is shown, and the four rings look the same but for what is written on them.
 
 const LUCHT := [Color("#7CC3EC"), Color("#DDF3FB")]
 const WOLK := Color("#F6FCFF")
