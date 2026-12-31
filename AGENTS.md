@@ -419,7 +419,8 @@ read FOR CERTAIN: it shows for 1.3 s what it read and wipes itself) or
 the one who is wrong; not an interaction for the Rekenwacht).  No "ready" button
 (R1): 0.45 s after the finger left it is right at once when the answer stands
 there, after 1.6 s it reads what does; a number with fewer digits than the answer
-gets 4 s, and a RIGHT beginning waits as long as the child needs.  Forgiving for
+gets 4 s, and a RIGHT beginning waits as long as the child needs — but a forgotten
+nought (54 for 540) is read as 54 after 10 s (`NUL_S`), at once in the last boxes.  Forgiving for
 whoever means the answer (wobbly, slanted, mirrored, a 7 in the tens' box, a
 nought in front); another digit is never right, and 24 is not 42.  `vlak.mag`
 (Callable) shuts it during the pause after a miss and the nap; `vlak.lei = true`
@@ -1245,8 +1246,8 @@ Sounds: `ctx.snd.plop(i)`, `ja()`, `hoera()` … Particles: `World.spetter`.
 | `tonnen` | De tonnentoren | circus (six drums; `TonnenBord`) | the number wall: every drum the sum of the two under it, read from the drums (no sum on the card) and written (`29 + 17`, `46 + 36`), sometimes a gap `17 + __ = 43`; band 5 to 1000 | games-i-tonnen.md |
 | `glijden` | Glijden maar! | glijbaan (the slide tower; `GlijdenBord`) | < and >: which of four swim rings (a number, a sum, a product) slides past two forks to the friend's pool; band 5 forks at hundreds | games-i-glijden.md |
 | `torenklok` | De torenklok | klokzolder (the tower clock; `TorenklokBord`) | analogue ↔ digital: spin the hour and minute wheels to the dial, pull the rope; then "45 minuten later" across the hour, sometimes "eerder"; band 5 per 5 minutes on 24 hours | games-i-torenklok.md |
-| `ijswand` | De ijswand | berghut (the ice wall; `IjswandBord`) | multiples: climb five rows, one hold of three is in the table (`40 42 44`); band 5 past ten times and tens (`420`) | games-i-ijswand.md |
-| `aftellen` | Aftellen maar! | raketbasis (the rocket; `AftellenBord`) | number rows that go on: `94 · 87 · 80 · ▢ · ▢ · ▢`, written, each a tank of fuel; band 5 steps to 150 to 1000, halving and doubling | games-i-aftellen.md |
+| `ijswand` | De ijswand | berghut (the ice wall; `IjswandBord`) | multiples: climb four rows, one hold of three is in the table (`40 42 44`), then the top hold is written (`8 × 7`); band 5 past ten times and tens (`9 × 60`) | games-i-ijswand.md |
+| `aftellen` | Aftellen maar! | raketbasis (the rocket; `AftellenBord`) | number rows that go on: `94 · 87 · 80 · ▢ · ▢`, then further down a number in between (`43 · ▢ · 29`), written, each a tank of fuel; band 5 steps to 120 to 1000, and halving | games-i-aftellen.md |
 
 Each has `test_<id>.gd` next to it (200–1000 lines, run headless with shells
 at four viewports). Owner's rules for zwembad are verbatim in games-b §1.
