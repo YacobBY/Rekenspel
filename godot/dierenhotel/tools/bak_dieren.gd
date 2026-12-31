@@ -23,7 +23,21 @@ extends SceneTree
 
 const SOORTEN := ["hond", "poes", "konijn", "gans"]
 
-func _initialize() -> void:
+## The classes, loaded when the tool runs: named in this file they would be
+## compiled before the autoloads they use exist (the rooms of `kamers/`,
+## 2026-12-31), and the engine then stops at the first one.
+var _gasten = null
+
+func _personeelslijst() -> Array:
+	return load("res://wereld/personeel.gd").LIJST
+
+func _process(_d: float) -> bool:
+	if _gasten == null:
+		_gasten = load("res://art/gasten.gd")
+		_begin()
+	return false
+
+func _begin() -> void:
 	await process_frame
 	var args := OS.get_cmdline_user_args()
 	var uit := "user://dieren.png"
@@ -43,7 +57,7 @@ func _initialize() -> void:
 			"--acc": acc = waarde; i += 1
 			"--outfits": outfits = Array(waarde.split(";")); i += 1
 			"--soorten":
-				soorten = ArtGasten.SOORTEN.duplicate() if waarde == "alle" else Array(waarde.split(","))
+				soorten = _gasten.SOORTEN.duplicate() if waarde == "alle" else Array(waarde.split(","))
 				i += 1
 		i += 1
 	var art = root.get_node("Art")
@@ -52,7 +66,7 @@ func _initialize() -> void:
 		return
 	if args.has("--waren"):
 		var lijst: String = args[args.find("--waren") + 1]
-		_waren(art, uit, g, ArtGasten.ACC_NAMEN.duplicate() if lijst == "alle" else Array(lijst.split(",")))
+		_waren(art, uit, g, _gasten.ACC_NAMEN.duplicate() if lijst == "alle" else Array(lijst.split(",")))
 		return
 	var platen: Array = []
 	var cel := Vector2i(0, 0)
@@ -97,11 +111,11 @@ func _initialize() -> void:
 func _personeel(art, uit: String, g: int, poses: Array) -> void:
 	var platen: Array = []
 	var cel := Vector2i(0, 0)
-	for def in WereldPersoneel.LIJST:
+	for def in _personeelslijst():
 		var rij: Array = []
 		for pose in poses:
 			var p = art.plaat("gast_" + str(def["kind"]), g, {"pose": str(pose),
-				"acc": ArtGasten.acc_sleutel(def.get("acc", [])),
+				"acc": _gasten.acc_sleutel(def.get("acc", [])),
 				"pak": str(def.get("pak", "")), "vacht": str(def.get("vacht", ""))})
 			rij.append(p)
 			if p != null:
