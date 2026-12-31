@@ -24,9 +24,9 @@ Three high strikers side by side ARE a picture graph: six lamps on each, the pla
 ## The sums (`KopvanjutBeurt`, pure)
 - One lamp is worth L (`waarde(n, band, dag, nr)`):
   - band 4, 4–8 guests: one of N + 2, N + 1, N, N + 3 that lies in 6…9, turning with day and turn;
-  - band 4, 1–3 guests: 5, 10, 4 or 3, turning;
+  - band 4, 1–3 guests: 6, 7, 8 or 9, turning (play round 2026-12-31; it was 5, 10, 4, 3, and `2 × 3` is not the end of groep 4);
   - band 5: 12, 15, 20, 25 or 50, turning.
-- Heights: three different ones out of 2…6 (seed: N, day, turn, band).  Points = height × L, so ≤ 60 in band 4 and ≤ 300 in band 5.
+- Heights: three different ones out of 2…6 (seed: N, day, turn, band).  Points = height × L, so 12…54 in band 4 and ≤ 300 in band 5.
 - Question 1's favoured wrong answers: one lamp more, one lamp less, k + L.  Questions 2 and 3: all six lamps are targets, so
   k ± 1 and "a digit of the score as the height" (42 → lamp 4) are there by themselves.
 
@@ -40,8 +40,9 @@ tickets stay.  While the child thinks, a soft ring climbs along ALL six lamps.
   Chrome tab: three columns of 112 × 45), lower while a number is written, so the animals are larger then.  Wide or low: the animals stand
   BESIDE their tower and the rows get the whole height; under 380 high the legend hangs beside the towers as well.
 - The films are functions of the time (`_stand(i)` at `_t`); `moment` says when a sound is due, `spel.gd` plays it.
-- The picture runs from edge to edge (`bord_vrij` overridden).  On a lying screen the one-sentence card floats along the top and the towers
-  begin under it (`_boven`).
+- The picture runs from edge to edge (`bord_vrij` overridden) and keeps the size of question 3 at the end.  On a lying screen the one-sentence card of
+  questions 2 and 3 lies in the strip under the picture (it lay over the lowest lamps until the play round of 2026-12-31); a number
+  card that floats hangs along the top and the towers begin under it (`_boven`).
 - After a right tap the card is replaced by one of the same height (`_vier` overridden): the tick the base puts on it would make the
   card higher and the picture smaller exactly when the hammer falls.
 
@@ -58,7 +59,7 @@ float in the sky over them on the S23's full screen.
 ## Decided while building
 - L does not simply equal N + 2: the hotel holds eight guests at most, so a full hotel would get the table of 10 for ever.  It turns
   through N … N + 3 inside 6…9.
-- No legend of 2 for a small hotel (design: 2, 5, 10): band 4 is the END of groep 4; it is 5, 10, 4, 3.
+- No legend of 2, 5 or 10 for a small hotel (design: 2, 5, 10): band 4 is the END of groep 4.
 - The card is an order that names the act ("Tik het lampje voor 42 punten") instead of "Hoeveel lampjes voor 42 punten?"; the
   second line "1 lampje is 7 punten" is the plate in the picture (`BordSpel` cards have one sentence).
 - With fewer than three guests the other towers get visitors of the fair (plain animals of another kind).

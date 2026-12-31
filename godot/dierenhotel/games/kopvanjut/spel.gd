@@ -64,19 +64,25 @@ func _vier() -> void:
 
 # ------------------------------------------------------------------ het bord
 
-## The picture is a scene, not a sheet on a table: it runs from edge to edge.
+## The picture is a scene, not a sheet on a table: it runs from edge to edge.  At
+## the end it keeps the size of the last question: the crown comes in a large
+## picture, not in a small one over an empty panel.
 func bord_vrij() -> Rect2:
 	var r := super()
 	var frame := World.speel_rect().size
-	var beeld := str(vraag().get("soort", "")) == "beeld" and fase() != "af"
+	var beeld := str(vraag().get("soort", "")) == "beeld"
 	if Ui.staand():
 		return Rect2(0.0, 0.0, frame.x, r.end.y if beeld else Ui.kamer_deel().size.y)
-	return Rect2(0.0, 0.0, frame.x, r.end.y + float(Hits.GAT) if Ui.balk_aan() else frame.y)
+	if Ui.balk_aan():
+		return Rect2(0.0, 0.0, frame.x, r.end.y + float(Hits.GAT))
+	# the card of a lamp to tap lies in the strip UNDER the picture (`BordSpel._kaart_plek`):
+	# a picture that ran on behind it lost its lowest lamps, and then the child counts five
+	return Rect2(0.0, 0.0, frame.x, r.end.y if _in_beeld() else frame.y)
 
-## On a lying screen the one-sentence card floats along the top (it hangs over
-## the tall striker in the room): the towers begin under it.
+## On a lying screen without a bar the card of a NUMBER floats along the top (it hangs
+## over the tall striker in the room): the towers begin under it.
 func _boven() -> float:
-	if ctx == null or Ui.staand() or Ui.balk_aan():
+	if ctx == null or Ui.staand() or Ui.balk_aan() or _in_beeld():
 		return 0.0
 	return minf(_kaart_ruimte() + 12.0, World.speel_rect().size.y * 0.4)
 

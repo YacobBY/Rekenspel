@@ -153,7 +153,7 @@ var boven := Callable()      ## func() -> float
 
 func _maten() -> Dictionary:
 	var dy := float(boven.call()) if boven.is_valid() else 0.0
-	var tik := int(p.get("stap", 0)) > 0 and str(p.get("fase", "")) != "af"
+	var tik := int(p.get("stap", 0)) > 0
 	var uit := indeling(Vector2(size.x, maxf(120.0, size.y - dy)), tik)
 	if dy <= 0.0:
 		return uit

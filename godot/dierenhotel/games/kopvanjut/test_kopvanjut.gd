@@ -37,7 +37,7 @@ func test_de_grafiek_klopt() -> void:
 		elif n >= 4:
 			waar(l >= 6 and l <= 9 and l >= n and l <= n + 3, "%s: een tafel rond N (%d)" % [wat, l])
 		else:
-			waar(l in KopvanjutBeurt.WEINIG, "%s: een kleine legenda (%d)" % [wat, l])
+			waar(l in KopvanjutBeurt.TAFELS, "%s: ook met weinig gasten een tafel van eind groep 4 (%d)" % [wat, l])
 		var h := {}
 		for i in 3:
 			var k := int(b["lees"]) if i == 0 else int(b["vragen"][i]["goed"])
@@ -87,6 +87,55 @@ func test_het_plaatje_verklapt_niets() -> void:
 			gelijk(str(ids), str([1, 2, 3, 4, 5, 6]), "vraag %d: elke lamp is een antwoord" % i)
 		await antwoord_goed(g, g.vraag())
 	af()
+
+## Play round 2026-12-31: at the end the picture shrank to the room part, over an empty
+## panel.  It keeps the size and the layout of the last question.
+func test_het_slot_houdt_het_grote_plaatje() -> void:
+	await op_staand(Vector2i(360, 660), 5, 4)
+	var g := draait()
+	for i in 3:
+		waar(await tot_vraag(i), "vraag %d" % i)
+		await beelden(3)
+		if i < 2:
+			await antwoord_goed(g, g.vraag())
+	var maat := g.bord_rect().size
+	var lampen := KopvanjutBord._lamp_r((g.bord() as KopvanjutBord)._maten()["torens"][1])
+	waar(maat.y > 420.0, "de laatste vraag heeft het hoge plaatje (%s)" % str(maat))
+	await antwoord_goed(g, g.vraag())
+	var tot := Time.get_ticks_msec() + 12000
+	while Time.get_ticks_msec() < tot and str(stand().get("fase", "")) != "af":
+		await beelden(1)
+	gelijk(str(stand().get("fase", "")), "af", "het slot")
+	await beelden(4)
+	waar(absf(g.bord_rect().size.y - maat.y) <= 24.0, "het slot is even groot: %s, was %s" % [str(g.bord_rect().size), str(maat)])
+	waar(absf(KopvanjutBord._lamp_r((g.bord() as KopvanjutBord)._maten()["torens"][1]) - lampen) <= 2.0, "en de lampen ook")
+	await af_staand()
+
+## Play round 2026-12-31: on a lying screen the card lay over the lowest lamps, so a tower
+## seemed to have five.  Nothing of a tower lies under the card, in questions 2 and 3.
+func test_liggend_ligt_de_kaart_niet_op_de_lampen() -> void:
+	for kader in [Vector2(1000, 648), Vector2(740, 300), Vector2(480, 296)]:
+		op(kader)
+		wereld(5, 4)
+		waar(Games.start(spel()), "%s: start" % str(kader))
+		var g := draait()
+		for i in 3:
+			waar(await tot_vraag(i), "%s: vraag %d" % [str(kader), i])
+			await beelden(5)
+			if i > 0:
+				var k := Hits.spot("kopvanjut_kaart")
+				var kaart := (k.knoop as Control).get_global_rect()
+				var b := g.bord() as KopvanjutBord
+				var o := b.get_global_rect().position
+				for t in b._maten()["torens"]:
+					for c in t["cellen"]:
+						var over := kaart.intersection(Rect2((c as Rect2).position + o, (c as Rect2).size))
+						waar(over.size.x < 1.0 or over.size.y < 1.0, "%s vraag %d: de kaart %s ligt op een lamp %s" % [str(kader), i, str(kaart), str(c)])
+				for d in b.doelen():
+					waar(str(d["id"]).begins_with("bel") or (d["vak"] as Rect2).size.y >= 28.0, "%s: een rij is te raken (%s)" % [str(kader), str(d["vak"])])
+			if i < 2:
+				await antwoord_goed(g, g.vraag())
+		af()
 
 ## The films: a right puck lights its lamps one by one and rings the bell, a wrong
 ## one lights nothing, shows no number and is back on the pad.

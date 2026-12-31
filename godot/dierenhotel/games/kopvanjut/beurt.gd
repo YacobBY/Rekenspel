@@ -11,9 +11,9 @@ extends RefCounted
 
 const LAMPEN := 6            ## lamps on a tower
 const K_MIN := 2
-## Up to three guests: the legends a graph often has, none of them "times two"
-## (band 4 is the END of groep 4).
-const WEINIG := [5, 10, 4, 3]
+## Groep 4: the tables that are still work at the END of it.  (Until the play round of
+## 2026-12-31 up to three guests got 5, 10, 4 or 3: `2 × 3` and `2 × 10` are groep 3.)
+const TAFELS := [6, 7, 8, 9]
 ## Groep 5: the legends of a real graph with large numbers.
 const GROOT := [12, 15, 20, 25, 50]
 
@@ -21,10 +21,11 @@ const Z_LEES := "Hoeveel punten zijn dit?"
 const Z_TIK := "Tik het lampje voor %d punten"
 const Z_RAAK := "Raak! Dat zijn %d punten"
 
-## What one lamp is worth.  From four guests on it is the table of about N — N,
-## N + 1, N + 2 or N + 3, kept inside the tables 6…9 — by the day and the turn.
+## What one lamp is worth.  Groep 4: from four guests on the table of about N — N,
+## N + 1, N + 2 or N + 3, kept inside the tables 6…9 — with fewer guests any of those
+## four, by the day and the turn.
 static func waarde(n: int, band: int, dag: int, nr: int) -> int:
-	var kies := WEINIG
+	var kies := TAFELS
 	if band >= 5:
 		return int(GROOT[posmod(n + dag + nr, GROOT.size())])
 	if n >= 4:
