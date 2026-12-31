@@ -107,20 +107,20 @@ static func _vragen(getal: Array, gat: int, vijf: bool) -> Array:
 			v["zin"] = T_GAT
 			v["som"] = ("%s + %d = %d" % [GAT, ander, getal[boven]]) if o[0] == i \
 				else ("%d + %s = %d" % [ander, GAT, getal[boven]])
-			# the ten forgotten or one too many, the two numbers just added
-			v["liever"] = _liever([_plus(v["goed"], vijf), _min(v["goed"], vijf), getal[boven] + ander], v["goed"], tot)
+			# the ten that was not borrowed (43 − 17 → 36), the two numbers just added
+			v["liever"] = _liever([_plus(v["goed"], vijf), getal[boven] + ander], v["goed"], tot)
 		else:
 			var a: int = getal[ONDER[i][0]]
 			var b: int = getal[ONDER[i][1]]
 			v["icoon"] = "⭐" if i == 5 else "🥁"
 			v["zin"] = T_TOP if i == 5 else T_TON
 			v["som"] = "%d + %d =" % [a, b]
-			# the carry forgotten; at the top the middle drum counted once; the
-			# difference instead of the sum; a ten (a hundred) too many
+			# the carry forgotten; at the top the middle drum counted once.  Never a ten too
+			# many beside a ten too few (play round 2026-12-31): `26 36 46` gives the answer
+			# away as the middle of three, and `2` for 17 + 19 fools nobody
 			var l: Array = [_min(v["goed"], vijf)]
 			if i == 5:
 				l.push_front(int(getal[0]) + int(getal[1]) + int(getal[2]))
-			l.append_array([_plus(v["goed"], vijf), absi(a - b)])
 			v["liever"] = _liever(l, v["goed"], tot)
 		uit.append(v)
 	return uit

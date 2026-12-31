@@ -56,7 +56,7 @@ func test_elke_ton_is_de_som_van_de_twee_eronder() -> void:
 		for j in 3:
 			var v: Dictionary = b["vragen"][j]
 			gelijk(int(v["goed"]), int(g[volg[j]]), "%s: vraag %d is die ton" % [wat, j])
-			waar((v["liever"] as Array).size() >= 2, "%s: vraag %d heeft afleiders" % [wat, j])
+			waar((v["liever"] as Array).size() >= 1, "%s: vraag %d heeft afleiders" % [wat, j])
 			_klopt(str(v["som"]), int(v["goed"]), "%s vraag %d" % [wat, j])
 		aantal[band] += 1
 		soorten[band][int(b["gat"])] = true
@@ -74,6 +74,24 @@ func _klopt(som: String, goed: int, wat: String) -> void:
 	var p := q[0].split("+")
 	gelijk(p.size(), 2, "%s: twee tonnen (%s)" % [wat, heel])
 	gelijk(int(p[0].strip_edges()) + int(p[1].strip_edges()), int(q[1].strip_edges()), "%s: %s" % [wat, heel])
+
+## Four buttons instead of the slate: the answer is never the middle of three numbers that
+## look alike (`26 36 46`, play round 2026-12-31: half of all strips), and nothing on the
+## strip is thrown out at a glance (`2` for 17 + 19).
+func test_de_knoppen_verraden_het_antwoord_niet() -> void:
+	var plek := [0, 0, 0, 0]
+	elke_beurt(func(b: Dictionary, n: int, band: int, dag: int, nr: int) -> void:
+		for i in 3:
+			var v: Dictionary = b["vragen"][i]
+			var g := int(v["goed"])
+			var stap := 10 if band == 4 else 100
+			var strook := Afleiders.vier(g, n * 131 + dag * 17 + nr * 101 + i, {"liever": v["liever"], "min": 0, "max": v["max"], "spreid": true})
+			var wat := "groep %d, %d gasten, dag %d, beurt %d, vraag %d: %s" % [band, n, dag, nr, i, str(strook)]
+			waar(not (strook.has(g - stap) and strook.has(g + stap)), "%s: %d is niet het midden van drie" % [wat, g])
+			waar(g < 2 * stap or strook[0] * 2 >= g, "%s: geen antwoord dat meteen afvalt" % wat)
+			plek[strook.find(g)] += 1)
+	for k in 4:
+		waar(plek[k] * 10 >= (plek[0] + plek[1] + plek[2] + plek[3]), "elke plek komt voor (%s)" % str(plek))
 
 ## The guests are in it: another number of guests is another middle drum, which
 ## counts twice in the top.
