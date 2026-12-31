@@ -87,6 +87,14 @@ func test_elke_sprong_komt_langs() -> void:
 			gelijk(vier.size(), 7, "groep 4, %d gasten, %d per dag: zeven beurten, zeven sprongen" % [n, per_dag])
 			gelijk(vijf.size(), 9, "groep 5, %d gasten, %d per dag: acht sprongen en halveren (%s)" % [n, per_dag, str(vijf.keys())])
 
+## A guest who strolls stands where the child sees him: not behind the desk (2026-12-31:
+## after his flight every animal went and stood there, only his ears over the screens).
+func test_niemand_kuiert_achter_de_lessenaar() -> void:
+	var k = Rooms.get_kamer("raketbasis")
+	waar(k.plekken.size() >= 8, "plekken genoeg om te kuieren (%d)" % k.plekken.size())
+	for p in k.plekken:
+		waar(not (p[0] > 72 and p[1] < 46), "(%d, %d) ligt niet achter de lessenaar" % [p[0], p[1]])
+
 # ------------------------------------------------------------- het plaatje
 
 ## What the picture knows never holds the number that is asked.

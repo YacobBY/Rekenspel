@@ -58,6 +58,7 @@ static func kamer() -> Dictionary:
 		"mijd": [{"x0": 4, "x1": 60, "z0": 16, "z1": 62},
 			{"x0": 2, "x1": 22, "z0": 62, "z1": 78},
 			{"x0": 74, "x1": 102, "z0": 26, "z1": 46},
+			{"x0": 74, "x1": 92, "z0": 10, "z1": 26},      # behind the desk nobody sees him
 			{"x0": 28, "x1": 56, "z0": 80, "z1": 96}],
 		"decor": [
 			{"n": "raketbasis_raket", "x": int(RAKET.x), "z": int(RAKET.y)},
