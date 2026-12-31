@@ -2,42 +2,54 @@ class_name KoffertorenBeurt
 extends RefCounted
 ## De koffertoren — the maths, pure and static (`docs/ontwerp/tien-kamers.md`).
 ##
-## The lift is LIJN cm high.  Band 4: one suitcase (`vast`) is in already, and
-## exactly TWO of the five on the belt fill the rest: 85 − 40 = 45 = 27 + 18, always
-## across the ten.  Band 5: the lift is empty and exactly THREE of the five fill it:
-## 240 = 85 + 65 + 90.  The other suitcases are the mistakes a child makes: the
-## partner one off, the partner ten more or ten less (the forgotten ten), a set that comes out
-## just beside the line.  `past` is proven to be the ONLY subset of any size that fits.
+## Two lifts a turn, the second one higher and with another belt.  A lift is LIJN cm
+## high.  Band 4: one suitcase (`vast`) is in already, and exactly TWO of the five on
+## the belt fill the rest: 85 − 40 = 45 = 27 + 18, always across the ten.  Band 5: the
+## lift is empty and exactly THREE of the five fill it: 240 = 85 + 65 + 90.  The other
+## suitcases are the mistakes a child makes: the partner one off, the partner ten more
+## or ten less (the forgotten ten), a set that comes out just beside the line.  `past`
+## is proven to be the ONLY subset of any size that fits.
 ##
-## A turn: {lijn, vast (0 = empty), bak: [5 lengths in cm], past: [places in bak],
-## vragen: [one question in the picture]}.
+## A turn: {liften: [LIFT, LIFT], vragen: [one question in the picture per lift]},
+## LIFT = {lijn, vast (0 = empty), bak: [5 lengths in cm], past: [places in bak]}.
 
 const AANTAL := 5
 const ZIN := "Welke koffers maken de lift vol?"
 
+const LIFTEN := 2
+
 static func maak(n: int, band: int, dag: int, nr: int) -> Dictionary:
 	var r := Sommen.Prng.new(n * 7919 + dag * 104729 + nr * 1299709 + band * 31)
-	var b := {}
-	for _poging in 4000:
-		b = _groep5(r, n, dag, nr) if band >= 5 else _groep4(r, n, dag, nr)
-		if not b.is_empty():
-			break
-	if b.is_empty():
-		b = {"lijn": 85, "vast": 40, "bak": [27, 19, 28, 18, 37], "past": [0, 3]}
-	b["vragen"] = [{"soort": "beeld", "icoon": "🧳", "zin": ZIN, "goed": sleutel(b["past"])}]
-	return b
+	var liften: Array = []
+	var vragen: Array = []
+	for k in LIFTEN:
+		var b := een_lift(r, lijn(n, band, dag, nr, k), band)
+		liften.append(b)
+		vragen.append({"soort": "beeld", "icoon": "🧳", "zin": ZIN, "goed": sleutel(b["past"])})
+	return {"liften": liften, "vragen": vragen}
 
-## The height of the lift: by the guests and the day, a second turn another one.
-static func lijn(n: int, band: int, dag: int, nr: int) -> int:
-	var d := posmod(dag + 2 * nr, 5)
+## One lift of `h` cm with its belt.
+static func een_lift(r: Sommen.Prng, h: int, band: int) -> Dictionary:
+	for _poging in 4000:
+		var b := _groep5(r, h) if band >= 5 else _groep4(r, h)
+		if not b.is_empty():
+			return b
+	return {"lijn": 85, "vast": 40, "bak": [27, 19, 28, 18, 37], "past": [0, 3]}
+
+## The height of lift `k`: by the guests and the day, a second turn another one, and
+## the second lift always the higher of the two (groep 4 by 15 or 20 cm, groep 5 by
+## 60 to 110).
+static func lijn(n: int, band: int, dag: int, nr: int, k: int) -> int:
+	var d := posmod(dag + 2 * nr + 2 * k, 5)
 	var g := clampi(n, 1, 8)
-	return 150 + 20 * g + 10 * d if band >= 5 else 55 + 5 * g + d
+	if band >= 5:
+		return (150 if k == 0 else 240) + 10 * g + 10 * (d if k == 0 else mini(d, 3))
+	return (58 if k == 0 else 76) + 2 * g + d
 
 static func _tussen(r: Sommen.Prng, a: int, b: int) -> int:
 	return a + int(r.volgende() * float(b - a + 1))
 
-static func _groep4(r: Sommen.Prng, n: int, dag: int, nr: int) -> Dictionary:
-	var h := lijn(n, 4, dag, nr)
+static func _groep4(r: Sommen.Prng, h: int) -> Dictionary:
 	var x := _tussen(r, 15, 44)
 	var y := _tussen(r, 15, 44)
 	var nodig := x + y
@@ -52,8 +64,7 @@ static func _groep4(r: Sommen.Prng, n: int, dag: int, nr: int) -> Dictionary:
 	var tien := (x if r.volgende() < 0.5 else y) + (10 if r.volgende() < 0.35 else -10)
 	return _pak(r, h, h - nodig, [x, y], [x + af, y + af, tien])
 
-static func _groep5(r: Sommen.Prng, n: int, dag: int, nr: int) -> Dictionary:
-	var h := lijn(n, 5, dag, nr)
+static func _groep5(r: Sommen.Prng, h: int) -> Dictionary:
 	var laag := maxi(7, int(h * 0.042))
 	var hoog := int(h * 0.094)
 	var x := 5 * _tussen(r, laag, hoog)

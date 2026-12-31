@@ -28,18 +28,23 @@ badhuis op `x` 53).  Een geheime kelder vol kleur: bakstenen gewelven in donkere
 
 ## 2. De beurt
 
-Eén vraag, in het plaatje (`soort: beeld`): `🧳 Welke koffers maken de lift vol?`
+Twee liften, dus twee vragen in het plaatje (`soort: beeld`), beide `🧳 Welke koffers maken de lift vol?`; de tweede lift is
+hoger en krijgt een andere band (speelronde 2026-12-31: één som van twee tikken stond tegenover bijna vijf seconden film).  Beide staan op
+dezelfde schaal in beeld (`maat`), dus de tweede IS hoger; alleen op een plat liggend plaatje houdt de eerste zijn eigen schaal als
+zijn kleinste koffer anders zijn getal niet draagt.
 1. Het plaatje is de open lift van voren: een rode streep bovenin, ernaast een pijl van de vloer tot
    de streep met een bordje `85 cm`.  Op de band aan de voet vijf koffers, **elk zo hoog als zijn
    getal** op dezelfde schaal als de lift, met een label.
 2. Tik op een koffer → hij springt op de stapel.  Tik erop in de lift → hij springt terug
    (telt als spelen; elke koffer eruit ging er eerst in, dus R1 blijft).
 3. Nergens een totaal of een rest.
-4. **Vol** (`raak`): het hek schuift dicht, het dier springt op het dak, de lift rijdt door de rots
+4. **De eerste vol** (`film_weg`, 1,7 s): het hek dicht, de lift rijdt zonder het dier het beeld uit, het dier springt van plezier, wat op
+   de band lag rolt weg; dan zakt een hogere lift en rolt een nieuwe band binnen.
+5. **De tweede vol** (`raak`): het hek schuift dicht, het dier springt op het dak, de lift rijdt door de rots
    omhoog (de mol zwaait), in de hal duwt de piccolo de bagagewagen erbij, de toren springt er koffer
    voor koffer op en het dier er bovenop.  4,7 s, één klok (`film_rit`); na ⬅ of herladen begint de
-   rit opnieuw.  Slotkaart `De lift zat precies vol!`.
-5. **Mis**: `hoog` = de koffer steekt over de streep, bonkt tegen het dak; `laag` = niets op de band
+   rit opnieuw.  Slotkaart `Beide liften precies vol!`.
+6. **Mis**: `hoog` = de koffer steekt over de streep, bonkt tegen het dak; `laag` = niets op de band
    past nog in het gat, het hek wil dicht, rammelt, springt open.  In beide gevallen glijdt alles
    wat het kind erin zette terug, het dier is sip (`Ui.misser`), dezelfde vraag blijft.  Nooit een
    getal erbij.
@@ -49,12 +54,12 @@ Een halve stapel staat in de opslag (`eigen.erin`) en is er na ⬅ of herladen n
 
 |  | lift | erin | past |
 |---|---|---|---|
-| groep 4 | `55 + 5·N + ((dag + 2·nr) mod 5)` = 60…99 cm | één koffer | precies 2 van de 5, over het tiental: 85 − 40 = 45 = 27 + 18 |
-| groep 5 | `150 + 20·N + 10·((dag + 2·nr) mod 5)` = 170…350 cm | leeg | precies 3 van de 5: 240 = 85 + 65 + 90; twee eindigen op een 5 |
+| groep 4 | `58 + 2·N + d`, dan `76 + 2·N + d'` = 60…96 cm; d = (dag + 2·nr) mod 5, d' = (d + 2) mod 5: de tweede 15 of 20 hoger | één koffer | precies 2 van de 5, over het tiental: 85 − 40 = 45 = 27 + 18 |
+| groep 5 | `150 + 10·N + 10·d`, dan `240 + 10·N + 10·min(d', 3)` = 160…350 cm: de tweede 60 tot 110 hoger | leeg | precies 3 van de 5: 240 = 85 + 65 + 90; twee eindigen op een 5 |
 
 Afleiders groep 4: beide koffers één ernaast (28 en 19, of 26 en 17) en één van de twee plus of min
 tien (het vergeten tiental: 37, of 17; altijd plus tien maakte de grootste koffer 9 van de 10 keer een
-afleider, en dan is "nooit de grootste" een truc — speelronde 2026-12-31); groep 5: één ± 10 en één ± 5.  De maker bewijst per beurt dat van alle
+afleider, en dan is "nooit de grootste" een truc — speelronde 2026-12-31); groep 5: één ± 10 en één ± 5.  De maker bewijst per lift dat van alle
 31 deelverzamelingen **precies één** past en dat er een stel is dat er net naast zit (1 cm / 5 of
 10 cm).  Eén centimeter is hooguit 3,1 eenheden (4,4 op een
 liggende tablet): het oog kiest tussen groot en klein, de laatste stap

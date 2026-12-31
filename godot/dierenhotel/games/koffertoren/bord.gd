@@ -9,11 +9,13 @@ extends BordVlak
 ## still to go: one centimetre is under three units, so the last step has to be
 ## worked out.
 ##
-## Three little films, all of them made here from one clock (`_ft`), so the game only
+## Four little films, all of them made here from one clock (`_ft`), so the game only
 ## says which one: `hoog` (it pokes over the line, bumps, everything slides back),
-## `laag` (nothing fits any more: the gate tries to shut, rattles, everything back)
-## and `rit` (the gate shuts, the animal jumps on the roof, up through the rock, and
-## in the lobby the tower goes on the trolley with the animal on top of it).
+## `laag` (nothing fits any more: the gate tries to shut, rattles, everything back),
+## `weg` (the first lift is full: the gate shuts, up it goes, what is left on the belt
+## rolls away; the next question lets a higher one down) and `rit` (the second one: the
+## animal jumps on the roof, up through the rock, and in the lobby the tower goes on the
+## trolley with the animal on top of it).
 
 const HOP := 0.34            ## a suitcase in the air
 const MIS_T := 0.95          ## a film of a miss: the stack stands this long
@@ -23,6 +25,10 @@ const RIT_OP := 2.6          ## ... and is upstairs
 const RIT_UIT := 2.95        ## the first suitcase jumps out
 const RIT_STAP := 0.2        ## ... and the next one after it
 const RIT := 4.7             ## the whole ride
+const WEG_VAN := 0.5         ## the first lift: the gate is shut, it leaves
+const WEG_OP := 1.5          ## ... and is out of sight
+const WEG_T := 1.7
+const NEER := 0.7            ## the next one comes down
 
 const INKT := Color("#4A3B33")
 const KOOI := Color("#4A3A54")
@@ -42,6 +48,7 @@ var _t := 0.0
 var _oud := 0
 var _m := {}                 ## the measures of the last question, kept for the end
 var _nieuw := 0.0            ## the belt brings the suitcases in
+var _neer := 0.0             ## the second lift is on its way down (seconds to go)
 var stil := false            ## reduced motion: no clock at all
 var _pan := 0.0              ## how far the camera looks to the right (≤ 0)
 
@@ -54,8 +61,13 @@ static func maten(v: Rect2, q: Dictionary) -> Dictionary:
 	var lijn := float(q.get("lijn", 85))
 	var bak: Array = q.get("bak", [])
 	var hoogste := 20.0
+	var kleinste := INF
 	for b in bak:
 		hoogste = maxf(hoogste, float(b))
+		kleinste = minf(kleinste, float(b))
+	# (the two lifts of a turn on one scale: the second one is really higher)
+	var maat: Vector2 = q.get("maat", Vector2.ZERO)
+	maat = maat.max(Vector2(lijn, hoogste))
 	var rechtop := h > w * 0.8
 	var voet := 30.0                       # the belt
 	var kop := 44.0 if rechtop else 34.0   # roof, wheel and cable
@@ -65,14 +77,16 @@ static func maten(v: Rect2, q: Dictionary) -> Dictionary:
 	var top := (4.4 if ruim else 3.1) if lijn < 120.0 else (1.9 if ruim else 1.5)
 	var m := {"rechtop": rechtop, "band_y": h - voet}
 	if rechtop:
-		var s := minf(top, (h - kop - SLAB - 16.0 - voet) / (lijn + hoogste))
+		var s := minf(top, (h - kop - SLAB - 16.0 - voet) / (maat.x + maat.y))
 		m["s"] = s
-		m["vloer"] = floorf(h - voet - hoogste * s - 16.0 - SLAB)
+		m["vloer"] = floorf(h - voet - maat.y * s - 16.0 - SLAB)
 		m["cx"] = w * 0.5
 		m["band_x"] = 0.0
 		m["band_b"] = w
 	else:
-		m["s"] = minf(top, (h - kop - voet - 4.0) / maxf(lijn, hoogste))
+		# (on a flat picture the smallest suitcase still has to carry its number)
+		m["s"] = minf(minf(top, (h - kop - voet - 4.0) / maxf(lijn, hoogste)),
+			maxf((h - kop - voet - 4.0) / maxf(maat.x, maat.y), 22.0 / kleinste))
 		m["vloer"] = h - voet
 		m["cx"] = w * 0.25
 		m["band_x"] = w * 0.45
@@ -136,11 +150,19 @@ func _erin() -> Array:
 
 func zet(params: Dictionary) -> void:
 	var eerst := p.is_empty()
+	var ander := not eerst and int(p.get("nr", 0)) != int(params.get("nr", 0))
 	var voor := _erin().duplicate() if not eerst else []
 	super(params)
 	stil = bool(p.get("rust", false))
-	if eerst:
+	if eerst or ander:
 		_nieuw = 0.0 if stil or not (p.get("erin", []) as Array).is_empty() else 0.8
+	if ander:
+		# the next lift with its own belt: nothing of the last one flies there
+		_film = ""
+		_ft = 0.0
+		_vlucht.clear()
+		_neer = 0.0 if stil else NEER
+	if eerst or ander:
 		return
 	# the child goes on before the last film is out
 	if _film in ["hoog", "laag"] and not (p.get("erin", []) as Array).is_empty():
@@ -169,8 +191,14 @@ func film_mis(soort: String, stapel: Array) -> void:
 	_stapel = stapel.duplicate()
 	_wissel(voor, _erin())
 
+func film_weg(vanaf := 0.0) -> void:
+	_film_op("weg", vanaf)
+
 func film_rit(vanaf := 0.0) -> void:
-	_film = "rit"
+	_film_op("rit", vanaf)
+
+func _film_op(welke: String, vanaf: float) -> void:
+	_film = welke
 	_ft = vanaf
 	_vlucht.clear()
 	queue_redraw()
@@ -187,17 +215,18 @@ func _process(dt: float) -> void:
 				queue_redraw()
 		return
 	_t += dt
-	var druk := not _vlucht.is_empty() or _nieuw > 0.0
+	var druk := not _vlucht.is_empty() or _nieuw > 0.0 or _neer > 0.0
 	for i in _vlucht.keys():
 		_vlucht[i]["t"] = float(_vlucht[i]["t"]) + dt
 		if float(_vlucht[i]["t"]) >= HOP:
 			_vlucht.erase(i)
 	_nieuw = maxf(0.0, _nieuw - dt)
+	_neer = maxf(0.0, _neer - dt)
 	if _film != "":
 		druk = true
 		var was := _ft
 		_ft += dt
-		if _film != "rit":
+		if _film in ["hoog", "laag"]:
 			if was < MIS_T and _ft >= MIS_T:
 				_wissel(_stapel, p.get("erin", []))
 			elif _ft > MIS_T + HOP:
@@ -229,7 +258,7 @@ func _teken(v: Rect2) -> void:
 	var fase := str(p.get("fase", ""))
 	var m := maten(v, p)
 	_pan = 0.0
-	if fase == "vraag":
+	if fase == "vraag" or _film == "weg":
 		_m = m
 	elif bool(m["rechtop"]) and not _m.is_empty() and is_equal_approx(float(_m.get("cx", 0.0)), float(m["cx"])):
 		# the card with its ✓ is taller, so the picture ends sooner: the same picture,
@@ -258,18 +287,35 @@ func _vraag(v: Rect2, m: Dictionary) -> void:
 	var schud := sin(_ft * 52.0) * 4.0 * (1.0 - klap) if mis and klap > 0.0 and not stil else 0.0
 	_kelder(v, m, 0.0)
 	var pose := "rust"
+	var hup := 0.0
+	# the first lift leaves, the second one comes down: `op` is how far over its place
+	var weg := _film == "weg"
+	var ver := float(m["vloer"]) + 60.0
+	var op := 0.0
+	if weg:
+		op = ver * pow(_deel(_ft, WEG_VAN, WEG_OP), 2.0)
+	elif _neer > 0.0:
+		op = ver * pow(_neer / NEER, 2.0)
 	if mis and (klap > 0.0 or stil):
 		pose = "sip"
+	elif weg:
+		pose = "blijA" if stil or int(_ft * 6.0) % 2 == 0 else "blijB"
+		hup = 0.0 if stil else absf(sin(_ft * 8.0)) * 9.0
 	elif not stil and fmod(_t, 5.0) > 4.4:
 		pose = "kijk"
-	_gast(_dier_plek(m), m["dier"], pose)
-	_maatlat(m)
+	_gast(_dier_plek(m) - Vector2(0.0, hup), m["dier"], pose)
+	if not weg:
+		_maatlat(m)
 	var dicht := 0.0
+	if weg:
+		dicht = _zacht(_deel(_ft, 0.1, WEG_VAN - 0.05))
 	if mis and _film == "laag" and not stil:
 		# the gate wants to shut, and springs open again: twice
 		dicht = 0.62 * absf(sin(clampf(klap, 0.0, 1.0) * PI * 2.0))
-	_kooi(m, Vector2(float(m["cx"]) + schud * 0.4, m["vloer"]), 1.0, dicht, erin, schud,
-		_film if mis and klap > 0.0 else "")
+	_kabel(m, float(m["vloer"]) - op - float(p["lijn"]) * float(m["s"]) - 30.0)
+	if op < ver:
+		_kooi(m, Vector2(float(m["cx"]) + schud * 0.4, float(m["vloer"]) - op), 1.0, dicht, erin, schud,
+			"raak" if weg else (_film if mis and klap > 0.0 else ""))
 	_lopende_band(m, 0.0)
 	# the suitcases on the belt, and over everything what is in the air
 	var los: Array = []
@@ -280,6 +326,8 @@ func _vraag(v: Rect2, m: Dictionary) -> void:
 			var r := op_de_band(m, p["bak"], i)
 			if _nieuw > 0.0:
 				r.position.x += float(v.size.x) * 0.9 * pow(clampf(_nieuw / 0.8, 0.0, 1.0), 1.6)
+			elif weg:
+				r.position.x -= float(v.size.x) * pow(_deel(_ft, WEG_VAN + 0.2, WEG_T), 1.6)
 			_wiebel(r, i)
 	for i in los:
 		_koffer(_in_de_lucht(_vlucht[i], _waar(m, p, erin, i)), i, int(p["bak"][i]))
@@ -515,7 +563,7 @@ func _kooi(m: Dictionary, o: Vector2, z: float, dicht: float, erin: Array, schud
 	var wy := dk.position.y - 9.0
 	draw_circle(Vector2(0, wy), 11.0, KamerKelder.STAAL_D)
 	draw_circle(Vector2(0, wy), 8.6, KamerKelder.STAAL_L)
-	var draai := 0.0 if stil else (_ft * 9.0 if _film == "rit" else 0.4)
+	var draai := 0.0 if stil else (_ft * 9.0 if _film in ["rit", "weg"] else 0.4)
 	for k in 3:
 		var r := Vector2.from_angle(draai + TAU * float(k) / 3.0) * 8.0
 		draw_line(Vector2(0, wy), Vector2(0, wy) + r, KamerKelder.STAAL_D, 2.0)
@@ -655,7 +703,7 @@ func _lopende_band(m: Dictionary, dy: float) -> void:
 	paneel(Rect2(x + 2.0, y - 1.0, b - 4.0, 21.0), KamerKelder.RUBBER, 10.0, Color("#332D3A"), 2)
 	draw_rect(Rect2(x + 10.0, y + 1.0, b - 20.0, 3.0), KamerKelder.RUBBER_L)
 	var n := int(b / 30.0)
-	var loop := _nieuw * -8.0
+	var loop := _nieuw * -8.0 - (maxf(0.0, _ft - WEG_VAN) * 8.0 if _film == "weg" else 0.0)
 	for k in n:
 		var c := Vector2(x + b * (float(k) + 0.5) / float(n), y + 10.5)
 		draw_circle(c, 6.4, KamerKelder.STAAL)
