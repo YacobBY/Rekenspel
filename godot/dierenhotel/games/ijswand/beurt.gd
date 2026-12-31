@@ -9,7 +9,9 @@ extends RefCounted
 ## ("wat zit in de tafel van 7?") that is answered five times, each time with
 ## another three numbers — five judged taps, see `spel.gd`.
 ##
-##   t      6, 7, 8 or 9: 6 + (N + day + turn) mod 4
+##   t      6, 7, 8 or 9: 6 + (N + turn) mod 4 — the turn alone moves it on, so every
+##          next climb is the next table (with the day in it a child who climbs once a
+##          day would only ever meet two of the four: day and turn go up together)
 ##   band 4 five rising multipliers out of 3 … 10, at most one of the two
 ##          giveaways 5 and 10:            t = 7: 21 · 42 · 49 · 56 · 63
 ##   band 5 past the ten times and the tens of the table — two out of 11 … 19,
@@ -32,7 +34,7 @@ const GIFT4 := [5, 10]
 const GROEP5 := [[11, 12, 13, 14], [15, 16, 17, 18, 19], [20, 30, 40], [50, 60], [70, 80, 90]]
 
 static func maak(n: int, band: int, dag: int, nr: int) -> Dictionary:
-	var t: int = TAFELS[(n + dag + nr) % TAFELS.size()]
+	var t: int = TAFELS[posmod(n + nr, TAFELS.size())]
 	var r := Sommen.Prng.new(n * 7919 + dag * 104729 + nr * 1299709 + band * 31)
 	var keren := _keren(band, r)
 	var rang := _verdeel(r)

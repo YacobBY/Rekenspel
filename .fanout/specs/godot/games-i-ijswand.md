@@ -27,9 +27,10 @@ Wrong: the block breaks off, he swings on the rope and hangs where he hung, the 
 - `State.tel` gets the mean time to THINK per row (misses included; films, pauses and naps not), as a number card does.
 
 ## The numbers (`beurt.gd`)
-t = 6 + (N + day + turn) mod 4.  Three numbers per row, one in the table, rising from row to row.
+t = 6 + (N + turn) mod 4: every next climb is the next table (not the day: day and turn go up together, and once a day
+gave two of the four tables for ever; play round of 2026-12-31).  Three numbers per row, one in the table, rising from row to row.
 - Band 4: five multipliers out of 3 … 10, at most one of 5 and 10 (2 × t, which the design had, is a giveaway and left out).
-  t = 9, N = 5, day 2: 25 24 **27** · **36** 35 40 · 55 **54** 60 · **63** 70 64 · 80 **81** 79.
+  t = 9, for instance: 25 24 **27** · **36** 35 40 · 55 **54** 60 · **63** 70 64 · 80 **81** 79.
 - Band 5: one of 11 … 14, one of 15 … 19, one of 20/30/40, 50/60, 70/80/90 times t.  t = 7: 91 · 112 · 280 · 420 · 630.
 - Wrong ones: the neighbour's product (p ± k) on one side, one close by (± 1 … 4; at the tens ± 10, ± 20) on the other; never a
   multiple of t; in an even table at least one of them is even.

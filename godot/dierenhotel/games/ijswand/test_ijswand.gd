@@ -112,6 +112,17 @@ func test_in_elke_rij_draagt_er_precies_een() -> void:
 			for j in 3:
 				waar(lijst[j] > 0.29 * som and lijst[j] < 0.38 * som, "groep %d: eerlijk verdeeld (%s)" % [band, str(lijst)])
 
+## Every next climb is the next table, whether he climbs once a day, twice, or four times on
+## one day (2026-12-31: once a day with five guests it was 8, 6, 8, 6 for ever).
+func test_elke_tafel_komt_langs() -> void:
+	for band in [4, 5]:
+		for n in range(1, 9):
+			for per_dag in [1, 2, 4]:
+				var gezien := {}
+				for nr in 4:
+					gezien[int(IjswandBeurt.maak(n, band, 1 + nr / per_dag, nr)["t"])] = true
+				gelijk(gezien.size(), 4, "groep %d, %d gasten, %d per dag: vier klimmen, vier tafels" % [band, n, per_dag])
+
 func test_het_plaatje_verraadt_niets() -> void:
 	var g := await _start(5, 4)
 	var p := g.bord_params()
