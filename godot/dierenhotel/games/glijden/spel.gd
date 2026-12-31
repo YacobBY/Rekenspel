@@ -71,6 +71,10 @@ func _kaart_neer() -> void:
 	if fase() == "af" and _kaart != null and Ui.staand():
 		_kaart.set_meta(Ui.VOET_META, true)
 		ctx.wereld.vuil()
+	# three rings are a strip of three to the dutje: he lies down at the second miss, when
+	# only the right one is left (play round 2026-12-31: it came at the third, too late)
+	if fase() == "vraag" and _kaart != null:
+		_kaart.set_meta(Ui.KEUZES_META, 3)
 
 func bord_params() -> Dictionary:
 	var q := super()

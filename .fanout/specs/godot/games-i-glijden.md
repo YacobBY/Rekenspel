@@ -79,6 +79,7 @@ elk bad.  De plek van de goede band is geloot (28–39 % per plek over alle beur
 ## 5. Open
 
 - Door geen kind gespeeld, en alleen in Chromium gezien.
-- De gok is 1 op 3 (dan 1 op 2): daar is het dutje voor.
+- De gok is 1 op 3 (dan 1 op 2): daar is het dutje voor.  Drie banden tellen als een strook van drie
+  (`KEUZES_META`): hij gaat liggen bij de TWEEDE misser, als alleen de goede nog over is.
 - `38 + 19` en `80 − 49` vragen meer rekentijd dan één kaart; drie rondes is ongeveer een minuut plus het
   denken.  Is dat te lang, dan is twee rondes één regel in `beurt.gd` (en de emmer in `film.gd`).

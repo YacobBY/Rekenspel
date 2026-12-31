@@ -286,6 +286,35 @@ func test_weglopen_uit_een_rit_telt() -> void:
 	gelijk(gezien(g), voor, "onveranderd")
 	af()
 
+## Three rings: at the second miss only the right one is left, so then he takes his nap
+## (AGENTS §1 rule 3, play round 2026-12-31: it came at the third).
+func test_na_twee_missers_een_dutje() -> void:
+	op()
+	wereld(5, 4)
+	waar(Games.start(spel()), "het spel start")
+	waar(await tot_vraag(0), "de vraag komt")
+	await beelden(3)
+	Ui.dutje.aan = true
+	var g := draait()
+	var fout_: Array = []
+	for d in g.bord().doelen():
+		if str(d["id"]).begins_with("r") and int(d["waarde"]) != int(g.vraag()["goed"]):
+			fout_.append(str(d["id"]))
+	gelijk(fout_.size(), 2, "twee verkeerde banden")
+	for i in 2:
+		# not a quick miss: those count double by themselves
+		g._kaart.set_meta(Ui.OPEN_META, Ui.dutje.nu() - 30.0)
+		waar(g.bord().proef_tik(fout_[i]), "band %s" % fout_[i])
+		await _rit_uit(g, i == 0)
+		gelijk(int(stand()["missers"]), i + 1, "misser %d" % (i + 1))
+		gelijk(Ui.dutje.slaapt(), i == 1, "na misser %d" % (i + 1))
+		if i == 0:
+			var tot := Time.get_ticks_msec() + 6000
+			while Time.get_ticks_msec() < tot and not g.mag_tikken():
+				await beelden(1)
+	Ui.dutje_voor_test()
+	af()
+
 ## R1 (`tests/test_rekenaandeel_alle.gd`): also when the child taps the bucket as often as
 ## it may, there is more maths than play in the turn.
 func test_rekenaandeel() -> void:
