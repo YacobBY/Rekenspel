@@ -57,7 +57,7 @@ func test_elke_ton_is_de_som_van_de_twee_eronder() -> void:
 			var v: Dictionary = b["vragen"][j]
 			gelijk(int(v["goed"]), int(g[volg[j]]), "%s: vraag %d is die ton" % [wat, j])
 			waar((v["liever"] as Array).size() >= 1, "%s: vraag %d heeft afleiders" % [wat, j])
-			_klopt(str(v["som"]), int(v["goed"]), "%s vraag %d" % [wat, j])
+			_klopt(b, j, "%s vraag %d" % [wat, j])
 		aantal[band] += 1
 		soorten[band][int(b["gat"])] = true
 		if int(b["gat"]) >= 0:
@@ -67,13 +67,39 @@ func test_elke_ton_is_de_som_van_de_twee_eronder() -> void:
 	gelijk(gaten[5] * 2, aantal[5], "groep 5: een op de twee")
 	gelijk(soorten[5].size(), 4, "groep 5: elk van de drie")
 
-## The sum line with the answer in it is true: `17 + 26 =`, `17 + __ = 43`.
-func _klopt(som: String, goed: int, wat: String) -> void:
-	var heel := som.replace("__", str(goed)) if som.contains("__") else som + " " + str(goed)
-	var q := heel.split("=")
-	var p := q[0].split("+")
-	gelijk(p.size(), 2, "%s: twee tonnen (%s)" % [wat, heel])
-	gelijk(int(p[0].strip_edges()) + int(p[1].strip_edges()), int(q[1].strip_edges()), "%s: %s" % [wat, heel])
+## The card does not say the sum, the picture does and whole: a plus between two drums, `=`
+## under the third; two of the three show their number, and the third is what is asked.
+func _klopt(b: Dictionary, j: int, wat: String) -> void:
+	var v: Dictionary = b["vragen"][j]
+	waar(str(v.get("som", "")) == "" and not RegEx.create_from_string("[0-9]").search(str(v["zin"])),
+		"%s: geen getal en geen som op de kaart (%s)" % [wat, v["zin"]])
+	var t := TonnenBeurt.toren(b, j)
+	var twee: Array = TonnenBeurt.samen(b, j)
+	var som := TonnenBeurt.boven(b, j)
+	gelijk(twee.size(), 2, "%s: twee tonnen" % wat)
+	gelijk(str(TonnenBeurt.ONDER[som]), str(twee), "%s: en de ton erboven" % wat)
+	var getal: Array = []
+	var te_zien := 0
+	for i in [twee[0], twee[1], som]:
+		te_zien += 1 if int(t[i]["n"]) >= 0 else 0
+		getal.append(int(t[i]["n"]) if int(t[i]["n"]) >= 0 else int(v["goed"]))
+	gelijk(te_zien, 2, "%s: twee van de drie getallen staan er" % wat)
+	gelijk(int(getal[0]) + int(getal[1]), int(getal[2]), "%s: de som klopt (%s)" % [wat, str(getal)])
+
+## `+` and `=` lie clear of each other and of every number that counts, on each size.
+func test_plus_en_is_staan_vrij() -> void:
+	for maat in [Vector2(352, 310), Vector2(352, 414), Vector2(472, 306), Vector2(732, 200), Vector2(708, 140), Vector2(990, 430)]:
+		for geval in [[5, 4, 2, 0], [5, 4, 3, 0], [1, 5, 1, 0]]:
+			var b := beurt(geval[0], geval[1], geval[2], geval[3])
+			var bord := TonnenBord.new()
+			bord.size = maat
+			var m := bord.maten(bord.vak())
+			var h := TonnenBeurt.hangt(int(b["gat"])) >= 0
+			var q := TonnenBord.is_mid(m, h)
+			var br: float = m["b"]
+			waar(q.length() >= br * (0.145 + 0.145 * (0.94 if h else 0.80)) - 1.0 or maat.y < 250.0,
+				"%s %s: plus en is raken elkaar niet (%.1f)" % [str(maat), str(geval), q.length()])
+			bord.free()
 
 ## Four buttons instead of the slate: the answer is never the middle of three numbers that
 ## look alike (`26 36 46`, play round 2026-12-31: half of all strips), and nothing on the

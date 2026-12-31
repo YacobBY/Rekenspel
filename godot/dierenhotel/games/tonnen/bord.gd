@@ -6,6 +6,7 @@ extends BordVlak
 ## Params (`games/tonnen/spel.gd::bord_params`, never the right answer):
 ##   toren   six drums `{n, s}` (`TonnenBeurt.toren`)
 ##   samen   the two drums the question adds up: the plus stands between them
+##   boven   the drum that is their sum: `=` stands under it
 ##   fase    vraag | feest | af
 ##   film    {naam: "val" | "rol" | "klim", i: drum, t0: ms} or {}
 ##   mis     when the last miss was (ms): the animal is sad, the place shivers
@@ -471,12 +472,14 @@ func _ton(i: int, m: Dictionary, t: float) -> void:
 	draw_texture_rect(pl.tex, Rect2(Vector2(pl.dx, pl.dy) * f, Vector2(pl.w, pl.h) * f), false)
 	if int(d["n"]) >= 0 and float(s["n"]) > 0.0:
 		var plus := (p.get("samen", []) as Array).find(i) if t < 0.0 else -1
+		if t < 0.0 and i == int(p.get("boven", -1)) and not (p.get("samen", []) as Array).is_empty():
+			plus = 2
 		_getal(Vector2(0, KIJK_RY * e - op * 0.5), int(d["n"]), m, float(s["n"]), plus)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 ## The number on the belly of a drum; gold round it while it is in the sum: `plus`
 ## 0 the left one of the two, 1 the right one (both a little away from the plus
-## sign between them), -1 not in it.
+## sign between them), 2 the drum over them that is their sum, -1 not in it.
 func _getal(c: Vector2, n: int, m: Dictionary, groot: float, plus: int) -> void:
 	var b: float = m["b"]
 	var telt := plus >= 0
@@ -486,7 +489,7 @@ func _getal(c: Vector2, n: int, m: Dictionary, groot: float, plus: int) -> void:
 	if telt:
 		paneel(r.grow(b * 0.045), GOUD, b * 0.18)
 	paneel(r, CREME, b * 0.14, GOUD_D if not telt else CREME, 2)
-	if telt:
+	if telt and plus < 2:
 		c.x += b * (0.035 if plus == 1 else -0.035)
 	_cijfers(c, str(n), letter, INKT)
 
@@ -553,19 +556,36 @@ func _streepjes(rand: PackedVector2Array, kl: Color, dik: float, lang: float) ->
 				over = lang
 				aan = not aan
 
-## The plus between the two drums of the question.
+## The plus between the two drums of the question and `=` under the drum that is their
+## sum: the sum itself, read from the ground up.
 func _plus(m: Dictionary) -> void:
 	var samen: Array = p.get("samen", [])
 	if samen.size() != 2 or film_t() >= 0.0:
 		return
 	var b: float = m["b"]
+	var bruin := Color("#7A4A22")
 	var c: Vector2 = ((m["voet"][samen[0]] as Vector2) + (m["voet"][samen[1]] as Vector2)) * 0.5
 	c += Vector2(0, KIJK_RY * float(m["e"]) - float(m["op"]) * 0.5)
 	var r := b * 0.145
-	draw_circle(c, r + 2.0, Color("#7A4A22"))
+	draw_circle(c, r + 2.0, bruin)
 	draw_circle(c, r, GOUD)
-	draw_line(c - Vector2(r * 0.55, 0), c + Vector2(r * 0.55, 0), Color("#7A4A22"), r * 0.30)
-	draw_line(c - Vector2(0, r * 0.55), c + Vector2(0, r * 0.55), Color("#7A4A22"), r * 0.30)
+	draw_line(c - Vector2(r * 0.55, 0), c + Vector2(r * 0.55, 0), bruin, r * 0.30)
+	draw_line(c - Vector2(0, r * 0.55), c + Vector2(0, r * 0.55), bruin, r * 0.30)
+	var i := int(p.get("boven", -1))
+	if i < 3:
+		return
+	# halfway between the plus and the number over it
+	var hangt: bool = str(p["toren"][i]["s"]) == "hangt"
+	var q := is_mid(m, hangt)
+	var g := r * (0.94 if hangt else 0.80)
+	draw_circle(c + q, g + 2.0, bruin)
+	draw_circle(c + q, g, GOUD)
+	for s in [-1.0, 1.0]:
+		draw_line(c + q + Vector2(-g * 0.52, s * g * 0.27), c + q + Vector2(g * 0.52, s * g * 0.27), bruin, g * 0.27)
+
+## Where `=` stands, from the plus.
+static func is_mid(m: Dictionary, hangt: bool) -> Vector2:
+	return Vector2(0, -float(m["op"]) * 0.5 - (float(m["b"]) * 0.15 if hangt else 0.0))
 
 # ------------------------------------------------------------------ het dier
 

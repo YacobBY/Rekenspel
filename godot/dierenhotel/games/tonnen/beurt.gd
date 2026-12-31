@@ -11,7 +11,7 @@ extends RefCounted
 ## Three questions a turn, and the third is the sum of the child's own answers:
 ##   gewoon   the three on the ground are numbered, 3, 4 and 5 are asked
 ##   een gat  one of the ground drums is missing and the drum over it hangs on its
-##            rope with its number: `17 + __ = 43`; then the other one, then the top
+##            rope with its number (17 and ? under 43); then the other one, then the top
 ##
 ##   groep 4 (band 4): 17, 26, 18 -> 43, 44 -> 87.  Both lower sums cross the ten,
 ##            the top stays under 100; the MIDDLE drum is missing one day in three.
@@ -21,10 +21,11 @@ extends RefCounted
 ##
 ## The middle drum — it counts twice — comes from the guests and the day.
 
-const T_TON := "Welk getal komt op de ton?"
+## The card asks, the DRUMS say the sum: it is not on the card (2026-12-31, after the play
+## round: with `29 + 17 =` written out nobody had to look at the tower).
+const T_TON := "Hoeveel zijn de twee samen?"
 const T_GAT := "Welke ton past eronder?"
 const T_TOP := "Welk getal komt bovenaan?"
-const GAT := "__"
 
 ## The two drums under drum 3, 4 and 5.
 const ONDER := {3: [0, 1], 4: [1, 2], 5: [3, 4]}
@@ -99,22 +100,17 @@ static func _vragen(getal: Array, gat: int, vijf: bool) -> Array:
 	for i in volgorde(gat):
 		var v := {"soort": "getal", "min": 0, "max": tot, "goed": int(getal[i])}
 		if i < 3:
-			# the missing drum on the ground: `17 + __ = 43`, `__ + 26 = 43`
-			var boven := hangt(gat)
-			var o: Array = ONDER[boven]
+			# the missing drum on the ground: 17 + ? = 43, ? + 26 = 43
+			var haak := hangt(gat)
+			var o: Array = ONDER[haak]
 			var ander: int = getal[o[0]] if o[1] == i else getal[o[1]]
 			v["icoon"] = "🥁"
 			v["zin"] = T_GAT
-			v["som"] = ("%s + %d = %d" % [GAT, ander, getal[boven]]) if o[0] == i \
-				else ("%d + %s = %d" % [ander, GAT, getal[boven]])
 			# the ten that was not borrowed (43 − 17 → 36), the two numbers just added
-			v["liever"] = _liever([_plus(v["goed"], vijf), getal[boven] + ander], v["goed"], tot)
+			v["liever"] = _liever([_plus(v["goed"], vijf), getal[haak] + ander], v["goed"], tot)
 		else:
-			var a: int = getal[ONDER[i][0]]
-			var b: int = getal[ONDER[i][1]]
 			v["icoon"] = "⭐" if i == 5 else "🥁"
 			v["zin"] = T_TOP if i == 5 else T_TON
-			v["som"] = "%d + %d =" % [a, b]
 			# the carry forgotten; at the top the middle drum counted once.  Never a ten too
 			# many beside a ten too few (play round 2026-12-31): `26 36 46` gives the answer
 			# away as the middle of three, and `2` for 17 + 19 fools nobody
@@ -155,6 +151,13 @@ static func toren(b: Dictionary, stap: int, klaar := false) -> Array:
 			s = "hangt"
 		uit.append({"s": s, "n": int(b["getal"][i]) if s in ["vast", "hangt"] else -1})
 	return uit
+
+## The drum that is the sum of the two in the question: `=` stands under it.
+static func boven(b: Dictionary, stap: int) -> int:
+	var volg: Array = b.get("volg", [])
+	if stap >= volg.size():
+		return -1
+	return int(volg[stap]) if int(volg[stap]) >= 3 else hangt(int(b.get("gat", -1)))
 
 ## The two drums the question adds up: the plus sign stands between them.
 static func samen(b: Dictionary, stap: int) -> Array:

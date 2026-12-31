@@ -35,17 +35,20 @@ You look from the seats INTO the big top:
 The picture: the ring at night, three drums on the ground, dashed outlines for the ones to come, a
 star over the top, the animal of the turn at the left, the audience in the stands.
 
-| # | asked | card | sum line |
+| # | asked | card | the picture says |
 |---|---|---|---|
-| 1, 2 | drum 3 (left), drum 4 (right) | `🥁 Welk getal komt op de ton?` | `17 + 26 =` |
-| 3 | drum 5 (the top) | `⭐ Welk getal komt bovenaan?` | `43 + 44 =` |
-| gap | a drum on the ground | `🥁 Welke ton past eronder?` | `17 + __ = 43` |
+| 1, 2 | drum 3 (left), drum 4 (right) | `🥁 Hoeveel zijn de twee samen?` | 17 `+` 26 `=` ? |
+| 3 | drum 5 (the top) | `⭐ Welk getal komt bovenaan?` | 43 `+` 44 `=` ? |
+| gap | a drum on the ground | `🥁 Welke ton past eronder?` | 17 `+` ? `=` 43 (hanging) |
 
 All three are `getal` questions (written on the slate by default; said or tapped as chosen).  The place
 that is asked glows with a `?` in the spotlight, the two drums that count have a gold rim and a plus
-between them.
+between them, and `=` stands under the third.  **The sum is NOT on the card** (2026-12-31, after the play
+round): with `29 + 17 =` written out nobody had to look at the tower.  The child reads it from the drums, from
+the ground up; the slate stands under the sentence and is wider for it.
 
-**In a turn with a gap** one ground drum is missing and the drum over it hangs on a rope with its number.
+**In a turn with a gap** one ground drum is missing and the drum over it hangs on a rope with its number, gold
+as well: it is part of the sum, and `=` hangs in the opening under it.
 Order then: the missing one, the other upper drum, the top.
 
 - **Right** (`feest`): the drum DOES it.  `val`: it falls out of the top of the tent, squashes, the two
@@ -69,15 +72,15 @@ Order then: the missing one, the other upper drum, the top.
   numbers differ, the top is 60..99 / 600..995.  In two turns out of three the top crosses too;
 - groep 4: the middle drum is missing in every third turn; groep 5: in every second turn one of the
   three (first, middle, last) is missing.  Groep 5 in steps of five;
-- distractors (buttons): the carry forgotten and one too many (± 10, ± 100), at the top the middle drum
-  counted once (x + y + z), the difference instead of the sum; at a gap the two numbers added.
+- distractors (buttons): the carry forgotten (− 10, − 100), at the top the middle drum counted once (x + y + z);
+  at a gap the ten that was not borrowed (+ 10, + 100) and the two numbers added.
 
 ## 4. Decided here
 
 - **The top stays under 100 and 1000** (the design said ≤): with 100 or 1000 possible every slate has a box
   more, and smaller boxes, for one number.
-- **The second sentence of the design** (`Tel de twee tonnen eronder op.`) is not on the card: a `BordSpel` card
-  has one sentence and a sum line, and the plus between two gold numbers says it without reading.
+- **The second sentence of the design** (`Tel de twee tonnen eronder op.`) became the question of the first two
+  drums: `Hoeveel zijn de twee samen?`, so a child that has it read aloud hears what to do.
 - **The missing drum hangs its neighbour on a rope**: otherwise the given drum would float.
 - **He does not stay in the net**: the net throws him back on top, so the last picture is the tower.
 - In groep 5 any ground drum can be missing, not only the middle one (`__ + 210 = 405`).

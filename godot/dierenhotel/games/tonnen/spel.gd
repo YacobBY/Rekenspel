@@ -2,7 +2,8 @@ extends BordSpel
 ## De tonnentoren 🥁 — Circus (2026-12-31; design `docs/ontwerp/tien-kamers.md`, spec
 ## `.fanout/specs/godot/games-i-tonnen.md`).
 ##
-## A tower of six drums, every drum the sum of the two under it.  The child
+## A tower of six drums, every drum the sum of the two under it: the picture says the
+## sum (a plus between the two, `=` under the third), the card only asks.  The child
 ## writes a number and THAT drum comes: it falls out of the top of the tent and
 ## lands with a boing, or rolls into the gap under a drum that hangs on its rope.
 ## The third number is the top, the sum of the child's own two answers; then the
@@ -48,7 +49,7 @@ func stop() -> void:
 func bord_params() -> Dictionary:
 	return {"fase": fase(), "stap": stap(), "gast": gast_id(), "film": _film, "mis": _mis,
 		"toren": Beurt.toren(B, stap(), fase() == "af" or not _film.is_empty()),
-		"samen": Beurt.samen(B, stap()) if fase() != "af" else [],
+		"samen": Beurt.samen(B, stap()) if fase() != "af" else [], "boven": Beurt.boven(B, stap()),
 		"toeter": TOETERS - int(S.get("toeters", 0))}
 
 func mis(_waarde) -> void:
