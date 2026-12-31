@@ -10,6 +10,7 @@ extends RefCounted
 ##   * a glass tube on the left wall (`TUBE`) that runs on through the ceiling:
 ##     a little red cabin rides up in it while its counterweight comes down;
 ##   * the winch (`liftkamer_lier`) at the foot of that tube, its cable goes up;
+##   * the lift itself, and copper pipes between it and
 ##   * a real old cabin in the back corner (`liftkamer_cabine`), red and brass
 ##     with a carpet: the thing the game `uitstap` hangs on;
 ##   * three brass wheels on the back wall that turn each other, a switch board
@@ -55,7 +56,7 @@ const ROTS_D := Color("#2E2842")
 const BOT := Color("#C9BBAE")
 
 ## The glass tube on the left wall: from z0 to z1, up through the ceiling.
-const TUBE := {"z0": 45.0, "z1": 61.0, "hoog": 210.0}
+const TUBE := {"z0": 56.0, "z1": 72.0, "hoog": 210.0}
 ## The brass wheels on the back wall: [x, y, radius, teeth, colour, turns a second].
 ## Two that touch have radii in the ratio of their teeth and turn against each other.
 const WIELEN := [
@@ -67,8 +68,10 @@ const WIELEN := [
 static func kamer() -> Dictionary:
 	return {"id": ID, "naam": "Liftkamer", "icoon": "⚙️", "w": W, "d": D,
 		"wand": WAND, "vloer": "tegel", "loop": 1.5, "etage": -2,
-		"kern": [-76, 80],
-		"lift": {"wand": "x", "at": 26, "breed": 12},
+		"kern": [-80, 78],
+		# (well past the cabin: its sign hung against the cage the game is played in, and
+		# who wanted the lift tapped the game — play round, 2026-12-31)
+		"lift": {"wand": "x", "at": 40, "breed": 12},
 		"deuren": [{"naar": "aquarium", "wand": "z", "at": 63, "breed": 12}],
 		"kleuren": {"vloer": [Color("#B9A99C"), Color("#AC9B8F")],
 			"wand": [MUUR_A, Color("#5F919B"), MUUR_Z, Color("#7FB0B7")],
@@ -77,15 +80,15 @@ static func kamer() -> Dictionary:
 		"schilder": Callable(KamerLiftkamer, "schilder"),
 		"achter": Callable(KamerLiftkamer, "achter"),
 		"leven": [
-			{"soort": "stoom", "x": 6.0, "z": 72.0, "y": 44.0, "elke": 26},
+			{"soort": "stoom", "x": 6.0, "z": 22.0, "y": 44.0, "elke": 26},
 			{"soort": "vonk", "x": 37.0, "z": 2.0, "y": 45.0, "elke": 46, "kl": MESSING_L}],
-		"mijd": [{"x0": 10, "x1": 40, "z0": 6, "z1": 32}, {"x0": 6, "x1": 24, "z0": 44, "z1": 74}],
+		"mijd": [{"x0": 10, "x1": 40, "z0": 6, "z1": 32}, {"x0": 6, "x1": 24, "z0": 55, "z1": 84}],
 		"decor": [
 			{"n": "liftkamer_cabine", "x": 25, "z": 18},
-			{"n": "liftkamer_lier", "x": 14, "z": 59},
-			{"n": "liftkamer_pijpen", "x": 1, "z": 76, "ver": true},
+			{"n": "liftkamer_lier", "x": 14, "z": 70},
+			{"n": "liftkamer_pijpen", "x": 1, "z": 26, "ver": true},
 			{"n": "liftkamer_werkbank", "x": 90, "z": 36},
-			{"n": "liftkamer_wiel", "x": 36, "z": 80},
+			{"n": "liftkamer_wiel", "x": 40, "z": 81},
 			{"n": "liftkamer_vaten", "x": 96, "z": 68}]}
 
 static func tabel() -> Dictionary:

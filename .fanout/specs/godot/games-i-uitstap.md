@@ -11,7 +11,9 @@ tafels erin.  Code: `games/uitstap/beurt.gd` (`UitstapBeurt`, de som, puur), `bo
 De liftkamer (etage −2, de liftkamer van die laag; deur naar het aquarium).  Stalen wanden in petrol,
 messing ervoor, donkere rots eromheen met een bot en een schelp erin.
 - `liftkamer_cabine` (25, 18): een oude rode liftcabine met een loper.  **Hieraan hangt het spel.**
-- `liftkamer_lier` (14, 59): de lier onder de glazen koker; `liftkamer_pijpen`, `_werkbank`, `_wiel`, `_vaten`.
+- De liftopening zit in de linkerwand op z 40 (tot de speelronde van 2026-12-31 op 26, pal achter de cabine: het bord "Lift" hing tegen de kooi van
+  het spel, en wie de lift wilde tikte het spel).  Ertussen de koperen pijpen; bord en kooi staan op een S23 ongeveer 30 eenheden uit elkaar.
+- `liftkamer_lier` (14, 70): de lier onder de glazen koker; `liftkamer_pijpen`, `_werkbank`, `_wiel`, `_vaten`.
 - Achtergrond (`achter`): een glazen koker aan de linkerwand die door het plafond verder gaat, met een
   klein cabinetje dat stijgt terwijl het contragewicht zakt (20 s); drie tandwielen die elkaar draaien
   (14, 8 en 6 tanden, straal in dezelfde verhouding); de kabel van de cabine, de schacht met verlichte
