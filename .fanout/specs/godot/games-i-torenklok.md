@@ -9,8 +9,8 @@ digitale tijd, en een tijdsduur erbij over het uur heen**.  Leerlijn `klok`.  Co
 ## 1. De kamer
 
 Etage 6, liftkamer, 102 × 94, wand 58, kern [-74, 78].  De binnenkant van de torenspits.
-- **Achterwand**: de grote glazen wijzerplaat van ACHTEREN gezien; de wijzers lopen andersom, het
-  daglicht ligt met de uurstrepen op de vloer (`schilder`).  Rechts ervan de slinger.
+- **Achterwand**: de grote glazen wijzerplaat van binnen gezien; de wijzers lopen gewoon rechtsom
+  (speelronde 2026-12-31: ze liepen andersom, in de kamer waar je klokkijken leert), het daglicht ligt met de uurstrepen op de vloer (`schilder`).  Rechts ervan de slinger.
 - **Linkerwand**: drie tandwielen die in elkaar draaien, het koekoekshuisje, de lift.
 - **Over de hoek** een balk met drie klokken en duiven; hun touwen lopen naar de **torenklok**
   (`klokzolder_klok`, (28, 26)): het ding waar het spel aan hangt.  `mijd` x 14..42, z 12..40.
@@ -40,7 +40,7 @@ minutenwiel en het bordje roze.
 (`Ui.misser`).  De wielen blijven staan waar het kind ze zette.  Geen hulp.
 
 **Goed**: (na vraag 2 lopen eerst de wijzers door, met het voorbije stuk roze op de plaat) de klokken
-slaan het uur, hooguit zes keer; bij elke slag gaat het dier aan het touw omhoog; de duiven barsten
+slaan het uur, alle slagen in hooguit 3,2 s (een kind telt mee: elf uur is elf slagen); bij elke slag gaat het dier aan het touw omhoog; de duiven barsten
 naar buiten (bij de volgende vraag landen ze weer); bij de laatste slag schiet de koekoek uit zijn deurtje; het dier blijft aan het touw
 bungelen.  Slotzin `⭐ De klok loopt weer!`.
 
@@ -55,7 +55,7 @@ R2: de wielen staan in `eigen` ({u, m}) en komen terug zoals ze stonden.
 |---|---|---|
 | wielen | 1..12 en 00 15 30 45 | 0..23 en 00, 05 .. 55 |
 | tijd | uur `1 + (3N + dag + 5nr) mod 12`; kwartier uit een ring van zeven met één heel uur | uur uit 20 uren, minuten 5..55 |
-| later | 15, 30, 45, 75 | 20..95 per 5, nooit 60, altijd over het uur |
+| later | 15, 30, 45, af en toe 75 (een op de zes) | 20..95 per 5, nooit 60, altijd over het uur |
 | begin van de wielen | uur 2..5 ernaast, minuten ook | uur 5..7 ernaast, minuten ook |
 
 - Nooit twee keer achter elkaar een heel uur (volgende beurt of volgende dag); in band 4 minstens om

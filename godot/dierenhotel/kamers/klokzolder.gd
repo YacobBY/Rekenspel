@@ -5,9 +5,8 @@ extends RefCounted
 ## for: `kamers/pakket.gd`.
 ##
 ## Inside the spire of the hotel, where the tower clock lives.  The back wall is
-## its great glass DIAL seen from BEHIND: daylight falls through it and lies on
-## the floor, the hour marks stand mirrored and the hands run the other way
-## round.  Three bells hang on a beam across the corner with pigeons on it, their
+## its great glass DIAL: daylight falls through it and lies on the floor with the
+## hour marks in it, and its hands run on, quickly.  Three bells hang on a beam across the corner with pigeons on it, their
 ## ropes come down to the clock machine — the thing `games/torenklok` hangs on —
 ## a train of brass gears runs up the left wall, a pendulum swings, and now and
 ## then a cuckoo leaves its house.  Over the walls the roof goes up to a point,
@@ -374,7 +373,7 @@ static func _stenen(p: VloerPenseel, w: float, d: float, h: float) -> void:
 			y += 7.0
 			rij += 1
 
-## The glass of the tower clock from behind: a brass ring, light glass, the sky
+## The glass of the tower clock: a brass ring, light glass, the sky
 ## in it, and the twelve marks (the rest moves: `achter`).
 static func _wijzerplaat(p: VloerPenseel) -> void:
 	p.rond(PLAAT, PLAAT_R + 3.2, MESSING_D.darkened(0.25), "z", 40)
@@ -454,11 +453,17 @@ static func _schijf_op(laag: AchterLaag, m: Vector3, r: float, kl: Color) -> voi
 		p.append(m + Vector3(0, sin(h), cos(h)) * r)
 	laag.vlak(p, kl)
 
-## The hands from behind: they run the other way round.  At rest ten past ten
-## from the street.
+## The hands.  The glass is seen from inside, yet they run as on every clock (until the
+## play round of 2026-12-31 they ran backwards): the largest clock of the room where a
+## child learns to read one.  At rest ten past ten.
+static func wijzerstand(t: float) -> Vector2:
+	var minuten := 10.0 * 60.0 + 10.0 + t * 0.12 * 60.0 / TAU
+	return Vector2(TAU * minuten / 720.0, TAU * minuten / 60.0)
+
 static func _wijzers(laag: AchterLaag, t: float) -> void:
-	var minuut := -TAU / 6.0 - t * 0.12
-	var uur := TAU * (2.0 - 1.0 / 6.0) / 12.0 - t * 0.01
+	var h2 := wijzerstand(t)
+	var uur := h2.x
+	var minuut := h2.y
 	for q in [[uur, PLAAT_R * 0.5, 1.5], [minuut, PLAAT_R * 0.8, 1.0]]:
 		var h: float = q[0]
 		var uit := Vector3(sin(h), cos(h), 0)

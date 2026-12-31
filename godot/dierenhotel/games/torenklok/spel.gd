@@ -11,8 +11,8 @@ extends BordSpel
 
 const Beurt := preload("res://games/torenklok/beurt.gd")
 
-const SLAG_S := 0.4           ## from one stroke of the bells to the next
-const SLAG_MAX := 6
+const SLAG_S := 0.4           ## from one stroke of the bells to the next ...
+const SLAGEN_S := 3.2         ## ... but all of them, twelve too, in this time
 const DRAAI_S := 1.5          ## the hands run on to the new time
 
 ## The hands ran on (question 2): the dial says the new time from here.
@@ -55,7 +55,9 @@ func _kaart_plek() -> Rect2:
 	var k := Hits.spot(_id("kaart"))
 	if k == null or not is_instance_valid(k.knoop) or not k.knoop is UiSomkaart or Ui.balk_kaart() == k.id:
 		return Rect2()
-	var m := Ui.kaart_mat(k.knoop as UiSomkaart)
+	# as high as it is drawn: `Ui.kaart_mat` leaves out the air under one line, and the
+	# card hung over the edge of the frame (play round 2026-12-31)
+	var m := _kaart_maat()
 	var b := bord_rect()
 	var hart: float = b.position.x + (TorenklokBord.plan(b.size)["scherm"] as Rect2).get_center().x
 	return Rect2(Vector2(roundf(hart - m.x * 0.5), World.speel_rect().size.y - Hits.RAND - m.y), m)
@@ -149,6 +151,7 @@ func feest(i: int) -> void:
 			return
 		_om = true
 	var slagen := slagen_van(tijd)
+	var pauze := minf(SLAG_S, SLAGEN_S / float(slagen))
 	for k in slagen:
 		b = bord() as TorenklokBord
 		if b != null:
@@ -159,7 +162,7 @@ func feest(i: int) -> void:
 			if k == slagen - 1:
 				_koekoek()
 		ctx.snd.klok(true)
-		if not await na(SLAG_S):
+		if not await na(pauze):
 			return
 	b = bord() as TorenklokBord
 	if b != null:
@@ -167,7 +170,8 @@ func feest(i: int) -> void:
 	ctx.snd.dier_blij(gast_id())
 	await na(1.1)
 
-## The bells ring the hour of the dial, at most six times.
+## The bells ring the hour of the dial: a child counts along, so eleven o'clock is eleven
+## strokes (at most six until the play round of 2026-12-31).
 static func slagen_van(tijd: int) -> int:
 	var u := int(posmod(tijd, 720) / 60.0)
-	return mini(12 if u == 0 else u, SLAG_MAX)
+	return 12 if u == 0 else u

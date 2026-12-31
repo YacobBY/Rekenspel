@@ -110,6 +110,15 @@ func test_hoe_een_tijd_er_staat() -> void:
 	gelijk(B.tekst(225, 4), "3:45", "kwart voor vier")
 	gelijk(B.tekst(0, 4), "12:00", "twaalf uur")
 	gelijk(B.tekst(720 + 15, 4), "12:15", "kwart over twaalf")
+	# 75 minutes is more than an hour: groep 4 meets it now and then, not every third turn
+	var lang := 0
+	var alle := 0
+	for n in range(1, 9):
+		for dag in range(1, 61):
+			for nr in 2:
+				alle += 1
+				lang += 1 if int(B.maak(n, 4, dag, nr)["vragen"][1]["later"]) == 75 else 0
+	waar(lang * 5 <= alle and lang * 20 >= alle, "groep 4: 75 minuten later is er af en toe (%d van %d)" % [lang, alle])
 	gelijk(B.tekst(765 + 30, 4), "1:15", "12:45 en een half uur later")
 	gelijk(B.tekst(920, 5), "15:20", "twintig over drie, overdag")
 	gelijk(B.tekst(1430 + 40, 5), "0:30", "over middernacht heen")
@@ -197,11 +206,29 @@ func test_de_klokken_slaan_het_uur() -> void:
 	var s = load("res://games/torenklok/spel.gd")
 	gelijk(s.slagen_van(225), 3, "kwart voor vier: drie slagen")
 	gelijk(s.slagen_van(920), 3, "15:20 ook")
-	gelijk(s.slagen_van(11 * 60), 6, "nooit meer dan zes")
-	gelijk(s.slagen_van(10), 6, "twaalf uur")
+	gelijk(s.slagen_van(11 * 60), 11, "elf uur: elf slagen, een kind telt mee")
+	gelijk(s.slagen_van(10), 12, "twaalf uur")
 
 ## The picture is laid out from its size: on every shape its parts lie in it and the
 ## display never covers the dial.
+## Lying, the card lies whole in the frame, under the picture (play round 2026-12-31: its
+## foot hung over the edge).
+func test_liggend_ligt_de_kaart_heel_in_beeld() -> void:
+	for kader in [Vector2(1000, 648), Vector2(740, 300), Vector2(480, 296)]:
+		op(kader)
+		wereld(5, 4)
+		waar(Games.start(spel()), "%s: start" % str(kader))
+		for i in 2:
+			waar(await tot_vraag(i), "%s: vraag %d" % [str(kader), i])
+			await beelden(5)
+			var k := (Hits.spot("torenklok_kaart").knoop as Control).get_global_rect()
+			var b := draait().bord().get_global_rect()
+			waar(Rect2(Vector2.ZERO, kader).encloses(k), "%s vraag %d: de kaart ligt heel in het kader (%s)" % [str(kader), i, str(k)])
+			var over := k.intersection(b)
+			waar(over.size.x < 1.0 or over.size.y < 1.0, "%s vraag %d: niet over het plaatje (%s, %s)" % [str(kader), i, str(k), str(b)])
+			await antwoord_goed(draait(), draait().vraag())
+		af()
+
 func test_het_plan_past_op_elke_vorm() -> void:
 	for m in [Vector2(352, 444), Vector2(352, 565), Vector2(352, 408), Vector2(472, 500), Vector2(472, 630), Vector2(472, 454), Vector2(734, 610),
 			Vector2(984, 540), Vector2(984, 600), Vector2(724, 232), Vector2(640, 260), Vector2(1240, 620)]:

@@ -45,6 +45,10 @@ static func _groep4(n: int, dag: int, nr: int) -> Dictionary:
 		var over: bool = m + d >= 60
 		if stappen(nu, nu + d, 4) >= 2 and (over or posmod(dag + nr, 2) == 0):
 			kan.append(d)
+	# more than an hour (75) is the hard one: only now and then, or when nothing else goes
+	# over the hour (a third of all turns until the play round of 2026-12-31)
+	if kan.size() > 1 and r.volgende() < 0.7:
+		kan.erase(75)
 	var later: int = kan[int(r.volgende() * kan.size())]
 	return _beurt(4, nu, later, _begin(nu, 4, r), "")
 
