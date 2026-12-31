@@ -45,12 +45,17 @@ func speel(naam: String) -> void:
 	ft = 0.0
 	queue_redraw()
 
+var _sliep := false           ## the animal in the window takes the nap after too much guessing
+
 func _process(delta: float) -> void:
 	if _proef or not is_visible_in_tree():
 		return
 	var leeft := World.levendig()
 	if leeft:
 		t += delta
+	if Ui.dutje.slaapt() != _sliep:       # without the living world nobody else redraws
+		_sliep = not _sliep
+		queue_redraw()
 	if film != "":
 		ft += delta
 		if (film == "mis" and ft > MIS_S) or (film == "toet" and ft > TOET_S):
@@ -574,7 +579,13 @@ func _pose() -> String:
 			return "blijB" if fmod(ft, 0.5) < 0.25 else "blijA"
 	if str(p.get("fase", "")) == "feest":
 		return "blijA"
+	if _slaapt():
+		return "knipper"
 	return "knipper" if fmod(t, 3.7) > 3.55 else "rust"
+
+## The nap (`ui/dutje.gd`): his eyes are shut and he snores against the glass.
+func _slaapt() -> bool:
+	return Ui.dutje.slaapt() and film == "" and str(p.get("fase", "")) == "vraag"
 
 ## The rocket, `o` = its floor point on the glass, `s` = units per voxel-px.
 func _raket(o: Vector2, s: float, hoek: float, wat: Dictionary) -> void:
@@ -601,6 +612,11 @@ func _raket(o: Vector2, s: float, hoek: float, wat: Dictionary) -> void:
 		_kop(raam, r, _pose())
 	draw_arc(raam, r - 2.2, PI * 1.05, PI * 1.45, 10, Color(1, 1, 1, 0.75), 1.8, true)
 	draw_circle(raam + Vector2(-r * 0.2, -r * 0.82), 1.0, Color(1, 1, 1, 0.8))
+	if _slaapt():
+		for i in 3:
+			var f := fposmod(t * 0.5 + float(i) / 3.0, 1.0) if World.levendig() else float(i + 1) / 4.0
+			tekst(raam + Vector2(r * 0.75 + 7.0 * f, -r * 0.7 - 13.0 * f), "z", (15.0 + 13.0 * f) / s,
+				Color(1, 1, 1, 1.0 - f * 0.5), Color(R.DONKER, 0.8))
 	draw_set_transform(Vector2.ZERO)
 
 func _tank(r: Rect2, kl: Color, vol: float, i: int) -> void:

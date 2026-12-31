@@ -72,6 +72,21 @@ func test_de_gasten_zitten_in_de_sprong() -> void:
 		d[AftellenBeurt.rij(n, 4, 3, 0)["d"]] = true
 	gelijk(d.size(), 7, "zeven groepen gasten, zeven sprongen")
 
+## Every jump comes round, however many turns a day he plays (2026-12-31: once a day it was
+## two of the eight jumps of groep 5, twice a day two of the seven of groep 4).
+func test_elke_sprong_komt_langs() -> void:
+	for n in range(1, 9):
+		for per_dag in [1, 2, 3]:
+			var vier := {}
+			var vijf := {}
+			for nr in 24:
+				var dag: int = 1 + nr / per_dag
+				if nr < 7:
+					vier[int(AftellenBeurt.rij(n, 4, dag, nr)["d"])] = true
+				vijf[int(AftellenBeurt.rij(n, 5, dag, nr)["d"])] = true
+			gelijk(vier.size(), 7, "groep 4, %d gasten, %d per dag: zeven beurten, zeven sprongen" % [n, per_dag])
+			gelijk(vijf.size(), 9, "groep 5, %d gasten, %d per dag: acht sprongen en halveren (%s)" % [n, per_dag, str(vijf.keys())])
+
 # ------------------------------------------------------------- het plaatje
 
 ## What the picture knows never holds the number that is asked.
@@ -107,6 +122,32 @@ func test_na_een_misser_blijft_het_paneel_donker() -> void:
 	gelijk(b._vol(0), 0.0, "en er zit niets in de tank")
 	await wacht(AftellenBord.MIS_S + 0.2)
 	gelijk(b.film, "", "daarna is alles weer als eerst")
+	af()
+
+## Too much guessing: the animal in the window sleeps, and is awake again with the question.
+func test_het_dutje_zie_je_in_het_raam() -> void:
+	op()
+	wereld(5, 4)
+	Games.start(spel())
+	var g := draait()
+	waar(await tot_vraag(0), "de vraag komt")
+	await beelden(3)
+	var b := g.bord() as AftellenBord
+	waar(not b._slaapt(), "wakker")
+	var nu := [1000.0]
+	Ui.dutje.aan = true
+	Ui.dutje.klok = func() -> float: return nu[0]
+	for k in 4:
+		if not Ui.dutje.slaapt():
+			await antwoord_mis(g, g.vraag())
+			await wacht(Ui.MIS_PAUZE + 0.2)
+	waar(Ui.dutje.slaapt(), "te vaak gegokt: een dutje")
+	await wacht(AftellenBord.MIS_S)
+	waar(b._slaapt(), "hij slaapt in het raam")
+	gelijk(b._pose(), "knipper", "met zijn ogen dicht")
+	nu[0] = float(nu[0]) + 60.0
+	await wacht(0.3)
+	waar(not b._slaapt(), "en is weer wakker")
 	af()
 
 func _druk(g: BordSpel) -> bool:

@@ -4,7 +4,7 @@ extends RefCounted
 ## numbers that counts down in equal jumps, three of them given.  The child finds the jump
 ## and writes the next three.
 ##
-##   groep 4: d = 3..9 from the guests and the day, from 100 − (day mod d); so 94, 87, 80
+##   groep 4: d = 3..9 from the guests and the turn, from 100 − (day mod d); so 94, 87, 80
 ##            → 73, 66, 59.  Every row crosses a ten in the part that is asked.
 ##   groep 5: d = 15 .. 150 up to 1000, always across a hundred; one turn in three the row
 ##            HALVES instead: 800, 400, 200 → 100, 50, 25.
@@ -20,19 +20,21 @@ const KORREL5: Array[int] = [5, 5, 10, 10, 10, 10, 25, 10]
 const HALF5: Array[int] = [15, 18, 20, 21, 22, 23, 24, 25, 27, 28, 30, 31]
 const ZIN := "Welk getal komt nu?"
 
+## The jump moves on with the TURN alone: day and turn go up together for a child who plays
+## once a day, and with both in it he would only ever meet two of the jumps.
 ## {"soort": "min" | "half", "d": the jump (0 when halving), "rij": six numbers, down}
 static func rij(n: int, band: int, dag: int, nr: int) -> Dictionary:
 	if band <= 4:
-		var d := 3 + posmod(n + dag + 3 * nr, 7)
+		var d := 3 + posmod(n - 1 + 3 * nr, 7)
 		return _min(100 - posmod(dag + 2 * nr, d), d)
 	var r := Sommen.Prng.new(n * 7919 + dag * 104729 + nr * 1299709 + 5)
-	if posmod(dag + nr, 3) == 0:
+	if posmod(n + nr, 3) == 0:
 		var eind := HALF5[posmod(n + 5 * dag + 7 * nr + int(r.volgende() * 3.0), HALF5.size())]
 		var uit: Array[int] = []
 		for i in AANTAL:
 			uit.append(eind << (AANTAL - 1 - i))
 		return {"soort": "half", "d": 0, "rij": uit}
-	var k := posmod(n + dag + 3 * nr, SPRONG5.size())
+	var k := posmod(n + 3 * nr, SPRONG5.size())
 	var starts := starts5(k)
 	return _min(starts[int(r.volgende() * float(starts.size())) % starts.size()], SPRONG5[k])
 

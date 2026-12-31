@@ -29,6 +29,7 @@ colour of the tank they fill (pink, yellow, mint: from the bottom up).
 2. **Right:** the rung lights with the number, fuel runs through the hose in blobs, the tank fills and bubbles, the rocket
    hops.  The next rung is asked: `87 · 80 · 73 · __`, then `80 · 73 · 66 · __`.
 3. **Wrong:** the rung stays dark, the hose droops and loses one drop, the rocket hiccups; `Ui.misser`.  Nothing else.
+   During the nap (`ui/dutje.gd`) the animal in the window sleeps: eyes shut, three z's.
 4. **After the third tank** the card goes and the picture takes the WHOLE frame.  The red button pulses: a tap starts, and
    after 2.6 s it goes by itself.  3 – 2 – 1 while the tower rolls away and two guests come to wave; fire and smoke; up
    through the clouds; into the dark; the animal floats out on a line with a glass bowl on its head, its biscuit just out
@@ -36,13 +37,15 @@ colour of the tank they fill (pink, yellow, mint: from the bottom up).
 5. End card `⭐ Op weg naar de sterren!`, one star, closes itself.
 
 ## 3. The numbers (`AftellenBeurt.rij(n, band, day, nr)`)
-- **Band 4:** jump `d = 3 + ((N + day + 3·nr) mod 7)` (3…9), start `100 − ((day + 2·nr) mod d)`.  N 5, day 6: 94 87 80 →
+- **Band 4:** jump `d = 3 + ((N − 1 + 3·nr) mod 7)` (3…9), start `100 − ((day + 2·nr) mod d)`.  N 5, day 6: 94 87 80 →
   73 66 59.  The asked part always crosses a ten.
-- **Band 5:** jump from 15 25 30 40 60 70 125 150 by `(N + day + 3·nr) mod 8`, a start ≤ 1000 from the seed such that one of
-  the three ASKED jumps crosses a hundred; when `(day + nr) mod 3 = 0` a halving row instead: 800 400 200 → 100 50 25,
+- **Band 5:** jump from 15 25 30 40 60 70 125 150 by `(N + 3·nr) mod 8`, a start ≤ 1000 from the seed such that one of
+  the three ASKED jumps crosses a hundred; when `(N + nr) mod 3 = 0` a halving row instead: 800 400 200 → 100 50 25,
   992 496 248 → 124 62 31 (the last number 15…31).
 - **Slips on the buttons** (`fouten`): the small digit from the large one (86 − 7 = 81), the ten not taken, one jump too
   short or too long by one, the jump the wrong way; when halving the odd ten (5 or 10 beside it).
+- The jump and the halving go by the TURN, not the day: they go up together, so with the day in it a child who played once
+  a day met two of the eight jumps, and one who played twice a day never a halving row (play round of 2026-12-31).
 - The test walks N 1…8 × 60 days × 3 turns × both bands: one rule per row, down, inside the band, across a ten / hundred.
 
 ## 4. The red button
