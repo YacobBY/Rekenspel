@@ -132,15 +132,15 @@ func test_deurpunten() -> void:
 		["gang", "kamer1", 30, 0, 30, 8],
 		["gang", "kamer2", 66, 0, 66, 8],
 		["gang", "keuken", 102, 0, 102, 8],
-		["kamer1", "gang", 78, 0, 78, 8],
-		["kamer2", "gang", 78, 0, 78, 8],
-		["keuken", "gang", 0, 81, 8, 81],
+		["kamer1", "gang", 64, 0, 64, 8],      # in the room's core since 2026-12-29
+		["kamer2", "gang", 72, 0, 72, 8],      # 78 until 2026-12-29: nearer the room's core
+		["keuken", "gang", 0, 58, 8, 58],      # 81 until 2026-12-29: into the room's core
 		# the lobby's back door, where the shop door was (right of the desk),
 		# and in the garden the door in the facade that was the kitchen's
-		["receptie", "tuin", 112, 0, 112, 8],
+		["receptie", "tuin", 8, 0, 8, 8],      # 112 until 2026-12-29: left of the desk, in the room's core
 		["tuin", "receptie", 0, 40, 8, 40],
 		["tuin", "zwembad", 44, 0, 44, 8],
-		["zwembad", "tuin", 0, 66, 8, 66],
+		["zwembad", "tuin", 0, 40, 8, 40],
 		# the laundry in the cellar: the lift where its kitchen door was
 		["wasserij", "receptie", 68, 0, 68, 8],
 		["speelzaal", "receptie", 63, 0, 63, 8],

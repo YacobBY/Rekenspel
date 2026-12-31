@@ -45,7 +45,7 @@ const Beurt := preload("res://games/foto/beurt.gd")
 const Geld := preload("res://games/_winkel/beurt.gd")
 
 const HOKJE := "fotohokje"
-const HOKJE_X := 144.0
+const HOKJE_X := 76.0
 const HOKJE_Z := 12.0
 const KAART_HOOG := 44.0
 const KAART_ID := "ft_kaart"
@@ -58,9 +58,15 @@ const LEEG_ID := "ft_leeg"
 ## Where the animals stand for the photo, in the order they were chosen: in
 ## front of the booth on the street, the first right before the cabin, in two
 ## rows so that four of them stay four animals and not one heap.
-const PLEKKEN := [Vector2(140, 28), Vector2(124, 30), Vector2(132, 42), Vector2(116, 42)]
+## 2026-12-29: the booth stands between the scarf stall and the end of the core
+## now, with the second row of stalls 62 voxels in front of it — so they stand
+## close to the booth and to its left, as they did (z <= 36: further out the
+## awnings of that row hide their paws), the first right before the cabin.  As
+## far to the back as they can: on a phone on its side the photo's screen needs
+## the height under them.
+const PLEKKEN := [Vector2(72, 26), Vector2(56, 28), Vector2(62, 36), Vector2(48, 36)]
 ## Where each of them walks to, slowly, when the money was wrong.
-const BUITEN := [Vector2(122, 70), Vector2(96, 54), Vector2(104, 88), Vector2(78, 70)]
+const BUITEN := [Vector2(66, 84), Vector2(76, 94), Vector2(64, 102), Vector2(80, 106)]
 
 const SOM_S := 0.6        ## a choice, then the next card this much later
 const STAP_IN_S := 0.3    ## at the booth: a look at it, then in through the curtain
@@ -69,7 +75,7 @@ const ONTWIKKEL_S := 1.0  ## the shutter, the photo develops — then they come 
 const AF_S := 3.5         ## out and happy: this long before the game closes
 ## The curtain of the cabin, where an animal steps in: a few teal sparkles of
 ## the curtain's own colour.
-const GORDIJN := Vector2(141, 21)
+const GORDIJN := Vector2(73, 21)
 const GORDIJN_N := 6
 const LEEG_S := 1.8
 const SIP_TIKKEN := 18    ## the sulk before they walk out (1,2 s)
@@ -686,6 +692,9 @@ func _kaart_neer() -> void:
 			o["keuzes"] = _geld_keuzes()
 			o["keuze_titel"] = "kies wat de foto kost"
 			o["reken"] = true
+			# the price is a number: written or said where the board has room
+			# (`Ui.somkaart`, `schrijf`); the same judge as the four buttons
+			o["schrijf"] = {"goed": _goed(), "kies": func(n: int, k) -> void: _antwoord(n, k)}
 			som = Beurt.som(dieren.size(), _prijs(), int(S["band"]))
 		"betaal":
 			o["icoon"] = Beurt.ICOON_GELD
@@ -889,8 +898,35 @@ func _scherm_band(kant: Variant = null) -> Dictionary:
 	var onder_y := groep.end.y + gat
 	var onder := Rect2(Vector2(vrij.position.x, onder_y),
 		Vector2(vrij.size.x, maxf(0.0, vrij.end.y - onder_y)))
+	# A phone on its side (2026-12-29): the booth stands in the back row of the
+	# market now, so its animals stand high in the frame and the band under them
+	# is the only one — and on a frame 289 high that band is the foot of the
+	# frame, where the money strip has its one free place.  There the screen
+	# takes the frame's top right corner instead, beside the booth: over the bare
+	# tip of the room, clear of the animals, the card and the strip.
+	var zij := _scherm_zij(vrij, groep, maxf(boven.size.y, onder.size.y))
+	if zij.size.x > 0.0:
+		return {"rect": zij, "boven": false}
 	var kies_boven: bool = bool(kant) if kant != null else onder.size.y <= boven.size.y
 	return {"rect": boven if kies_boven else onder, "boven": kies_boven}
+
+## The corner beside the animals for the screen of a lying frame that is too low
+## for a screen over or under them AND the money strip at its foot: as wide as
+## the smallest screen, from the top down to over that strip.  Empty where the
+## frame is upright, is high enough, or has no such corner free of the animals.
+const STROOK_VOET := 64.0   ## the money strip at the foot of the frame, and its air
+func _scherm_zij(vrij: Rect2, groep: Rect2, hoogste: float) -> Rect2:
+	if Ui.staand():
+		return Rect2()
+	var nodig := FotoScherm.maat_bij(SCHERM_MIN).y
+	if hoogste >= nodig + STROOK_VOET:
+		return Rect2()
+	var breed := SCHERM_MIN + 2.0
+	var zij := Rect2(Vector2(vrij.end.x - breed, vrij.position.y),
+		Vector2(breed, vrij.size.y - STROOK_VOET))
+	if zij.size.y < nodig or zij.position.x < groep.end.x + float(Hits.GAT):
+		return Rect2()
+	return zij
 
 ## Where the animals at the booth are on the screen: all four places, whoever
 ## is chosen yet, so the screen does not move while the photo fills up.  An

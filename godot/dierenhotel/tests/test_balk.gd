@@ -966,3 +966,26 @@ func test_een_smal_liggend_kader_krijgt_geen_zijbalk() -> void:
 		and r.end.y <= kader.y + 0.01, "de kaart drijft binnen het kader (%s)" % str(r))
 	kaart.weg()
 	_af()
+
+# ------------------------------------------------- de luifel (2026-12-28)
+
+## The bar's own look since the owner found the ruled paper too much like school
+## (`UiThema.BALK_STIJL` "luifel"): no ruling is drawn, and the paw prints on the
+## paper never lie under the card or its answers — text stands on clean paper.
+func test_de_luifel_laat_de_tekst_vrij() -> void:
+	gelijk(UiThema.BALK_STIJL, "luifel", "het hotel heeft zijn eigen papier")
+	for kader in [Vector2(990, 637), Vector2(734, 788), Vector2(676, 320), Vector2(360, 536)]:
+		_op(kader)
+		var _k := _kaart("luifel")
+		for _f in 3:
+			await (Engine.get_main_loop() as SceneTree).process_frame
+		var papier := Ui.balk_rect()
+		waar(papier.size.y > 0.0, "%s: de kaart ligt in de balk" % str(kader))
+		var dbg := Hits.debug()
+		for p in _papier.poot_plekken():
+			waar(papier.has_point(p), "%s: een pootje ligt op het papier (%s)" % [str(kader), str(p)])
+			for id in dbg:
+				var vak: Rect2 = dbg[id]["rect"]
+				waar(not vak.grow(4.0).has_point(p), "%s: geen pootje onder %s (%s in %s)" % [str(kader), id, str(p), str(vak)])
+		waar(UiRekenbalk.SCHULP_IN <= 8.0, "de luifel reikt maar een paar eenheden het papier in")
+		_af()

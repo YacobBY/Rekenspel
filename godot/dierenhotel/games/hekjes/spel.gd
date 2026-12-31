@@ -43,8 +43,8 @@ const Modellen := preload("res://games/hekjes/modellen.gd")
 ## wheelbarrow, the nearest FIXED piece, and slid onto the bed; while the
 ## resting bed stands it hangs ON it.
 const ANKER := "kruiwagen"
-const ANKER_X := 22
-const ANKER_Z := 104
+const ANKER_X := 34
+const ANKER_Z := 106
 const BAK_X := 37
 const BAK_Z := 78
 ## The gardener stands at the stack, on the path behind the bed's right

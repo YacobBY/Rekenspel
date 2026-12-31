@@ -185,16 +185,25 @@ static func _naam(g: Dictionary) -> String:
 # ------------------------------------------------------ het lopende hotel
 
 ## The end of a turn of game `id` in the running hotel (`SpelCtx.taak_klaar`).
+##
+## A room's cup (`Avontuur.beker`: every game of the room has its sticker, its
+## silver or its gold rim) that this turn completed is said by the hotel at
+## the next quiet moment.
 static func beurt_klaar(id: String) -> Dictionary:
+	var kamer_id := kamer(id)
+	var beker_was := Avontuur.beker(State.s, kamer_id)
 	var uit := spel_klaar(State.s, id)
 	vier(uit)
+	Hotel.avontuur_beker(kamer_id, beker_was)
 	return uit
 
 ## The end of a check-in (`Hotel.wijs_bed`): the guest's sticker and a
 ## completed turn of the beds game, one sound for both.
 static func ingecheckt(g: Dictionary) -> void:
 	var gast := gast_klaar(State.s, g)
+	var beker_was := Avontuur.beker(State.s, kamer(BEDDEN))
 	var bed := spel_klaar(State.s, BEDDEN)
+	Hotel.avontuur_beker(kamer(BEDDEN), beker_was)
 	if bool(bed.get("omhoog", false)):
 		vier(bed)
 	elif bool(gast.get("omhoog", false)):

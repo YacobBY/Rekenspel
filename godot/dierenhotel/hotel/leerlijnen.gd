@@ -22,6 +22,8 @@ const LIJN := {
 	"band": "tafels", "koekjes": "tafels", "sterren": "tafels",
 	"kegels": "tafels", "sjoel": "tafels", "pootjes": "tafels",
 	"voerkar": "tafels",
+	# ... and the bare tables, written on the chalkboard from memory
+	"schooltje": "tafels",
 	# sharing and measuring out, with and without a rest
 	"tobbe": "delen", "groepsfoto": "delen", "trommel": "delen",
 	"pakje": "delen",

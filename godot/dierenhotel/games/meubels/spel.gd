@@ -491,7 +491,10 @@ func _kassa_teken() -> void:
 	var kaart := ctx.ui.somkaart(_kaart_obj(), munt_som(munten), {
 		"id": "mb_kas", "kamer": "receptie", "max": _cijfers(goed), "icoon": "💰",
 		"vlak": _kaart_vlak(), "regel": T_HOEVEEL, "reken": true,
-		"keuzes": _munt_keuzes(goed), "keuze_titel": T_TIK_GETAL})
+		"keuzes": _munt_keuzes(goed), "keuze_titel": T_TIK_GETAL,
+		# het bedrag is een getal: geschreven of gezegd waar het bord past
+		# (`Ui.somkaart`, `schrijf`); dezelfde keuring als de vier knoppen
+		"schrijf": {"goed": goed, "kies": func(n: int, _k) -> void: _kas_ok(n)}})
 	_kas["kaart"] = kaart
 
 	# de munten zelf, op de toonbank, met hun waarde erop (R5: getallen staan
@@ -762,9 +765,20 @@ func _lijst_rij(inhoud: Array[Control]) -> void:
 	var prijzen := PackedStringArray()
 	for t in _lijst:
 		prijzen.append(_eur(_prijs(t, _band())))
+	var kassa := _knop("afrekenen", "🛒", T_AFREKENEN, func() -> void: _koop(_lijst.duplicate()))
+	if Ui.staand():
+		# Op een staand scherm (2026-12-28, gespeeld op de S23): een wit karretje
+		# zonder woord op een wit blad was de enige weg naar de kassa, en geen kind
+		# ziet daar een knop in.  Hier draagt hij zijn woord en de kleur van de
+		# gekozen tab; op een tablet op zijn kant blijft hij zoals hij was.
+		kassa.text = "🛒 %s" % T_AFREKENEN
+		var staten := UiThema.knop_staten(
+			UiThema.vulling(UiThema.knop_vlak(UiThema.PERZIK, 18), 12, 6) as StyleBoxFlat)
+		for staat in staten:
+			kassa.add_theme_stylebox_override(staat, staten[staat])
 	inhoud.append(_rij([
 		_chip("%s %s" % [_iconen(_lijst), " + ".join(prijzen)], UiThema.KAART),
-		_knop("afrekenen", "🛒", T_AFREKENEN, func() -> void: _koop(_lijst.duplicate())),
+		kassa,
 		_knop("leeg", "«", T_LIJST_LEEG, func() -> void:
 			_lijst = []
 			_boek_teken())]))

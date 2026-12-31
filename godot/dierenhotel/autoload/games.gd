@@ -111,10 +111,20 @@ func ontgrendeld(id: String) -> bool:
 	var def := definitie(id)
 	if def.is_empty():
 		return false
+	# the adventure (`hotel/avontuur.gd`): no game of a room that is still shut
+	if not kamer_open(id):
+		return false
 	var slot = def.get("unlock", null)
 	if slot is Callable:
 		return bool(slot.call(State.n_gasten(), State.band()))
 	return true
+
+## Is the room game `id` is played in open in the adventure?  The one question
+## behind every way into a game: its entry button, its board card, the day
+## menu, "➕ Rekenen", a wish, its sticker — they all ask `ontgrendeld`.
+func kamer_open(id: String) -> bool:
+	var kamer := str(definitie(id).get("kamer", ""))
+	return kamer.is_empty() or Avontuur.is_open(State.s, kamer)
 
 ## `kan(s)` — has the game something to do right now?  Absent means yes.  An
 ## entry that would only open a game that says "nothing to do" and closes
@@ -136,6 +146,11 @@ func start(id: String) -> bool:
 		# world.md §5.2 step 7: a game that cannot be built never leaves the
 		# child staring at a dead button.
 		Ui.toast(UiTekst.SPEL_MIS, "kind")
+		return false
+	# the adventure: a game of a room that is still shut does not start — the
+	# hotel says how many stars are still to earn
+	if not kamer_open(id):
+		Hotel.zeg_slot(str(_defs[id].get("kamer", "")))
 		return false
 	if _actief != "":
 		stop()

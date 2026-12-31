@@ -78,7 +78,8 @@ const LEEG_S := 1.8             ## "nog geen gasten" and then close
 ## The garden zone, as a fallback if `Rooms` ever moves it.
 const ZONE_TERUG := {"x0": 24, "x1": 100, "z0": 34, "z1": 50}
 
-const DIER_ICO := {"puppy": "🐶", "poes": "🐱", "konijn": "🐰", "gans": "🦆", "vos": "🦊", "varken": "🐷"}
+const DIER_ICO := {"puppy": "🐶", "poes": "🐱", "konijn": "🐰", "gans": "🦆", "vos": "🦊", "varken": "🐷",
+	"beer": "🐻", "kikker": "🐸", "pinguïn": "🐧", "olifant": "🐘"}
 const DIER_ICO_ANDERS := "🐾"
 ## The jump question (until 2026-12-06 "Kies je sprong", which never said
 ## which jump): 5 words / 24 characters, shorter than the first line, so the
@@ -1267,6 +1268,11 @@ func _teken_kaart() -> void:
 		o["keuzes"] = keuzes
 		# both strips are graded questions: their taps are maths (wave-2 R4)
 		o["reken"] = true
+		if fase == "aantal":
+			# how many hops is a number: written or said where the board has
+			# room (`Ui.somkaart`, `schrijf`); the same judge as the buttons
+			o["schrijf"] = {"goed": _aantal_goed(int(_s["sprong"])),
+				"kies": func(n: int, _k) -> void: _antwoord(n)}
 	# At the end there is no sum any more: "van 7 naar 7" is an empty statement,
 	# and the card carries only "✅ Precies op de trap!" with a tick.
 	_kaart = ctx.ui.somkaart(plek, "" if fase == "af" else _som_regel(), o)

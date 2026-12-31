@@ -775,7 +775,10 @@ func test_de_ingang_staat_niet_op_het_hek() -> void:
 				var spot := Hits.spot(sid)
 				if spot == null or spot.kind == "tag" or spot.kind == "naam":
 					continue
-				if wacht_er_een and telefoon and sid == "spel_zwembad":
+				# 2026-12-29: on a phone on its side also with nobody on the deck — the
+				# gate to the garden stands beside the block since the room has a core
+				# (`test_zwembad.gd::test_het_hek_staat_langs_de_lange_kant` says why)
+				if (wacht_er_een or maat.x > maat.y) and telefoon and sid == "spel_zwembad":
 					continue
 				var r: Rect2 = dbg[sid]["rect"]
 				var meeste := 0.0

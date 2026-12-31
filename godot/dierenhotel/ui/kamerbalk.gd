@@ -317,6 +317,12 @@ func _chip(id: String, icoon: String, naam: String, titel: String,
 			return            # a chip that stepped aside does nothing
 		if _veegt:
 			return            # the end of a swipe, not a tap
+		# the adventure: a room that is still shut says how many stars are
+		# still to earn — no free tap for the rekenwacht, and no dead end
+		if id != "" and not Avontuur.is_open(State.s, id):
+			Hotel.zeg_slot(id)
+			ververs()
+			return
 		# a room is a free tap: the rekenwacht counts it, and while the child
 		# owes a sum it refuses it (the chip shakes, nothing else happens) —
 		# a chip is a toggle, so the refused one must not stay lit beside the
@@ -361,7 +367,33 @@ func ververs() -> void:
 			bdg.text = nieuw_tekst
 			bdg.visible = n > 0
 		b.set_pressed_no_signal(id != "" and id == World.kamer_nu())
+		_zet_slot(b, str(id))
 	_toon_huidige()
+
+## The adventure (`hotel/avontuur.gd`): the chip of a room that is still shut
+## wears a lock where its pictogram was — as wide, so the bar keeps its layout
+## to the unit — and is pale; it still takes the tap that asks "how far yet?".
+const SLOT_ALFA := 0.5
+func _zet_slot(b: Button, id: String) -> void:
+	if id.is_empty():
+		return
+	var r = Rooms.get_kamer(id)
+	var ic: Label = b.get_node_or_null("Rij/Icoon")
+	if r == null or ic == null:
+		return
+	var slot := not Avontuur.is_open(State.s, id)
+	var wil := UiTekst.AVONTUUR_SLOT_ICOON if slot else str(r.icoon)
+	if ic.text != wil:
+		ic.text = wil
+	b.modulate.a = SLOT_ALFA if slot else 1.0
+	b.tooltip_text = UiTekst.avontuur_slot(Avontuur.nog(State.s, id), Avontuur.met_lidwoord(id)) \
+		if slot else UiTekst.ga_naar(str(r.naam))
+
+## Is the chip of room `id` shown as shut?  (For the tests.)
+func op_slot(id: String) -> bool:
+	var b: Button = _chips.get(id)
+	var ic: Label = b.get_node_or_null("Rij/Icoon") if b != null else null
+	return ic != null and ic.text == UiTekst.AVONTUUR_SLOT_ICOON
 
 ## In a scrolling bar the room you are in must be on screen — and only then is
 ## anything scrolled, so the bar never jumps back under the child's finger.

@@ -5,7 +5,8 @@ extends MiniGame
 ## kleding of andere outfit-opties" (2026-09-24).  What an animal buys in the
 ## shops is its own (`State.kast_van`); here, in front of the big mirror, the
 ## child chooses what it wears.  One button per slot the animal owns something
-## for — head, neck, paws, eyes, the ball — and every tap puts on the next piece
+## for — head, neck, body, back, paws, eyes, the ball (with more than four of
+## them: three and "👉 Meer", which turns to the next three) — and every tap puts on the next piece
 ## of that slot, round to nothing and back.  The animal shows it at once and is
 ## pleased with itself.  No sum and no star: this is dressing up, not maths,
 ## and it costs nothing.  `⬅ Terug` (or the animal chip on the game bar, to
@@ -13,7 +14,7 @@ extends MiniGame
 
 const KAMER := "winkels"
 const SPIEGEL := "spiegelz"
-const PLEK := Vector2(20, 94)      ## in front of the mirror
+const PLEK := Vector2(54, 92)      ## in front of the mirror
 const KAART_ID := "pk_kaart"
 const LEEG_ID := "pk_leeg"
 const LEEG_S := 1.8
@@ -24,10 +25,17 @@ const T_REGEL := "Wat trekt %s aan?"          ## 4 woorden
 const T_LEEG := "nog niets gekocht"
 const T_GEEN := "Geen"
 ## The picture of a slot when nothing is worn in it.
-const SLOT_ICOON := {"hoofd": "🎩", "nek": "🧣", "poten": "👟", "ogen": "🕶️", "speel": "⚽"}
+const SLOT_ICOON := {"hoofd": "🎩", "nek": "🧣", "poten": "👟", "ogen": "🕶️", "speel": "⚽",
+	"lijf": "👕", "rug": "🎒"}
+## Seven slots since 2026-12-28 and a strip of four: an animal with something
+## for more than four of them shows three, and this button turns the page.
+const T_MEER := "Meer"
+const ICOON_MEER := "👉"
+const PER_BLAD := 3
 
 var _gast := ""
 var _kaart = null
+var _blad := 0                     ## which page of slots the card shows
 
 func definitie() -> Dictionary:
 	# `kan`: somebody with a bed owns something to put on (world.md §5.1: no
@@ -48,7 +56,7 @@ func definitie() -> Dictionary:
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
 		"kan": kan,
 		# an upright phone stands closer: he and the big mirror, not the whole street
-		"dichtbij": {"van": Vector2(0, 70), "tot": Vector2(46, 112), "hoog": 44.0},
+		"dichtbij": {"van": Vector2(24, 70), "tot": Vector2(70, 112), "hoog": 44.0},
 		# dressing up is free play, no maths: the rekenwacht treats it as such
 		"vrij": true,
 	}
@@ -74,6 +82,7 @@ func start(_c: SpelCtx) -> void:
 		return
 	var wil := ctx.voorkeur(lijst)
 	_gast = wil if not wil.is_empty() else str(lijst[0])
+	_blad = 0
 	ctx.speelt(_gast)
 	if ctx.state.kast_van(_gast).is_empty():
 		_meld_leeg()
@@ -135,7 +144,28 @@ func sloten() -> Array:
 			uit.append(slot)
 	var orde: Array = ArtGasten.SLOTEN
 	uit.sort_custom(func(a, b) -> bool: return orde.find(a) < orde.find(b))
-	return uit.slice(0, Ui.MAX_KEUZES)
+	return uit
+
+## How many pages of slots the card has: one while they fit the strip.
+func bladen() -> int:
+	var n := sloten().size()
+	return 1 if n <= Ui.MAX_KEUZES else int(ceil(float(n) / float(PER_BLAD)))
+
+## The slots on the page the card shows now.
+func sloten_nu() -> Array:
+	var alle := sloten()
+	if alle.size() <= Ui.MAX_KEUZES:
+		return alle
+	_blad = posmod(_blad, bladen())
+	return alle.slice(_blad * PER_BLAD, (_blad + 1) * PER_BLAD)
+
+## "👉 Meer": the next page of slots.
+func meer() -> void:
+	if _gast.is_empty() or bladen() <= 1:
+		return
+	_blad = posmod(_blad + 1, bladen())
+	ctx.snd.tik()
+	_kaart_neer()
 
 ## What the animal wears in `slot` now, "" for nothing.
 func draagt(slot: String) -> String:
@@ -149,7 +179,7 @@ func _kaart_neer() -> void:
 		return
 	var g: Dictionary = ctx.state.gast_van(_gast)
 	var keuzes: Array = []
-	for slot in sloten():
+	for slot in sloten_nu():
 		var nu := draagt(str(slot))
 		var kl: Dictionary = ArtGasten.KLEDING.get(nu, {})
 		var icoon := str(kl.get("icoon", SLOT_ICOON.get(slot, "✨")))
@@ -160,6 +190,10 @@ func _kaart_neer() -> void:
 		keuzes.append({"id": "s_" + s, "icoon": icoon,
 			"tekst": lang, "kort": lang if Ui.staand() else icoon,
 			"titel": "trek iets anders aan", "kies": func(_id, _k) -> void: wissel(s)})
+	if bladen() > 1:
+		keuzes.append({"id": "meer", "icoon": ICOON_MEER, "tekst": T_MEER,
+			"kort": T_MEER if Ui.staand() else ICOON_MEER,
+			"titel": "meer kleren", "kies": func(_id, _k) -> void: meer()})
 	_kaart = ctx.ui.somkaart({"x": PLEK.x - 16.0, "z": PLEK.y, "kamer": KAMER}, "", {
 		"id": KAART_ID, "kamer": KAMER, "hoog": KAART_HOOG, "icoon": "🪞",
 		"regel": T_REGEL % str(g.get("naam", "")), "keuzes": keuzes, "dier": _gast,

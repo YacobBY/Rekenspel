@@ -43,6 +43,12 @@ node tools/speel.js --kamer receptie --band 4 \
   --doe "bel; wacht 4500; ci_som_keuzes#2/4" --uit tmp/speel
 ```
 
+`auto [n]` (2026-12-28) plays the turn by itself: every strip prints `[probe] spiek
+<id> n= goed= k= bord=`, a board gets the right number written (the first of the run
+one wrong number first), a card with its own choices is tried button by button, a nap
+is waited out.  It cannot do a step in the room (hooks, weights, clock hands) and
+wrong money sends the animal out of a shop, so those games stop halfway.
+
 A step is a hotspot id, `chip:<naam>` for the room bar, `vw:<id>` for the OBJECT
 a borrowed hotel button hangs on (the bowl or the door opening itself, as a child
 taps it), `lift` for the lift sign of the room you are in (it opens the lift's
@@ -108,7 +114,10 @@ written down and moved past is worth more than a session that waits.
 
 ## 1. What this is
 
-A tablet maths game for Dutch children of 6–9 (groep 3–5): an **animal hotel**
+A maths game for Dutch children of 6–9 (groep 3–5), played on a phone or a tablet
+held UPRIGHT (the home format since 2026-12-28, owner: "ik wil toch graag het spel
+focussen op verticale telefoon en tablet formaat" — §4 "Staand"; a lying tablet and a
+phone on its side keep working as they did): an **animal hotel**
 built from voxel models and drawn in the **isometric voxel style** (shaded, smooth;
 the look of the HTML original). From 2026-09-30 to 2026-10-01 it was drawn as soft
 pastel isometric pixel art; the owner went back to the voxels and asked to keep the
@@ -117,7 +126,7 @@ pixel art as a backup to compare: it is whole in the code (`Art.STANDAARD = "vox
 switch to it themselves) and the branch `backup/pixelart` holds the game as it was.
 Every number lives in the world (biscuits in a bag, beds in a
 room, coins on a counter, hands on a clock). No quiz screens, no punishment, no
-reading required. Forty-nine minigames (§6; eighteen added 2026-12-11/13, golf3; `groei`, `knikkers`, `weegpost` and `ballon` 2026-12-15), the rooms as data (`Rooms.lijst()`,
+reading required. Fifty minigames (§6; eighteen added 2026-12-11/13, golf3; `groei`, `knikkers`, `weegpost` and `ballon` 2026-12-15; `schooltje` 2026-12-27, the first whose answers are WRITTEN with a finger), the rooms as data (`Rooms.lijst()`,
 fifteen of them today), a day cycle with guests, wishes, check-in and a bill at
 checkout, and a wardrobe: what an animal buys in the shops it wears.
 Exported to the web (GitHub Pages, PWA).
@@ -172,7 +181,12 @@ The design contract the code must keep serving (details: `ANALYSIS.md` §1,
    `tests/test_dutje.gd` switches it on.
 4. **No reading required.** Every card sentence ≤ 8 words AND ≤ 40 characters,
    pictogram AND word on every button, answers are one tap on a strip of at
-   most four choices. There is **no keypad** (removed 2026-09-14).
+   most four choices — or, for a NUMBER, written with a finger on a slate (the
+   default since 2026-12-28) or said aloud (§4 "Hoe geef je antwoord"). There is
+   **no keypad** (removed 2026-09-14).  One game
+   asks for more than a tap: in `schooltje` (2026-12-27) the child WRITES the
+   answer with a finger, a digit per box (§4 "Schrijven") — nothing to guess
+   from; a strip stays the rule everywhere else.
 5. **Curriculum honesty** (`IDEAS.md`): tafels 6–9 lean on groep 5 but end of
    groep 4 asks them too (band 4 since 2026-11-15), no comma money before
    groep 5, no column arithmetic, realistic euro denominations.
@@ -199,6 +213,8 @@ godot/dierenhotel/        THE GAME (Godot 4.7.2, GDScript). Everything you edit 
   autoload/               Art Rooms Hits World Snd Ui State Econ Games Hotel Reken (see §4)
   core/sommen.gd          FROZEN number core, byte-identical to the HTML original (see §6)
   core/jsgetal.gd         JavaScript integer semantics, reproduced exactly
+  core/schrijver.gd       the digit reader (`Schrijver`, taken over from Leesspel, GPL line on
+                          top) + core/cijfers.json (the ten digits as pen strokes): §4 "Schrijven"
   spel/minigame.gd        MiniGame base class — the contract of every game (see §5)
   spel/ctx.gd             SpelCtx — the one object a game receives
   games/<id>/spel.gd      the games (+ spel.tscn, test_<id>.gd, often beurt.gd = maths + child
@@ -208,16 +224,30 @@ godot/dierenhotel/        THE GAME (Godot 4.7.2, GDScript). Everything you edit 
                           tests; no spel.tscn, so the scan skips it (games-d.md)
   ui/                     kaart, keuzestrook, afleiders, wolk, hud, kamerbalk, blad, thema, teksten,
                           dutje (the meter against guessing, §1 rule 3),
+                          schrijfvlak (`UiSchrijfvlak`: boxes to WRITE an answer in, §4 "Schrijven"),
+                          profielkeuze (an animal, a name and the way of answering for a hotel, §4 "Wie speelt er"),
+                          zegvlak (`UiZegvlak`: a microphone to SAY an answer into) + spraak (`UiSpraak`,
+                          `Ui.spraak`: the ear on the device, `web/oor/`), §4 "Zeggen",
                           startblad + hotelkeuze (the start sheet with the three hotels) + hotelbestand
                           (💾 Bewaar / 📂 Open: the web/desktop file glue), web (`UiWeb`: the
                           browser glue — Android back = ⬅ Terug, safe areas, storage.persist,
                           Wake Lock; only on the web) …
-  web/                    own HTML shell (shell.html), offline.html, the PWA icons (.gdignore:
+  web/                    own HTML shell (shell.html: also the loading bar and the waiting
+                          game, §4 "Het wachtspel"), offline.html, the PWA icons (.gdignore:
                           kept out of import and pck; export.sh fails if the shell is not used)
   hotel/prikbord.gd       task board (≤ 3 cards; since golf3 a DAGMENU: wish/care cards first,
                           then per day a fixed row weighted never-played > longest-ago > another
                           leerlijn than yesterday > another room, never two of one leerlijn;
                           kept in `s.dagmenu`, `s.gespeeld[id] = dag`);
+  hotel/eigenaar.gd       whose hotel: an animal and a name per save (`Eigenaar`, pure)
+  hotel/avontuur.gd       the adventure: which room opens at how many stars earned, the
+                          presents, cups and ranks (`Avontuur`, pure; §4 "Het avontuur")
+  hotel/antwoord.gd       how this child answers a number card: schrijf | zeg | knop (`Antwoord`,
+                          pure; §4 "Hoe geef je antwoord")
+  core/getalwoord.gd      the number in a Dutch utterance (`Getalwoord`, pure) + core/zegregel.gd
+                          (`Zegregel`: when a heard number is right, heard or a miss); §4 "Zeggen"
+  web/oor/                the ear on the device: Vosk as wasm, its worker and the microphone
+                          glue; the 40 MB Dutch model comes with `tools/haal_oor.sh` (not in git)
   hotel/leerlijnen.gd     game id → leerlijn (tafels, delen, geld, klok, meten, …), one table;  hotel/rekening.gd  the checkout bill
   scenes/main.gd          the shell (boots the world, owns the `[probe] …` lines)
   scenes/kamer.gd dier.gd vloer.gd wereldobject.gd   the room in view
@@ -231,7 +261,8 @@ godot/dierenhotel/        THE GAME (Godot 4.7.2, GDScript). Everything you edit 
   tests/                  runner + shell tests; tests/gouden/ = golden images + sound oracle
   tools/test.sh           the suite (run via ../../tools/test.sh)
   build/web/              export output (gitignored)
-tools/                    import.sh test.sh export.sh serve.sh probe.js  (the CI commands, §3)
+tools/                    import.sh test.sh export.sh serve.sh probe.js  (the CI commands, §3);
+                          wachtspel.js plays the loading page's waiting game on a slow line
 .github/workflows/        test.yml (import+suite+export on push), pages.yml (deploy)
 .fanout/specs/godot/      BINDING DESIGN: architecture.md, world.md, games-a.md, games-b.md,
                           games-c.md (kas), games-d.md (winkelstraat, kleding, the animation
@@ -266,6 +297,10 @@ main.py                   PyCharm leftover, ignore
 | `node tools/speel.js --kamer kamer1 --band 4 --toon` | list what is tappable in a room | ≈ 40 s |
 | `node tools/speel.js --kamer receptie --band 4 --doe "bel; wacht 4500; ci_som_keuzes#2/4"` | PLAY: tap a sequence, screenshot + report after every step | ≈ 60 s |
 | `node tools/speel.js --stem --kamer receptie --band 4 --doe "bel; wacht 4500; ci_som@0.5,0.15"` | the same with a fake `nl-NL` voice injected into the browser (headless Chromium has none): cards show the 🔊, a tap on a card's sentence reads it, every `speak()` is a `stem spreek "<tekst>"` line in the report (`stem stil` = one cut short) | ≈ 60 s |
+| `node tools/speel.js --kamer muziekkamer --band 4 --gasten 4 --viewport 360x660@2:s23 --doe "spel_schooltje; wacht 2500; schrijf 99; wacht 1200; schrijf 28"` | PLAY a writing game: `schrijf <getal>` writes the number with a finger on the writing board the game reported last (`[probe] schrijfvlak …`), the units in the last box, with the strokes of `core/cijfers.json`; `schrijf krabbel` = a scribble (must not be a miss) | ≈ 60 s |
+| `node tools/speel.js --kamer gang --band 4 --gasten 4 --antwoord schrijf --viewport 360x660@2:s23 --doe "spel_kegels; wacht 5000; schrijf 7; wacht 3000; schrijf 42"` | PLAY as a new hotel does: `--antwoord schrijf` puts the chalk board in every number card that docks (the seed's default is `knop`, so every older command still taps `id_keuzes#k/n`); `kiek.js --antwoord schrijf` takes the picture | ≈ 60 s |
+| `node tools/speel.js --oor --antwoord zeg --kamer gang --band 4 --gasten 4 --doe "spel_kegels; wacht 5000; zeg zeven; zeg stil; zeg 99; zeg 99"` | PLAY by voice with a FAKE ear (`tools/nep_oor.js`): `zeg <telwoord>` taps the microphone and lets it hear that (`zeg stil`, `zeg fout:laden`); another number is only heard the first time and a miss the second. `--mic tools/oor_wav/zevenentwintig.wav` + `zeg x` uses the REAL ear with Chromium's fake microphone; `node tools/oor.js` checks the ear alone (offline, slow devices, memory), `node tools/oor_firefox.js` in real Firefox | ≈ 60 s |
+| `node tools/wachtspel.js --viewport 360x660 --bps 900000 --uit tmp/wacht` | the loading page on a throttled line: plays the waiting game (also a wrong number), checks "▶ Naar het hotel" when the hotel is in while the child still plays, prints the bar every half second (never back); `--kijk` = nobody plays, the hotel must be there at once | ≈ 40 s |
 | `node tools/speel.js --gasten 4 --nachten 1 --prijs 8 --profiel tmp/prof --doe "chroom:Avond; av_morgen; lamp; av_boef"` | PLAY the checkout: `--nachten N` (default 100 = never leave), `--prijs N` (€ per night, default 1), `--munten N` (default 4); `--vers` seeds nothing (a fresh hotel); `--profiel MAP` keeps the browser and its saved hotels in MAP on a fixed port, so the next run with the same MAP continues where this one stopped (play a long loop run by run). The prikbord's notes are `Taak0..2`, a sheet's buttons `K<id>` | ≈ 20–60 s |
 | `node tools/speel.js --viewport galaxy-a --band 4 --doe "bel; wacht 4500; terug; herlaad; Kverder; draai"` | PLAY on an Android profile; browser steps `terug` (the browser back button/gesture), `herlaad` (reload WITHOUT the seeded `?opslag=`: the saved game must come back), `draai` (rotate: width and height swap) | ≈ 60 s |
 
@@ -281,6 +316,17 @@ minutes (one process per file, slow files in parts, a failing part once more);
 `HAAL=tmp/staand/x tools/amd.sh 'tools/export.sh && LIJST="tuin tuin:tobbe"
 tools/staand.sh tmp/staand/x 360x660@2:chroom'` = upright pictures.  Take a
 `cshare` claim on `amd-cpu` for a long run (skill compute-sharing).
+
+**The reference device is a Samsung S23 held upright** (owner 2026-12-28: "Ga uit
+van een S23 formaat telefoon"): 360×780 CSS px full screen, 360×660 in a Chrome tab
+with its address bar — design for those two, judge them first, show the owner
+pictures of them.  It is the default screen of `kiek.js` and `speel.js`
+(`--viewport s23`; the tab: `360x660@3:s23-tab`); a lying tablet is `--viewport
+1024x768@2:ipad-land`, an upright tablet `--viewport "768x1024@2:ipad"` — the game
+lays that out as a large upright phone and the tools tap in the game's units
+(`tools/eenheid.js`, `[probe] zoom=`).  `tools/staand.sh tmp/uit "768x1024@1:ipad"`
+takes every room and every game's first card on it; `EXTRA="--antwoord schrijf"`
+answers as a new hotel does.
 
 Android profiles (2026-10-09), the same table in `kiek.js`, `speel.js` and
 `probe.js`: `--viewport pixel7` (412×915), `pixel7-land` (915×412), `galaxy-a`
@@ -340,15 +386,259 @@ ones a game or a feature normally needs.
 |---|---|---|
 | `Art` | voxel models, baking to plates (`Plaat`), golden-image cache | `registreer_model(naam, fn)` (namespace with your game id), `model`, `plaat`, `bak`, `dier(kind, pose, g)` |
 | `Rooms` | the rooms as data (`Kamer`, `lijst()` counts them), doors, paths, furniture slots | `get_kamer(id)`, `plek(kamer, fx, fz)`, `deur`, `pad(van, naar)`, `om_het_water`, `meubel_zet/meubel_weg/meubels`, `slots/slot`, `vrij_vak`, `ingang(kamer)` (the receptie's front door, outside the door graph), floors: `etage(kamer)`, `etages()` (top down), `op_etage(e)`, `lift_kamers()`, `lift_kamer(e)`, `via_lift(van, naar)`, `lift_punt(k)`, `buren(kamer)` |
-| `Hits` | the hotspot layer: buttons/drop targets on world objects, band grid, 0 % overlap; the hotel's buttons (doors, the lift, bell, board, game entries, bowls) choose their place against what stands STILL — a walking guest moves none of them, one who stands on a place for 8 ticks makes it step aside once (2026-09-24, `tests/test_knoppen_staan_stil.gd`); name plates give way to them; a hotspot made with `tik_vlak` (the hotel's bowls and doors, 2026-09-25) also takes a tap on its OBJECT — its catch area presses the button (`Hits.tik_onder`). While a HOTEL sum is on screen (no game runs: the check-in, the bill, the quick sum) the room's game entries, the in-world board, the bell and the lamp leave the glass as the door and lift signs do (`SOM_WIJKT`, `tests/test_balie_rustig.gd`) — a borrowed button and the evening's families stay, and during a game nothing changes | `maak(o)` (option `reken: true` = a maths tap/drop, a graded manipulative; `vrij: true` = an in-game free action, refused once the Rekenwacht budget is out; every tap and drop passes `Reken.laat_door_spot` first), `weg(id)`, `wis_eigenaar(door)`, `leen/geef_terug` (`geef_terug` restores the hotel's own `reken`/`vrij`), `spot(id)`, `dekking(id)`, `lijst()`; signal `hotspot_getikt` |
+| `Hits` | the hotspot layer: buttons/drop targets on world objects, band grid, 0 % overlap; the hotel's buttons (doors, the lift, bell, board, game entries, bowls) choose their place against what stands STILL — a walking guest moves none of them, one who stands on a place for 8 ticks makes it step aside once (2026-09-24, `tests/test_knoppen_staan_stil.gd`); name plates give way to them; a game's own FIELD (`kind: "eigen"` + `paneel: true`, 2026-12-27: the slate of `schooltje`) gets the foot of an upright phone's panel under the docked card, as high as the panel leaves (`_eigen_veld`, `VELD_MIN`), and is placed like any own picture where there is no panel; a hotspot made with `tik_vlak` (the hotel's bowls and doors, 2026-09-25) also takes a tap on its OBJECT — its catch area presses the button (`Hits.tik_onder`). While a HOTEL sum is on screen (no game runs: the check-in, the bill, the quick sum) the room's game entries, the in-world board, the bell and the lamp leave the glass as the door and lift signs do (`SOM_WIJKT`, `tests/test_balie_rustig.gd`) — a borrowed button and the evening's families stay, and during a game nothing changes | `maak(o)` (option `reken: true` = a maths tap/drop, a graded manipulative; `vrij: true` = an in-game free action, refused once the Rekenwacht budget is out; every tap and drop passes `Reken.laat_door_spot` first), `weg(id)`, `wis_eigenaar(door)`, `leen/geef_terug` (`geef_terug` restores the hotel's own `reken`/`vrij`), `spot(id)`, `dekking(id)`, `lijst()`; signal `hotspot_getikt` |
 | `World` | camera/room in view, guests (`Dier`), movement, decor, particles | `naar(kamer)`, `kamer_nu()`, `dier(id)`, `dieren(kamer)`, `await stappen(id, punten)`, `await ga(id, x, z)`, `reis(id, kamer)`, `kom_binnen(id, x, z)` (a new guest through the front door, per kind), `vlak_van_ingang()`, `slaap`, `pose`, `mood`, `decor(kamer, o)`, `decor_weg`, `zet_bak`, `spetter(kamer, x, z, n, kl)`, `scherm(x, z, y)`, `verberg_bed(kamer, slot)` (a free bed out of sight until the camera leaves the room); signals `kamer_veranderd`, `getekend`, `reis_gestart` |
-| `Snd` | 18 procedural sounds + per-room ambience loops, and per guest kind a sad and a happy sound (2026-09-24) | `tik plop ja hoera bel deur kar munt ster plons au klok hup tover dag brief terug zacht`, `ding` (the desk bell), `lift(op)` (the lift to another floor: a hum gliding up or down, then a ding-dong; `lift_op`/`lift_af`), `sfeer(kamer)`, `dempt()`; `dier_sip(wie)` (plays in `Ui.misser` and when a shop sends an animal out, instead of `zacht`), `dier_blij(wie)` (follows every `ja()` for the animal of the turn); since 2026-10-01 every player plays its buffer `LUID_DB` (12 dB) louder (`volume_db`; buffers and the HTML oracle unchanged), and thirteen world sounds `klik kassa zwiep knabbel pluk gewicht sleutel plof sticker bubbel kleed(aan) avond` (`wereld_namen()`; coins earned, a sheet opening, eating at a bowl, the photo booth, …); tests listen via `gehoord()` or `luister(fn) -> Array[String]` |
+| `Snd` | 18 procedural sounds + per-room ambience loops, and per guest kind a sad and a happy sound (2026-09-24) | `tik plop ja hoera bel deur kar munt ster plons au klok hup tover dag brief terug zacht`, `ding` (the desk bell), `lift(op)` (the lift to another floor: a hum gliding up or down, then a ding-dong; `lift_op`/`lift_af`), `sfeer(kamer)`, `dempt()`; `dier_sip(wie)` (plays in `Ui.misser` and when a shop sends an animal out, instead of `zacht`), `dier_blij(wie)` (follows every `ja()` for the animal of the turn); since 2026-10-01 every player plays its buffer `LUID_DB` (12 dB) louder (`volume_db`; buffers and the HTML oracle unchanged), and thirteen world sounds `klik kassa zwiep knabbel pluk gewicht sleutel plof sticker bubbel kleed(aan) avond` (`wereld_namen()`; coins earned, a sheet opening, eating at a bowl, the photo booth, …; `krijt` 2026-12-27: chalk on the writing board, at most nine times a second); tests listen via `gehoord()` or `luister(fn) -> Array[String]` |
 | `Ui` | cards, bubbles, strips, toasts, sheets, theme, text rules | `somkaart(obj, som, o)` (`reken: true` marks a maths card without a number answer or sum line), `wolk(o)`, `wolk_weg`, `getal_tag(obj, n)`, `bron(obj, o)`, `toast(tekst)`, `blad_open/blad_dicht`, `naamplaat`, `keur_regel(id, zin)`, `is_som(id)` (while a sum is on screen the room bar and the unborrowed door signs are hidden; outside a game the hotel's game entries, board, bell and lamp too, 2026-12-17); `maak_knop` kind `"eigen"` = a game's own Control placed by `Hits` (the wekker's big clock); `dutje` (the `UiDutje` meter against guessing: `slaapt()`, `punten`, `probe_regel()`; every `misser` feeds it, `Reken.goed` relieves it); `spreek(zin)` (read aloud, `voorlezen`: see Voorlezen below) |
-| `State` | the save (`State.s`, JSON, atomic), band; THREE hotels (save slots, owner 2026-10-01): hotel 1 = `user://dierenhotel.json`, 2/3 = `user://dierenhotel-2.json`/`-3.json`, the one in use in `user://dierenhotel-keuze.json`; every save from the tablet or a file passes `ontleed()` | `bewaar()`/`lees()` (act on `State.hotel`), `HOTELS`, `kies_hotel(n)`, `lees_hotel(n)`, `ontleed(tekst)`, `hotels()`/`samenvatting(n)`, `vrij_hotel()`, `exporteer(n)`, `zet_hotel(n, s)`, `nieuw_spel()`, `spel_data(id)`, `band()`, `tel(goed, ms)`, `n_gasten()`, `max_gasten()`, `plek_voor_gast()`, `kamers_met_plek()`, `plek_in(kamer)`, `bed_plek(kamer)`, `bed_vrij(kamer?)`, `gasten_in(kamer)`, `herstel_bedden()` — beds stand on fixed bed places per bedroom (4 each, `Rooms.meubel_zet` snaps to the next free one), so the hotel holds 8 guests (2026-09-24) |
+| `State` | the save (`State.s`, JSON, atomic), band; THREE hotels (save slots, owner 2026-10-01): hotel 1 = `user://dierenhotel.json`, 2/3 = `user://dierenhotel-2.json`/`-3.json`, the one in use in `user://dierenhotel-keuze.json`; every save from the tablet or a file passes `ontleed()` | `bewaar()`/`lees()` (act on `State.hotel`), `HOTELS`, `kies_hotel(n)`, `lees_hotel(n)`, `ontleed(tekst)`, `hotels()`/`samenvatting(n)`, `vrij_hotel()`, `exporteer(n)`, `zet_hotel(n, s)`, `nieuw_spel()`, `spel_data(id)`, `band()`, `tel(goed, ms)`, `n_gasten()`, `max_gasten()`, `plek_voor_gast()`, `kamers_met_plek()`, `plek_in(kamer)`, `bed_plek(kamer)`, `bed_vrij(kamer?)`, `gasten_in(kamer)`, `zet_eigenaar(n, naam, dier)` (save field `eigenaar`, §4 "Van wie is dit hotel"), `herstel_bedden()` — beds stand on fixed bed places per bedroom (4 each, `Rooms.meubel_zet` snaps to the next free one), so the hotel holds 8 guests (2026-09-24) |
 | `Econ` | stars, coins, the bill | `sterren(n)`, `geef_munt(n)`, `buidel(totaal)`, `splits(n)`, `rekening(o)`; signals `sterren_veranderd`, `munten_veranderd` |
 | `Games` | registry of minigames, start/stop/supersede | `lijst()`, `definitie(id)`, `actief()`, `ontgrendeld(id)`, `start(id)`, `stop()`, `hersteek()`, `verhuis(kamer)` (the running game's room walks along with its animal); signals `spel_gestart`, `spel_gestopt` |
 | `Hotel` | day cycle, wishes, board, check-in, evening round, letters, hotel buttons | `start()`, `bel()`, `morgen()`, `avondronde()`, `taak_af(id)`, `spel_taken()`, `wens_af(gast, welke)`, `kies_kamer(kamer)` / `checkin_terug()` / `wijs_bed(kamer, bed, {loop})` (check-in steps 3–4), `komt_eraan()`, `volg(id)`, `stop_volgen()`, `hotspots()`, `naar_kamer(id)`, `lift_knop_id(kamer)` (`lift_<kamer>`), `vraag_lift(kamer)` (what the lift sign does); signal `lift_gevraagd(kamer)` (the shell opens the lift's tower sheet, `[probe] lift open kamer=`) |
 | `Reken` | the Rekenwacht ("maths guard", 2026-10-09, §1 rule 6), registered LAST: counts every tap/drop once as `reken` or `spel` where it is dispatched (Hits, answer strips, room bar, sheets, board cards, chrome, floor plan, game bar); the free budget (`BUDGET_MAX` 12, refilled only by right answers), the clock (`TIJD_MAX` 180 s of active play, `ACTIEF_S` 20 s), the rekenmoment (free taps refused, room bar + door signs dimmed to `DIM`, the big `reken_knop` "➕ Rekenen" at the foot) and the quick sum (`reken_som`: biscuits on the floor, "🍪 Hoeveel koekjes zie je?"); kept in `user://dierenhotel-reken.json`, OUTSIDE the hotels (reload, another or a new hotel reset nothing) | `tik(soort, bron)`, `goed(bron)` (Ui calls it for `goed: n` strips; games use `ctx.reken_goed()`), `vrij()`, `budget()`, `aandeel(venster)`, `beurt()` / `aandeel_beurt()` (`{reken, spel, goed}` since `Games.spel_gestart`, kept after stop), `mag(bron)`, `laat_door(soort, bron, knop, vrij_actie)` (THE gate for a game's own Button: `if not Reken.laat_door("spel", "<game>:<what>", knop): return`), `laat_door_spot(spot, drop)`, `soort_van(spot)`, `doe_rekenen()` (= the big button: top maths card on the board — never the bell's or the moon's card, it rings no guest in and starts no evening, 2026-12-17 — → guest at the desk → maths game in this room → quick sum), `snelle_som()`, `totaal()`, `probe_regel()`; signals `rekenmoment(aan)`, `veranderd`; test hooks `klok`, `verstrijk(s)`, `voor_test()`, `zet_wacht(aan)`, `lees_opnieuw()` |
+
+**Schrijven** (2026-12-27; the idea of Leesspel and Baab, where writing with a
+finger is the heart of the game; `tests/test_schrijver.gd`,
+`tests/test_schrijfvlak.gd`): `UiSchrijfvlak` (`ui/schrijfvlak.gd`) is a Control
+with 1–3 boxes (H, T, E over them) the child writes the ANSWER in, a digit per
+box, in chalk.  `vlak.vraag(hokjes, antwoord)`; signal `oordeel({soort, getal})`:
+`goed` (it stands there tidily in gold, the vlak is shut), `mis` (another number
+read FOR CERTAIN: it shows for 1.3 s what it read and wipes itself) or
+`onleesbaar` (a box it cannot read wipes itself — NEVER a miss, the reader may be
+the one who is wrong; not an interaction for the Rekenwacht).  No "ready" button
+(R1): 0.45 s after the finger left it is right at once when the answer stands
+there, after 1.6 s it reads what does; a number with fewer digits than the answer
+gets 4 s, and a RIGHT beginning waits as long as the child needs.  Forgiving for
+whoever means the answer (wobbly, slanted, mirrored, a 7 in the tens' box, a
+nought in front); another digit is never right, and 24 is not 42.  `vlak.mag`
+(Callable) shuts it during the pause after a miss and the nap; `vlak.lei = true`
+draws its own slate (for a vlak that lies in the panel instead of on a board);
+`weer_open` after a miss was wiped.  The reader is `Schrijver`
+(`core/schrijver.gd`, Leesspel's `spel/kern/schrijver.gd` with only the ten digits
+of `core/cijfers.json` and `cijfer()`/`is_cijfer()` added; **it carries Leesspel's
+GPL-3.0-or-later line** — this repository has no licence file, the owner decides
+what that means here): template matching on pen strokes, order and direction do
+not count.  Measured with the imitated child's hand (`tests/kinderhand.gd`): 99 %
+of real digits score under 0.31, about 3 % of scribbles count as a certain digit
+(`HOKJE_ZEKER`, `HOKJE_LANG`).  **Never measured on a real child's hand.**  A test
+writes with `vlak.proef_schrijf("42")` and lets time pass with `verstrijk(s)` or
+reads at once with `oordeel_nu()`; `speel.js` writes with `schrijf <getal>`.  Used
+by one game so far (`schooltje`, §6); a second game takes the vlak, connects
+`oordeel`, counts a `goed`/`mis` with `Reken.laat_door("reken", "<id>:schrijf")`,
+calls `ctx.reken_goed()` / `ctx.ui.misser(kaart, dier)` and gives the card
+`reken: true` — on an upright phone as its own hotspot with `paneel: true`.
+
+**Het avontuur** (owner 2026-12-28: "een soort van avontuur … met progressie dat
+het kind steeds hoger op in het hotel kan komen … meer unlockables and rewards";
+`hotel/avontuur.gd` = `Avontuur`, `Hotel.avontuur_stap`, `ui/avontuurbanner.gd`,
+`tests/test_avontuur.gd`): the hotel opens room by room for stars EARNED. Six
+rooms are open from the start (`Avontuur.START`: receptie, gang, kamer1, kamer2,
+keuken, tuin — what the check-in, the beds, the voerkar, the bill and the evening
+round need); nine open in order (`Avontuur.STAPPEN`: zwembad 4, kas 9, postkamer
+15, bakkerij 22, wasserij 30, winkels 40, speelzaal 52, muziekkamer 65, dakterras
+80 — the roof is the goal), each after a room that leads to it, a new floor always
+through its lift room. Save field `avontuur = {ster, open, vrij, nieuw}`: `ster`
+counts every star that comes in (`Econ.sterren`, n > 0) and never goes down — the
+⭐ badge can (stickers of the meubelboek are bought with stars), and a game gives a
+star only once a day (`State.ster_gehad`) — so every child-facing text says "nog N
+⭐", never a total. `Avontuur.is_open(s, kamer)` is the one question;
+`Games.ontgrendeld` asks it (`Games.kamer_open`), so entries, board, dagmenu, "➕
+Rekenen", wishes and the plakboek follow; `Games.start` and `Hotel.naar_kamer`
+refuse and call `Hotel.zeg_slot` ("🔒 Nog 3 ⭐ voor het zwembad", a toast). A shut
+door's sign is "🔒 <naam>" with badge "N ⭐" (`data.op_slot`: `Reken.LUISTER`, never
+counted or refused); a shut chip of the room bar shows 🔒 and is pale; the tower
+sheet (the map and the lift) draws shut rooms grey with their stars, the next one
+with a rim and a bar, and answers a tap on the sheet itself
+(`UiPlattegrond._zeg_slot`). The ⭐ badge carries a pill with the next room's
+pictogram and the stars to go (`UiHud.doel_pil`). A room opens in
+`Hotel.avontuur_stap` (after every `render`, retried each second) only when no
+game runs, no check-in or bill is open, no sum is on screen and no sheet is up:
+list, present (`munten`), wardrobe piece (`stuk`), save, then the banner ("🔓 Het
+zwembad is open!", `Snd.hoera`, confetti; a firework at the roof) with
+`World.levendig()` or a toast without; `nieuw` makes the door or lift sign towards
+it pulse and its games lead the board until the child walks in. A save without the
+field (every hotel of before) keeps its stars as earned and opens every room they
+reach plus every room it used (`Avontuur.gebruikt`: `gespeeld`, the album,
+furniture, guests, wishes, `kamerNu`): an existing child loses nothing. `vrij:
+true` opens everything (the switch `Kavontuur` "🔓 Alle kamers open" on "📊 Voor
+ouders", `systeem:`; switched off again, rooms in use stay open). **Rewards**:
+coins per room (5–20); an earn-only wardrobe piece in `ArtGasten.KLEDING` that
+no stall sells for EVERY room that opens (since the afternoon of 2026-12-28:
+zwemband, tuinbroek, medaille, schort, pyjama, rugzak, cape, vleugeltjes,
+sterrenkroon, in the order of `STAPPEN`) — into every guest's wardrobe; the newest
+present goes on over an older present in its slot, never over a bought piece, and
+a guest who checks in later gets them all in his wardrobe but puts on only one,
+picked by his id (`Hotel.avontuur_kast`, `intrek`: or every later guest would
+walk in wearing the same four things); a cup per room (`Avontuur.beker`: bronze / silver / gold
+= the lowest `Plakboek.graad` of its games; on the map and behind the room's
+heading in the plakboek, a toast at the turn that completes it); a rank from stars
+earned (`Avontuur.RANGEN`: Hulpje 0, Piccolo 10, Portier 25, Receptionist 45, Chef
+62, Directeur 80; on the hotel's tile of the start sheet, a toast at promotion).
+Nothing before a right answer, nothing ever taken away. The test runner switches
+the adventure OFF before every test (`Hotel.avontuur_voor_test`, `Avontuur.aan`:
+everything open, as before); `Proef.avontuur_aan()` switches it on. `kiek.js` and
+`speel.js` seed `avontuur: {vrij: true}`, `probe.js` adds `?avontuur=vrij`;
+`--avontuur` on each gives the real thing (`--vers` is always the real thing).
+Probe lines: `[probe] slot kamer= nog=`, `[probe] avontuur open kamer=`, `[probe]
+avontuur meld "…"`, `[probe] toren slot=`.
+
+**Hoe geef je antwoord** (2026-12-28, owner: "Ik wil het bord met krijt graag
+als standaard optie" and "een optie om de nummers te zeggen in plaats van te
+schrijven"; `hotel/antwoord.gd` = `Antwoord`, `UiKeuzes`, `tests/test_antwoord.gd`,
+`tests/test_antwoord_spellen.gd`): a number card (`goed: n`) is answered in one of
+three ways, kept per hotel (= per child) in the save field `antwoord`:
+**`schrijf`** — the child WRITES the number on a slate (`UiSchrijfvlak`), the
+DEFAULT, also for a save from before the field; **`zeg`** — it SAYS it into a
+microphone (`UiZegvlak`, below); **`knop`** — one tap on four buttons, as it always
+was.  Chosen on the "Wie speelt er?" sheet (below).  `Ui.antwoord_wijze()` is what
+the cards ask (`zeg` on a device that cannot listen is `schrijf`).  **No game
+knows about it**: `Ui.somkaart` hands the strip a `schrijf` spec ({wijze, hokjes,
+goed, kies}) and `UiKeuzes` is a BOARD instead of buttons **where the strip
+docks** — beside the card in a tablet's tall bar (`Ui.balk_naast()`: the card gives
+up to 42 % of the bar's width, `_zet_naast`, `UiSomkaart.herzie_balk_breed`), under
+it in the side column of a phone on its side, and **in the card's sum line on the
+panel of an upright screen** (2026-12-28: "6 × 7 =" and then the slate, where the
+answer box was — `Ui._inlijn`, `UiSomkaart.zet_inlijn`: the box becomes a see-through
+placeholder of the board's size, `Ui.balk_plek` lays the strip over it
+(`inlijn_plek`), and when the strip is gone it is the answer box again at that size,
+so the card does not jump; "72 − ▢ = 27" works the same.  One row less than a box
+over a board: a card of two sentences keeps its slate on a panel of 200 units.
+Where the sum and the least board are wider than the card together — four numbers
+to add — the board stands under the card as before, `_inlijn_nee`).
+The bar measures the fit with the board at its least (`UiKeuzes.maat_vlak("min")`:
+boxes 60 high, 74 on the panel and 60 only when that does not fit, `maak_krap`) and
+then gives it what is left (`Ui._vlak_rek`, up to boxes of 104).  On the panel the
+card's letters step down at most `Ui.VLAK_TRAP` rungs for a board (a sentence of
+18).  **Buttons stay** where a board has no room: a floating card (`balk: false`,
+the 740×360 phone, a card that does not fit the bar), a card too tall for the
+panel with a board (two sentences and a sum: the check-in), a number of more than
+four digits, a negative answer, and a card with its own `keuzes` — unless that
+card says which number it asks for: `"schrijf": {"goed": n, "kies": func(n, kaart)}`
+beside its `keuzes` makes the strip a board too, where one fits, and the GAME
+judges any number, as it judges a button (`Ui._schrijf_van`, `Ui._eigen_antwoord`;
+with `knop` nothing changes).  Six cards do (2026-12-28): trommel, machine, nota
+(repair and total), foto (the price), the meubelboek's till and hinkel's hop
+count.  Left with four buttons on purpose: zwembad (the owner's rules are verbatim
+in the spec), the shops' change sum, and boeking, snoeppot, film, post, pakje,
+route, which do not ask for a plain number.  One answer
+path for a tapped, a written and a said number (`Ui._getal_antwoord`): the miss
+(`Ui.misser`, the dutje), `Reken.goed`, the thinking time and `on_ok(n, kaart)` —
+so **`on_ok` can get ANY number now**, not only one of the strip's four (every
+game that opens with a number card is played that way in
+`test_antwoord_spellen`).  A written or said number counts once as `reken`; a
+scribble or a word that was not understood counts as nothing and is never a miss.
+A game that draws its card again after a miss gets a new board that still shows
+what the old one read (`Ui.bord_mis`).  Boxes: `Antwoord.hokjes(goed, max)` = the
+card's digit budget, more when the answer is longer (the slate takes up to four:
+D H T E).  The test runner pins `knop` before every test
+(`Ui.antwoord_voor_test()`); a test that writes or speaks says
+`Ui.zet_antwoord_proef("schrijf")`.  `kiek.js` and `speel.js` seed `antwoord:
+"knop"` so every older command still taps `id_keuzes#k/n`; `--antwoord schrijf`
+plays it as a new hotel does (`schrijf <getal>`), `--antwoord zeg --oor` by voice
+(`zeg <getal>`).  The shell reports a board as `[probe] schrijfvlak …` /
+`[probe] zegvlak …` after its strip's line (`Ui.bord_veranderd`).  `schooltje`
+keeps its own big board and is written in every way of answering.  An empty slate
+in a card shows a faint ✍ (`UiSchrijfvlak.wenk`): "write here" without a word.
+With the board in the sum line, 28 of the 41 games that have a first card show a
+slate on a 360×660 phone and 27 on an upright iPad (9 before); the others ask for
+a word, a time or a name.  Not tried by a child; on a phone the boxes are 66 × 77
+units (about 12 × 14 mm), on an upright tablet 1.6 times that.
+
+**Zeggen** (2026-12-28; owner: "Voeg een optie toe om de nummers te zeggen in
+plaats van te schrijven" and, the same day, "Waarom werkt zeggen alleen met
+internet? We hebben toch lokale spraakmodellen ook in de andere games zitten?";
+`tests/test_getalwoord.gd`, `test_spraak.gd`, `test_zegvlak.gd`,
+`test_zegregel.gd`): `UiZegvlak` (`ui/zegvlak.gd`) is the spoken twin of
+`UiSchrijfvlak`, with the same contract (`vraag(hokjes, antwoord)`, `toon_goed`,
+`toon_mis`, `is_dicht`, `inhoud_maat` 260×132, `mag`, `lei`, `verstrijk`, signals
+`oordeel` and `weer_open`) plus `geeft_op()`. One big microphone ("🎤 Zeg het"); a
+tap and it listens to ONE utterance ("👂 Ik luister"), never by itself, and the
+microphone is let go after it. **The ear runs on the device**: `web/oor/` beside
+the page — Vosk (Kaldi, Apache-2.0) as WebAssembly (`lib/vosk-kern.js`, generated
+from vosk-browser 0.0.8 by `tools/maak_oor_kern.sh`), the small Dutch model
+(`vosk-model-small-nl-0.22.zip`, 40 MB, not in git: `tools/haal_oor.sh`, pinned
+sha256, copied by `tools/export.sh`), a worker (`oor-werker.js`) and the
+microphone glue (`oor.js`, taken from Leesspel's ear, GPL line on top). No sound
+or text leaves the device, there is no online recogniser behind it (the browser's
+`SpeechRecognition` of that morning is gone), it works without internet once
+stored (Cache Storage `dierenhotel-oor`, by name and sha256, never through the
+service worker) and in Firefox. Only a zegvlak on screen fetches it
+(`Ui.spraak.bereid()`): a hotel that writes or taps loads nothing. First use:
+about 42 MB with a ring round the microphone; a tap before it is there waits ("⬇
+Even wachten"). **The recogniser is never told the answer**: `luister()` takes no
+argument, a turn is only a number, and the only help is a fixed list of number
+words, the same for every sum (`LIJST` in the worker); it writes number words and
+"iets" for anything else. `Ui.spraak` (`UiSpraak`): `kan()`, `bereid()`,
+`luister(op)`, `stop()`, `bezig()`, `laad_deel()`, signals `gehoord({soort:
+tekst|stil|fout, alternatieven: [{tekst, zeker}], onbekend})`, `stand({fase:
+laden|vraagt|luistert|stem|klaar, deel})`, `veranderd`; `BLIJVEND` errors
+(microphone refused, none) switch it off for the session, `RUST` errors (`laden`,
+`herkenner`) for 120 s. The rule is `Zegregel.beoordeel(uit, antwoord, vorige)`
+(`core/zegregel.gd`, pure): exactly one number that is the answer is right; two
+numbers are never an answer; another number is heard ("👂 24", then "🗣 Zeg het nog
+eens", no miss) and is a miss only when the SAME number is heard twice in a row,
+confidence ≥ 0.95 both times, nothing else said, and it does not look like the
+answer (`lijkt_op`: same tens or units, a part of it, -tien/-tig; reversed digits
+do not look alike). `geeft_op()` after three hearings without the answer or an
+error that stays: the strip puts the slate there. Measured with synthetic voices
+(`tools/oor_meet.mjs` → `godot/dierenhotel/tools/oor_keur.gd`, 3 144 utterances of
+0..1000, 20 voice variants; the table is `tmp/oor/slot/meting.txt`): right 84–91 %
+(95 % on clips a strong recogniser also reads), another number 5–10 %, a right
+answer said twice becomes a miss in 0.1 %, the slate after three tries in 4 %; a
+voice pitched up by a third (the only stand-in for a child) 86 %; 15 dB room noise
+88 %, 5 dB 45 %; one off is heard as the answer in 1.4 % (36 said for 37: a
+quarter of the tries); verdict 0.8 s after the word on one thread (about 1 s on a
+device 4–6× slower), +200 MB memory. **Leesspel's own ear (tinyasr) was measured
+first and not used**: on the same clips it read 80 % exactly (86 % clean) with 15
+% other numbers, every fixed help list made the teens and tens worse, and it cost
+seven times the compute — it is built to follow a sentence it knows, not to hear a
+loose number; the engine sits behind one door (`window.dhOor`: `laad`, `luister`,
+`stop`), so another can take its place. Tests pretend an ear with
+`Proef.doe_alsof_oor()`; `Ui.spraak.proef_hoor([...], 1.0)` reports as the real
+ear does, without a confidence it is an ear that vouches (one hearing is a miss);
+`proef_stand`, `proef_stil`, `proef_fout`. Tools: `speel.js --oor` + `zeg
+<telwoord>` (fake ear, `tools/nep_oor.js`; a first other number is only heard, the
+second time it is the miss), `speel.js --mic tools/oor_wav/zevenentwintig.wav` +
+`zeg x` (the REAL ear with Chromium's fake microphone), `node tools/oor.js` (door,
+real ear, offline, slow devices, memory), `node tools/oor_firefox.js`. **Never
+tried with a real child, a real microphone or a real phone.**
+
+**Het wachtspel** (2026-12-27; the idea of Leesspel's "letters in de wind";
+`web/shell.html`, `window.dhShell.wacht`, `tools/wachtspel.js`): the loading page
+is honest and has something to do.  The bar is nine tenths for what came in over
+the line and one tenth for the engine starting, and never goes back.  When the
+loading is not nearly done after 1.5 s (never on a quick line; `?wachtspel=1`
+forces it), numbers drift past and a row counts on in jumps (`4 · 8 · ▢ ▢ ▢`,
+"🐾 Welk getal komt nu?"): a tap on the next number catches it, any other number
+wobbles and drifts on — nothing is wrong, there is no clock.  Jumps of 2, 5, 10,
+3, 4, 6, 8, 7, 9, a star per row.  When the hotel is in while a child caught
+something in the last six seconds (the seconds the page stands still while the
+engine starts do not count), the sheet stays until the row is done or
+"▶ Naar het hotel" is tapped (at most 12 s); when nobody plays the hotel is there
+at once — so `kiek.js`, `speel.js` and `probe.js` never see it.  Plain ES5 in the
+page, before the engine exists; the numbers drift with a transform, so they keep
+moving while the engine compiles.  Not played by a child yet.
+
+**Wie speelt er** (2026-12-27 as "Van wie is dit hotel", renamed by the owner
+2026-12-28; the idea of Baab's and Leesspel's profiles; `hotel/eigenaar.gd` =
+`Eigenaar`, `ui/profielkeuze.gd` = `UiProfielkeuze`, `tests/test_profiel.gd`): a
+hotel can have an ANIMAL and a NAME, so a child knows its own hotel on the start
+sheet ("🦊 Sara" instead of "🐰 Hotel 3").  Save field `eigenaar = {naam, dier}`
+(both "" = "Hotel n" with the animal of its place, as before; a save without the
+field loads with that; `Eigenaar.normaliseer` in `State.ontleed`).  The start
+sheet's small `🐾 Dier en naam` (`Kprofiel`; with more than one hotel first which)
+opens "🐾 Wie speelt er?": six animals (`Kdier0..5`, `Eigenaar.DIEREN`; a second
+tap on the chosen one gives the hotel its own animal back), `Naam: …` (`Knaam`) —
+in a browser the page asks (`window.prompt`, the phone's own keyboard), elsewhere
+a field on the sheet — and under "Hoe geef je antwoord?" the ways of answering
+(`Kwijze_schrijf`, `Kwijze_zeg` only where `Ui.oor_kan()`, `Kwijze_knop`; save
+field `antwoord`, `State.zet_antwoord`; with 🎤 chosen one line for the grown-up,
+`UiTekst.ZEG_OUDERS`: the voice stays on this device, the first time 40 MB is fetched).  On a
+phone on its side the name and the ways share one row.  A name is cleaned
+(`Eigenaar.schoon`: one line, twelve signs, only what the fonts have).  Written at
+once (`State.zet_eigenaar`), rides along in `💾 Bewaar` / `📂 Open`, and NOTHING in
+the game reads the animal or the name (`test_profiel` scans the source).
+`UiTekst.hotel_naam(n)` is still "Hotel n" (the parents' sheet, the file name);
+the tile uses `hotel_titel` / `hotel_dier`.
 
 **Levendig** (owner 2026-12-15: "extra animaties en geluid om het allemaal
 levendig te laten voelen"; `wereld/sfeer.gd`, drawn by `wereld/sfeer_laag.gd`
@@ -438,26 +728,78 @@ every test (`World.personeel_voor_test()`); `World.zet_personeel(true)` in a tes
 about them.  To look at them without an export:
 `godot --headless --path godot/dierenhotel --script res://tools/bak_dieren.gd -- --personeel --uit ../../tmp/staf.png --poses rust,blijA,snuif`.
 
+**Upright is the home format, also on a tablet** (owner 2026-12-28: "ik wil toch
+graag het spel focussen op verticale telefoon en tablet formaat … Dit zal
+waarschijnlijk wat redesign vereisen van de huidige maps en gameplay";
+`tests/test_staand.gd`): an upright TABLET is laid out as a large upright phone.
+`UiThema.zoom_voor(css)`: on a window at least `TABLET_VANAF` 520 CSS px wide and
+`TABLET_RATIO` 1.21 times as high, one unit is `zoom` CSS pixels and the window is
+`TABLET_BREED` 480 units wide whatever its size (iPad 768×1024 → 480×640 units,
+zoom 1.6; iPad in Safari 480×596; 800×1280 → 480×768).  `scenes/main.gd::
+_op_venster` sets `UiThema.zoom` (and prints `[probe] zoom=1.6000`), the world
+draws that much denser (`World.scherm_dicht`), safe areas are divided by it.  The
+frame that is left (480×516 on an iPad) is "staand" — `UiThema.is_staand` has no
+ratio rule any more, only narrower than 486 and at least 456 high — so the tablet
+gets everything below: the room on top, the panel, the tabs at the thumb, every
+game's upright board.  Before this an upright tablet had the lying layout: half
+the screen empty and sixteen tiny room chips.  A zoomed window whose frame still
+comes out too low (a tall safe area) takes the zoom back (`_zoom_nee`); `?tablet=0`
+in the URL gives the old tablet layout to compare, `UiThema.tablet_staand_aan` in
+a test.  A nearly square window and every lying screen keep one unit = one CSS
+pixel.  Tests put the shell in a SubViewport, so they see the tablet as the
+units it is laid out in: `TELEFOONS` in `test_staand` has 480×640 and 480×768.
+
+**Smal en hoog: de kern van een kamer** (owner 2026-12-29: "Herbouw ze smaller en
+langer voor verticaal tablet en telefoon formaat" — "Focus op s23 maar neem andere
+ook in overweging"; `tests/test_kern.gd`): in this projection a rectangular room
+is a diamond twice as wide as it is high, whatever its w and d — so a room is made
+narrow by its CONTENT, not by its size.  `Rooms.Kamer.kern = Vector2(u0, u1)`
+(`"kern": [u0, u1]` in the room's data) is the band round the room's long diagonal,
+in u = x − z (left-right on the screen: the left tip is −d, the right tip +w).
+Everything that matters stands in it: doors, the lift, the front door, slots and
+bed places, zones, `mijd`, the pool, the desk, the staff, the thing every game's
+entry hangs on, every wander place, every cell and wall place a bought piece may
+take (`Rooms.in_kern`, `KERN_RAND` 10, `KERN_VAK` 4; a piece from an older save
+snaps into it).  The camera fits that band on every screen
+(`Rooms.kader_zicht`, `World._bereken_schaal`, `cam_doel`): on a 360 wide phone a
+room of 120 × 120 went from 0.71 unit per voxel-px to about 1.05–1.1, its two tips
+fall off the glass, and the room is taller than wide — as it already was while a
+game ran.  A wider screen shows the tips too (bare floor and wall, a plant).  A
+game's own `dichtbij` part is still measured against the WHOLE room, so it keeps
+the camera it had.  The numbers: width fit q = 356 / (2·U + 20) for a core U voxels
+wide; height fit q = (room part − 4) / (w + d + 66) — in a Chrome tab (318) the
+height limits, so a longer room is a smaller one there; on the full screen (422)
+the width does.  Aim for a core of 140–160; `test_kern` refuses more than 176.
+`godot/dierenhotel/tools/kern_dump.gd` prints per room what stands where, sorted
+by u.  A room without a core is drawn whole, as before.
+
 **Staand** (owner 2026-12-21: "Is het mogelijk om een verticale versie voor de
 telefoon te maken nu is het enkel geoptimaliseerd voor tablet formaat";
-`tests/test_staand.gd`): an upright PHONE has a layout of its own; a tablet
-either way up and a phone on its side keep theirs to the unit.  One authority:
-`UiThema.is_staand(kader)` on the world FRAME (< 486 wide, ≥ 456 high, ratio
-≥ 1.2); `Ui.staand()` asks it.  The frame runs from edge to edge and is cut in
+`tests/test_staand.gd`): an upright PHONE has a layout of its own (and since
+2026-12-28 an upright tablet is one, above); a lying tablet and a phone on its
+side keep theirs to the unit.  One authority: `UiThema.is_staand(kader)` on the
+world FRAME (< 486 wide, ≥ 456 high; the ratio rule of ≥ 1.2 went 2026-12-28);
+`Ui.staand()` asks it.  The frame runs from edge to edge and is cut in
 two by a border that stands still: the ROOM on top (`Ui.kamer_deel()`, always
 6 + n × 52, whole button bands) and the PANEL under it (`Ui.paneel_rect()`),
 in the paper of the maths bar.  To the world the panel IS a maths bar that never
 goes away (`Ui.balk_kost()` is its height also without a card, `balk_aan()` is
 true), so what stays clear of a docked card stays clear of the panel, and no
-card ever rescales the room or sends `kader_veranderd`.  Two borders: walking
-(room 318 on a 360 wide phone) and in a game (`Ui.zet_staand_spel`, set by
-`Games.start`/`stop` BEFORE the game lays itself out: 318 in a Chrome tab, 422
-full screen; the room gets the height for a big board).
+card ever rescales the room or sends `kader_veranderd`.  ONE border since
+2026-12-29 (`UiThema.kamer_hoog`): the room part is 318 in a Chrome tab and 422 on
+the S23's full screen, walking and in a game alike — a narrow room fills that
+height itself ("Smal en hoog" above), and the tiles need no more paper than a card.
+Until then the panel was 104 units higher while the child walked, and
+`Ui.zet_staand_spel` (still called by `Games.start`/`stop`) moved the border.
 *Walking*: the panel holds this room's games as TILES — the same hotspots
 `spel_<id>` (and the bell, and any `Hits.maak({... "paneel": true})`), placed by
 `Hits._leg_paneel` with op `"paneel"`: a picture of the THING the entry hangs on
-and its word; in the room a small round pictogram marks that thing (`Spot.pip`)
-and the thing itself takes the tap too.  A pulsing one stands first over the
+and its word; in the room that thing GLITTERS (`UiGlinster` over its box, kept in
+`Spot.pip`; owner 2026-12-29: "De icoontjes bij elke opdracht zijn misschien een
+beetje saai … als die een beetje glitteren, zodat er geen icoontjes bij hoeven" —
+four to eight gold stars that take turns, standing still with reduced motion;
+`Hits.PIPS = true` brings back the small round pictogram of before;
+`tests/test_glinster.gd`) and the thing itself takes the tap too.  A pulsing one stands first over the
 whole width; "➕ Rekenen" has the panel to itself.  *A sum*: every card docks,
 never floats: `Ui._bepaal_staand` walks down the rungs `UiThema.STAAND_TRAPPEN`
 until card and answers fit (only down within one card).  Four short answers
@@ -465,6 +807,10 @@ stand in ONE row, wide words two by two with their whole word (`UiKeuzes.
 _bouw_staand`); a choice with `rij: true` on its first item keeps one row.  One
 card at a time: another card of the room waits off the glass; a card without
 answers leaves the foot of the panel to the game's own `paneel: true` buttons.
+*Wishes* (2026-12-28): upright there is ONE wish bubble per kind of wish, over the
+first animal that has it, with the number of animals on its corner ("🍪 eten ③",
+`Hotel._wens_wolken`, `UiWolk.zet_badge`) — five bubbles of 67 × 45 buried a room
+360 wide; a lying screen keeps one per animal.
 *Waiting*: `ui/wachtpaneel.gd` shows the animal the game waits for ("Muis komt
 eraan"), else the game's name, so the panel is never empty.  *Closer*: a game
 whose numbers lie in the ROOM names its part — `definitie().dichtbij = {"van":
@@ -488,14 +834,21 @@ _munten_staand`).  A game's upright test starts with `tests/telefoonproef.gd`
 *Turning* the phone between upright and lying opens the running game again on its
 own saved turn (`scenes/main.gd::_na_draaien`, `Games.herstart`): boards, things
 on the floor and the animal's place are chosen for one frame.  A tile shows its
-thing, its word and, small in the corner, the pictogram that also marks the thing
-in the room.
+thing, its word and, small in the corner, its pictogram (until 2026-12-29 the same
+pictogram marked the thing in the room).
 *Chrome*: one row of badges, and `ui/tabbalk.gd` at the thumb: 🗺 Kaart,
 📋 Prikbord, 🌙 Avond, 🏨 Hotels (the chrome's own buttons, moved, same names)
 instead of the room chips; the game bar takes its place.  The start sheet offers
 "⬆ Volledig scherm" in a browser tab on a phone.  `UiThema.staand_aan = false`
 gives the old phone layout.  Look at it with `tools/staand.sh` (every room and
-every game's first card; judge 360x660 first: the S23 in a Chrome tab).
+every game's first card; judge 360x660 first: the S23 in a Chrome tab; then
+`"768x1024@1:ipad"`, the upright tablet).
+*The map* (`ui/plattegrond.gd`, 2026-12-28) is drawn as a building: a roof edge in
+the hotel's peach with a flag, a wall from the ground floor up, grass at the foot
+of the ground floor and earth round the cellar (`_teken_gebouw`; drawn only, no
+cell moves).  The roof takes `DAK` 18 units; where the sheet would scroll for it a
+wide cell first gets flatter, then the flag goes, and on the 360×660 phone the
+whole roof — the tower never scrolls for its decoration.
 
 **Het plakboek** (2026-12-17, `.fanout/specs/godot/plakboek.md`,
 `tests/test_plakboek.gd`): the sticker album behind the ⭐ badge (now a Button,
@@ -574,13 +927,14 @@ nothing.  Every button is `systeem:` for the rekenwacht, like `💾 Bewaar`:
 let through, counted nowhere.  The field rides along in `💾 Bewaar`/`📂 Open`.
 
 Rooms (`Rooms.lijst()`): `receptie` (desk top-right, lift top-left, back door
-to the garden right of the desk), `gang`,
+to the garden LEFT of the desk since 2026-12-29, in the back corner), `gang`,
 `kamer1`, `kamer2`, `keuken`, `tuin` (outdoor, zone `hinkel`; the souvenir
 stall moved to the shops on 2026-09-24),
 `zwembad` (outdoor since 2026-09-14; `bad` rect = the lane), `wasserij`,
 `speelzaal`, `kas` (glass house behind the garden), `winkels` (the shopping
-arcade — stalls hoeden, sjaals, schoenen, souvenirs, the photo booth at the end of the
-row, the luxe shop and the mirror), and the four of 2026-10-07 (owner: "Verzin nog
+arcade — since 2026-12-29 a market of two rows: hoeden, sjaals and the photo booth
+against the back wall, schoenen and souvenirs free-standing 62 voxels in front of
+them, the luxe shop and the lift on the left wall, the mirror free on its foot), and the four of 2026-10-07 (owner: "Verzin nog
 vier kamers met activiteiten"; games-e.md, world.md §1.10), appended LAST so every
 older index stays: `bakkerij` (behind the keuken; game `koekjes`), `muziekkamer`
 (behind the speelzaal; `band`), `dakterras` (the roof; `sterren`; `Kamer.nacht`:
@@ -619,19 +973,40 @@ Every walk leg inside a room goes round what stands there (`World.looppad`,
 A* in `wereld/looppad.gd` over `Rooms.hindernissen`, cached per obstacle set);
 swimming, jumping and `per_stap` walks keep their exact points.  Door signs
 stand on their door opening, or — the whole room at once — just above the
-lintel (`Hits._kies_deurborden`); bubbles without an action are see-through
+lintel (`Hits._kies_deurborden`) — and where none of those heights fits (the
+shops' lift in a Chrome tab: 45 units of wall for a sign of 71) on its own door
+over at most 15 % of a neighbouring thing (`Hits._deurbord_over`, 2026-12-29),
+never in the middle of the floor; bubbles without an action are see-through
 speech bubbles with a tail (`UiWolk.richt`).
-Guests: six kinds (`ArtGasten.SOORTEN`): the HTML's four (hond, poes, konijn,
-gans) plus `vos` (Vlam, 4th in the pool) and `varken` (Knor, 7th) of 2026-10-07,
-which have no HTML golden plate (only `tests/gouden_pixel/gast_{vos,varken}_*`)
-and borrow a voice (`Snd.DIER_STEM`: vos → hond, varken → gans);
+Guests: ten kinds (`ArtGasten.SOORTEN`): the HTML's four (hond, poes, konijn,
+gans), `vos` (Vlam, 4th in the pool) and `varken` (Knor, 7th) of 2026-10-07, and
+the four of 2026-12-28 (owner: "Kan je ook nog extra dieren en kleren bijmaken?"):
+`beer` (Bruin, 6th), `olifant` (Olli, 8th; lifts his trunk when glad), `kikker`
+(Kiki, 9th) and `pinguin` (Flip, 10th; upright on two legs, child text "pinguïn").
+The pool has fifteen guests and a new hotel's eight beds hold eight different
+kinds (Bruin and Olli took Pip's and Vlok's places with their numbers, so no sum of
+the first eight changed; Pip and Vlok come after Flip); an old save gets the new
+ones as its next arrivals (`State.NIEUWE_GASTEN`).  The six newer kinds have no
+HTML golden plate (only `tests/gouden_pixel/gast_<kind>_*`) and borrow a voice
+(`Snd.DIER_STEM`); every per-kind table is guarded by
+`test_art.test_elke_soort_staat_in_elke_tabel`.  The STAFF stay the six older
+kinds (`ArtPersoneel.SOORTEN`: the costumes do not fit an upright penguin);
 fifteen HTML poses (golden plates, never change them) plus
 drawn extras in `POSE_EXTRA` (arrival, blink `knipper`, passing step `loopM`,
 wag `kwispelA/B`, sad walk `sjokA/B`); `Dier.beeld` is the drawn frame, `Dier.pose`
-the logical one every test reads.  Wardrobe: `ArtGasten.KLEDING` (26 pieces, eleven
-of them added 2026-10-07 and sold at the stalls, games-d.md §2; slots hoofd,
-nek, poten, ogen, speel; one piece per slot via `World.accessoire`, which also
-writes `g.accessoires`), owned pieces `State.kast_van(id)` / `State.in_kast`.
+the logical one every test reads.  Wardrobe: `ArtGasten.KLEDING` (43 pieces in
+seven slots: hoofd, nek, poten, ogen, speel, and since 2026-12-28 **`lijf`** — real
+clothes on the body: trui, jurkje, regenjas at the sjaals stall, zwemband,
+tuinbroek, schort, pyjama as presents — and **`rug`**: rugzak, cape, vleugeltjes,
+presents; also new: cowboyhoed, muts, bloemenkrans at the hoeden stall,
+rolschaatsen per paw at the schoenen stall, a knuffel at the kraam; games-d.md §2
+does not list the 2026-12-28 goods yet.  A stall holds at most eight goods — groep
+3 has eight prices and no two goods cost the same — the luxe shop and the shoe
+stall six: hoeden, sjaals and kraam are full.  A piece adds at most a fifth of the
+animal's voxels.  One piece per slot via `World.accessoire`, which also writes
+`g.accessoires`), owned pieces `State.kast_van(id)` / `State.in_kast`; the paskamer
+shows three slots and "👉 Meer" when an animal owns more than four;
+`bak_dieren.gd --waren` bakes the counter models.
 
 ## 5. The minigame contract (`spel/minigame.gd`, architecture.md §5–6)
 
@@ -730,6 +1105,17 @@ old form `laag` is gone.  A strip in the column reports `kolommen=2` on its
 probe line, so `speel.js id#k/n` still taps the k-th button
 (`tests/test_balk.gd`, "de zijbalk").
 
+**The look of the bar** (owner 2026-12-28: "Het schrijfpapierthema aan de
+onderkant voelt ook een beetje te schoolachtig en saai aan"): `UiThema.BALK_STIJL`
+is `"luifel"` — warm paper WITHOUT ruling, a scalloped awning in peach and cream
+over its top edge (`UiRekenbalk._teken_luifel`: it lies over the last units of the
+room and reaches `SCHULP_IN` 6 units into the paper; none on the side column) and
+faint paw prints that never lie under the card, its answers, a tile or a field
+(`UiRekenbalk.poot_plekken`, `_bezet`; `tests/test_balk.gd`).  A floating card is
+a plain card without ruling too.  `"papier"` is the ruled school paper of before,
+kept whole: `UiRekenbalk.lijnen()` and `UiSomkaart.lijn_ys()` still say where the
+text lines are, they are only not drawn.
+
 `ctx.ui.somkaart(obj, som, o)`: `o.regel` is MANDATORY — one plain Dutch
 sentence with a verb or question word, pictogram first, ≤ 8 words and ≤ 40
 characters (violations still draw but log a warning; `Ui.keur_regel` checks
@@ -794,6 +1180,7 @@ Sounds: `ctx.snd.plop(i)`, `ja()`, `hoera()` … Particles: `World.spetter`.
 | `groei` | De zonnebloem | kas (the pot of sunflowers in the back corner; `GroeiBord`) | length: band 4 read a measuring stick in cm (a magnifier, `47`), then how much it grew `63 − 47` (the two marks carry their numbers, no cm ticks to count); band 5 `1 m 35 cm` in cm, then how much longer than a second flower `135 − 48`, all ≤ 200 | games-g-groei.md |
 | `knikkers` | De knikkerverzameling | kamer1 (a rug beside the toy blocks in the front-left corner; `KnikkersBord`) | place value: band 4 tubes of 10 ("10" on the label, no countable marbles) + loose ones `67`, sometimes 12 loose `4 tubes + 12 → 52`, then across the ten `67 + 25`, `67 − 9`; band 5 boxes of 100 + tubes + loose with a nought `306`, then a jump of 10 or 100 across the hundred `395 + 10`, `306 − 10`, `348 ± 100`, all ≤ 1000; the marbles roll into a new box after the right answer | games-g-knikkers.md |
 | `weegpost` | De pakjesweger | postkamer (a floor parcel scale in front of the shelf's right half, its own resting prop and `mijd`; `WeegpostBord`) | weight on a round dial: band 4 whole kg on a dial to 20 kg (a number per 5, marks per kg and half kg) `13`, then two parcels together `13 + 8` or how much heavier `13 − 6`, across the ten; band 5 grams on a dial to 2000 g (a number per 500, marks per 100 and 50) `1350`, then the postage step `2000 − 1350` or `1 kg 300 g` in grams; a stamp and the post cart only after the right answer | games-g-weegpost.md |
+| `schooltje` | Schooltje spelen | muziekkamer (a chalkboard on the LEFT wall, `ver`; the pupil stands in front of it; `SchooltjeBord`) | the tables from memory, WRITTEN with a finger (`UiSchrijfvlak`, no strip): three sums a lesson — band 4 `k × N`, a table of 6–9 and a division table `56 : 7` (two boxes T E); band 5 `7 × 60`, `6 × 14`, `420 : 7` (three boxes H T E); another number is a miss, a box the board cannot read wipes itself and is no miss; on an upright phone the boxes lie as a slate in the panel under the card | games-h-schooltje.md |
 | `ballon` | De luchtballon | kamer2 (the window on the left wall; the guest looks out from the lane between the bed places; `BallonBord`) | the number line: positions between marks — band 4 a height meter 0–100 m (a number per 10, a mark per 5; a magnifier from ten to ten with a mark per metre unless the balloon is on a half mark) `37`, `65`, then the balloon rises or sinks by a jump in a tag with a small arrow (pointing at no height), across the ten `37 + 25`, `62 − 25`; band 5 0–1000 m (a number per 100, marks per 50, magnifier per 10) `380`, `450`, then across the hundred `380 + 150`, `720 − 250` or `1000 − 380`; the balloon floats past the window and the guests wave only after the right answer | games-g-ballon.md |
 
 Each has `test_<id>.gd` next to it (200–1000 lines, run headless with shells
@@ -835,6 +1222,10 @@ after a nap they too show new wrong choices).
 - ... and the staff (`World.personeel_voor_test()`): nobody stands behind a
   counter in a test about something else; `World.zet_personeel(true)` brings
   them back for one test.
+- ... and pins the way of answering to four buttons (`Ui.antwoord_voor_test()`,
+  §4 "Hoe geef je antwoord") and takes the pretended ear away
+  (`Ui.spraak_voor_test()`); `Ui.zet_antwoord_proef("schrijf")` and
+  `Proef.doe_alsof_oor()` in a test about them.
 - ... and takes away any (pretended) Dutch voice (`Ui.voorlezen_voor_test()`):
   no card shows the 🔊; `Proef.doe_alsof_stem()` pretends one.
 
@@ -878,7 +1269,187 @@ after a nap they too show new wrong choices).
   a throttled static server: `tools/firefox.js` and `tools/traag.js` (their
   headers say how).
 
-## 9. Current state and backlog (2026-09-16; updated 2026-12-17)
+## 9. Current state and backlog (2026-09-16; updated 2026-12-29)
+
+- 2026-12-29: **the rooms narrow and tall, and glitter instead of pictograms**
+  (owner: "Herbouw ze smaller en Langer voor verticaal tablet en telefoon formaat",
+  "Focus op s23 maar neem andere ook in overweging", and during the work "De
+  icoontjes bij elke opdracht zijn misschien een beetje saai … als die een beetje
+  glitteren ofzo, zodat er geen icoontjes bij hoeven"; a Fable lead with three Fable
+  builders in the same checkout — `binnen`, `buiten`, `boven` — from one brief,
+  `tmp/hoog/BRIEF.md`).  Built (§4 "Smal en hoog", "Staand"): the CORE of a room
+  (`Rooms.Kamer.kern`, `Rooms.kader_zicht`, the camera in `World`, `tests/test_kern.gd`,
+  `tools/kern_dump.gd`), ONE upright border (`UiThema.kamer_hoog`: the room part is 422
+  on the S23's full screen and 318 in a Chrome tab, walking and in a game alike), and
+  all fifteen rooms re-laid into their core: receptie `[-68, 92]` (garden door left of
+  the desk, key board and front door moved), gang `[-36, 120]`, kamer1 `[-80, 76]`,
+  kamer2 `[-82, 80]` (door, second bed row, toy basket), keuken `[-66, 94]`, bakkerij
+  `[-76, 80]`, wasserij `[-56, 88]`, tuin `[-84, 76]`, zwembad `[-48, 126]` (the gate),
+  kas `[-78, 84]`, postkamer `[-68, 92]`, winkels `[-86, 84]` (a market of two rows),
+  speelzaal `[-76, 78]`, muziekkamer `[-76, 82]`, dakterras `[-60, 90]`.  No room was
+  made longer, no sum changed.  On a 360 wide phone a room is drawn 1.03–1.16 units
+  per voxel-px (0.71–0.89 before; gang and tuin were narrow already).  Five games got a
+  `dichtbij` part of their own so their boards kept their size (machine, spiegel,
+  sjoel, sterren, groepsfoto), and knikkers' part moved with its things.  Also: a door sign that fits none of
+  its heights hangs on its own door over the edge of a neighbour (`Hits._deurbord_over`:
+  the shops' lift in a Chrome tab), the things games hang on GLITTER (`UiGlinster`,
+  `Hits.PIPS = false`) and the room's name steps aside for signs and glittering things
+  (`UiRekenbalk`).  Suite on the final tree: 180 pieces, 2058 tests, 0 failing; every
+  game of the fourteen re-laid rooms was photographed on four screens, and most were
+  played a whole turn on the S23 and in the tab.  **Decided without the owner, to
+  overrule:** "smaller en langer" was done with the core and the camera, not by
+  changing w and d (in this projection a rectangle stays a 2:1 diamond, and a longer
+  room is a SMALLER one in the Chrome tab); the tips keep scenery for wide screens; the
+  tile's small corner pictogram stays, only the round pictograms in the room went; the
+  walking panel lost its extra 104 units on the full screen.  **Tests whose numbers
+  changed** (layout facts): door points in `test_rooms`; "the close-up is 1.5 × walking"
+  → 1.25 in `test_balie_staand`, `test_meubels`, `test_bedden` (the close-up kept its
+  absolute size); voerkar's "1.3 × closer"; film's poster against its sheet;
+  `test_staand`'s room heights; two zwembad fence tests were RELAXED for a phone on its
+  side (the 🏊 button stands on the fence there); kraam and foto measure "no walk
+  crosses a stall" along `World.looppad`.  **Left open:** (1) nothing seen on a real
+  phone, by a child; (2) on the S23's full screen every room is width-limited and
+  leaves bare wall or sky above it, and the shops' Lift sign stands at the top of the
+  wall, two sign heights over its lift; (3) in the receptie's corner Lift, Tuin and the
+  candy jar stand close together; (4) not played to the end: sleutels (the tool taps
+  the hooks off the glass), wekker's hands, the meubelboek beyond the purse, the shops'
+  payment, hekjes, weeg; band 5 and other guest counts than 5–6 were not played;
+  (5) the 740×360 phone: the shops' buttons are scattered, and in a near-square window
+  (734×788, no real device since the zoom) the key row is stacked; (6) with seven
+  things the shops glitter a lot at once; reduced motion shows standing stars;
+  (7) `games-d.md`, `world.md` and the room tables in `.fanout/specs/godot/` still
+  describe the old floor plans (one row of stalls, the garden door right of the desk);
+  (8) an old save with bought furniture was checked by the suite only, not by eye.
+
+- 2026-12-28 (afternoon): **upright first, the S23 as the reference, more animals
+  and clothes** (owner: "Kan je ook nog extra dieren en kleren bijmaken? En ik wil
+  toch graag het spel focussen op verticale telefoon en tablet formaat. Dat is toch
+  gangbaarder blijkbaar. Dit zal waarschijnlijk wat redesign vereisen van de huidige
+  maps en gameplay. Stop daar wat moeite in!" and then "Ga uit van een S23 formaat
+  telefoon."; a Fable lead with two Fable agents in the same checkout).  Built (§4):
+  **an upright tablet is a large upright phone** (the zoom; before, it had the lying
+  layout with half the screen empty), **the slate in the card's sum line** on the
+  panel (28 of 41 first cards show a slate on 360×660, 9 before), **the map as a
+  building**, **four guest kinds** (beer, olifant, kikker, pinguin) and **fifteen
+  wardrobe pieces** with two new slots (`lijf`, `rug`) and a present for every room
+  of the adventure; then the whole game was played upright on the S23 (360×660 and
+  360×780) and the upright tablet and four obstacles were fixed: one wish bubble per
+  kind, six own-choice cards written instead of tapped (the `schrijf` key), the
+  sleutels help line giving way on a low panel, "🛒 Afrekenen" with its word.  The
+  tools' default screen is `s23` and they tap in the game's units
+  (`tools/eenheid.js`); `speel.js` got `auto`.  Suite on the final tree: 178 pieces,
+  2047 tests, 0 failing.  **Decided without the owner, to overrule:** the rooms'
+  floor plans were NOT rebuilt (measured: in every room a door, the desk or a game's
+  thing stands within 0–17 % of the floor diamond's tips, so the room cannot be
+  cropped closer without moving them — that is re-laying fifteen rooms and the
+  coordinates of fifty games; upright the game already stands 2 × closer while a
+  game runs, `dichtbij`); a tablet counts as upright from 520 CSS px wide and 1.21
+  times as high; no new stall (the new goods went to the existing ones, which
+  makes hoeden, sjaals and kraam full at eight goods; the luxe shop got nothing new,
+  and seven of the fifteen pieces are presents no stall sells); the present
+  rule (the newest present goes on over an older present, never over a bought
+  piece; a later guest wears one, picked by his id); the staff stay the six older
+  kinds.  **Left open:** (1) nothing was seen on a real phone or tablet, by a child,
+  with a finger — Chromium emulation only, and iPhone/Safari not at all; (2) not
+  played to the end upright: spiegel, wekker, weeg, zwembad on the phone, the four
+  clothes stalls, placing a bought bed, the second and third family at the evening
+  desk, the banner of a room opening (seen in the log only), speaking on the six
+  cards that now take a board; nota and foto have no test of their own for it;
+  (3) the shops' change sum (`€50 − €43 =`) still has four buttons — one line in
+  `games/_winkel`, the same `schrijf` key; (4) ranja's second card shows an empty
+  answer box and a slate under it; poortjes shows a big ✓ in the sum after the right
+  answer; (5) a save that already wears the new pieces, guests arriving in the
+  browser and awake guests spread over a room were not watched for the new kinds;
+  necklaces and the tie barely show on the elephant and the frog; (6) `games-d.md`
+  §2/§4 does not list the new goods; (7) tiles that appear after a game ends (the
+  paskamer after a purchase) are not reported to the play tool until the room is
+  entered again.
+
+- 2026-12-28: **the chalk board everywhere, speaking, the adventure** (owner: "Laat
+  de tekenstijl met blokjes voor nu nog hetzelfde. Voeg een optie toe om de nummers
+  te zeggen in plaats van te schrijven. Met speech recognition. Bij Van wie is het
+  hotel? schrijf Wie speelt er? Ik wil er graag ook een soort van avontuur van
+  maken, met progressie dat het kind steeds hoger op in het hotel kan komen. Ik wil
+  het bord met krijt graag als standaard optie ook. En meer unlockables and rewards
+  …"; a Fable lead with two Fable agents in the SAME checkout, `delegate_task`).
+  Built (§4): **hoe geef je antwoord** (the slate is the default answer of every
+  number card that docks; speaking and four buttons are the other two ways, chosen
+  per hotel on "Wie speelt er?"), **zeggen** (the browser's speech recognition),
+  **het avontuur** (rooms open for stars earned, with presents, two earn-only
+  wardrobe pieces, a cup per room and a rank).  The block art style stays.  Fifteen
+  pictograms were added to the emoji subset (`fonts/tekens.txt`; only `Emoji.ttf`
+  was rebuilt, +31 kB).  Decided without the owner, to overrule: "als standaard
+  optie" was read as THE DEFAULT (a new and an old hotel write; buttons are a
+  choice); writing only where the strip docks, buttons elsewhere; the ways of
+  answering live per hotel, on the profile sheet, not behind a parents' gate; the
+  adventure's currency is stars earned and its thresholds are a first guess;
+  existing hotels keep every room they used.  **Left open, for the owner:**
+  (1) none of it was tried by a child, with a real finger, a real voice or a real
+  microphone — the speech rule and thresholds are reasoned, not measured, and on
+  an iPhone it is unknown whether a tap inside the game counts as the gesture
+  Safari wants; (2) speech sends the child's voice to Google's or Apple's speech
+  service — said on the sheet, off unless chosen; (3) on an upright phone a card
+  with two sentences and a sum (the check-in) keeps its buttons: the panel has no
+  room for a slate under it, and the boxes that do fit are about 12 × 14 mm;
+  (4) a game gives a star only once a day, so a child who replays one favourite
+  game sees the door's "nog N ⭐" stand still and nothing says why; the first
+  session can earn about twenty stars only by playing every open game once;
+  (5) the intro does not mention the adventure; a rank or cup toast that waits for
+  a quiet moment is lost by a reload (never the room or the present); the cups
+  need every game of a room, also the ones that wait for more guests;
+  (6) `probe.js` on a fresh hotel now meets slates instead of strips (it seeds no
+  save); (7) `tests/test_antwoord_spellen.gd` takes 4 minutes (the longest piece
+  of the suite).  Suite on the final tree: 176 pieces, 2011 tests, 0 failing.
+  Later that day, on the owner's word: the bar lost its ruled school paper for
+  the hotel's own look (§5 "The look of the bar"), and **speaking moved onto the
+  device** (owner: "Waarom werkt zeggen alleen met internet? We hebben toch
+  lokale spraakmodellen ook in de andere games zitten?"; a third Fable agent):
+  the browser's online recogniser is gone, so points (1) and (2) above no longer
+  say where the voice goes — it goes nowhere.  Leesspel's ear (tinyasr) was
+  measured first and read loose numbers too poorly (80 % exact, 15 % another
+  number), so the ear is Vosk with a fixed list of number words (§4 "Zeggen";
+  91 % exact, 0.1 % unjust misses with the heard-twice rule).  Suite on that
+  tree: 177 pieces, 2031 tests, 0 failing.  Open after it: (a) never tried by a
+  child or on a phone — the stand-in for a child's voice, pitch up by a third,
+  drops to 86 %, and iPhone/Safari is unverified; (b) a loud room fails (5 dB:
+  45 %) and mostly ends at the slate; (c) one off is sometimes heard as right
+  (36 for 37 in a quarter of tries); (d) `web/oor/oor.js` and `oor-werker.js`
+  carry Leesspel's GPL line like `core/schrijver.gd`, and the repository has no
+  licence file — the owner's decision (the recogniser and its model are
+  Apache-2.0); (e) the export and CI fetch the 40 MB model from alphacephei.com
+  and the Pages artifact grows by 45 MB; (f) vosk-browser 0.0.8 is a third-party
+  wasm build of 2022 that is not rebuilt here.
+
+- 2026-12-27: **from Leesspel and Baab** (owner: "Ik wil rekenspel verbeteren met
+  ontwikkelingen en ideeen uit t3 projecten Leesspel en Baab. Verzin
+  verbeteringen en implementeer het. Ook de art style mag veranderen").  Three
+  things taken over, each rebuilt for the hotel (§4): **schrijven** (the writing
+  board `UiSchrijfvlak` with Leesspel's digit reader, and the fiftieth game
+  `schooltje`), **het wachtspel** (an honest loading bar and catching numbers
+  while the hotel comes in) and **van wie is dit hotel** (an animal and a name
+  per hotel).  `Hits` got one additive branch (an own field in the panel), `Snd`
+  the sound `krijt`.  Decided without the owner, to overrule: the writing game
+  hangs in the muziekkamer (the only free wall; a school board fits a music
+  room's left wall, and the bedrooms take bought furniture anywhere); three sums
+  a turn; a card that only says "Schrijf het antwoord op het bord"; a miss only
+  for a number read for certain; no sponge button (a scribble wipes the box);
+  the name through the browser's own `prompt`.  **Left open, for the owner:**
+  (1) nothing of this was tried by a real child — the reader was measured on an
+  imitated hand only; (2) writing as the answer of EVERY number card (a switch
+  for parents: "✏ schrijven" instead of four buttons) is the natural next step
+  and was not built: it changes the card, the bar and the panel of fifty games;
+  (3) **the art style was not changed.**  Leesspel and Baab draw rounder animals
+  with faces that show a mood (their own drawing kit, `gereedschap/kunst/` there,
+  with the SAME pose names as this game: rust, loopA, blij, sip …), and the six
+  guest kinds exist there too — except the pig, which is a kangaroo there
+  (owner, 2026-12-22, for Leesspel: "geen varkens").  Taking those animals over
+  touches the wardrobe (26 pieces drawn on the voxel models), the 22 staff
+  costumes, the golden plates and every test that measures a guest's box: days
+  of work, and the owner went from pixels back to voxels once (2026-10-01) — so
+  it waits for his word; (4) `core/schrijver.gd` carries Leesspel's GPL line and
+  this repository has no licence; (5) Leesspel's smaller build of Godot (its
+  first visit is 9.8 MB, the hotel's 15.7 MB over the line) was not tried here.
+
 
 - 2026-12-22: **staand** (§4) — an upright phone has its own layout: room on
   top, a fixed panel under it, a tab bar at the thumb; every one of the 48 games,

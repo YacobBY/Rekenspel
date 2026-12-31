@@ -52,6 +52,21 @@ function hulp() {
                       Ster opent het plakboek, Ksluit sluit het weer),
                       vw:<id> (het voorwerp van een geleende hotelknop: het
                       bakje of de deuropening zelf, niet de knop),
+                      "schrijf <getal>" (schrijf het antwoord met een vinger
+                      op het schrijfvlak; "schrijf krabbel" = een krabbel),
+                      "zeg <tekst>" (met --oor: tik de microfoon van het zegvlak
+                      en laat het nep-oor <tekst> horen: wat het echte oor aan
+                      het slot zou verstaan, na een | zijn eerste indruk, een
+                      eigen zekerheid achter @ (standaard 1), bv.
+                      "zeg zevenentwintig", "zeg 24@0.6"; een ander getal is
+                      pas de TWEEDE keer een misser; "zeg stil" = niemand zegt
+                      iets, "zeg fout:laden" = een fout; geen ; of , in de
+                      tekst.  Met --mic: tik de microfoon en wacht op wat het
+                      ECHTE oor van de opname maakt; <tekst> is dan alleen de
+                      naam van de foto's),
+                      "auto [n]" (speel de beurt zelf uit, hoogstens n antwoorden:
+                      het spel meldt het goede getal, een kaart met eigen keuzes
+                      wordt geprobeerd; eerst één keer fout; met --antwoord schrijf),
                       of "wacht <ms>"
                       en de browser zelf: "terug" (de terugknop/-veeg van de
                       browser), "herlaad" (de pagina opnieuw, ZONDER de gezaaide
@@ -70,6 +85,18 @@ function hulp() {
   --prijs N           euro per nacht van elke gezaaide gast (standaard 1; groep 4 rekent
                       in het spel met 4..10, dus samen met --nachten bv. --prijs 8)
   --munten N          munten in de gezaaide opslag (standaard 4)
+  --antwoord WIJZE    hoe een getalkaart beantwoord wordt in de gezaaide opslag: knop
+                      (standaard: vier knoppen, id_keuzes#k/n), schrijf (het krijtbord,
+                      zoals een nieuw hotel: stap "schrijf <getal>") of zeg (met --oor:
+                      stap "zeg <getal>")
+  --avontuur          het echte avontuur (hotel/avontuur.gd): laat het veld "avontuur" uit
+                      de gezaaide opslag, dan gaan de kamers open voor verdiende sterren
+                      (het spel opent wat de opslag al gebruikte).  Standaard zaait dit
+                      gereedschap {vrij: true}: alle kamers open.  Dicht bij een drempel:
+                      --avontuur --zet '{"avontuur":{"ster":3,"open":[],"vrij":false,"nieuw":""}}'
+                      Een tik op een slot meldt "[probe] slot kamer=… nog=…", een kamer die
+                      opengaat "[probe] avontuur open kamer=…".  Met --vers is het hotel
+                      altijd het echte avontuur (er is dan geen opslag).
   --vers              zaai GEEN opslag: een nieuw hotel zoals een kind het eerst ziet
                       (startblad → stap Knieuw, het welkom, de eerste bel)
   --profiel MAP       houd de browser (en dus de bewaarde hotels) in MAP en serveer op
@@ -77,13 +104,23 @@ function hulp() {
                       hij verder waar de vorige run ophield (Verder spelen)
   --poort P           vaste poort voor de eigen server (standaard 8657 met --profiel)
   --uit MAP           uitvoermap (standaard $DH_LOG_DIR/speel of tmp/log/speel)
-  --viewport BxH[@dpr][:naam]   standaard 1024x768@2:ipad-land
+  --viewport BxH[@dpr][:naam]   standaard s23 (de Samsung S23 rechtop, 360x780: het toestel
+                                waar het spel voor gemaakt is, eigenaar 2026-12-28; in een Chrome-tab
+                                met adresbalk is dat 360x660@3:s23-tab; liggende tablet:
+                                1024x768@2:ipad-land, staande tablet: 768x1024@2:ipad)
   --viewport TOESTEL  een Android-toestel: ${Object.keys(APPARATEN).join(' | ')}
                       (aanraakscherm, Android-Chrome als user agent)
   --url URL           bestaande server gebruiken in plaats van build/web zelf te serveren
   --stem              een nep-stem nl-NL in de browser (headless chromium heeft er geen):
                       de kaarten tonen 🔊, een tik op de zin leest voor, en elke
                       uitspraak staat als "stem spreek \"<tekst>\"" in de meldingen
+  --oor               een nep-oor in de browser (tools/nep_oor.js; het echte oor laadt
+                      een model van 40 MB en wil een microfoon): de stap "zeg <tekst>"
+                      werkt, en elke start staat als "nep-oor start …" in de meldingen
+  --mic WAV           het ECHTE oor (godot/dierenhotel/web/oor/, op het toestel) met een
+                      nepmicrofoon die WAV afspeelt (16 kHz mono, bv.
+                      tools/oor_wav/zevenentwintig.wav): elke stap "zeg <naam>" opent de
+                      microfoon en hoort de opname vanaf het begin.  Niet samen met --oor
   --playwright PAD    map van de playwright-module`);
 }
 
@@ -108,10 +145,10 @@ const argv = process.argv.slice(2);
 const opt = {
   kamer: 'receptie', doe: '', toon: false, stapWacht: 1800,
   band: 3, gasten: null, dag: 1, zet: null, stem: false,
-  nachten: 100, prijs: 1, munten: 4, vers: false,
+  nachten: 100, prijs: 1, munten: 4, vers: false, antwoord: 'knop',
   profiel: null, poort: null,
   uit: path.join(process.env.DH_LOG_DIR || path.join(REPO, 'tmp', 'log'), 'speel'),
-  viewport: '1024x768@2:ipad-land', url: null,
+  viewport: 's23', url: null,
   playwright: process.env.PLAYWRIGHT_PAD || null,
 };
 for (let i = 0; i < argv.length; i++) {
@@ -130,6 +167,8 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--munten') opt.munten = parseInt(v(), 10);
   else if (a === '--prijs') opt.prijs = parseInt(v(), 10);
   else if (a === '--vers') opt.vers = true;
+  else if (a === '--avontuur') opt.avontuur = true;   // het avontuur (hotel/avontuur.gd)
+  else if (a === '--antwoord') opt.antwoord = v();
   else if (a === '--profiel') opt.profiel = path.resolve(v());
   else if (a === '--poort') opt.poort = parseInt(v(), 10);
   else if (a === '--uit') opt.uit = v();
@@ -137,6 +176,8 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--url') opt.url = v();
   else if (a === '--playwright') opt.playwright = v();
   else if (a === '--stem') opt.stem = true;
+  else if (a === '--oor') opt.oor = true;          // zeggen (2026-12-28): tools/nep_oor.js
+  else if (a === '--mic') opt.mic = path.resolve(v());   // het echte oor met een nepmicrofoon
   else { console.error(`onbekende optie: ${a}`); hulp(); process.exit(2); }
 }
 const toestel = APPARATEN[opt.viewport];
@@ -203,8 +244,11 @@ function laadChromium() {
 const POOL = [
   ['boef', 'Boef', 'hond', 'puppy', 2, 'Wandeling', 30], ['muis', 'Muis', 'poes', 'poes', 1, 'Spelen', 15],
   ['wolkje', 'Wolkje', 'konijn', 'konijn', 1, 'Bad', 15], ['vlam', 'Vlam', 'vos', 'vos', 2, 'Wandeling', 30],
-  ['gerrit', 'Gerrit', 'gans', 'gans', 2, 'Plonzen', 15], ['pip', 'Pip', 'hond', 'puppy', 3, 'Wandeling', 30],
-  ['knor', 'Knor', 'varken', 'varken', 3, 'Bad', 15], ['vlok', 'Vlok', 'poes', 'poes', 2, 'Spelen', 15],
+  ['gerrit', 'Gerrit', 'gans', 'gans', 2, 'Plonzen', 15], ['bruin', 'Bruin', 'beer', 'beer', 3, 'Wandeling', 30],
+  ['knor', 'Knor', 'varken', 'varken', 3, 'Bad', 15], ['olli', 'Olli', 'olifant', 'olifant', 2, 'Spelen', 15],
+  // the four kinds of 2026-12-28: Bruin 6th and Olli 8th (above), then the frog and the penguin
+  ['kiki', 'Kiki', 'kikker', 'kikker', 1, 'Plonzen', 15], ['flip', 'Flip', 'pinguin', 'pinguïn', 2, 'Plonzen', 15],
+  ['pip', 'Pip', 'hond', 'puppy', 3, 'Wandeling', 30], ['vlok', 'Vlok', 'poes', 'poes', 2, 'Spelen', 15],
   ['stamp', 'Stampertje', 'konijn', 'konijn', 1, 'Bad', 15],
   ['bikkel', 'Bikkel', 'hond', 'puppy', 2, 'Wandeling', 30], ['pluis', 'Pluis', 'poes', 'poes', 1, 'Spelen', 15],
 ];
@@ -257,7 +301,11 @@ function maakOpslag() {
     kar: null, spel: {}, gezien: {},
     kamerNu: opt.kamer, uitcheck: [], nieuweGast: null,
     checkin: null, rekening: null, geluid: true,
+    antwoord: opt.antwoord,   // hoe het kind een getalkaart beantwoordt (hotel/antwoord.gd)
   };
+  // het avontuur (hotel/avontuur.gd): standaard alle kamers open, zoals dit
+  // gereedschap het hotel altijd zag; `--avontuur` laat het veld weg
+  if (!opt.avontuur) s.avontuur = { ster: 0, open: [], vrij: true, nieuw: '' };
   // `--zet`: eigen velden over de save heen (het plakboek, `gespeeld`, …)
   if (opt.zet) Object.assign(s, JSON.parse(opt.zet));
   return JSON.stringify({ v: 1, s });
@@ -321,6 +369,15 @@ const midden = (l) => {
   const ctxOpties = {
     viewport: PROFIEL.viewport, deviceScaleFactor: PROFIEL.dsf, hasTouch: true, isMobile: true,
   };
+  // `--mic WAV`: de microfoon van chromium is een bestand, en "mag de microfoon?" is ja.
+  // %noloop: de opname klinkt een keer per keer dat de microfoon opengaat, daarna is het stil.
+  if (opt.mic) {
+    if (opt.oor) { console.error('SPEEL FOUT: --mic en --oor gaan niet samen'); process.exit(2); }
+    if (!fs.existsSync(opt.mic)) { console.error(`SPEEL FOUT: ${opt.mic} bestaat niet`); process.exit(2); }
+    startArgs.push('--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
+      `--use-file-for-fake-audio-capture=${opt.mic}%noloop`);
+    ctxOpties.permissions = ['microphone'];
+  }
   // `--profiel MAP`: een blijvend browserprofiel, zodat de volgende run met
   // dezelfde MAP het bewaarde hotel terugvindt (IndexedDB hoort bij de
   // oorsprong, vandaar de vaste poort).  Een MAP die al bestaat zaait niets.
@@ -354,11 +411,13 @@ const midden = (l) => {
     await cdp.send('Network.clearBrowserCache');
   }
   if (opt.stem) await page.addInitScript(nepStem);
+  if (opt.oor) await page.addInitScript(require('./nep_oor.js'));   // zeggen: de nep-herkenner
   // `tijden[i]`: wanneer regel i binnenkwam; log.txt zet de seconden sinds de
   // start ervoor, en elke stap staat erin als "stap: <stap>" — zo meet je hoe
   // lang een kind na een tik wacht tot er iets te doen is.
   const logs = [], errors = [], tijden = [], tStart = Date.now();
   const noteer = (regel) => { logs.push(regel); tijden.push(Date.now()); };
+  const zoom = require('./eenheid.js')(page, logs);   // een eenheid is op een staande tablet meer dan een CSS-pixel
   page.on('console', (m) => { noteer(`${m.type()}: ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   const wacht = async (test, ms) => {
@@ -430,6 +489,8 @@ const midden = (l) => {
 
   // ------------------------------------------------------------- spelen
   let nr = 2;
+  let autoMis = false;            // `auto`: de ene foute van de run is al geweest
+  const autoPoging = {}, autoDood = new Set();
   for (let si = 0; si < STAPPEN.length; si++) {
     // Een staande telefoon heeft geen rij kamers (2026-12-22): `chip:<kamer>`
     // wordt daar de kaart openen en de kamer op het blad tikken.
@@ -438,6 +499,67 @@ const midden = (l) => {
       STAPPEN.splice(si, 1, 'chip:kaart', 'wacht 500', `kamer_${kamerchip[1]}`);
     }
     const stap = STAPPEN[si];
+    // `auto [n]` (2026-12-28): speel de beurt zelf uit, hoogstens n antwoorden
+    // (standaard 14).  Het spel meldt bij elke strook
+    // `[probe] spiek <id> n=<keuzes> goed=<getal|?> k=<knop> bord=<0|1>`: een bord
+    // krijgt het goede getal geschreven (het eerste van de run eerst één keer een
+    // fout getal), een getalstrook met knoppen de goede knop (ook eerst één
+    // foute), een kaart met eigen keuzes wordt geprobeerd, knop na knop.  Van
+    // elke nieuwe kaart een foto vóór het antwoord (`-auto-<id>`).  Geen open
+    // strook binnen 20 s: de beurt is uit, of wacht op iets wat geen strook is
+    // (een foto `-auto-einde`), en de volgende stap is aan de beurt.
+    const auto = stap.match(/^auto(?:[:\s]+(\d+))?$/i);
+    if (auto) {
+      const over = auto[1] ? +auto[1] : 14;
+      const open = () => {
+        // het dier doet een dutje (ui/dutje.gd): elke tik wordt geweigerd
+        const slaap = laatste('[probe] dutje ');
+        if (slaap && slaap.includes('dutje aan')) return null;
+        let i = logs.length - 1;
+        while (i >= 0 && !(logs[i].includes('[probe] spiek ') && !autoDood.has(i))) i--;
+        if (i < 0) return null;
+        // beantwoord, of van het glas (een misser bij de bedden: de gast loopt eerst weg)
+        for (let j = i + 1; j < logs.length; j++) if (/\[probe\] (reken goed=|kamerbalk verstopt=false)/.test(logs[j])) return null;
+        const m = logs[i].match(/spiek (\S+) n=(\d+) goed=(\S+) k=(\d+) bord=(\d)/);
+        if (!m) return null;
+        if (m[5] === '1') {
+          const b = laatste('[probe] schrijfvlak ');
+          if (!b || / dicht=1/.test(b)) return null;
+        }
+        return { id: m[1], n: +m[2], goed: m[3], k: +m[4], bord: m[5] === '1', i };
+      };
+      const kaart = over > 0 ? await wacht(open, 20000) : null;
+      if (!kaart) {
+        nr++;
+        const f = await foto(`${nr}-auto-einde`);
+        console.log(`\nauto: ${over > 0 ? 'geen open strook meer' : 'genoeg antwoorden'}  →  ${path.basename(f)}`);
+        console.log('  knoppen: ' + (idsSinds(merk, 'knop').join(' ') || 'niets nieuws gemeld'));
+        continue;
+      }
+      const goedTal = logs.filter((l) => l.includes('[probe] reken goed=')).length;
+      const sleutel = `${kaart.id}|${kaart.n}|${kaart.goed}|${goedTal}`;
+      if (!(sleutel in autoPoging)) {
+        autoPoging[sleutel] = 0;
+        await page.waitForTimeout(900);
+        await foto(`${nr + 1}-auto-${kaart.id}`);
+      }
+      const poging = autoPoging[sleutel]++;
+      if (poging > kaart.n + 4) autoDood.add(kaart.i);   // deze strook reageert niet (meer)
+      const getal = /^\d+$/.test(kaart.goed);
+      let doe;
+      if (kaart.bord && getal) {
+        if (!autoMis) { autoMis = true; doe = `schrijf ${+kaart.goed % 10 === 9 ? +kaart.goed - 1 : +kaart.goed + 1}`; }
+        else doe = `schrijf ${kaart.goed}`;
+      } else if (kaart.k > 0) {
+        if (!autoMis) { autoMis = true; doe = `${kaart.id}_keuzes#${kaart.k % kaart.n + 1}/${kaart.n}`; }
+        else doe = `${kaart.id}_keuzes#${kaart.k}/${kaart.n}`;
+      } else {
+        doe = `${kaart.id}_keuzes#${poging % kaart.n + 1}/${kaart.n}`;
+      }
+      STAPPEN.splice(si, 1, doe, 'wacht 900', `auto ${over - 1}`);
+      si--;
+      continue;
+    }
     nr++;
     noteer(`stap: ${stap}`);
     const pauze = stap.match(/^wacht[:\s]+(\d+)$/i);
@@ -445,6 +567,127 @@ const midden = (l) => {
       await page.waitForTimeout(parseInt(pauze[1], 10));
       console.log(`\nstap ${nr - 2}: wacht ${pauze[1]} ms`);
       await foto(`${nr}-wacht`);
+      continue;
+    }
+    // `schrijf <getal>` (2026-12-27): schrijf het getal met een vinger op het
+    // schrijfvlak dat het spel het laatst meldde (`[probe] schrijfvlak …`), de
+    // eenheden in het laatste hokje, met de cijfers van core/cijfers.json.
+    // `schrijf krabbel` zet een krabbel in het eerste hokje.
+    const schrijf = stap.match(/^schrijf[:\s]+(\d+|krabbel)$/i);
+    if (schrijf) {
+      const regel = await wacht(() => laatste('[probe] schrijfvlak '), 8000);
+      const vakken = regel && (regel.match(/vakken=(\S+)/) || [])[1];
+      if (!vakken || / dicht=1/.test(regel)) {
+        await foto(`${nr}-schrijf-ONBEKEND`);
+        await stop(`stap ${nr - 2} "${stap}": geen open schrijfvlak gemeld` + (regel ? ` (${regel.trim()})` : ''));
+      }
+      const hokjes = vakken.split(';').map((v) => v.split(',').map(Number));
+      const letters = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'godot', 'dierenhotel', 'core', 'cijfers.json'), 'utf8')).letters;
+      const streken = (c) => letters[c].split('/').map((streek) => {
+        const pt = [];
+        for (const deel of streek.split('|')) {
+          const p = deel.trim().split(/\s+/).map((xy) => xy.split(',').map(Number)).map(([x, y]) => [x, -y]);
+          const q = pt.length ? [pt[pt.length - 1], ...p] : p;
+          if (!pt.length) pt.push(q[0]);
+          for (let i = 0; i < q.length - 1; i++) {        // een vloeiende bocht door de punten
+            const p0 = q[Math.max(i - 1, 0)], p1 = q[i], p2 = q[i + 1], p3 = q[Math.min(i + 2, q.length - 1)];
+            for (let k = 1; k <= 6; k++) {
+              const t = k / 6, t2 = t * t, t3 = t2 * t;
+              pt.push([0, 1].map((d) => 0.5 * (2 * p1[d] + (p2[d] - p0[d]) * t
+                + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 + (3 * p1[d] - p0[d] - 3 * p2[d] + p3[d]) * t3)));
+            }
+          }
+        }
+        return pt;
+      });
+      const teken = async (lijnen, [hx, hy, hw, hh]) => {
+        const alle = lijnen.flat();
+        const x0 = Math.min(...alle.map((p) => p[0])), x1 = Math.max(...alle.map((p) => p[0]));
+        const y0 = Math.min(...alle.map((p) => p[1])), y1 = Math.max(...alle.map((p) => p[1]));
+        const sch = Math.min(hw * 0.6 / Math.max(x1 - x0, 1), hh * 0.62 / Math.max(y1 - y0, 1));
+        const naar = (p) => [hx + hw / 2 + (p[0] - (x0 + x1) / 2) * sch, hy + hh / 2 + (p[1] - (y0 + y1) / 2) * sch];
+        for (const lijn of lijnen) {
+          const [bx, by] = naar(lijn[0]);
+          await page.mouse.move(bx, by);
+          await page.mouse.down();
+          for (const p of lijn.slice(1)) { const [x, y] = naar(p); await page.mouse.move(x, y); }
+          await page.mouse.up();
+          await page.waitForTimeout(60);
+        }
+      };
+      if (/krabbel/i.test(schrijf[1])) {
+        await teken([Array.from({ length: 16 }, (_, i) => [i * 6, i % 2 ? 90 : 0])], hokjes[0]);
+      } else {
+        const cijfers = schrijf[1].slice(-hokjes.length);
+        for (let k = 0; k < cijfers.length; k++) {
+          await teken(streken(cijfers[k]), hokjes[hokjes.length - cijfers.length + k]);
+        }
+      }
+      await page.waitForTimeout(300);
+      await foto(`${nr}-schrijf-${schrijf[1]}-nat`);
+      await page.waitForTimeout(Math.max(opt.stapWacht, 2200));
+      const f = await foto(`${nr}-schrijf-${schrijf[1]}`);
+      console.log(`\nstap ${nr - 2}: schrijf ${schrijf[1]}  →  ${path.basename(f)}`);
+      const m = meldingenSinds(merk);
+      if (m.length) console.log('  meldingen:\n    ' + m.slice(-8).join('\n    '));
+      merk = logs.length;
+      continue;
+    }
+    // `zeg <tekst>` (2026-12-28, met --oor): tik de microfoon van het zegvlak
+    // dat het spel het laatst meldde (`[probe] zegvlak dicht=0 stand=… knop=x,y,b,h`)
+    // en laat de nep-herkenner van tools/nep_oor.js <tekst> horen.  De uiting
+    // staat klaar vóór de tik, dus de `start()` van die tik hoort hem.
+    const zeg = stap.match(/^zeg[:\s]+(.+)$/i);
+    if (zeg) {
+      if (!opt.oor && !opt.mic) await stop(`stap ${nr - 2} "${stap}": "zeg" heeft --oor (het nep-oor) of --mic WAV (het echte oor) nodig`);
+      const open = () => {
+        const r = laatste('[probe] zegvlak ');
+        return r && / dicht=0 /.test(r) && / stand=(rust|nogeens|twijfel) /.test(r) ? r : null;
+      };
+      const regel = await wacht(open, 8000);
+      const knop = regel && (regel.match(/ knop=(-?\d+),(-?\d+),(\d+),(\d+)/) || []).slice(1).map(Number);
+      if (!knop || knop.length !== 4) {
+        const nu = laatste('[probe] zegvlak ');
+        await foto(`${nr}-zeg-ONBEKEND`);
+        await stop(`stap ${nr - 2} "${stap}": geen open zegvlak gemeld` + (nu ? ` (${nu.trim()})` : ''));
+      }
+      const naamMic = zeg[1].trim().replace(/[^\w.-]/g, '_').slice(0, 24);
+      if (opt.mic) {
+        // het echte oor: tik, wacht tot het luistert (de eerste keer komt eerst het model
+        // binnen), en dan op wat het van de opname maakt
+        const vanaf = logs.length;
+        await page.touchscreen.tap(knop[0] + knop[2] / 2, knop[1] + knop[3] / 2);
+        const sinds = (sleutel) => logs.slice(vanaf).find((l) => l.includes(sleutel)) || null;
+        const luistert = await wacht(() => sinds('fase=luistert') || sinds('[probe] oor gehoord'), 120000);
+        if (!luistert) { await foto(`${nr}-zeg-${naamMic}-DOOF`); await stop(`stap ${nr - 2} "${stap}": het oor ging niet luisteren`); }
+        await foto(`${nr}-zeg-${naamMic}-luistert`);
+        const gehoord = await wacht(() => sinds('[probe] oor gehoord'), 40000);
+        if (!gehoord) { await foto(`${nr}-zeg-${naamMic}-STIL`); await stop(`stap ${nr - 2} "${stap}": het oor gaf geen uitslag`); }
+        await page.waitForTimeout(500);
+        await foto(`${nr}-zeg-${naamMic}-gehoord`);
+        await page.waitForTimeout(Math.max(opt.stapWacht, 2200));
+        const fm = await foto(`${nr}-zeg-${naamMic}`);
+        console.log(`\nstap ${nr - 2}: zeg (de opname ${path.basename(opt.mic)})  →  ${path.basename(fm)}`);
+        const mm = meldingenSinds(merk);
+        if (mm.length) console.log('  meldingen:\n    ' + mm.slice(-14).join('\n    '));
+        merk = logs.length;
+        continue;
+      }
+      await page.evaluate((t) => window.__dhNepOor.zeg(t), zeg[1].trim());
+      await page.touchscreen.tap(knop[0] + knop[2] / 2, knop[1] + knop[3] / 2);
+      // drie foto's: terwijl het luistert (de nep-herkenner antwoordt na 0,9 s),
+      // vlak na het antwoord (een misser laat 1,3 s zien wat er gehoord is), en erna
+      const naam = zeg[1].trim().replace(/[^\w.-]/g, '_').slice(0, 24);
+      await page.waitForTimeout(250);
+      await foto(`${nr}-zeg-${naam}-luistert`);
+      await page.waitForTimeout(1000);
+      await foto(`${nr}-zeg-${naam}-gehoord`);
+      await page.waitForTimeout(Math.max(opt.stapWacht, 2200));
+      const f = await foto(`${nr}-zeg-${naam}`);
+      console.log(`\nstap ${nr - 2}: zeg "${zeg[1].trim()}"  →  ${path.basename(f)}`);
+      const m = meldingenSinds(merk);
+      if (m.length) console.log('  meldingen:\n    ' + m.slice(-10).join('\n    '));
+      merk = logs.length;
       continue;
     }
     // De browser zelf (W2, 2026-10-09).  `terug`: de terugknop of -veeg van
@@ -510,7 +753,7 @@ const midden = (l) => {
       const p0 = midden(regel);
       const dx = +veeg[2];
       const cdp = await page.context().newCDPSession(page);
-      const punt = (x) => [{ x: Math.round(x), y: Math.round(p0.y), id: 1 }];
+      const punt = (x) => [{ x: Math.round(x * zoom()), y: Math.round(p0.y * zoom()), id: 1 }];
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: punt(p0.x) });
       for (let i = 1; i <= 10; i++) {
         await page.waitForTimeout(16);

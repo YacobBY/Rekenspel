@@ -288,6 +288,10 @@ func _kaart_neer() -> void:
 		# after a nap against guessing (`ui/dutje.gd`): three new slips beside
 		# the right number, the same after a reload
 		"dutje_keuzes": func(wissel: int) -> Array: return _keuzes(welke, wissel),
+		# the answer is a number: written or said where the board has room
+		# (`Ui.somkaart`, `schrijf`); the same judge as the four buttons
+		"schrijf": {"goed": Beurt.goed(B, welke),
+			"kies": func(n: int, k) -> void: _kies(welke, n, k)},
 	}
 	_kaart = ctx.ui.somkaart(TROMMEL_ID, str(B["som_" + welke]), o)
 	_meld()

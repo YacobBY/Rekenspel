@@ -81,6 +81,97 @@ var _regel2 := ""
 ## the box, so this live field is what keeps the number (or the ✓) on it.
 var _vak := ""
 
+## THE SLATE IN THE SUM (2026-12-28, the panel of an upright screen).  Where the
+## answer is WRITTEN or SAID (`hotel/antwoord.gd`) the board does not stand under
+## the card but IN its sum line, where the answer box was: "6 × 7 =" and then the
+## slate, as a child writes it at school — and one row lower than the box over
+## the board, which is what lets a card of two sentences keep its slate on a
+## panel of 200 units.  The card only keeps the PLACE: the answer box becomes a
+## see-through placeholder of the board's size (`zet_inlijn`), `Ui.balk_plek`
+## lays the strip over it (`inlijn_plek`), and when the strip is gone the box is
+## the answer box again, at the size the board had — the card does not jump.
+var _inlijn := Vector2.ZERO
+
+## Can this card carry a board in its sum line?  Not one that asked for no box.
+func inlijn_kan() -> bool:
+	return bool(_o.get("vak", (_o.get("keuzes", []) as Array).is_empty())) and vak_label != null
+
+func inlijn() -> Vector2:
+	return _inlijn
+
+func zet_inlijn(maat: Vector2) -> void:
+	if maat.is_equal_approx(_inlijn):
+		return
+	_inlijn = maat
+	_maat_balk = Vector2.ZERO
+	if vak_label != null and in_balk:
+		vak_label.custom_minimum_size = _vak_maat(vak_label.get_theme_font_size("font_size"))
+		_verf_vak()
+		_zet_som_delen()
+
+## A game may hide the answer box of the card it just got (the voerkar does):
+## while a board stands in it, it is that board's place and stays.
+func houd_inlijn() -> void:
+	if _inlijn_aan() and vak_label != null and not vak_label.visible:
+		_zet_som_delen()
+
+## The answer box's size in the bar at this letter size: the board's while it
+## stands in the sum line of the panel.
+func _vak_maat(som_maat: int) -> Vector2:
+	if _inlijn_aan():
+		return _inlijn
+	return Vector2(40, som_maat + 4)
+
+func _inlijn_aan() -> bool:
+	return _inlijn != Vector2.ZERO and in_balk and str(_balk.get("vorm", "")) == "staand"
+
+## ... and the board itself still stands there (its strip lives).
+func _bord_staat() -> bool:
+	return _inlijn_aan() and Hits.spot(str(_o.get("id", "")) + "_keuzes") != null
+
+## The width of the sum row without the answer box, its gaps included.
+func _rij_rest() -> float:
+	var b := 0.0
+	for l in [som_label, som_na_label]:
+		if l != null and (l as Label).visible:
+			b += (l as Label).get_combined_minimum_size().x + 6.0
+	return b
+
+## What the card would measure in the bar with a board of `maat` in its sum line
+## (the fit is measured with the board at its least, `Ui.balk_nodig`).
+func maat_inlijn(maat: Vector2) -> Vector2:
+	var w := _balk_breed()
+	var rij_h := maat.y
+	for l in [som_label, som_na_label]:
+		if l != null and (l as Label).visible:
+			rij_h = maxf(rij_h, (l as Label).get_combined_minimum_size().y)
+	return Vector2(maxf(w, _rij_rest() + maat.x), inhoud_hoogte(w, rij_h))
+
+## What the bar has for a board in this card's sum line: `x` the width beside
+## the sum, `y` the height the card takes without that row.
+func inlijn_rest() -> Vector2:
+	var w := _balk_breed()
+	return Vector2(w - _rij_rest(), inhoud_hoogte(w, 0.0))
+
+## Where the board stands, in the card's own units (the placeholder's place as
+## the containers will lay it out: the row centred, under the sentences).
+func inlijn_plek(breed: float) -> Rect2:
+	if not _inlijn_aan() or vak_label == null or not vak_label.visible:
+		return Rect2()
+	var w := _balk_breed()
+	var y := UiThema.wrap_hoogte(regel_label, w - spreker_ruimte(regel_label))
+	if regel2_label.visible:
+		y += UiThema.wrap_hoogte(regel2_label, w - spreker_ruimte(regel2_label))
+	var rij_b := _rij_rest() + _inlijn.x
+	var x := maxf(0.0, (breed - rij_b) * 0.5)
+	if som_label != null and som_label.visible:
+		x += som_label.get_combined_minimum_size().x + 6.0
+	var rij_h := _inlijn.y
+	for l in [som_label, som_na_label]:
+		if l != null and (l as Label).visible:
+			rij_h = maxf(rij_h, (l as Label).get_combined_minimum_size().y)
+	return Rect2(Vector2(x, y + (rij_h - _inlijn.y) * 0.5), _inlijn)
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	# The ruled lines follow the text, so a card that moves is a paper to redraw.
@@ -234,7 +325,7 @@ func _bouw(balk: bool) -> void:
 	vak_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vak_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if balk:
-		vak_label.custom_minimum_size = Vector2(40, som_grootte + 4)
+		vak_label.custom_minimum_size = _vak_maat(som_grootte)
 	else:
 		vak_label.custom_minimum_size = Vector2(32, 32) if _smal else Vector2(40, 34)
 	vak_label.add_theme_font_size_override("font_size", vak_grootte)
@@ -294,7 +385,7 @@ func _bouw(balk: bool) -> void:
 				maat -= 2
 				for l in [som_label, vak_label, som_na_label]:
 					l.add_theme_font_size_override("font_size", maat)
-				vak_label.custom_minimum_size = Vector2(40, maat + 4)
+				vak_label.custom_minimum_size = _vak_maat(maat)
 		# The bar-mode minimum is what the bar measures; cache it now that the
 		# children are built so a later floating render can still report it.
 		_meet_balk()
@@ -308,7 +399,7 @@ func _bouw(balk: bool) -> void:
 ## (`Ui.kaart_mat`) go through here so neither can dock or place a tower (B4).
 ## The `Kolom`'s own separation is added between the visible lines, so the
 ## number matches what the card really draws in either stand.
-func inhoud_hoogte(breed: float) -> float:
+func inhoud_hoogte(breed: float, rij_hoog := -1.0) -> float:
 	var kolom := get_node_or_null("Kolom")
 	var sep := 4.0
 	if kolom != null:
@@ -319,7 +410,8 @@ func inhoud_hoogte(breed: float) -> float:
 		lijnen.append(UiThema.wrap_hoogte(regel2_label, breed - spreker_ruimte(regel2_label)))
 	var rij := get_node_or_null("Kolom/Rij")
 	if rij != null and rij.visible:
-		lijnen.append(float(rij.get_combined_minimum_size().y))
+		# `rij_hoog`: the row at another height than it has now (`maat_inlijn`)
+		lijnen.append(float(rij.get_combined_minimum_size().y) if rij_hoog < 0.0 else rij_hoog)
 	if hulp_label.visible:
 		lijnen.append(UiThema.wrap_hoogte(hulp_label, breed))
 	var h := 0.0
@@ -362,7 +454,16 @@ func _balk_breed() -> float:
 	var kader := World.kader_rect().size
 	if UiThema.balk_vorm(kader) == "zij":
 		return UiThema.zij_breed(kader) - 8.0
-	return kader.x - 24.0
+	# ... minus what a board beside the card takes (`Ui.balk_naast_ruimte`, 2026-12-28)
+	return kader.x - 24.0 - Ui.balk_naast_ruimte()
+
+## The bar has another width for this card: a board came to stand beside it, or
+## left (`Ui._zet_naast`).  Measured again, and written again when it is docked.
+func herzie_balk_breed() -> void:
+	_maat_balk = Vector2.ZERO
+	if in_balk and absf(_breed_max - float(int(_balk_breed()))) > 0.5:
+		custom_minimum_size = Vector2.ZERO
+		_bouw(true)
 
 ## The minimum size this card would have in the bar, whether or not it is drawn
 ## there right now.  The bar measures its candidate in bar-mode so the fit
@@ -419,7 +520,10 @@ func _zet_som_delen() -> void:
 	if som_na_label != null:
 		som_na_label.text = UiTekst.schoolteken(na)
 		som_na_label.visible = not na.is_empty()
-	vak_label.visible = wil_vak and (not _som.is_empty() or (not _vak.is_empty() and not _wacht_vak()))
+	vak_label.visible = wil_vak and (not _som.is_empty() or (not _vak.is_empty() and not _wacht_vak())
+		or _inlijn_aan())
+	# while the board stands in the sum line the box under it is only its place
+	_verf_vak()
 	_ververs_rij()
 
 ## In the panel of an upright phone a number card without a sum line shows the
@@ -690,6 +794,15 @@ func _papier() -> StyleBoxFlat:
 func _verf_vak() -> void:
 	if vak_label == null:
 		return
+	if _bord_staat():
+		vak_label.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		vak_label.add_theme_color_override("font_color", Color(0, 0, 0, 0))
+		return
+	vak_label.add_theme_color_override("font_color", UiThema.INKT)
+	if _inlijn_aan():
+		# the board is gone and its place is the answer box: the answer as big as
+		# the board showed it
+		vak_label.add_theme_font_size_override("font_size", int(clampf(_inlijn.y * 0.5, 24.0, 64.0)))
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = UiThema.VAK_GOED if _goed else UiThema.VAK
 	sb.set_corner_radius_all(8)
@@ -859,6 +972,8 @@ func _lijnen_verschoven() -> void:
 func _draw() -> void:
 	if in_balk:
 		return   # the bar is the paper; it rules itself under this card (B4)
+	if UiThema.BALK_STIJL != "papier":
+		return   # no ruled school paper any more (owner 2026-12-28): a plain card
 	for y in lijn_ys():
 		if y < size.y - 2.0:
 			draw_line(Vector2(4, y), Vector2(size.x - 4, y), UiThema.PAPIER_LIJN, 1.0)

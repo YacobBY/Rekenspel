@@ -897,8 +897,13 @@ func _keur_bord(wat: String) -> void:
 		# an upright phone (2026-12-22): the board lies OVER the small sheet, or its
 		# clock has numbers of nine units; the film plays on the poster (`_film`),
 		# which is far larger than the sheet ever was there
-		waar(_bord() != null and _bord().affiche_rect().size.x >= 2.0 * scherm.size.x,
-			"%s: de film is groot te zien op de affiche (%s)" % [wat, str(scherm)])
+		# 2026-12-29: the roof got a core and is drawn 1.4 times larger on a phone,
+		# the sheet with it (57 -> 80 units wide), while the poster kept its size —
+		# the board already had the whole width.  So the poster is as large as it
+		# was (twice the old sheet, 114) and still far larger than the sheet is now.
+		var affiche := _bord().affiche_rect().size.x if _bord() != null else 0.0
+		waar(affiche >= 114.0 and affiche >= 1.4 * scherm.size.x,
+			"%s: de film is groot te zien op de affiche (%.1f, %s)" % [wat, affiche, str(scherm)])
 	elif scherm.size.x > 0.0:
 		waar(not b.has_point(scherm.get_center()),
 			"%s: de film is te zien (%s, %s)" % [wat, str(b), str(scherm)])

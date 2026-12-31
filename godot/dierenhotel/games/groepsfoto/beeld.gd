@@ -21,7 +21,8 @@ const KL_KNUFFEL := Color("#C68A4E")
 const KL_KNUFFEL_D := Color("#8C5A2E")
 const KL_FLITS := Color(1, 1, 1)
 const KL_SOORT := {"hond": Color("#B07A4A"), "poes": Color("#F0A04B"), "konijn": Color("#E8E4F0"),
-	"gans": Color("#FFFFFF"), "vos": Color("#E2632E"), "varken": Color("#F4A6B8")}
+	"gans": Color("#FFFFFF"), "vos": Color("#E2632E"), "varken": Color("#F4A6B8"),
+	"beer": Color("#9A6A44"), "kikker": Color("#7CC45C"), "pinguin": Color("#4E5F88"), "olifant": Color("#8FB0E0")}
 const VERHOUDING := 2.0
 const KOLOMMEN := 24.0       ## cells across: 11 waiting + 1 gap + 12 photo
 const RIJEN := 13.0          ## cells high

@@ -50,6 +50,13 @@ const GAST_Z := 44.0
 ## On an upright phone (`Ui.staand`) he stands in the front of the room, low on
 ## the glass, and the board has everything over his head.
 const GAST_STAAND := Vector2(104.0, 64.0)
+## The camera on an upright phone (2026-12-29, the playroom got a core and is
+## drawn a third larger, so he reached a third higher into the board's
+## room): as wide as the core while walking, but so far down that he stands at
+## the foot of the room part with his name plate — the cushions in the front
+## tip go under the panel — and the mask keeps the size it had
+## (`World.zet_dichtbij`; a part is measured against the whole room).
+const DICHTBIJ := {"van": Vector2(32, 0), "tot": Vector2(78, 108), "hoog": 60}
 const WACHT_BIJ := 45        ## world ticks: a wait this close to its end is renewed
 
 const KAART_HOOG := 36.0     ## the card's aim over the board (when it floats)
@@ -84,6 +91,7 @@ func definitie() -> Dictionary:
 	return {
 		"naam": "Spiegelmaskers",
 		"kamer": KAMER,
+		"dichtbij": DICHTBIJ,
 		"stub": false,
 		"hotspot": {"obj": DOOS, "dx": EZEL_X - DOOS_X, "dz": EZEL_Z - DOOS_Z,
 			"icoon": Beurt.ICOON, "label": Beurt.T_KNOP, "hoog": 34, "rust": RUST_EZEL},

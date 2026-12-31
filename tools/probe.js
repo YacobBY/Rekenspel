@@ -60,6 +60,8 @@ function hulp() {
   --uit MAP                    screenshots + rapport.json (standaard $DH_LOG_DIR/probe)
   --eis LIJST                  welke stappen mogen falen: ${STAPPEN.join(',')}; "geen" zet ze uit
   --knop ID                    tik deze hotspot aan in plaats van de eerste die reageert
+  --avontuur                   het echte avontuur: kamers gaan open voor verdiende sterren
+                               (standaard staan alle kamers open, ?avontuur=vrij)
   --wacht MS                   maximale wachttijd op "[probe] klaar" (standaard 30000)
   --geen-scan                  zoek de knop van het startblad niet met een tastende scan
   --geen-touch                 muisprofiel in plaats van een aanraakscherm (tikt met de muis)
@@ -86,6 +88,10 @@ const androidUA = (telefoon, versie) => 'Mozilla/5.0 (Linux; Android 10; K) Appl
 // ---------------------------------------------------------------- argumenten
 const argv = process.argv.slice(2);
 let url = null;
+// Het avontuur (hotel/avontuur.gd, 2026-12-28): standaard staan alle kamers open
+// (`?avontuur=vrij`), zoals deze probe het hotel altijd zag; met --avontuur gaan
+// de kamers één voor één open voor verdiende sterren, zoals bij een kind.
+let avontuur = false;
 let uit = path.join(process.env.DH_LOG_DIR || path.join(process.env.TMPDIR || '/tmp', 'dierenhotel-log'), 'probe');
 let wachtMs = 30000;
 let eisTekst = STAPPEN.join(',');
@@ -112,12 +118,14 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--geen-scan') scan = false;
   else if (a === '--geen-touch') touch = false;
   else if (a === '--zichtbaar') zichtbaar = true;
+  else if (a === '--avontuur') avontuur = true;
   else if (a === '--playwright') pwPad = volgende();
   else if (a.startsWith('--')) { console.error(`FOUT: onbekende optie ${a}`); hulp(); process.exit(2); }
   else if (url === null) url = a;
   else { console.error(`FOUT: te veel argumenten (${a})`); process.exit(2); }
 }
 url = url || process.env.DH_PROBE_URL || STANDAARD_URL;
+if (!avontuur && !/[?&]avontuur=/.test(url)) url += (url.includes('?') ? '&' : '?') + 'avontuur=vrij';
 
 const eisen = (eisTekst === 'geen' || eisTekst === '') ? [] : eisTekst.split(',').map(s => s.trim()).filter(Boolean);
 for (const e of eisen) {
@@ -224,6 +232,7 @@ function opVoorkeur(knoppen) {
     // touchscreen to tap with and failed on its first tap)
     const tik = (x, y) => (vinger ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
     const logs = [], errors = [], warnings = [], failed = [];
+    require('./eenheid.js')(page, logs);   // een eenheid is op een staande tablet meer dan een CSS-pixel
     page.on('console', m => {
       const t = m.type(), txt = m.text();
       logs.push(`${t}: ${txt}`);

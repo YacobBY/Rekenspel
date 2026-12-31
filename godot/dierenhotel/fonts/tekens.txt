@@ -69,3 +69,7 @@ FE0F               # variation selector-16: 🛎️ ☀️ 🛏️ carry it
 1F634 1F971          # 😴 🥱 het dier valt in slaap na te veel gokken (2026-11-19)
 1F36D 1F36B 1F37F 1F3AC 1F3A5 1F4FD 1F964   # 🍭 🍫 🍿 🎬 🎥 📽 🥤 snoeppot en zomerbioscoop (2026-11-19)
 1F331 1F33E 1FAB5 1F4CF 1F955 1F3C1 1F3AA 1F9F1   # 🌱 🌾 🪵 📏 🥕 🏁 🎪 🧱 hekjes, pakje (2026-11-19)
+1F3A4 1F512 1F513 1F3C6 270D 270F    # 🎤 zeggen, 🔒 🔓 een kamer op slot, 🏆 beker, ✍ ✏ schrijven (2026-12-28)
+1F3C5 1F947 1F948 1F949 1F386 1F522 1F9F3 1F3F0 1F5E3    # 🏅 🥇 🥈 🥉 🎆 🔢 🧳 🏰 🗣 (het avontuur en de beloningen, 2026-12-28)
+1F43B 1F438 1F427 1F418    # 🐻 🐸 🐧 🐘 de vier dieren van 2026-12-28 (beer, kikker, pinguïn, olifant)
+1F920 26C4 1F33C 1F45A 1F457 1F9E5 1F6DF 1F456 1F9B8 1F98B 1F6FC 1F455    # 🤠 ⛄ 🌼 👚 👗 🧥 🛟 👖 🦸 🦋 🛼 👕 de kleren van 2026-12-28

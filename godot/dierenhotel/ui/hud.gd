@@ -14,6 +14,12 @@ var munt_badge: Button
 ## a Button like the 💌 badge; its text stays "⭐ n".
 var ster_badge: Button
 var brief_badge: Button
+## The adventure's next goal (`hotel/avontuur.gd`, 2026-12-28): a small pill on
+## the corner of the ⭐ badge with the pictogram of the room that opens next and
+## the stars still to earn, "🏊 3".  A child of the badge that takes no finger
+## and no place in the row: the chrome keeps its width on every screen.  Gone
+## when the whole hotel is open (and under the test runner, where it always is).
+var doel_pil: Label
 var geluid_knop: Button
 var ronde_label: Label
 var prikbord_knop: Button
@@ -49,6 +55,17 @@ func bouw(mt: Dictionary) -> void:
 	dag_badge = _plaatje("Dag", "%s 1" % UiTekst.DAG, UiTekst.DAG_TITEL, mt)
 	munt_badge = _badge("Munt", "💰 0", UiTekst.MUNT_TITEL, mt)
 	ster_badge = _badge("Ster", "⭐ 0", UiTekst.STER_TITEL, mt)
+	doel_pil = Label.new()
+	doel_pil.name = "Doel"
+	doel_pil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	doel_pil.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	doel_pil.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	doel_pil.add_theme_font_size_override("font_size", UiThema.VLOER)
+	doel_pil.add_theme_color_override("font_color", UiThema.INKT)
+	doel_pil.add_theme_stylebox_override("normal",
+		UiThema.vulling(UiThema.vlak(UiThema.ZON, 999, 2, UiThema.WIT), 5, 0))
+	doel_pil.visible = false
+	ster_badge.add_child(doel_pil)
 	brief_badge = _badge("Brieven", "💌 0", UiTekst.BRIEVEN_TITEL, mt)
 	geluid_knop = _badge("Geluid", UiTekst.GELUID_AAN, UiTekst.GELUID_TITEL, mt)
 	geluid_knop.set_meta("uitleg", UiTekst.GELUID_UITLEG)
@@ -161,12 +178,30 @@ func ververs() -> void:
 	# while a card asks "how many euro do you have?" the badge keeps it secret
 	munt_badge.text = "💰 ?" if Ui.munten_geheim else "💰 %d" % int(s.get("munten", 0))
 	ster_badge.text = "⭐ %d" % int(s.get("sterren", 0))
+	_ververs_doel(s)
 	brief_badge.text = "💌 %d" % (s.get("brieven", []) as Array).size()
 	geluid_knop.text = UiTekst.GELUID_AAN if bool(s.get("geluid", true)) else UiTekst.GELUID_UIT
 	match str(s.get("ronde", "ochtend")):
 		"avond": ronde_label.text = UiTekst.RONDE_AVOND
 		"vrij": ronde_label.text = UiTekst.RONDE_VRIJ
 		_: ronde_label.text = UiTekst.RONDE_OCHTEND
+
+## The pill of the adventure's next goal on the ⭐ badge's top right corner,
+## half over the edge so the number of stars stays free.
+func _ververs_doel(s: Dictionary) -> void:
+	if doel_pil == null or not is_instance_valid(doel_pil):
+		return
+	var kamer := Avontuur.volgende(s)
+	var r = Rooms.get_kamer(kamer) if not kamer.is_empty() else null
+	doel_pil.visible = r != null
+	if r == null:
+		return
+	doel_pil.text = UiTekst.avontuur_doel(str(r.icoon), Avontuur.nog(s, kamer))
+	ster_badge.tooltip_text = UiTekst.avontuur_slot(Avontuur.nog(s, kamer),
+		Avontuur.met_lidwoord(kamer))
+	var m := doel_pil.get_combined_minimum_size()
+	doel_pil.size = m
+	doel_pil.position = Vector2(maxf(ster_badge.size.x, UiThema.HOT) - m.x * 0.62, -5.0)
 
 ## What the chrome drops when the screen is small (architecture.md §4.5).
 ##

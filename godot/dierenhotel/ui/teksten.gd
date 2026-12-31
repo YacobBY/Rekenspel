@@ -131,6 +131,24 @@ static func start_stand(dagen: int, gasten: int, munten: int, sterren: int) -> S
 const HOTEL_ICOON := ["🐶", "🐱", "🐰"]
 static func hotel_naam(n: int) -> String:
 	return "Hotel %d" % n
+## What a hotel is called on its tile: the name its child gave it (2026-12-27,
+## `hotel/eigenaar.gd`), or "Hotel n"; and its animal, chosen or of its place.
+static func hotel_titel(n: int, naam: String) -> String:
+	return naam if not naam.is_empty() else hotel_naam(n)
+static func hotel_dier(n: int, dier: String) -> String:
+	return dier if not dier.is_empty() else str(HOTEL_ICOON[clampi(n, 1, HOTEL_ICOON.size()) - 1])
+## The sheet "whose hotel is this?": pick an animal, give a name.
+const PROFIEL := "🐾 Dier en naam"
+const PROFIEL_TITEL := "🐾 Wie speelt er?"
+const PROFIEL_NAAM := "Naam: %s"
+const PROFIEL_GEEN_NAAM := "?"
+const PROFIEL_VRAAG := "Hoe heet je?"
+const PROFIEL_KLAAR := "✔ Klaar"
+## How this child answers a number card (2026-12-28, `hotel/antwoord.gd`): the
+## question on the "Wie speelt er?" sheet and its three ways, pictogram over word.
+const ANTWOORD_VRAAG := "Hoe geef je antwoord?"
+const ANTWOORD_WIJZE := {"schrijf": "✍\nSchrijven", "zeg": "🎤\nZeggen", "knop": "🔢\nKiezen"}
+## (the line for the grown-up while 🎤 is chosen is `ZEG_OUDERS`, with the speech texts)
 ## `📅 3  ⭐ 5  🐾 2` — day, stars, guests.  Each pictogram is glued to its
 ## number with a no-break space, so a narrow tile wraps between the pairs and
 ## never between a pictogram and its number.
@@ -325,6 +343,59 @@ const PLAKBOEK_SLUIT := "✖ Sluiten"
 static func plakboek_telling(verdiend: int, totaal: int) -> String:
 	return "%d van %d stickers" % [verdiend, totaal]
 
+# ------------------------------------------------------------- het avontuur
+## Het avontuur (2026-12-28, `hotel/avontuur.gd`): the hotel opens room by room
+## for stars EARNED.  Everything a child reads about it says how many stars are
+## still to earn ("nog 3 ⭐"), never a total — the ⭐ badge can go down (stickers
+## are bought with stars), the way to the next room cannot.  Every sentence is
+## ≤ 8 words and ≤ 40 characters with the longest room ("de muziekkamer") and
+## two-digit numbers (`tests/test_avontuur.gd`).
+const AVONTUUR_SLOT_ICOON := "🔒"
+const AVONTUUR_OPEN_ICOON := "🔓"
+const AVONTUUR_BEKERS := ["", "🥉 Bronzen beker voor %s!", "🥈 Zilveren beker voor %s!",
+	"🥇 Gouden beker voor %s!"]
+## The parents' switch on "📊 Voor ouders" (on / off) and the line above it.
+const AVONTUUR_ALLES_OPEN := "🔓 Alle kamers openen"
+const AVONTUUR_WEER_SLOT := "🔒 Kamers weer verdienen"
+const AVONTUUR_OUDERS_VRIJ := "Avontuur: alle kamers staan open (door een ouder)."
+## "het zwembad" -> "Het zwembad"
+static func avontuur_hoofd(kamer: String) -> String:
+	return kamer.substr(0, 1).to_upper() + kamer.substr(1)
+## What a tapped lock says: "🔒 Nog 3 ⭐ voor het zwembad".
+static func avontuur_slot(nog: int, kamer: String) -> String:
+	if nog <= 0:
+		return "%s %s gaat zo open!" % [AVONTUUR_OPEN_ICOON, avontuur_hoofd(kamer)]
+	return "%s Nog %d ⭐ voor %s" % [AVONTUUR_SLOT_ICOON, nog, kamer]
+## The small pill on a shut door and on a shut room of the map: "3 ⭐".
+static func avontuur_nog(nog: int) -> String:
+	return "%d ⭐" % maxi(0, nog)
+## The pill on the ⭐ badge: the next room's pictogram and the stars to go.
+static func avontuur_doel(icoon: String, nog: int) -> String:
+	return "%s %d" % [icoon, maxi(0, nog)]
+## "🔓 Het zwembad is open!" and its present "🎁 5 munten".
+static func avontuur_open(kamer: String) -> String:
+	return "%s %s is open!" % [AVONTUUR_OPEN_ICOON, avontuur_hoofd(kamer)]
+static func avontuur_kado(munten: int) -> String:
+	return "🎁 1 munt" if munten == 1 else "🎁 %d munten" % munten
+## "🏅 Een medaille voor elk dier!" — and for a plural that is one present
+## (`meer`, 2026-12-28): "🦋 Vleugeltjes voor elk dier!"
+static func avontuur_stuk(icoon: String, naam: String, meer := false) -> String:
+	if meer:
+		return "%s %s voor elk dier!" % [icoon, naam.substr(0, 1).to_upper() + naam.substr(1)]
+	return "%s Een %s voor elk dier!" % [icoon, naam]
+## "🧳 Je bent nu Piccolo!"
+static func avontuur_rang(icoon: String, naam: String) -> String:
+	return "%s Je bent nu %s!" % [icoon, naam]
+## "🥉 Bronzen beker voor de keuken!"
+static func avontuur_beker(graad: int, kamer: String) -> String:
+	return str(AVONTUUR_BEKERS[clampi(graad, 1, 3)]) % kamer
+## The parents' line: "Avontuur: 🧳 Piccolo · 12 ⭐ verdiend · 3 van 9 kamers open".
+static func avontuur_ouders(rang: String, ster: int, open: int, totaal: int) -> String:
+	return "Avontuur: %s · %d ⭐ verdiend · %d van %d kamers open" % [rang, ster, open, totaal]
+## The rank under a hotel's name on the start sheet: "🧳 Piccolo · 12 ⭐".
+static func avontuur_tegel(rang: String, ster: int) -> String:
+	return "%s · %d ⭐" % [rang, ster]
+
 # ------------------------------------------------------------- voor ouders
 ## The grown-up's sheet behind the start sheet (2026-12-17, `ui/oudersblad.gd`,
 ## `hotel/oefenlog.gd`): what the child practised and how it went.  For an
@@ -388,3 +459,24 @@ static func ouders_keer(n: int) -> String:
 	return "%d keer" % n
 static func ouders_procent(p: int) -> String:
 	return "%d %%" % p
+
+# ------------------------------------------------- zeggen (2026-12-28, het zegvlak)
+## The answer SAID instead of written (`ui/zegvlak.gd`, `ui/spraak.gd`).  The
+## child's lines: a pictogram, a space, the words — at most 8 words and 40
+## characters (HOTEL.md §9); the zegvlak draws the pictogram on the microphone
+## and the words under it.
+const ZEG_KNOP := "🎤 Zeg het"
+const ZEG_LUISTER := "👂 Ik luister"
+const ZEG_NOG_EENS := "🗣 Zeg het nog eens"
+const ZEG_HOORDE := "👂"
+## The ear's model is still coming in (the first time 40 MB): a tap waits for it.
+const ZEG_LAADT := "⬇ Even wachten"
+## The browser asks whether the microphone may be used.
+const ZEG_MAG := "🎤 Mag ik luisteren?"
+## The ear gives up for this card: the writing board takes its place.
+const ZEG_SCHRIJF := "✍ Schrijf het maar"
+## Where a grown-up chooses how the child answers.
+const ZEG_KEUZE := "🎤 Zeggen"
+## The line for the grown-up on that sheet while 🎤 is chosen: the ear runs on
+## the device (`web/oor/`, `ui/spraak.gd`), nothing of the voice goes anywhere.
+const ZEG_OUDERS := "De stem blijft op dit toestel. De eerste keer haalt het spel 40 MB op."

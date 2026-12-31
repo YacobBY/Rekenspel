@@ -50,6 +50,35 @@ func _ready() -> void:
 	bestand.gelezen.connect(laad_tekst)
 	Ui.voorlezen.veranderd.connect(_stem_veranderd)
 
+# ------------------------------------------------------------ dier en naam
+
+## `🐾 Dier en naam`: with one hotel its sheet at once, with more first which.
+func profiel_knop() -> void:
+	var vol: Array[int] = []
+	for h in State.hotels():
+		if not bool(h["leeg"]):
+			vol.append(int(h["hotel"]))
+	if vol.size() == 1:
+		profiel_blad(vol[0])
+		return
+	var tegels := UiHotelkeuze.new()
+	tegels.bouw(State.hotels(), Ui.maten, {"alleen_vol": true, "actief": State.hotel})
+	tegels.gekozen.connect(func(n: int) -> void: profiel_blad(n))
+	Ui.blad_open({
+		"titel": UiTekst.PROFIEL_TITEL, "inhoud": [tegels], "sluitbaar": false, "stil": true,
+		"knoppen": [{"id": "nee", "tekst": UiTekst.TERUG, "aan": func() -> void: toon(true)}]})
+	_meld("profiel_welk")
+
+## The animals and the name of hotel `n`; `✔ Klaar` goes back to the hotels,
+## where its tile shows them.
+func profiel_blad(n: int) -> void:
+	var keuze := UiProfielkeuze.new()
+	keuze.bouw(n, Ui.maten)
+	Ui.blad_open({
+		"titel": UiTekst.PROFIEL_TITEL, "inhoud": [keuze], "sluitbaar": false, "stil": true,
+		"knoppen": [{"id": "klaar", "tekst": UiTekst.PROFIEL_KLAAR, "aan": func() -> void: toon(true)}]})
+	_meld("profiel")
+
 ## Is there a hotel at all?  Without one the shell starts the first right away.
 static func een_hotel() -> bool:
 	for h in State.hotels():
@@ -87,6 +116,10 @@ func toon(stil := false) -> void:
 		"dicht": false, "aan": bewaar_knop})
 	knoppen.append({"id": "open", "tekst": UiTekst.HOTEL_OPEN, "klein": true,
 		"dicht": false, "aan": open_knop})
+	# dier en naam (2026-12-27, `hotel/eigenaar.gd`): whose hotel is this?
+	if een_hotel():
+		knoppen.append({"id": "profiel", "tekst": UiTekst.PROFIEL, "klein": true,
+			"dicht": false, "aan": profiel_knop})
 	# voor ouders (2026-12-17): what the child practised, `ui/oudersblad.gd`
 	knoppen.append({"id": "ouders", "tekst": UiTekst.OUDERS, "klein": true,
 		"dicht": false, "aan": ouders_knop})

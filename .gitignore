@@ -13,3 +13,6 @@ godot/dierenhotel/build/web/
 
 # the owner's own backup copy of tools/export.sh (committed by accident in 0ee2813)
 tools/export.sh.bak
+
+# the ear's speech model (40 MB): fetched by tools/haal_oor.sh at a pinned version, never committed
+godot/dierenhotel/web/oor/modellen/

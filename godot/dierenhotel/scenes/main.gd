@@ -64,6 +64,7 @@ var startblad: UiStartblad = null
 var web: UiWeb = null
 
 func _ready() -> void:
+	_vorm_uit_url()
 	Ui.registreer_lagen(knoplaag, naamlaag, toastlaag, bladlaag, vanglaag, balklaag)
 	Ui.registreer_wortels([scherm, toastlaag, bladlaag])
 	World.registreer_viewport(wereld_vp, kamer_scene)
@@ -89,6 +90,7 @@ func _ready() -> void:
 	chroom.tabbalk = tabbalk
 	_kader_vorm = kaderdoos.get_theme_stylebox("panel")
 	Ui.strook_verlegd.connect(_meld_strook)
+	Ui.bord_veranderd.connect(_meld_bord)
 	Games.spel_gestart.connect(_spel_aan)
 	Games.spel_gestopt.connect(_spel_uit)
 	# ... and the animal of the turn beside it (owner, 2026-09-23)
@@ -113,6 +115,8 @@ func _ready() -> void:
 		# probe hears them too, so `tools/speel.js` can tap `av_morgen`
 		Hotel.avond_veranderd.connect(func() -> void: _meld_knoppen())
 		Hotel.dag_veranderd.connect(func(_d: int) -> void: _meld_knoppen())
+		# ... and a room of the adventure that opens: its door sign changed
+		Hotel.kamer_geopend.connect(func(_k: String) -> void: _meld_knoppen())
 	# V5 (PLAN.md): a bowl level can change right in the middle of the world
 	# tick, while the eat loop is still walking over the animals.  A repaint
 	# there would rebuild the hotel's buttons underneath that loop, so it goes
@@ -473,6 +477,11 @@ func _toren(titel: String, hint: String) -> void:
 			return
 		Ui.blad_dicht()
 		Hotel.naar_kamer(id))
+	# the adventure (`hotel/avontuur.gd`): the tower is its map, and its hint
+	# names the next goal — "🔒 Nog 3 ⭐ voor het zwembad"
+	var doel := Avontuur.volgende(State.s)
+	if not doel.is_empty():
+		hint = UiTekst.avontuur_slot(Avontuur.nog(State.s, doel), Avontuur.met_lidwoord(doel))
 	# a short upright phone needs the hint's line for the tower itself
 	if _staand and Ui.scherm_maat().y < 700.0:
 		hint = ""
@@ -489,20 +498,34 @@ func _meld_toren(kaart: UiPlattegrond) -> void:
 	await get_tree().create_timer(0.3).timeout
 	if not is_instance_valid(kaart) or not kaart.is_inside_tree():
 		return
+	var dicht: Array[String] = []
 	for id in Rooms.lijst():
 		var knop := kaart.knop_van(id)
 		if knop != null:
 			print("[probe] bladknop kamer_", id, "=", knop.get_global_rect())
+		if kaart.op_slot(id):
+			dicht.append("%s:%d" % [id, Avontuur.nog(State.s, id)])
+	# the adventure: which rooms the map shows shut, and the stars still to earn
+	print("[probe] toren slot=", ",".join(dicht) if not dicht.is_empty() else "geen",
+		" ster=", Avontuur.sterren(State.s), " volgende=", Avontuur.volgende(State.s))
 
 # --------------------------------------------------------------- de maten
 
 ## One unit = one CSS pixel, at any device pixel ratio (architecture.md §4.1).
+var _zoom_nee := Vector2(-1, -1)   ## a window size at which the tablet zoom was taken back
 func _op_venster() -> void:
 	var win := get_window()
 	var dpr := maxf(1.0, DisplayServer.screen_get_scale())
+	# ... except on an upright tablet, where a unit is `UiThema.zoom` CSS pixels:
+	# it is laid out as a large upright phone (`UiThema.zoom_voor`).
+	var echt := Vector2(win.size) / dpr
+	var zoom := 1.0 if echt == _zoom_nee else UiThema.zoom_voor(echt)
+	if not is_equal_approx(zoom, UiThema.zoom):
+		UiThema.zoom = zoom
+		print("[probe] zoom=", "%.4f" % zoom)
 	var css := Vector2i(
-		maxi(320, JsGetal.rond(win.size.x / dpr)),
-		maxi(240, JsGetal.rond(win.size.y / dpr)))
+		maxi(320, JsGetal.rond(win.size.x / dpr / zoom)),
+		maxi(240, JsGetal.rond(win.size.y / dpr / zoom)))
 	if win.content_scale_size != css:
 		win.content_scale_size = css
 	call_deferred("_pas_shell")
@@ -575,6 +598,17 @@ func _pas_shell() -> void:
 		links = int(veilig.position.x) + ceili(lucht * 0.5)
 		rechts = int(veilig.size.x) + ceili(lucht * 0.5)
 		onder = maxi(6, int(veilig.size.y))
+	# A zoomed tablet whose frame came out too low for the upright layout (a tall
+	# safe area) would be the old phone shell blown up: take the zoom back for
+	# this window size and lay it out as the tablet it is.
+	if UiThema.zoom > 1.0 and not _staand \
+			and absf(breed - float(get_window().content_scale_size.x)) < 2.0 \
+			and absf(hoog - float(get_window().content_scale_size.y)) < 2.0:
+		var win := get_window()
+		_zoom_nee = Vector2(win.size) / maxf(1.0, DisplayServer.screen_get_scale())
+		_bezig = false
+		_op_venster()
+		return
 	_zet_kadervorm(_staand)
 	# On a wide tablet the reading width is capped and centred, so the child
 	# does not have to sweep an arm across 1280 units.
@@ -688,13 +722,14 @@ func _marge(l: int, t: int, r: int, b: int) -> void:
 func _veilige_randen() -> Rect2:
 	# --- W2 web: in the browser the insets are CSS env(safe-area-inset-*) ---
 	if web != null and web.actief:
-		return web.randen()
+		var r := web.randen()      # CSS px; a unit is `UiThema.zoom` of them
+		return Rect2(r.position / UiThema.zoom, r.size / UiThema.zoom)
 	# --- einde W2 web ---
 	var scherm_rect := DisplayServer.screen_get_usable_rect()
 	var veilig := DisplayServer.get_display_safe_area()
 	if veilig.size.x <= 0 or veilig.size.y <= 0:
 		return Rect2()
-	var f := 1.0 / maxf(1.0, DisplayServer.screen_get_scale())
+	var f := 1.0 / (maxf(1.0, DisplayServer.screen_get_scale()) * UiThema.zoom)
 	return Rect2(
 		maxf(0.0, (veilig.position.x - scherm_rect.position.x) * f),
 		maxf(0.0, (veilig.position.y - scherm_rect.position.y) * f),
@@ -754,6 +789,12 @@ func _meld_stand(waarom: String) -> void:
 		for k in tegels.get_children():
 			if k is Button and (k as Button).visible:
 				print("[probe] bladknop ", k.name, "=", (k as Control).get_global_rect())
+	# the animals and the name on "van wie is dit hotel?" (ui/profielkeuze.gd)
+	var profiel := blad.get_node_or_null("Midden/Blad/Rol/Kolom/Profiel")
+	if profiel != null:
+		for k in profiel.get_children():
+			if k is Button and (k as Button).visible:
+				print("[probe] bladknop ", k.name, "=", (k as Control).get_global_rect())
 	var rij: Control = blad.get_node_or_null("Midden/Blad/Rol/Kolom/Knoppen")
 	if rij != null:
 		for k in rij.get_children():
@@ -781,6 +822,18 @@ func _meld_strook(id: String) -> void:
 	await _na_plaatsing()
 	_meld_strook_nu(id)
 
+## A strip that is a board changed (built, wiped after a miss, answered): one
+## line for however often it said so within one placement.
+var _bord_wacht := {}
+
+func _meld_bord(id: String) -> void:
+	if _bord_wacht.has(id):
+		return
+	_bord_wacht[id] = true
+	await _na_plaatsing()
+	_bord_wacht.erase(id)
+	_meld_strook_nu(id)
+
 func _meld_strook_nu(id: String) -> void:
 	var st := Hits.spot(id + "_keuzes")
 	if st != null and is_instance_valid(st.knoop) and (st.knoop as Control).visible:
@@ -789,6 +842,14 @@ func _meld_strook_nu(id: String) -> void:
 		var rooster := (st.knoop as Control).get_node_or_null("Rij") as GridContainer
 		print("[probe] ", id, "_keuzes=", (st.knoop as Control).get_global_rect(),
 			"" if rooster == null else " kolommen=%d" % rooster.columns)
+		# a strip that is a board (2026-12-28): where its boxes or its microphone
+		# are, for `schrijf <getal>` and `zeg <getal>`
+		var bord: Control = (st.knoop as UiKeuzes).vlak() if st.knoop is UiKeuzes else null
+		if bord != null and bord.has_method("probe_regel"):
+			print(bord.call("probe_regel"))
+		# ... and what a tool that plays the turn by itself needs (`auto`)
+		if st.knoop is UiKeuzes:
+			print((st.knoop as UiKeuzes).spiek_regel(id))
 
 ## One machine-readable line per fact, for the browser probe and the tests.
 func _meld_later() -> void:
@@ -901,6 +962,19 @@ func _exit_tree() -> void:
 ## `opslag=` is hotel 1, and hotel 1 becomes the one in use: the seeded day is
 ## what `Kverder` (its tile on the start sheet) continues.  `hotel2=` and
 ## `hotel3=` seed the other two hotels the same way (`tools/kiek.js --hotels`).
+## `?tablet=0`: an upright tablet keeps the tablet layout of before;
+## `?staand=0`: no upright layout at all.  Only to compare; nothing is written.
+func _vorm_uit_url() -> void:
+	if not OS.has_feature("web"):
+		return
+	var zoek = JavaScriptBridge.eval("location.search", true)
+	if zoek == null:
+		return
+	if str(zoek).contains("tablet=0"):
+		UiThema.tablet_staand_aan = false
+	if str(zoek).contains("staand=0"):
+		UiThema.staand_aan = false
+
 func _opslag_uit_url() -> void:
 	if not OS.has_feature("web"):
 		return
@@ -908,6 +982,11 @@ func _opslag_uit_url() -> void:
 	if zoek == null:
 		return
 	var s := str(zoek)
+	# `?avontuur=vrij`: every room open for this visit, whatever the save says
+	# (`Avontuur.aan`, `tools/probe.js` on its fresh hotel).  Nothing is written.
+	if s.contains("avontuur=vrij"):
+		Avontuur.aan = false
+		print("[probe] avontuur=vrij")
 	for n in range(1, State.HOTELS + 1):
 		var sleutel := "opslag=" if n == 1 else "hotel%d=" % n
 		var i := s.find(sleutel)

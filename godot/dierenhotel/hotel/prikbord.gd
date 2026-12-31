@@ -45,6 +45,8 @@ func signatuur() -> String:
 		"1" if s["nieuweGast"] != null else "0"])
 	for q in Hotel.spel_taken():
 		d.append("sp:%s:%s" % [q["id"], q["tekst"]])
+	# the adventure: the room that opened last brings its games to the front
+	d.append("nw:" + Avontuur.nieuw(s))
 	for g in s["gasten"]:
 		d.append("%s:%s:%s:%d:%d" % [g.get("id", ""), _of(str(g.get("bed", ""))),
 			g.get("behoefte", ""),
@@ -199,9 +201,16 @@ func _volgens_menu(sp: Array) -> Array:
 	var rij := dagmenu()
 	for i in rij.size():
 		plek[str(rij[i])] = i
+	# The adventure (`hotel/avontuur.gd`): the games of the room that opened
+	# last and was not visited yet come before the whole menu, in menu order —
+	# the board shows the way to the new room.  No such room: the menu as it is.
+	var nieuw := Avontuur.nieuw(State.s)
 	var paren: Array = []
 	for i in laag.size():
-		paren.append([int(plek.get(str(laag[i]["spel"]), rij.size())), i, laag[i]])
+		var rang := int(plek.get(str(laag[i]["spel"]), rij.size()))
+		if not nieuw.is_empty() and str(laag[i].get("kamer", "")) == nieuw:
+			rang -= rij.size() + 1
+		paren.append([rang, i, laag[i]])
 	paren.sort_custom(func(a, b) -> bool:
 		if a[0] != b[0]:
 			return a[0] < b[0]

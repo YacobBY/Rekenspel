@@ -470,7 +470,7 @@ func test_het_kleed_bakt() -> void:
 			waar(wx >= 1 and wz >= 1 and wx < 114 and wz < 114, "binnen kamer 1 (%d, %d)" % [wx, wz])
 			waar(wz > 86, "niet in bed2 (%d, %d)" % [wx, wz])
 			waar(wx < 66, "niet op de vierde bedplek (%d, %d)" % [wx, wz])
-			waar(wx > 18, "niet in de blokken (%d, %d)" % [wx, wz])
+			waar(wx > Spel.BLOK_X + 4, "niet in de blokken (%d, %d)" % [wx, wz])
 			waar(absf(wx - Spel.GAST_X) + absf(wz - Spel.GAST_Z) > 4.0, "niet op de plek van de verzamelaar")
 	waar(Modellen.verzameling({"nieuw": true}).size() > Modellen.verzameling({}).size(), "de nieuwe doos komt erbij")
 

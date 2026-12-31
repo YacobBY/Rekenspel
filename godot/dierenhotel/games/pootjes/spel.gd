@@ -234,7 +234,8 @@ func _nieuwe_stand(kies: Array, wil: String, band: int, dag: int, nr: int) -> Di
 	var groep: Array = kies.slice(0, 8)
 	var ganzen := 0
 	for id in groep:
-		if str(ctx.state.gast_van(str(id)).get("kind", "")) == "gans":
+		# everyone on two legs: the goose, and since 2026-12-28 the penguin
+		if Beurt.poten(str(ctx.state.gast_van(str(id)).get("kind", ""))) == 2:
 			ganzen += 1
 	var gast := wil if not wil.is_empty() and groep.has(wil) else str(groep[0])
 	return {"gast": gast, "groep": groep, "dag": dag, "N": groep.size(), "band": band,

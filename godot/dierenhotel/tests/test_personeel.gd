@@ -36,7 +36,7 @@ func test_elke_regel_van_de_tabel_klopt() -> void:
 		if r == null:
 			continue
 		var kind := str(def["kind"])
-		waar(ArtGasten.SOORTEN.has(kind), "%s: %s is een dier" % [id, kind])
+		waar(ArtPersoneel.SOORTEN.has(kind), "%s: %s is een dier dat personeel kan zijn" % [id, kind])
 		var vacht := str(def.get("vacht", ""))
 		waar(ArtPersoneel.VACHT.has(vacht) and vacht.begins_with(kind + "_"),
 			"%s: de vacht %s hoort bij een %s" % [id, vacht, kind])
@@ -147,8 +147,10 @@ func test_een_vacht_verandert_alleen_de_kleur() -> void:
 ## nothing hangs under the floor, it is seen (something changed), and the eyes
 ## stay the animal's own — a hat never covers or repaints them.
 func test_elk_pak_past_elk_dier() -> void:
+	for kind in ArtPersoneel.SOORTEN:
+		waar(ArtGasten.SOORTEN.has(kind), "%s is een dier" % kind)
 	for pak in ArtPersoneel.PAK:
-		for kind in ArtGasten.SOORTEN:
+		for kind in ArtPersoneel.SOORTEN:
 			for pose in ["rust", "blijA", "snuif", "hap2", "kijk"]:
 				var kaal: Array = ArtGasten.bouw(kind, pose, "")
 				var aan: Array = ArtGasten.bouw(kind, pose, "", pak)

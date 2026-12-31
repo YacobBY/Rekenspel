@@ -248,6 +248,10 @@ func soort_van(s) -> String:
 	# a bubble that only speaks: a tap on it is listening (`LUISTER`)
 	if str(s.kind) == "wolk" and s.knoop is UiWolk and not (s.knoop as UiWolk).actie:
 		return LUISTER
+	# a door the adventure has not opened yet (`Hotel.hotspots`, `data.op_slot`):
+	# a tap only asks how many stars are still to earn — no play, never refused
+	if (s.data as Dictionary).get("op_slot", false) is bool and (s.data as Dictionary).get("op_slot", false):
+		return LUISTER
 	# VA (2026-10-09): only a spot marked `reken: true` is maths.  The bill's
 	# maths buttons (the purse, the counter) carry that mark themselves — a
 	# source keeps it since `Ui.bron` passes it on — while its `✔ klaar` is

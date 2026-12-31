@@ -39,8 +39,19 @@ var _wacht: UiWachtpaneel = null   ## the panel of an upright phone without a ca
 ## under every button.
 var _naam: Label = null
 
+var _bezet_tel := 0
+var _bezet_was := 0
+
 func _process(delta: float) -> void:
 	_wacht.ververs(Ui.paneel_rect(), delta)
+	# the paw prints stay off whatever stands on the paper: when that moved, again
+	_bezet_tel += 1
+	if _bezet_tel >= 5 and UiThema.BALK_STIJL != "papier":
+		_bezet_tel = 0
+		var nu := 0 if balk_rect().size.y < 1.0 else hash(_bezet())
+		if nu != _bezet_was:
+			_bezet_was = nu
+			queue_redraw()
 	var toon := Ui.staand() and Games.actief() == "" and Ui.balk_kaart() == ""
 	if toon != _naam.visible:
 		_naam.visible = toon
@@ -51,11 +62,31 @@ func _process(delta: float) -> void:
 	if tekst != _naam.text:
 		_naam.text = tekst
 		_naam.reset_size()
-	# in the middle, else in the corner where no sign hangs
-	for x in [floorf((size.x - _naam.size.x) * 0.5), 6.0, size.x - _naam.size.x - 6.0]:
-		_naam.position = Vector2(x, 6.0)
-		if not Hits.staat_iets(Rect2(_naam.position, _naam.size)):
+	# in the middle, else in the corner where no sign hangs, else beside the
+	# middle step by step (2026-12-29: a room that fills the glass can have a
+	# door sign in both corners)
+	var midden := floorf((size.x - _naam.size.x) * 0.5)
+	var plekken: Array = [midden, 6.0, size.x - _naam.size.x - 6.0]
+	var stap := 8.0
+	while midden - stap >= 6.0:
+		plekken.append(midden - stap)
+		plekken.append(midden + stap)
+		stap += 8.0
+	# first a place off every glittering thing too (its stars are drawn over the
+	# name), then any place free of signs
+	var kies: float = plekken[2]
+	var gevonden := false
+	for met_glans in [true, false]:
+		for x in plekken:
+			var vak := Rect2(Vector2(float(x), 6.0), _naam.size)
+			if Hits.staat_iets(vak) or Hits.staat_pip(vak) or (met_glans and Hits.staat_glans(vak)):
+				continue
+			kies = x
+			gevonden = true
 			break
+		if gevonden:
+			break
+	_naam.position = Vector2(kies, 6.0)
 
 func kamernaam() -> Label:
 	return _naam
@@ -136,8 +167,15 @@ func _draw() -> void:
 			_vlak_zij.border_width_left = RAND
 			_vlak_zij.border_color = UiThema.PAPIER_RAND
 		draw_style_box(_vlak_zij, r)
+	elif UiThema.BALK_STIJL != "papier":
+		# under the awning the paper is a plain rectangle: rounded corners would
+		# show the room in two little notches beside it
+		draw_rect(r, UiThema.PAPIER)
 	else:
 		draw_style_box(_vlak, r)
+	if UiThema.BALK_STIJL != "papier":
+		_teken_luifel(r)
+		return
 	# The panel of an upright phone is only ruled while a card is written on it:
 	# lines behind the tiles are noise.
 	if Ui.staand() and Ui.balk_kaart() == "":
@@ -147,6 +185,99 @@ func _draw() -> void:
 	for y in lijnen():
 		draw_line(Vector2(r.position.x + 12.0, y), Vector2(r.end.x - 12.0, y),
 			UiThema.PAPIER_LIJN, 1.0)
+
+# ------------------------------------------------------------------ de luifel
+
+const SCHULP := 9.0          ## the radius of one scallop of the awning
+const SCHULP_BAND := 6.0     ## the awning's band, over the edge of the paper
+const SCHULP_IN := 6.0       ## how far the scallops reach into the paper
+const POOT_STAP := Vector2(74.0, 58.0)   ## the pitch of the paw prints
+const POOT_MAAT := 1.0
+
+## The hotel's own look of the bar (`UiThema.BALK_STIJL` "luifel", owner
+## 2026-12-28): no ruling.  Faint paw prints walk over the paper — never under
+## the card, its answers or a tile: text stands on clean paper — and along the
+## top edge hangs a scalloped awning, peach and cream in turn, over the last
+## units of the room.  The side column of a phone on its side has no awning (it
+## would hang sideways), only the prints.  Decoration: no node, no hotspot, and
+## `lijnen()` still says where the text lines are for whoever asks.
+func _teken_luifel(r: Rect2) -> void:
+	var k := 0
+	for p in poot_plekken():
+		_pootje(p, (-0.32 if k % 2 == 0 else 0.28), POOT_MAAT)
+		k += 1
+	if Ui.balk_zij() > 0.0:
+		return
+	# The awning: a band just over the edge of the paper and a row of scallops
+	# hanging from it.  It lies over the last units of the room, and only
+	# `SCHULP_IN` units of it reach into the paper: a tile or a sentence that
+	# stands right under the edge keeps its air.
+	var n := maxi(1, int(round(r.size.x / (2.0 * SCHULP))))
+	var stap := r.size.x / float(n)
+	var straal := stap * 0.5
+	var lijn := r.position.y + SCHULP_IN - straal        # the scallops hang from here
+	for i in n:
+		var midden := Vector2(r.position.x + (float(i) + 0.5) * stap, lijn)
+		var kl := UiThema.LUIFEL_A if i % 2 == 0 else UiThema.LUIFEL_B
+		draw_circle(midden, straal, UiThema.LUIFEL_RAND)
+		draw_circle(midden, straal - 1.5, kl)
+	for i in n:
+		var kl2 := UiThema.LUIFEL_A if i % 2 == 0 else UiThema.LUIFEL_B
+		draw_rect(Rect2(r.position.x + float(i) * stap, lijn - SCHULP_BAND, stap + 0.5, SCHULP_BAND), kl2)
+	draw_line(Vector2(r.position.x, lijn - SCHULP_BAND), Vector2(r.end.x, lijn - SCHULP_BAND), UiThema.LUIFEL_RAND, 1.5)
+
+## Where the paw prints are, in this layer's coordinates: a staggered grid over
+## the paper, without the ones that would lie under the card, its answers, a tile
+## or a field (`_bezet`) — text and buttons stand on clean paper.
+func poot_plekken() -> Array[Vector2]:
+	var uit: Array[Vector2] = []
+	var r := balk_rect()
+	if r.size.x < 1.0 or r.size.y < 1.0:
+		return uit
+	var vrij: Array[Rect2] = _bezet()
+	var rij := 0
+	var y := r.position.y + 30.0
+	while y < r.end.y - 14.0:
+		var x := r.position.x + 30.0 + (POOT_STAP.x * 0.5 if rij % 2 == 1 else 0.0)
+		while x < r.end.x - 16.0:
+			var p := Vector2(x, y)
+			var mag := true
+			for v in vrij:
+				if v.has_point(p):
+					mag = false
+					break
+			if mag:
+				uit.append(p)
+			x += POOT_STAP.x
+		y += POOT_STAP.y
+		rij += 1
+	return uit
+
+## One paw print: a pad and four toes.
+func _pootje(p: Vector2, hoek: float, maat: float) -> void:
+	var kl := UiThema.POOTJE
+	var t := Transform2D(hoek, p)
+	draw_circle(t * (Vector2(0.0, 2.5) * maat), 5.2 * maat, kl)
+	for teen in [Vector2(-6.0, -3.0), Vector2(-2.3, -6.6), Vector2(2.3, -6.6), Vector2(6.0, -3.0)]:
+		draw_circle(t * (teen * maat), 2.3 * maat, kl)
+
+## Where something stands on the paper (in this layer's coordinates, with air):
+## the docked card, its strip, every tile and field of the panel.
+func _bezet() -> Array[Rect2]:
+	var uit: Array[Rect2] = []
+	var naar := get_global_transform().affine_inverse()
+	var papier := balk_rect()
+	for id in Hits.lijst():
+		var s = Hits.spot(id)
+		if s == null or not is_instance_valid(s.knoop):
+			continue
+		var c := s.knoop as Control
+		if c == null or not c.is_visible_in_tree():
+			continue
+		var vak := naar * c.get_global_rect()
+		if vak.intersects(papier):
+			uit.append(vak.grow(10.0))
+	return uit
 
 ## The ruled lines of the strip in this layer's own coordinates, top to
 ## bottom.  §3.1: "lijnen op de regelhoogtes van de balk zelf, dus nooit meer

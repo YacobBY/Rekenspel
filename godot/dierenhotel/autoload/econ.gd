@@ -24,8 +24,16 @@ func _ready() -> void:
 	_rek.klaar.connect(func(uit: Dictionary): rekening_klaar.emit(uit))
 
 ## A star is for taking part, never for being right (HOTEL.md §9).
+##
+## The adventure (`hotel/avontuur.gd`, 2026-12-28) counts every star that comes
+## IN: stars earned, a number that never goes down — the furniture book sells
+## stickers for stars, so the badge itself can.  The room those stars open
+## opens at the next quiet moment (`Hotel.avontuur_stap`), never in a game.
 func sterren(n: int = 1, _bron: String = "") -> void:
 	State.s["sterren"] = int(State.s["sterren"]) + n
+	if n > 0:
+		var was := Avontuur.sterren(State.s)
+		Hotel.avontuur_ster(was, Avontuur.ster_erbij(State.s, n))
 	Snd.ster()
 	if n > 0:
 		World.feestje()

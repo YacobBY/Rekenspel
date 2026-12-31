@@ -32,14 +32,16 @@ const Modellen := preload("res://games/knikkers/modellen.gd")
 
 ## The toy blocks in the front-left corner of kamer 1 (decor `blokken`, rooms.gd).
 const ANKER := "blokken"
-const BLOK_X := 14
+## 12 voxels further right than until 2026-12-29 (x 14, 28, 46): in the room's
+## core, so a narrow screen shows them while the child walks.
+const BLOK_X := 26
 const BLOK_Z := 100
-## The rug with the collection, right of the blocks (x 21..37, z 97..107):
+## The rug with the collection, right of the blocks (x 33..49, z 97..107):
 ## clear of bed2 (x 13..47, z 67..84) and of the fourth bed place (x 67..101).
-const KLEED_X := 28
+const KLEED_X := 40
 const KLEED_Z := 102
 ## The collector stands right of the rug, never in front of it.
-const GAST_X := 46.0
+const GAST_X := 58.0
 const GAST_Z := 101.0
 ## On an upright phone (`Ui.staand`, 2026-12-22) the blocks, the rug and the
 ## collector stand bottom left on the glass (`definitie().dichtbij`): the board
@@ -92,7 +94,7 @@ func definitie() -> Dictionary:
 		"hotspot": {"obj": ANKER, "icoon": Beurt.ICOON, "label": Beurt.KNOP, "hoog": 18},
 		"modellen": Modellen.tabel(),
 		# an upright phone: the blocks, the rug and the collector bottom left
-		"dichtbij": {"van": Vector2(-14, -13), "tot": Vector2(72, 86), "hoog": 66},
+		"dichtbij": {"van": Vector2(-2, -13), "tot": Vector2(84, 86), "hoog": 66},
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
 		"kan": kan,
 		"taak": {"id": "knikkers", "icoon": Beurt.ICOON, "tekst": Beurt.TAAK,

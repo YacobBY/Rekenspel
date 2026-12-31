@@ -44,6 +44,12 @@ const GAST_Z := 70.0
 ## glass: the board has the whole width over his head (it shows the bak large,
 ## so it may lie over the bak itself).
 const GAST_STAAND := Vector2(80.0, 84.0)
+## The camera on an upright phone (2026-12-29, the playroom got a core and is
+## drawn a third larger, so he reached a third higher into the board's
+## room): as wide as the core while walking, but so far down that he stands at
+## the foot of the room part with his name plate, and the board over his head
+## keeps the height it had (`World.zet_dichtbij`; measured against the whole room).
+const DICHTBIJ := {"van": Vector2(32, 0), "tot": Vector2(78, 108), "hoog": 60}
 const WACHT_BIJ := 45        ## world ticks: a wait this close to its end is renewed
 const PLEK_VRIJ := 16.0
 
@@ -69,6 +75,7 @@ func definitie() -> Dictionary:
 	return {
 		"naam": "De sjoelbak",
 		"kamer": KAMER,
+		"dichtbij": DICHTBIJ,
 		"stub": false,
 		"hotspot": {"obj": RUST_BAK, "icoon": Beurt.ICOON, "label": Beurt.T_KNOP,
 			"hoog": 10, "rust": RUST_BAK},

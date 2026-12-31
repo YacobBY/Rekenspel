@@ -81,7 +81,7 @@ func _maak_tegel(h: Dictionary, actief: bool, alleen_vol: bool, toon: bool) -> v
 	if leeg:
 		b.tooltip_text = UiTekst.HOTEL_NIEUW
 	else:
-		b.tooltip_text = "%s: %s" % [UiTekst.hotel_naam(n), UiTekst.start_stand(int(h["dag"]),
+		b.tooltip_text = "%s: %s" % [UiTekst.hotel_titel(n, str(h.get("naam", ""))), UiTekst.start_stand(int(h["dag"]),
 			int(h["gasten"]), int(h.get("munten", 0)), int(h["sterren"]))]
 	var kl: Color = KLEUR[(n - 1) % KLEUR.size()]
 	var sb := UiThema.knop_vlak(UiThema.ZON if actief else (UiThema.KAART if leeg else kl), 16)
@@ -100,11 +100,12 @@ func _maak_tegel(h: Dictionary, actief: bool, alleen_vol: bool, toon: bool) -> v
 		b.disabled = true
 		b.modulate.a = 0.45
 	add_child(b)
-	var ic := _label("Icoon", nieuw[0] if leeg else str(UiTekst.HOTEL_ICOON[(n - 1) % UiTekst.HOTEL_ICOON.size()]),
+	# the animal and the name its child gave it, or those of its place
+	var ic := _label("Icoon", nieuw[0] if leeg else UiTekst.hotel_dier(n, str(h.get("dier", ""))),
 		_icoon_maat(ICOON_GROOT), UiThema.INKT)
 	ic.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.add_child(ic)
-	var nm := _label("Naam", nieuw[1] if leeg else UiTekst.hotel_naam(n),
+	var nm := _label("Naam", nieuw[1] if leeg else UiTekst.hotel_titel(n, str(h.get("naam", ""))),
 		int(_maten.get("knop", 19)), UiThema.INKT)
 	var vet := UiThema.laad_font(true)
 	if vet != null:
@@ -113,8 +114,13 @@ func _maak_tegel(h: Dictionary, actief: bool, alleen_vol: bool, toon: bool) -> v
 	b.add_child(nm)
 	var cf: Label = null
 	if not leeg:
-		cf = _label("Cijfers", UiTekst.hotel_cijfers(int(h["dag"]), int(h["sterren"]),
-			int(h["gasten"])), int(_maten.get("basis", 18)), UiThema.INKT)
+		var cijfers := UiTekst.hotel_cijfers(int(h["dag"]), int(h["sterren"]), int(h["gasten"]))
+		# the adventure's rank behind the numbers ("🧳 Piccolo"): how far this
+		# child has come in its hotel (`Avontuur.rang`); the line wraps by itself
+		var rang := str(h.get("rang", ""))
+		if Avontuur.aan and not rang.is_empty():
+			cijfers = "%s  %s" % [cijfers, rang]
+		cf = _label("Cijfers", cijfers, int(_maten.get("basis", 18)), UiThema.INKT)
 		cf.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.add_child(cf)
 	if not toon:

@@ -40,6 +40,10 @@ function hulp() {
   --band 3|4|5        aantal gasten/kunnen dat die band oplevert (standaard 3)
   --gasten N          eigen gastenaantal (overschrijft --band; max 7)
   --dag N             dagnummer in de opslag (standaard 1)
+  --antwoord WIJZE    knop (standaard), schrijf of zeg: hoe een getalkaart beantwoord wordt
+  --avontuur          het echte avontuur (hotel/avontuur.gd): laat het veld "avontuur" uit de
+                      opslag, dan zijn alleen de kamers open die de sterren en het gebruik van
+                      die opslag openen.  Standaard: {vrij: true}, alle kamers open.
   --kleding           kleed elke gast aan uit de winkelstraat (een vaste set per gast)
   --stijl pixel|voxel  de art-stijl (standaard voxel; pixel = de pixelart-backup, om te vergelijken)
   --hotels N          zet ook hotel 2..N (max 3) op de tablet: kopieën met een andere dag,
@@ -49,7 +53,10 @@ function hulp() {
   --opslag BESTAND    een eigen opslag (JSON: {v, s} of alleen s) in plaats van de gezaaide;
                       --kamer zet er kamerNu in (bv. een hotel vol gekochte bedden)
   --uit MAP           uitvoermap (standaard $DH_LOG_DIR/kiek of /tmp/dierenhotel-log/kiek)
-  --viewport BxH[@dpr][:naam]   standaard 1024x768@2:ipad-land
+  --viewport BxH[@dpr][:naam]   standaard s23 (de Samsung S23 rechtop, 360x780: het toestel
+                                waar het spel voor gemaakt is, eigenaar 2026-12-28; in een Chrome-tab
+                                met adresbalk is dat 360x660@3:s23-tab; liggende tablet:
+                                1024x768@2:ipad-land, staande tablet: 768x1024@2:ipad)
   --viewport TOESTEL  een Android-toestel: ${Object.keys(APPARATEN).join(' | ')}
                       (aanraakscherm, Android-Chrome als user agent)
   --url URL           bestaande server gebruiken in plaats van build/web zelf te serveren
@@ -77,7 +84,7 @@ const argv = process.argv.slice(2);
 const opt = {
   kamer: 'receptie', tik: null, chip: null, wacht: 2500, band: 3, gasten: null, dag: 1, kleding: false,
   uit: path.join(process.env.DH_LOG_DIR || '/tmp/dierenhotel-log', 'kiek'),
-  viewport: '1024x768@2:ipad-land', url: null, opslag: null, hotels: 1, startblad: null, stijl: null,
+  viewport: 's23', url: null, opslag: null, hotels: 1, startblad: null, stijl: null,
   playwright: process.env.PLAYWRIGHT_PAD || null,
 };
 for (let i = 0; i < argv.length; i++) {
@@ -93,7 +100,9 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--dag') opt.dag = parseInt(v(), 10);
   else if (a === '--kleding') opt.kleding = true;
   else if (a === '--opslag') opt.opslag = v();
+  else if (a === '--antwoord') opt.antwoord = v();
   else if (a === '--stijl') opt.stijl = v();
+  else if (a === '--avontuur') opt.avontuur = true;   // het avontuur (hotel/avontuur.gd)
   else if (a === '--hotels') opt.hotels = Math.max(1, Math.min(3, parseInt(v(), 10)));
   else if (a === '--startblad') opt.startblad = v();
   else if (a === '--uit') opt.uit = v();
@@ -133,8 +142,11 @@ function laadChromium() {
 const POOL = [
   ['boef', 'Boef', 'hond', 'puppy', 2, 'Wandeling', 30], ['muis', 'Muis', 'poes', 'poes', 1, 'Spelen', 15],
   ['wolkje', 'Wolkje', 'konijn', 'konijn', 1, 'Bad', 15], ['vlam', 'Vlam', 'vos', 'vos', 2, 'Wandeling', 30],
-  ['gerrit', 'Gerrit', 'gans', 'gans', 2, 'Plonzen', 15], ['pip', 'Pip', 'hond', 'puppy', 3, 'Wandeling', 30],
-  ['knor', 'Knor', 'varken', 'varken', 3, 'Bad', 15], ['vlok', 'Vlok', 'poes', 'poes', 2, 'Spelen', 15],
+  ['gerrit', 'Gerrit', 'gans', 'gans', 2, 'Plonzen', 15], ['bruin', 'Bruin', 'beer', 'beer', 3, 'Wandeling', 30],
+  ['knor', 'Knor', 'varken', 'varken', 3, 'Bad', 15], ['olli', 'Olli', 'olifant', 'olifant', 2, 'Spelen', 15],
+  // the four kinds of 2026-12-28: Bruin 6th and Olli 8th (above), then the frog and the penguin
+  ['kiki', 'Kiki', 'kikker', 'kikker', 1, 'Plonzen', 15], ['flip', 'Flip', 'pinguin', 'pinguïn', 2, 'Plonzen', 15],
+  ['pip', 'Pip', 'hond', 'puppy', 3, 'Wandeling', 30], ['vlok', 'Vlok', 'poes', 'poes', 2, 'Spelen', 15],
   ['stamp', 'Stampertje', 'konijn', 'konijn', 1, 'Bad', 15],
   ['bikkel', 'Bikkel', 'hond', 'puppy', 2, 'Wandeling', 30], ['pluis', 'Pluis', 'poes', 'poes', 1, 'Spelen', 15],
 ];
@@ -169,11 +181,15 @@ function bedVan(i, meubels) {
   return [kamer, id];
 }
 
+// Het avontuur (hotel/avontuur.gd, 2026-12-28): standaard alle kamers open, zoals
+// dit gereedschap het hotel altijd zag; `--avontuur` laat het veld weg.
+const AVONTUUR_VRIJ = { ster: 0, open: [], vrij: true, nieuw: '' };
 function maakOpslag() {
   if (opt.opslag) {
     const doc = JSON.parse(fs.readFileSync(opt.opslag, 'utf8'));
     const eigen = doc.s ? doc : { v: 1, s: doc };
     eigen.s.kamerNu = opt.kamer;
+    if (!opt.avontuur && eigen.s.avontuur === undefined) eigen.s.avontuur = AVONTUUR_VRIJ;
     return JSON.stringify(eigen);
   }
   const n = Math.min(7, opt.gasten != null ? opt.gasten : (opt.band === 3 ? 1 : (opt.band === 4 ? 4 : 7)));
@@ -201,7 +217,9 @@ function maakOpslag() {
     kar: null, spel: {}, gezien: {},
     kamerNu: opt.kamer, uitcheck: [], nieuweGast: null,
     checkin: null, rekening: null, geluid: true,
+    antwoord: opt.antwoord || 'knop',   // hotel/antwoord.gd; `--antwoord schrijf` = het krijtbord
   };
+  if (!opt.avontuur) s.avontuur = AVONTUUR_VRIJ;
   return JSON.stringify({ v: 1, s });
 }
 // `--hotels N`: hotel 2 and 3 are the seeded hotel on another day, with other
@@ -283,6 +301,7 @@ const midden = (l) => {
   const ctx = await browser.newContext(ctxOpties);
   const page = await ctx.newPage();
   const logs = [], errors = [];
+  require('./eenheid.js')(page, logs);   // een eenheid is op een staande tablet meer dan een CSS-pixel
   page.on('console', (m) => { logs.push(`${m.type()}: ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   const wacht = async (test, ms) => {

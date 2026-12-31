@@ -17,6 +17,9 @@ extends SceneTree
 ##
 ## `--soorten hond,vos,varken` picks the rows; `--soorten alle` is every kind of
 ## `ArtGasten.SOORTEN`, the fox and the pig of 2026-10-07 included.
+##
+## `--waren trui,jurkje` (or `--waren alle`) bakes the COUNTER models of the
+## wardrobe instead (`waar_<naam>`, art/decor_winkels.gd), eight to a row.
 
 const SOORTEN := ["hond", "poes", "konijn", "gans"]
 
@@ -46,6 +49,10 @@ func _initialize() -> void:
 	var art = root.get_node("Art")
 	if args.has("--personeel"):
 		_personeel(art, uit, g, poses)
+		return
+	if args.has("--waren"):
+		var lijst: String = args[args.find("--waren") + 1]
+		_waren(art, uit, g, ArtGasten.ACC_NAMEN.duplicate() if lijst == "alle" else Array(lijst.split(",")))
 		return
 	var platen: Array = []
 	var cel := Vector2i(0, 0)
@@ -122,4 +129,33 @@ func _personeel(art, uit: String, g: int, poses: Array) -> void:
 		else ProjectSettings.globalize_path("res://").path_join(uit)
 	img.save_png(pad)
 	print("personeel: ", pad, " ", img.get_width(), "x", img.get_height())
+	quit(0)
+
+## `--waren`: the goods as they stand on a counter.
+func _waren(art, uit: String, g: int, namen: Array) -> void:
+	var platen: Array = []
+	var cel := Vector2i(0, 0)
+	for naam in namen:
+		var p = art.plaat("waar_" + str(naam), g, {})
+		platen.append(p)
+		if p != null:
+			cel.x = maxi(cel.x, p.w)
+			cel.y = maxi(cel.y, p.h)
+	cel += Vector2i(8, 8)
+	var per_rij := 8
+	var img := Image.create_empty(cel.x * per_rij, cel.y * int(ceil(platen.size() / float(per_rij))),
+		false, Image.FORMAT_RGBA8)
+	img.fill(Color("#FFF7EC"))
+	for i in platen.size():
+		var p = platen[i]
+		if p == null:
+			continue
+		var beeld: Image = p.tex.get_image()
+		beeld.convert(Image.FORMAT_RGBA8)
+		img.blend_rect(beeld, Rect2i(0, 0, p.w, p.h), Vector2i((i % per_rij) * cel.x + (cel.x - p.w) / 2,
+			(i / per_rij) * cel.y + cel.y - p.h - 4))
+	var pad := uit if uit.begins_with("user://") or uit.begins_with("/") \
+		else ProjectSettings.globalize_path("res://").path_join(uit)
+	img.save_png(pad)
+	print("dieren: ", pad, " ", img.get_width(), "x", img.get_height())
 	quit(0)

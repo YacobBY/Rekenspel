@@ -44,7 +44,8 @@ const T_DOOS_SOM := "%d laarsjes, %d per doosje"
 
 ## Legs per guest kind (`ArtGasten.SOORTEN`) and of the visiting duck.
 const POTEN := {"hond": 4, "poes": 4, "konijn": 4, "vos": 4, "varken": 4,
-	"gans": 2, "eend": 2}
+	"beer": 4, "kikker": 4, "olifant": 4,
+	"gans": 2, "pinguin": 2, "eend": 2}
 
 ## The visiting ducks per band: [least, most].
 const EENDEN := {3: [1, 2], 4: [1, 5], 5: [2, 6]}

@@ -87,10 +87,167 @@ body {
 	pointer-events: none;
 }
 
+/* The bar is honest (2026-12-27, as in Leesspel): it fills with what has come
+   in, then creeps on while the engine starts, and never goes back. */
 #status-progress {
 	width: min(64vw, 320px);
 	height: 14px;
-	accent-color: #F2915B;
+	border-radius: 7px;
+	background: #F3E4D0;
+	overflow: hidden;
+}
+
+#status-progress > i {
+	display: block;
+	height: 100%;
+	width: 3%;
+	border-radius: 7px;
+	background: #F2915B;
+	transition: width 0.35s ease-out;
+}
+
+/* Something to do while the hotel comes in (2026-12-27; the idea is Leesspel's
+   "letters in de wind"): numbers drift past, and with a tap you catch the next
+   one of a row that counts on in jumps (4 · 8 · 12 · …).  Nothing is wrong: any
+   other number wobbles and drifts on.  No clock. */
+#wachtspel {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+}
+
+#wachtspel[hidden] {
+	display: none;
+}
+
+#ws-zin {
+	margin: 0;
+	font-size: 20px;
+	font-weight: 700;
+	color: #5A4636;
+}
+
+#ws-rij {
+	display: flex;
+	gap: 6px;
+}
+
+#ws-rij > i {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 50px;
+	height: 50px;
+	border-radius: 12px;
+	background: #FFFDF6;
+	border: 2px solid #E8D5BC;
+	box-sizing: border-box;
+	font-style: normal;
+	font-size: 22px;
+	font-weight: 700;
+	color: #5A4636;
+}
+
+#ws-rij > i.leeg {
+	border-style: dashed;
+	color: transparent;
+}
+
+#ws-rij > i.nu {
+	border-color: #F2915B;
+	background: #FFF1E2;
+}
+
+#ws-lucht {
+	position: relative;
+	width: 100%;
+	height: 150px;
+	overflow: hidden;
+}
+
+/* A number: the button drifts (a transform, so it keeps moving while the engine
+   starts and the page itself stands still), the disc inside it bobs. */
+.ws-bel {
+	position: absolute;
+	left: -70px;
+	width: 62px;
+	height: 62px;
+	padding: 0;
+	border: 0;
+	background: none;
+	animation: ws-drijf var(--duur) linear forwards;
+	touch-action: none;
+}
+
+.ws-bel > b {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+	font: 700 24px system-ui, Roboto, "Noto Sans", "Segoe UI", Arial, sans-serif;
+	color: #5A4636;
+	box-shadow: 0 3px 0 rgba(90, 70, 54, 0.14);
+	animation: ws-dein 2.4s ease-in-out var(--dein) infinite;
+}
+
+@keyframes ws-drijf {
+	to { transform: translateX(var(--weg)); }
+}
+
+@keyframes ws-dein {
+	0%, 100% { transform: translateY(0); }
+	50% { transform: translateY(8px); }
+}
+
+.ws-vlieg {
+	position: fixed;
+	z-index: 5;
+	pointer-events: none;
+	animation: none;
+}
+
+.ws-vlieg > b {
+	animation: none;
+}
+
+#ws-sterren {
+	min-height: 26px;
+	font-size: 20px;
+	letter-spacing: 2px;
+}
+
+#ws-verder {
+	border: 0;
+	border-radius: 18px;
+	padding: 12px 22px;
+	background: #F2915B;
+	color: #FFFFFF;
+	font: 700 20px system-ui, Roboto, "Noto Sans", "Segoe UI", Arial, sans-serif;
+	box-shadow: 0 4px 0 #D97A45;
+}
+
+#ws-verder[hidden] {
+	display: none;
+}
+
+#status.speelt #status-beeld {
+	width: 56px;
+	height: 56px;
+}
+
+@media (max-height: 460px) {
+	#status.speelt #status-beeld,
+	#status.speelt #status-zin,
+	#ws-sterren {
+		display: none;
+	}
+	#status { gap: 8px; }
+	#ws-lucht { height: 78px; }
+	#ws-rij > i { width: 44px; height: 44px; font-size: 20px; }
 }
 
 #status-zin {
@@ -185,8 +342,15 @@ body {
 
 		<div id="status">
 			<img id="status-beeld" alt="" width="104" height="104">
-			<progress id="status-progress"></progress>
+			<div id="status-progress" role="progressbar" aria-label="laden"><i></i></div>
 			<p id="status-zin">🐾 Het hotel gaat open…</p>
+			<div id="wachtspel" hidden>
+				<p id="ws-zin">🐾 Welk getal komt nu?</p>
+				<div id="ws-rij"></div>
+				<div id="ws-lucht"></div>
+				<div id="ws-sterren" aria-hidden="true"></div>
+			</div>
+			<button id="ws-verder" type="button" hidden>▶ Naar het hotel</button>
 		</div>
 
 		<div id="melding" role="alert" hidden>
@@ -377,6 +541,500 @@ body {
 	window.dhShell.groot_direct = true;
 }());
 		</script>
+		<script>
+// Het wachtspel (2026-12-27): `window.dhShell.wacht`.  Plain ES5, like the rest
+// of this page; it runs before the engine is there.
+//   begin()        show it and let the numbers drift
+//   bezig()        did the child catch at something in the last seconds?
+//   rond(ms, fn)   the hotel is there: `fn` when the child's row is done (at
+//                  most `ms` later), at once when nobody plays
+//   stop()         gone
+//   stand()        for a test: {rij, nodig, gevangen, bellen: [{n, x, y}]}
+(function () {
+	'use strict';
+	var dh = window.dhShell = window.dhShell || {};
+	// jumps a child of groep 4 counts in, the easy ones first
+	var SPRONGEN = [2, 5, 10, 3, 4, 6, 8, 7, 9];
+	var KLEUREN = ['#FFD9A8', '#CDE7C5', '#CFE3F5', '#F7C9D6', '#E3D3F2'];
+	var NOTEN = [523.25, 659.25, 783.99, 1046.5];
+	var MAAT = 62, PER_S = 52, OM_DE = 950, MEEST = 7, STIL_MS = 6000, GEGEVEN = 2, VANGEN = 3;
+	var s = null, gevangen = 0, klank = null;
+
+	function kies(l) { return l[Math.floor(Math.random() * l.length)]; }
+
+	// While the engine starts the page stands still for seconds and no finger
+	// gets through: that time does not count as "the child stopped".
+	function hartslag() {
+		if (!s) { return; }
+		var nu = Date.now();
+		if (nu - s.hart > 1000 && s.tikt) { s.tikt += nu - s.hart - 250; }
+		s.hart = nu;
+	}
+
+	function noot(hz, na, duur) {
+		try {
+			if (!klank) { klank = new window.AudioContext(); }
+			if (klank.state === 'suspended') { klank.resume(); }
+			var t = klank.currentTime + (na || 0), o = klank.createOscillator(), v = klank.createGain();
+			o.type = 'triangle';
+			o.frequency.value = hz;
+			v.gain.setValueAtTime(0.0001, t);
+			v.gain.exponentialRampToValueAtTime(0.05, t + 0.015);
+			v.gain.exponentialRampToValueAtTime(0.0001, t + (duur || 0.2));
+			o.connect(v);
+			v.connect(klank.destination);
+			o.start(t);
+			o.stop(t + (duur || 0.2) + 0.02);
+		} catch (e) { /* then without sound */ }
+	}
+
+	function nieuweRij() {
+		var sprong = SPRONGEN[Math.min(gevangen, SPRONGEN.length - 1)];
+		if (gevangen >= SPRONGEN.length) { sprong = kies(SPRONGEN.slice(3)); }
+		var begin = 1 + Math.floor(Math.random() * (10 - GEGEVEN - VANGEN + 1));
+		s.rij = [];
+		for (var i = 0; i < GEGEVEN + VANGEN; i++) { s.rij.push(sprong * (begin + i)); }
+		s.sprong = sprong;
+		s.nr = GEGEVEN;
+		var vak = document.getElementById('ws-rij');
+		vak.textContent = '';
+		for (var k = 0; k < s.rij.length; k++) {
+			var el = document.createElement('i');
+			el.textContent = String(s.rij[k]);
+			vak.appendChild(el);
+		}
+		wijs();
+	}
+
+	function wijs() {
+		var vakken = document.getElementById('ws-rij').children;
+		for (var i = 0; i < vakken.length; i++) {
+			vakken[i].className = i < s.nr ? '' : (i === s.nr ? 'leeg nu' : 'leeg');
+		}
+	}
+
+	function bellen() { return Array.prototype.slice.call(s.lucht.children); }
+
+	// The next number: the one the child needs is always there, or comes at once.
+	function waai() {
+		if (!s || document.visibilityState === 'hidden' || s.nr >= s.rij.length) { return; }
+		var b = s.lucht.clientWidth, h = s.lucht.clientHeight, links = s.lucht.getBoundingClientRect().left;
+		var nodig = s.rij[s.nr], live = bellen();
+		if (live.length >= MEEST) { return; }
+		var er = live.some(function (k) {
+			return +k.getAttribute('data-n') === nodig && !k.weg && k.getBoundingClientRect().left < links + b * 0.6;
+		});
+		var n = nodig;
+		if (er) {
+			// near misses: one more or less, a jump too far, the row's later numbers
+			n = kies([nodig + 1, nodig - 1, nodig + s.sprong, nodig + 10, nodig - s.sprong + 1, s.rij[Math.min(s.nr + 1, s.rij.length - 1)]]);
+			if (n === nodig || n < 1) { n = nodig + 2; }
+		}
+		var banen = Math.max(1, Math.floor(h / (MAAT + 10)));
+		var vrij = [];
+		for (var baan = 0; baan < banen; baan++) {
+			var bezet = live.some(function (o) {
+				return +o.getAttribute('data-baan') === baan && o.getBoundingClientRect().left < links + 16;
+			});
+			if (!bezet) { vrij.push(baan); }
+		}
+		if (!vrij.length) { return; }
+		var mijn = kies(vrij);
+		var k = document.createElement('button');
+		k.type = 'button';
+		k.className = 'ws-bel';
+		var schijf = document.createElement('b');
+		schijf.textContent = String(n);
+		schijf.style.background = kies(KLEUREN);
+		k.appendChild(schijf);
+		k.setAttribute('data-n', String(n));
+		k.setAttribute('data-baan', String(mijn));
+		k.style.top = Math.round(banen > 1 ? mijn * (h - MAAT - 8) / (banen - 1) : (h - MAAT - 8) / 2) + 'px';
+		k.style.setProperty('--weg', (b + 80) + 'px');
+		k.style.setProperty('--duur', ((b + 80) / PER_S).toFixed(2) + 's');
+		k.style.setProperty('--dein', '-' + (Math.random() * 2).toFixed(2) + 's');
+		k.addEventListener('pointerdown', function (e) { e.preventDefault(); vang(k); });
+		k.addEventListener('animationend', function (e) { if (e.animationName === 'ws-drijf') { k.remove(); } });
+		s.lucht.appendChild(k);
+	}
+
+	function vang(k) {
+		if (!s || k.weg) { return; }
+		s.tikt = Date.now();
+		if (+k.getAttribute('data-n') !== s.rij[s.nr]) {
+			// not wrong: it wobbles and drifts on
+			noot(220, 0, 0.12);
+			if (k.firstChild.animate) {
+				k.firstChild.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-16deg)' }, { transform: 'rotate(14deg)' }, { transform: 'rotate(0)' }], { duration: 320 });
+			}
+			return;
+		}
+		k.weg = true;
+		var i = s.nr++;
+		noot(NOTEN[Math.min(i - GEGEVEN, NOTEN.length - 1)]);
+		var van = k.getBoundingClientRect();
+		var naar = document.getElementById('ws-rij').children[i].getBoundingClientRect();
+		var af = function () {
+			k.remove();
+			if (!s) { return; }
+			wijs();
+			if (s.nr === s.rij.length && i === s.nr - 1) { rijAf(); }
+		};
+		k.className = 'ws-bel ws-vlieg';
+		k.style.left = van.left + 'px';
+		k.style.top = van.top + 'px';
+		document.body.appendChild(k);
+		if (k.animate) {
+			var a = k.animate([{ transform: 'none' }, { transform: 'translate(' + (naar.left - van.left + (naar.width - van.width) / 2) + 'px, '
+				+ (naar.top - van.top + (naar.height - van.height) / 2) + 'px) scale(' + (naar.width / van.width).toFixed(2) + ')' }],
+				{ duration: 260, easing: 'ease-in' });
+			a.onfinish = a.oncancel = af;
+		} else {
+			af();
+		}
+		if (s.nr < s.rij.length) { waai(); }
+	}
+
+	function rijAf() {
+		gevangen++;
+		[0, 1, 2, 3].forEach(function (n, i) { noot(NOTEN[n], 0.08 + i * 0.09, 0.3); });
+		var vakken = document.getElementById('ws-rij').children;
+		for (var i = 0; i < vakken.length; i++) {
+			if (vakken[i].animate) {
+				vakken[i].animate([{ transform: 'none' }, { transform: 'translateY(-12px)' }, { transform: 'none' }], { duration: 380, delay: i * 45 });
+			}
+		}
+		document.getElementById('ws-sterren').textContent = new Array(Math.min(gevangen, 8) + 1).join('⭐');
+		console.log('[probe] wachtspel rij=' + gevangen);
+		setTimeout(function () {
+			if (!s) { return; }
+			if (s.eind) { s.eind(); return; }
+			bellen().forEach(function (k) { k.remove(); });
+			nieuweRij();
+			waai();
+		}, 1000);
+	}
+
+	var wacht = dh.wacht = {};
+	wacht.begin = function () {
+		if (s) { return; }
+		s = { rij: [], nr: 0, sprong: 2, tikt: 0, hart: Date.now(), eind: null, lucht: document.getElementById('ws-lucht') };
+		document.getElementById('wachtspel').hidden = false;
+		document.getElementById('status').className = 'speelt';
+		nieuweRij();
+		s.klok = setInterval(waai, OM_DE);
+		s.pols = setInterval(hartslag, 250);
+		waai();
+		console.log('[probe] wachtspel aan');
+	};
+	wacht.bezig = function () { hartslag(); return !!s && s.tikt > 0 && Date.now() - s.tikt < STIL_MS; };
+	wacht.rond = function (ms, fn) {
+		if (!s || !wacht.bezig()) { wacht.stop(); fn(); return; }
+		var klaar = false, mijn = s;
+		var af = function () {
+			if (klaar) { return; }
+			klaar = true;
+			clearInterval(kijk);
+			wacht.stop();
+			fn();
+		};
+		mijn.eind = af;
+		var knop = document.getElementById('ws-verder');
+		knop.hidden = false;
+		knop.onclick = af;
+		document.getElementById('status-zin').textContent = '🐾 Het hotel is open!';
+		var t0 = Date.now();
+		var kijk = setInterval(function () {
+			if (s !== mijn || Date.now() - t0 > ms || !wacht.bezig()) { af(); }
+		}, 200);
+	};
+	wacht.stop = function () {
+		if (!s) { return; }
+		clearInterval(s.klok);
+		clearInterval(s.pols);
+		s = null;
+		var vliegt = document.querySelectorAll('.ws-vlieg');
+		for (var i = 0; i < vliegt.length; i++) { vliegt[i].remove(); }
+		var spel = document.getElementById('wachtspel');
+		if (spel) { spel.hidden = true; }
+		var knop = document.getElementById('ws-verder');
+		if (knop) { knop.hidden = true; }
+	};
+	wacht.stand = function () {
+		if (!s) { return null; }
+		return { rij: s.rij.slice(), nodig: s.nr < s.rij.length ? s.rij[s.nr] : null, gevangen: gevangen,
+			bellen: bellen().map(function (k) {
+				var r = k.getBoundingClientRect();
+				return { n: +k.getAttribute('data-n'), x: r.left + r.width / 2, y: r.top + r.height / 2 };
+			}) };
+	};
+}());
+		</script>
+		<script>
+// Het oor (2026-12-28, "Zeggen"): `window.dhShell.oor` — the ear for a child who
+// SAYS the answer (ui/spraak.gd, ui/zegvlak.gd).  It runs ON THE DEVICE: the
+// recogniser (Vosk/Kaldi as WebAssembly with a 40 MB Dutch model, in a worker,
+// Apache-2.0) and the microphone glue (taken over from Leesspel,
+// GPL-3.0-or-later) are the files in `oor/` beside this page; `oor/BRON.txt`
+// names the sources and licences.  No sound and no text leaves the device, it
+// needs no internet once the model is in this device's storage, and it works in
+// Firefox too.  There is NO online recogniser behind it: when the local ear
+// cannot run, the outcome is an error and the game puts the slate there.
+//
+// This block is only the door (plain ES5, like the rest of this page); nothing
+// of the ear is fetched before the game asks for it — a hotel that writes or
+// taps never loads it.
+//   kan()          could the ear run here?  (A secure page, a microphone API, a
+//                  worker, an audio worklet, WebAssembly with SIMD.)  Asks nothing.
+//   bereid()       fetch the ear and its model now (the first time 44 MB), so a
+//                  later tap listens at once; progress comes as 'stand' messages
+//   luister()      ONE utterance; returns the request's number.  It takes NO
+//                  argument: the recogniser cannot be told the answer of the sum.
+//                  A newer request ends the older unheard.
+//   stop()         stop listening; nothing is reported for it
+//   bezig()        is a request running?
+//   zet(op, vraag) the game's callback: `op(json)` gets every message; `vraag()`
+//                  lets the page ask the GAME to listen (`spel()`, tools/oor.js)
+//   haal()         without a callback: the messages since the last call, as JSON
+// A message is an OUTCOME — {nr, soort: 'tekst', alternatieven: [{tekst, zeker}],
+// onbekend} (first what the recogniser wrote at the end with its lowest word
+// confidence, then, if it differs, what stood there just before its last pass;
+// it writes number words only and "iets" where something else was said, and
+// `onbekend` says there was such a something), {nr, soort: 'stil', reden} or {nr, soort: 'fout', code} (not-allowed,
+// audio-capture, bezet, microfoon, laden, herkenner, weg, geen-api) — or a STAND:
+// {nr, soort: 'stand', fase: 'laden'|'vraagt'|'luistert'|'stem'|'klaar'|'mis',
+// deel} (nr 0 for `bereid`).  EVERY request gets exactly one outcome.
+//
+// The ear's two small scripts are fetched from the network first and kept in
+// this device's Cache Storage (`dierenhotel-oor`) for a visit without internet;
+// the recogniser's core (4 MB) and the model (40 MB) are kept there by name and
+// sha256 and never fetched twice.
+// None of it passes through the game's service worker (it answers only for its
+// own list): a 40 MB download through it would be cut after 30 s in Firefox.
+// While it listens the game's own sound is put to sleep (`oor.sus`), so the
+// room's ambience is not what the recogniser hears.
+(function () {
+	'use strict';
+	var dh = window.dhShell = window.dhShell || {};
+	var oor = dh.oor = {};
+	var KAS = 'dierenhotel-oor';
+	var HAAL_MS = 8000;
+	var rij = [], op = null, vraag = null;
+	var nr = 0, loopt = 0, klaarzet = null;
+	var stil = [], wekLater = false;
+	oor.sus = true;
+
+	function niets() { /* a promise that fails is no news */ }
+	function basis() { return new URL('oor/', document.baseURI).href; }
+
+	function stuur(m) {
+		if (op) {
+			try { op(JSON.stringify(m)); return; } catch (e) { /* keep it for haal() */ }
+		}
+		if (m.soort === 'stand') { return; }
+		rij.push(m);
+		if (rij.length > 8) { rij.shift(); }
+	}
+	function meld(uit) {
+		var kort = uit.soort === 'tekst' ? uit.alternatieven.length + ' alternatieven reden=' + (uit.reden || '')
+			+ (uit.rekenMs ? ' reken=' + uit.rekenMs + 'ms geluid=' + (+uit.audioS || 0).toFixed(1) + 's' : '')
+			: (uit.code || uit.reden || '');
+		console.log('[probe] web oor nr=' + uit.nr + ' soort=' + uit.soort + ' ' + kort);
+		stuur(uit);
+	}
+	var laatsteFase = '';
+	function meldStand(n, fase, deel) {
+		var d = typeof deel === 'number' ? Math.max(0, Math.min(1, deel)) : -1;
+		if (fase !== 'laden' || fase !== laatsteFase || d >= 1) {
+			console.log('[probe] web oor stand nr=' + n + ' fase=' + fase + (d >= 0 ? ' deel=' + d.toFixed(2) : ''));
+		}
+		laatsteFase = fase;
+		stuur({ nr: n, soort: 'stand', fase: fase, deel: d });
+	}
+
+	// The game's sound sleeps while the ear listens.
+	function sus() {
+		var a = dh.audio || [];
+		for (var i = 0; i < a.length; i++) {
+			if (a[i].state === 'running') {
+				stil.push(a[i]);
+				try { a[i].suspend().catch(niets); } catch (e) { /* an old browser */ }
+			}
+		}
+	}
+	function wek() {
+		if (document.visibilityState === 'hidden') { wekLater = stil.length > 0; return; }
+		var w = stil;
+		stil = [];
+		wekLater = false;
+		for (var i = 0; i < w.length; i++) {
+			if (w[i].state !== 'closed') {
+				try { w[i].resume().catch(niets); } catch (e) { /* an old browser */ }
+			}
+		}
+	}
+	document.addEventListener('visibilitychange', function () {
+		if (document.visibilityState === 'visible' && wekLater && !loopt) { wek(); }
+	});
+
+	// WebAssembly with SIMD: the recogniser is built with it (a v128 constant).
+	function simd() {
+		try {
+			return typeof WebAssembly === 'object' && WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0,
+				1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]));
+		} catch (e) { return false; }
+	}
+	var kanWas = null;
+	oor.kan = function () {
+		if (window.dhOor && window.dhOor.nep) { return true; }
+		if (kanWas === null) {
+			kanWas = window.isSecureContext === true && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
+				&& typeof window.Worker === 'function' && typeof window.AudioWorkletNode === 'function'
+				&& typeof window.DecompressionStream === 'function' && !!window.fetch && !!window.Promise && simd();
+		}
+		return kanWas;
+	};
+	oor.bezig = function () { return loopt > 0; };
+
+	// One of the ear's scripts as text: from the network (so a new version always
+	// comes in), kept for a visit without internet, else from what was kept.
+	function haalTekst(naam) {
+		var adres = basis() + naam;
+		var bewaard = function () {
+			if (!('caches' in window)) { return Promise.reject(new Error(naam + ' komt niet binnen')); }
+			return caches.open(KAS).then(function (kas) { return kas.match(adres); }).then(function (r) {
+				if (!r) { throw new Error(naam + ' komt niet binnen'); }
+				return r.text();
+			});
+		};
+		var af = window.AbortController ? new AbortController() : null;
+		var klok = setTimeout(function () { if (af) { af.abort(); } }, HAAL_MS);
+		return fetch(adres, { cache: 'no-cache', signal: af ? af.signal : undefined }).then(function (r) {
+			if (!r.ok) { throw new Error(naam + ': ' + r.status); }
+			return r.text();
+		}).then(function (tekst) {
+			clearTimeout(klok);
+			if ('caches' in window) {
+				caches.open(KAS).then(function (kas) {
+					return kas.put(adres, new Response(tekst, { headers: { 'Content-Type': 'text/javascript' } }));
+				}).catch(niets);
+			}
+			return tekst;
+		}, function () {
+			clearTimeout(klok);
+			return bewaard();
+		});
+	}
+	// The ear itself (`window.dhOor`, oor/oor.js) with its worker's text.  A
+	// tool's stand-in (tools/nep_oor.js) is there already: nothing is fetched.
+	function zetKlaar() {
+		if (window.dhOor) { return Promise.resolve(window.dhOor); }
+		if (!klaarzet) {
+			klaarzet = haalTekst('oor.js').then(function (tekst) {
+				return new Promise(function (ja, nee) {
+					var adres = URL.createObjectURL(new Blob([tekst], { type: 'text/javascript' }));
+					var s = document.createElement('script');
+					s.onload = function () {
+						URL.revokeObjectURL(adres);
+						if (!window.dhOor) { nee(new Error('oor.js zet geen oor neer')); return; }
+						window.dhOor.zet({ basis: basis(), haalTekst: haalTekst });
+						ja(window.dhOor);
+					};
+					s.onerror = function () { URL.revokeObjectURL(adres); nee(new Error('oor.js start niet')); };
+					s.src = adres;
+					document.head.appendChild(s);
+				});
+			});
+			klaarzet.catch(function (e) {
+				console.log('[probe] web oor komt niet binnen: ' + (e && e.message));
+				klaarzet = null;
+			});
+		}
+		return klaarzet;
+	}
+
+	oor.bereid = function () {
+		if (!oor.kan()) { return false; }
+		zetKlaar().then(function (o) {
+			if (o.geladen()) { meldStand(0, 'klaar', 1); return null; }
+			return o.laad(function (deel) { meldStand(0, 'laden', deel); }).then(function () { meldStand(0, 'klaar', 1); });
+		}).catch(function () { meldStand(0, 'mis'); });
+		return true;
+	};
+
+	oor.luister = function () {
+		nr++;
+		var mijn = nr, klaar = false;
+		if (loopt) {
+			loopt = 0;
+			if (window.dhOor) { window.dhOor.stop(); }
+		}
+		function af(uit) {
+			if (klaar) { return; }
+			klaar = true;
+			if (loopt === mijn) {
+				loopt = 0;
+				wek();
+			}
+			uit.nr = mijn;
+			meld(uit);
+		}
+		if (!oor.kan()) { af({ soort: 'fout', code: 'geen-api' }); return mijn; }
+		loopt = mijn;
+		if (oor.sus) { sus(); }
+		zetKlaar().then(function (o) {
+			if (loopt !== mijn) { return; }
+			o.luister({
+				opStand: function (fase, deel) { if (loopt === mijn) { meldStand(mijn, fase, deel); } },
+				opKlaar: function (uit) {
+					if (loopt !== mijn) { return; }
+					if (uit.soort === 'tekst') {
+						var alt = uit.alternatieven || [{ tekst: String(uit.tekst || ''), zeker: +uit.zeker || 0 }];
+						if (!uit.alternatieven && uit.voor && uit.voor !== uit.tekst) { alt.push({ tekst: String(uit.voor), zeker: 0 }); }
+						af({ soort: 'tekst', alternatieven: alt, onbekend: !!uit.onbekend, reden: uit.reden || '',
+							rekenMs: uit.rekenMs || 0, audioS: uit.audioS || 0 });
+					} else if (uit.soort === 'fout') {
+						af({ soort: 'fout', code: String(uit.code || 'onbekend') });
+					} else {
+						af({ soort: 'stil', reden: String(uit.reden || '') });
+					}
+				}
+			});
+		}, function () {
+			if (loopt === mijn) { af({ soort: 'fout', code: 'laden' }); }
+		});
+		return mijn;
+	};
+
+	oor.stop = function () {
+		if (loopt) {
+			loopt = 0;
+			if (window.dhOor) { window.dhOor.stop(); }
+		}
+		wek();
+	};
+	oor.zet = function (cb, vr) {
+		op = cb || null;
+		vraag = vr || null;
+		return oor.kan();
+	};
+	oor.haal = function () {
+		var uit = JSON.stringify(rij);
+		rij = [];
+		return uit;
+	};
+	// tools/oor.js: let the game itself listen, as a tap on its microphone does.
+	oor.spel = function () {
+		if (!vraag) { return false; }
+		vraag();
+		return true;
+	};
+	oor.stand = function () {
+		return { kan: oor.kan(), bezig: loopt > 0, nr: nr, wacht: rij.length, spel: !!op, slaapt: stil.length,
+			geladen: !!(window.dhOor && window.dhOor.geladen && window.dhOor.geladen()) };
+	};
+}());
+		</script>
 		<script src="$GODOT_URL"></script>
 		<script>
 var GODOT_CONFIG = $GODOT_CONFIG;
@@ -387,10 +1045,23 @@ var engine = null;
 	'use strict';
 	var dh = window.dhShell;
 	var statusOverlay = document.getElementById('status');
-	var statusProgress = document.getElementById('status-progress');
+	var statusVulling = document.getElementById('status-progress').firstElementChild;
 	var initializing = true;
 	var geladen = false;
 	var laatsteVoortgang = Date.now();
+	// The bar: nine tenths for what comes in over the line, the last tenth for
+	// the engine starting.  It never goes back.
+	var ver = 0.03;
+	function zetVer(f) {
+		ver = Math.max(ver, Math.min(1, f));
+		statusVulling.style.width = (ver * 100).toFixed(1) + '%';
+	}
+	var kruip = setInterval(function () {
+		if (!initializing) { clearInterval(kruip); return; }
+		if (geladen) { zetVer(ver + (0.99 - ver) * 0.06); }
+	}, 250);
+	// `?wachtspel=1`: the waiting game also on a fast line (to look at it)
+	var altijdSpel = /[?&]wachtspel=1/.test(window.location.search);
 
 	// The engine script did not even run: a browser too old for it.
 	if (typeof window.Engine !== 'function') {
@@ -404,6 +1075,7 @@ var engine = null;
 
 	function verbergStatus() {
 		if (initializing) {
+			dh.wacht.stop();
 			statusOverlay.parentNode.removeChild(statusOverlay);
 			initializing = false;
 		}
@@ -475,6 +1147,11 @@ var engine = null;
 	}
 
 	statusOverlay.style.visibility = 'visible';
+	// On a slow line there is something to do meanwhile; on a quick one the
+	// loading is over before it would begin.
+	setTimeout(function () {
+		if (initializing && !dh.melding && (ver < 0.45 || altijdSpel)) { dh.wacht.begin(); }
+	}, altijdSpel ? 300 : 1500);
 	// A download that fails ends in a promise nobody catches inside the engine's
 	// loader, and the bar would hang forever: say so instead.
 	window.addEventListener('unhandledrejection', function (e) {
@@ -497,18 +1174,17 @@ var engine = null;
 		'onProgress': function (current, total) {
 			laatsteVoortgang = Date.now();
 			if (current > 0 && total > 0) {
-				statusProgress.value = current;
-				statusProgress.max = total;
+				zetVer(0.9 * current / total);
 				geladen = current >= total;
-			} else {
-				statusProgress.removeAttribute('value');
-				statusProgress.removeAttribute('max');
 			}
 		}
 	}).then(function () {
-		verbergStatus();
+		zetVer(1);
 		dh.verberg('laden');
 		console.log('[probe] web gestart ms=' + Math.round(performance.now()));
+		// A child in the middle of a row may finish it (or tap "Naar het hotel");
+		// when nobody plays the hotel is there at once.
+		dh.wacht.rond(altijdSpel ? 60000 : 12000, verbergStatus);
 	}, displayFailureNotice);
 }());
 		</script>

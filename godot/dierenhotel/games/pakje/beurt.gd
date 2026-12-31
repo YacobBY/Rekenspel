@@ -67,7 +67,7 @@ const T_LEEG := "nog te weinig gasten"                  ## wolk: minder dan vier
 
 ## Pictogram per kind of guest (`ArtGasten.SOORTEN`), as the hotel shows them.
 const DIER_ICOON := {"hond": "🐶", "poes": "🐱", "konijn": "🐰", "gans": "🦆",
-	"vos": "🦊", "varken": "🐷"}
+	"vos": "🦊", "varken": "🐷", "beer": "🐻", "kikker": "🐸", "pinguin": "🐧", "olifant": "🐘"}
 
 ## The circle: at least four animals (four on the strip), at most the eight
 ## beds of the hotel.

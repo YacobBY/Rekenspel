@@ -84,6 +84,12 @@ static func mk_gast(id: String, naam: String, kind: String, soort: String,
 ## 7th (Knor the pig): the hotel holds 8 guests, so at the end of the list they
 ## would never be seen.  A save keeps its own waiting list (`wachtlijst`); a
 ## hotel saved before them gets them put in it on reading (`_nieuwe_gasten`).
+## The four kinds of 2026-12-28 (owner: "Kan je ook nog extra dieren ...
+## bijmaken?"): Bruin the bear comes 6th and Olli the elephant 8th, so the
+## eight beds of a new hotel hold eight different kinds, and Kiki the frog and
+## Flip the penguin are the first two who come when a bed is free again.  Bruin
+## and Olli took the places — and the scoops, the walk and the minutes — of Pip
+## and Vlok, who now come after them: no sum of the first eight guests changed.
 static func gasten_pool() -> Array:
 	return [
 		mk_gast("boef", "Boef", "hond", "puppy", 2, "Wandeling", 30),
@@ -91,8 +97,12 @@ static func gasten_pool() -> Array:
 		mk_gast("wolkje", "Wolkje", "konijn", "konijn", 1, "Bad", 15),
 		mk_gast("vlam", "Vlam", "vos", "vos", 2, "Wandeling", 30),
 		mk_gast("gerrit", "Gerrit", "gans", "gans", 2, "Plonzen", 15),
-		mk_gast("pip", "Pip", "hond", "puppy", 3, "Wandeling", 30),
+		mk_gast("bruin", "Bruin", "beer", "beer", 3, "Wandeling", 30),
 		mk_gast("knor", "Knor", "varken", "varken", 3, "Bad", 15),
+		mk_gast("olli", "Olli", "olifant", "olifant", 2, "Spelen", 15),
+		mk_gast("kiki", "Kiki", "kikker", "kikker", 1, "Plonzen", 15),
+		mk_gast("flip", "Flip", "pinguin", "pinguïn", 2, "Plonzen", 15),
+		mk_gast("pip", "Pip", "hond", "puppy", 3, "Wandeling", 30),
 		mk_gast("vlok", "Vlok", "poes", "poes", 2, "Spelen", 15),
 		mk_gast("stamp", "Stampertje", "konijn", "konijn", 1, "Bad", 15),
 		mk_gast("bikkel", "Bikkel", "hond", "puppy", 2, "Wandeling", 30),
@@ -100,7 +110,8 @@ static func gasten_pool() -> Array:
 	]
 
 const FAMILIES := ["Van Dijk", "De Groot", "Bakker", "Jansen", "Visser", "Mulder"]
-const LIDWOORD := {"puppy": "de", "poes": "de", "gans": "de", "konijn": "het", "vos": "de", "varken": "het"}
+const LIDWOORD := {"puppy": "de", "poes": "de", "gans": "de", "konijn": "het", "vos": "de", "varken": "het",
+	"beer": "de", "olifant": "de", "kikker": "de", "pinguïn": "de"}
 
 ## world.md §3.2 — icon, long text and place keyword per need.  Frozen table;
 ## the short word next to the icon lives in `Hotel.WENSWOORD`.
@@ -151,6 +162,15 @@ func standaard() -> Dictionary:
 		# `hotel/oefenlog.gd`): {id: {n4, g4, n5, g5, dag, sinds}}, read by
 		# nothing that decides anything
 		"oefen": {},
+		# whose hotel this is (2026-12-27, `hotel/eigenaar.gd`): an animal and a
+		# name to know your own hotel by on the start sheet; read by nothing else
+		"eigenaar": {"naam": "", "dier": ""},
+		# how this child answers a number card (2026-12-28, `hotel/antwoord.gd`):
+		# "schrijf" (the chalk board, the default), "zeg" or "knop"
+		"antwoord": Antwoord.STANDAARD,
+		# the adventure (2026-12-28, `hotel/avontuur.gd`): stars earned, the rooms
+		# that opened, the parents' switch — {ster, open, vrij, nieuw}
+		"avontuur": Avontuur.vers(),
 	}
 
 func nieuw_spel() -> void:
@@ -246,6 +266,11 @@ func ontleed(tekst: String) -> Dictionary:
 	Plakboek.normaliseer(uit, doc["s"].has("plakboek"))
 	# the logbook: cleaned, never invented for a hotel from before it
 	Oefenlog.normaliseer(uit)
+	# the owner: a clean name and one of the animals, or nothing
+	Eigenaar.normaliseer(uit)
+	Antwoord.normaliseer(uit)
+	# the adventure: a hotel from before it keeps every room it used
+	Avontuur.normaliseer(uit, doc["s"].has("avontuur"))
 	if not _vorm_klopt(uit):
 		return {}
 	return uit
@@ -285,7 +310,38 @@ func samenvatting(n: int) -> Dictionary:
 		return {"hotel": n, "leeg": true}
 	return {"hotel": n, "leeg": false, "dag": int(uit["dag"]),
 		"sterren": int(uit["sterren"]), "munten": int(uit["munten"]),
-		"gasten": (uit["gasten"] as Array).size()}
+		"gasten": (uit["gasten"] as Array).size(),
+		"naam": Eigenaar.naam_van(uit), "dier": Eigenaar.dier_van(uit),
+		"antwoord": Antwoord.van(uit),
+		# the adventure's rank, "🧳 Piccolo" (`hotel/avontuur.gd`)
+		"rang": Avontuur.rang_tekst(uit)}
+
+## Whose hotel `n` is (`hotel/eigenaar.gd`): a name ("" = none) and one of
+## `Eigenaar.DIEREN` ("" = the animal of its place).  The running hotel changes
+## in memory and on disk, another one only on disk; false for an empty hotel.
+func zet_eigenaar(n: int, naam: String, dier: String) -> bool:
+	var e := {"naam": Eigenaar.schoon(naam), "dier": dier if Eigenaar.DIEREN.has(dier) else ""}
+	if n == hotel and _start_keuze:
+		s["eigenaar"] = e
+		return bewaar()
+	var uit := lees_hotel(n)
+	if uit.is_empty():
+		return false
+	uit["eigenaar"] = e
+	return zet_hotel(n, uit)
+
+## How the child of hotel `n` answers a number card (`hotel/antwoord.gd`).  Like
+## `zet_eigenaar`: the running hotel in memory and on disk, another only on disk.
+func zet_antwoord(n: int, wijze: String) -> bool:
+	var w := wijze if Antwoord.WIJZEN.has(wijze) else Antwoord.STANDAARD
+	if n == hotel and _start_keuze:
+		s["antwoord"] = w
+		return bewaar()
+	var uit := lees_hotel(n)
+	if uit.is_empty():
+		return false
+	uit["antwoord"] = w
+	return zet_hotel(n, uit)
 
 ## All three, in order.
 func hotels() -> Array[Dictionary]:
@@ -591,7 +647,9 @@ func _vul_wachtlijst(d: Dictionary) -> void:
 
 ## The two kinds of 2026-10-07 and the place (0-based) the pool gives them in
 ## the line of arriving guests: Vlam the fox 4th, Knor the pig 7th.
-const NIEUWE_GASTEN := {"vlam": 3, "knor": 6}
+## 2026-12-28: and the four of that day — Bruin the bear 6th, Olli the elephant
+## 8th, Kiki the frog 9th, Flip the penguin 10th.
+const NIEUWE_GASTEN := {"vlam": 3, "knor": 6, "bruin": 5, "olli": 7, "kiki": 8, "flip": 9}
 
 ## 2026-10-08 — a hotel saved before Vlam and Knor existed keeps its own waiting
 ## list, so it would meet them only once that list ran out (eleven guests on).

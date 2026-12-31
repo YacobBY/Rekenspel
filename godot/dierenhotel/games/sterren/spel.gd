@@ -46,6 +46,12 @@ const GAST_Z := 90.0
 ## the animal of the turn — it may lie over the telescope, whose sky it is — and
 ## a block of a hundred is drawn in smaller cells than a ten-frame.
 const GAST_STAAND := Vector2(104.0, 70.0)
+## The camera on an upright phone (2026-12-29, the roof got a core and is drawn
+## a third larger, so he reached a third higher into the sky's room): as wide
+## as the core while walking, but so far down that he stands at the foot of the
+## room part with his name plate, and the view over his head keeps the height
+## it had (`World.zet_dichtbij`; a part is measured against the whole room).
+const DICHTBIJ := {"van": Vector2(44, 0), "tot": Vector2(90, 104), "hoog": 62}
 const WACHT_BIJ := 45        ## world ticks: a wait this close to its end is renewed
 const HONDERD_STAAND := 0.6
 const PLEK_VRIJ := 18.0      ## another animal this close (voxels, |dx| + |dz|) steps aside
@@ -77,6 +83,7 @@ func definitie() -> Dictionary:
 	return {
 		"naam": "Sterren tellen",
 		"kamer": KAMER,
+		"dichtbij": DICHTBIJ,
 		"stub": false,
 		# the deck has no fixed thing in that corner: the button hangs on the
 		# resting telescope itself (`World.mik` finds loose decor by its id)

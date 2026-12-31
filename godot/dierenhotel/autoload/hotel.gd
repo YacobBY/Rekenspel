@@ -26,6 +26,8 @@ signal brief_gereed(brief: Dictionary)
 ## The child tapped the lift in `kamer`: the shell opens its panel of floors
 ## (`scenes/main.gd::_lift`, the tower of the map under the lift's title).
 signal lift_gevraagd(kamer: String)
+## The adventure (`hotel/avontuur.gd`, 2026-12-28): room `kamer` opened just now.
+signal kamer_geopend(kamer: String)
 
 ## The short word that goes next to the pictogram (world.md §3.2).  An icon
 ## without a word is unreadable for a six-year-old, so an unknown need falls
@@ -144,7 +146,15 @@ func _ready() -> void:
 
 ## Called by the shell once the save has been read and the layers registered.
 func start() -> void:
+	_meld_rij.clear()
+	# the adventure: the camera never wakes up behind a door that is shut
+	if not kamer_open(str(State.s["kamerNu"])):
+		State.s["kamerNu"] = "receptie"
 	herstel_wereld()
+	# what the adventure gave so far lies in every guest's wardrobe (a hotel
+	# from before the adventure gets it here, without putting anything on)
+	for g in State.s["gasten"]:
+		avontuur_kast(g, false)
 	bouw_taken(true)
 	render()
 	# No board at the start (owner, 2026-09-23: "laat niet het prikbord zien
@@ -273,13 +283,23 @@ func render() -> void:
 	if _bord_open and _prikbord.kaart_afdruk() != voor:
 		toon_bord()
 	bord_veranderd.emit()
+	# the adventure: a room whose stars are in opens now, if this is a quiet
+	# moment (no game, no sum) — `avontuur_stap` says what a quiet moment is
+	avontuur_stap()
 
 ## Go to a room by lift or through the doors: the ride on the camera is
 ## `World.naar`'s; the sound tells which — the lift hums up or down and
 ## chimes, a door creaks.
+##
+## A room the adventure has not opened yet is no place to go: the hotel says
+## how many stars are still to earn (`zeg_slot`) and the camera stays.
 func naar_kamer(id: String) -> void:
 	if not Rooms.bestaat(id):
 		return
+	if not kamer_open(id):
+		zeg_slot(id)
+		return
+	Avontuur.bezocht(State.s, id)      # the new room is new until you walk in
 	var van := Rooms.etage(World.kamer_nu())
 	var andere_etage := Rooms.etage(id) != van
 	World.naar(id)
@@ -1385,6 +1405,9 @@ func wijs_bed(kamer_id: String, slot_id: String, o: Dictionary = {}) -> bool:
 	Snd.tover()
 	# the album (`hotel/plakboek.gd`): this guest's sticker, a turn of the beds
 	Plakboek.ingecheckt(g)
+	# ... and the pieces the adventure has given this hotel are his too: all in
+	# his wardrobe, one of them on
+	avontuur_kast(g, true, true)
 	Econ.sterren(1, "checkin")
 	taak_af("bed")
 	if str(State.s["ronde"]) == "ochtend":
@@ -2077,7 +2100,8 @@ func brievenmuur() -> Dictionary:
 # ------------------------------------------------------------- komt eraan
 
 const KOMT := "komt"           ## owner of the "X komt eraan" bubbles
-const DIER_ICOON := {"hond": "🐶", "poes": "🐱", "konijn": "🐰", "gans": "🦆", "vos": "🦊", "varken": "🐷"}
+const DIER_ICOON := {"hond": "🐶", "poes": "🐱", "konijn": "🐰", "gans": "🦆", "vos": "🦊", "varken": "🐷",
+	"beer": "🐻", "kikker": "🐸", "pinguin": "🐧", "olifant": "🐘"}
 var _komt: Dictionary = {}     ## guest id -> spot id of its bubble
 
 ## A guest walking in from a room you cannot see — back to the desk, or on his
@@ -2220,6 +2244,21 @@ func hotspots() -> void:
 			continue
 		var w := wacht_in(str(dp["naar"]))
 		var naar := str(dp["naar"])
+		# the adventure: a door to a room that is still shut wears a lock and
+		# the stars still to earn; a tap says so and goes nowhere
+		if not kamer_open(naar):
+			Hits.maak({"id": "deur_%s_%s" % [nu, naar], "door": EIGENAAR, "kamer": nu,
+				"x": dp.get("x", 0), "z": dp.get("z", 0), "y": 9,
+				"icoon": UiTekst.AVONTUUR_SLOT_ICOON, "label": doel.naam,
+				"titel": UiTekst.avontuur_slot(Avontuur.nog(State.s, naar),
+					Avontuur.met_lidwoord(naar)),
+				"badge": UiTekst.avontuur_nog(Avontuur.nog(State.s, naar)),
+				"klas": "hotdeur hotslot", "prio": 11, "op": "aan",
+				"kind": "drop", "drop": "deur",
+				"data": {"naar": naar, "kamer": nu, "op_slot": true},
+				"tik_vlak": true, "volg": _volg_deur(nu, naar),
+				"aan": func(_s): zeg_slot(naar)})
+			continue
 		# The door opening is its object (I1 finding 5): the button hangs beside
 		# the hole instead of over it, and `Hits.dekking` measures something.
 		# `prio` 11, above the bell, the board and its task cards (10): a door
@@ -2236,6 +2275,7 @@ func hotspots() -> void:
 			# a tap on the opening itself goes through too, not only one on
 			# the sign (owner, 2026-09-25, about the bowl: `Hits.tik_onder`)
 			"tik_vlak": true,
+			"puls": -1.0 if _wijst_naar_nieuw(nu, naar) else 0.0,
 			"volg": _volg_deur(nu, naar),
 			"aan": func(_s): naar_kamer(naar)})
 	_lift_knop(nu)
@@ -2365,6 +2405,14 @@ func _wens_wolken(nu: String) -> void:
 					break
 	var wens_nr := 0
 	var nieuw = State.s["nieuweGast"]
+	# An upright phone (2026-12-28): the room is 360 units wide, and five bubbles
+	# "🍪 eten" over five animals bury the door signs and each other.  There one
+	# bubble per KIND of wish, over the first animal that has it, with the number
+	# of animals who want the same on its badge — a tap on any of them did the
+	# same thing already (the cart feeds every hungry guest, the basket is the
+	# room's).
+	var bundel := {}                  # behoefte (upright; else the guest) -> [guest, how many, the bubble]
+	var staand := Ui.staand()
 	for g in alle_dieren():
 		var id := str(g["id"])
 		if str(g.get("waar", "")) != nu or spel_hier:
@@ -2386,13 +2434,24 @@ func _wens_wolken(nu: String) -> void:
 			Hits.weg("wens_" + id)
 			continue
 		var bh: Dictionary = State.BEHOEFTE[b]
+		if staand and bundel.has(b):
+			(bundel[b] as Array)[1] = int((bundel[b] as Array)[1]) + 1
+			Hits.weg("wens_" + id)
+			continue
 		var hoog := 58 + (wens_nr % 2) * 13
 		wens_nr += 1
 		var zin: String = "%s %s" % [g["naam"], bh["tekst"]]
-		Ui.wolk({"id": "wens_" + id, "door": EIGENAAR, "kamer": nu, "hoog": hoog,
+		bundel[b if staand else id] = [id, 1, {"id": "wens_" + id, "door": EIGENAAR, "kamer": nu, "hoog": hoog,
 			"icoon": bh["icoon"], "tekst": wens_woord(b), "titel": zin,
 			"klas": "hotwens", "prio": 6, "volg": _volg_dier(id, hoog),
-			"tik": func(_s): wens_tik(id)})
+			"tik": func(_s): wens_tik(id)}]
+	for b in bundel:
+		var o: Dictionary = (bundel[b] as Array)[2]
+		var n := int((bundel[b] as Array)[1])
+		if n > 1:
+			o["badge"] = n
+			o["titel"] = "%s (%d dieren)" % [str(o["titel"]), n]
+		Ui.wolk(o)
 
 # ------------------------------------------------------------ een wens volgen
 
@@ -2550,6 +2609,7 @@ func _lift_knop(nu: String) -> void:
 		"x": lp.get("x", 0), "z": lp.get("z", 0), "y": 9,
 		"icoon": UiTekst.LIFT_ICOON, "label": UiTekst.LIFT, "titel": UiTekst.LIFT_TITEL,
 		"badge": str(w) if w > 0 else "", "klas": "hotdeur hotlift", "prio": 11,
+		"puls": -1.0 if _wijst_naar_nieuw(nu, "", true) else 0.0,
 		"op": "aan", "tik_vlak": true, "volg": _volg_lift(nu),
 		"aan": func(_s): vraag_lift(nu)})
 
@@ -2634,3 +2694,239 @@ func _deur_punten(r) -> Array:
 
 func _bak_stand(kamer_id: String, slot_id: String) -> int:
 	return World.bak_stand(kamer_id, slot_id)
+
+# ------------------------------------------------------------- het avontuur
+##
+## Het avontuur (owner, 2026-12-28; the counting is `hotel/avontuur.gd`): the
+## hotel opens room by room, for stars EARNED.  Here is everything that
+## happens in the running hotel: what a shut door says, the quiet moment a room
+## opens in, its present, and the small messages (a new rank, a cup).
+
+var _avontuur_bezig := false       ## busy opening: its own `render` does not come back in
+var _avontuur_wacht := false       ## a later `avontuur_stap` is on its way
+var _meld_rij: Array = []          ## [{tekst, soort}]: toasts for the next quiet moments
+var _slot_zin := ""                ## what the last tapped lock said
+const AVONTUUR_NA := 1.0           ## seconds before the step looks again
+const AVONTUUR_TUSSEN := 3.2       ## ... and between two messages
+var _meld_vanaf := 0               ## ticks (ms): no message before this (the banner plays)
+
+## May the child (a guest, a wish, a game) be in room `id` now?
+func kamer_open(id: String) -> bool:
+	return Avontuur.is_open(State.s, id)
+
+## A lock was tapped — a door, a chip of the room bar, a card that leads there:
+## never a dead end, never a counted tap.  It says how many stars are still to
+## earn, "🔒 Nog 3 ⭐ voor het zwembad" (≤ 8 words, ≤ 40 characters).
+##
+## `toast` false: the caller shows the sentence itself (the map: a toast hangs
+## under a sheet).
+func zeg_slot(kamer: String, toast := true) -> String:
+	var nog := Avontuur.nog(State.s, kamer)
+	_slot_zin = UiTekst.avontuur_slot(nog, Avontuur.met_lidwoord(kamer))
+	print("[probe] slot kamer=", kamer, " nog=", nog, " \"", _slot_zin, "\"")
+	Snd.zacht()
+	if toast:
+		Ui.toast(_slot_zin, "kind")
+	return _slot_zin
+
+## What the last tapped lock said ("" = none yet).
+func slot_zin() -> String:
+	return _slot_zin
+
+## Does this door of room `nu` (or, `lift`, its lift) lead to the room that
+## opened last and was not visited yet?  Then its sign pulses: the way there.
+func _wijst_naar_nieuw(nu: String, naar: String, lift := false) -> bool:
+	var doel := Avontuur.nieuw(State.s)
+	if doel.is_empty() or doel == nu or not Games.actief().is_empty():
+		return false
+	var pad := Rooms.pad(nu, doel)
+	if pad.size() < 2:
+		return false
+	var eerst := str(pad[1])
+	if lift:
+		return Rooms.via_lift(nu, eerst)
+	return eerst == naar and not Rooms.via_lift(nu, eerst)
+
+## A quiet moment: no game, no sum of the hotel, no sheet over the room.  A
+## room never opens in the middle of a turn.
+func avontuur_rustig() -> bool:
+	return Games.actief().is_empty() and State.s.get("checkin") == null \
+		and not Econ.rekening_bezig() and not Ui.som_in_beeld() \
+		and Ui.huidig_blad() == null
+
+## The adventure's step, tried after every `render` and again a moment later
+## while something waits: every room whose stars are in opens — on the list,
+## its present in the purse, its wardrobe piece for every guest, the save
+## written — and then the banner; or else the next waiting message is said.
+## Returns the rooms that opened now.
+func avontuur_stap() -> Array[String]:
+	var uit: Array[String] = []
+	if _avontuur_bezig or not Avontuur.aan:
+		return uit
+	var rijp := Avontuur.rijp(State.s)
+	if rijp.is_empty() and _meld_rij.is_empty():
+		return uit
+	if not avontuur_rustig():
+		_avontuur_straks(AVONTUUR_NA)
+		return uit
+	if rijp.is_empty():
+		_zeg_volgende()
+		return uit
+	_avontuur_bezig = true
+	var munten := 0
+	var feest := false
+	var stukken: Array[String] = []
+	for kamer in rijp:
+		var st := Avontuur.open_kamer(State.s, kamer)
+		if st.is_empty():
+			continue
+		uit.append(kamer)
+		munten += int(st.get("munten", 0))
+		feest = feest or bool(st.get("feest", false))
+		var stuk := str(st.get("stuk", ""))
+		if ArtGasten.KLEDING.has(stuk):
+			stukken.append(stuk)
+		print("[probe] avontuur open kamer=", kamer, " ster=", Avontuur.sterren(State.s),
+			" munten=", int(st.get("munten", 0)), " stuk=", stuk)
+	if uit.is_empty():
+		_avontuur_bezig = false
+		return uit
+	if munten > 0:
+		Econ.geef_munt(munten)
+	for g in State.s["gasten"]:
+		avontuur_kast(g, true)
+	State.bewaar()
+	_prikbord.vergeet()
+	render()                           # the doors, the board, the game entries
+	_avontuur_bezig = false
+	_vier_opening(uit, munten, feest, stukken)
+	for kamer in uit:
+		kamer_geopend.emit(kamer)
+	return uit
+
+func _avontuur_straks(seconden: float) -> void:
+	if _avontuur_wacht:
+		return
+	_avontuur_wacht = true
+	Econ.na(seconden, _avontuur_weer)
+
+func _avontuur_weer() -> void:
+	_avontuur_wacht = false
+	avontuur_stap()
+
+## The moment itself: "🔓 Het zwembad is open!" and the present.  Levendig, a
+## banner over the room with confetti (at the top: a firework); otherwise the
+## same words as a toast.  The state changed before this was called.
+func _vier_opening(kamers: Array[String], munten: int, feest: bool, stukken: Array[String]) -> void:
+	var laatste: String = kamers.back()
+	var zin := UiTekst.avontuur_open(Avontuur.met_lidwoord(laatste))
+	var kado := UiTekst.avontuur_kado(munten) if munten > 0 else ""
+	Snd.hoera()
+	if World.levendig() and scherm_klaar() and Ui.toastlaag != null \
+			and is_instance_valid(Ui.toastlaag):
+		UiAvontuurBanner.toon(Ui.toastlaag, zin, kado, feest,
+			int(Ui.maten.get("wereld", 16)) + 10)
+		World.feestje()
+		_meld_vanaf = Time.get_ticks_msec() + int(1000.0 * (UiAvontuurBanner.DUUR_FEEST
+			if feest else UiAvontuurBanner.DUUR))
+	else:
+		_meld_rij.push_front({"tekst": ("%s %s" % [zin, kado]).strip_edges(), "soort": "happy"})
+	for stuk in stukken:
+		var kl: Dictionary = ArtGasten.KLEDING.get(stuk, {})
+		meld(UiTekst.avontuur_stuk(str(kl.get("icoon", "🎁")), str(kl.get("naam", stuk)),
+			bool(kl.get("meer", false))), "happy")
+	if not _meld_rij.is_empty():
+		_zeg_volgende()
+
+## A message of the adventure for the next quiet moment (a rank, a cup, a
+## wardrobe piece): a toast, never over a game, a sum or another toast.
+func meld(tekst: String, soort := "happy") -> void:
+	_meld_rij.append({"tekst": tekst, "soort": soort})
+	_avontuur_straks(AVONTUUR_NA)
+
+func _zeg_volgende() -> void:
+	if _meld_rij.is_empty():
+		return
+	var rest := float(Ui.get("_toast_tijd")) if "_toast_tijd" in Ui else 0.0
+	rest = maxf(rest, float(_meld_vanaf - Time.get_ticks_msec()) / 1000.0)
+	if rest > 0.0:
+		_avontuur_straks(rest + 0.2)
+		return
+	var m: Dictionary = _meld_rij.pop_front()
+	print("[probe] avontuur meld \"", str(m["tekst"]), "\"")
+	Ui.toast(str(m["tekst"]), str(m.get("soort", "happy")))
+	if not _meld_rij.is_empty():
+		_avontuur_straks(AVONTUUR_TUSSEN)
+
+## The messages still waiting (tests).
+func meld_rij() -> Array:
+	return _meld_rij.duplicate()
+
+## A star came in (`Econ.sterren`): a new rank is said at the next quiet
+## moment — "🧳 Je bent nu Piccolo!".
+func avontuur_ster(was: int, nu: int) -> void:
+	if not Avontuur.aan:
+		return
+	var r0 := Avontuur.rang_bij(was)
+	var r1 := Avontuur.rang_bij(nu)
+	if int(r1["nr"]) > int(r0["nr"]):
+		meld(UiTekst.avontuur_rang(str(r1["icoon"]), str(r1["naam"])), "happy")
+
+## A turn of a game of room `kamer` was completed (`Plakboek.beurt_klaar`): a
+## cup that was not there before (`was`) is said at the next quiet moment.
+func avontuur_beker(kamer: String, was: int) -> void:
+	if not Avontuur.aan or kamer.is_empty():
+		return
+	var nu := Avontuur.beker(State.s, kamer)
+	if nu > was:
+		meld(UiTekst.avontuur_beker(nu, Avontuur.met_lidwoord(kamer)), "happy")
+
+## The wardrobe pieces the adventure gave this hotel belong to guest `g` too.
+## `aan`: he puts a piece he did not have on at once when he wears nothing in
+## its place — the medal the day the post room opens — or when what he wears
+## there is an older PRESENT of the adventure (2026-12-28: every room gives a
+## piece now, four of them for the body; the newest present is the one you
+## see).  What the child bought or chose in a stall is never taken off.
+## `intrek`: a guest who checks in later gets them all in his wardrobe and
+## puts on ONE, his own pick (by his name, always the same one): with nine
+## presents every later guest would otherwise walk in wearing the same four.
+func avontuur_kast(g: Dictionary, aan: bool, intrek := false) -> void:
+	var id := str(g.get("id", ""))
+	if id.is_empty():
+		return
+	var kado: Array[String] = Avontuur.stukken(State.s)
+	var nieuw: Array[String] = []
+	for stuk in kado:
+		if not ArtGasten.KLEDING.has(stuk):
+			continue
+		if not State.kast_van(id).has(stuk):
+			nieuw.append(stuk)
+		State.in_kast(id, stuk)
+	if not aan or nieuw.is_empty():
+		return
+	if intrek:
+		nieuw = [nieuw[posmod(Sommen.hash_tekst(id), nieuw.size())]]
+	for stuk in nieuw:
+		var plek := ArtGasten.slot_van(stuk)
+		var vrij := true
+		for draagt in World.accessoires(id):
+			if ArtGasten.slot_van(str(draagt)) == plek and not (kado.has(str(draagt)) and not intrek):
+				vrij = false
+		if vrij:
+			World.accessoire(id, stuk, true)
+
+## The parents' switch "🔓 Alle kamers open" for the running hotel.
+func zet_avontuur_vrij(vrij: bool) -> void:
+	Avontuur.zet_vrij(State.s, vrij)
+	_prikbord.vergeet()
+	State.bewaar()
+	render()
+
+## The test runner switches the adventure OFF before every test — every room
+## open, as the hotel was before it; `Proef.avontuur_aan()` switches it on.
+func avontuur_voor_test() -> void:
+	Avontuur.aan = false
+	_meld_rij.clear()
+	_slot_zin = ""
+	_avontuur_bezig = false
+	_meld_vanaf = 0

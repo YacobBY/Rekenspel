@@ -917,14 +917,17 @@ func test_het_hokje_staat_in_de_rij() -> void:
 		waar(Rooms._in_mijd(r, plek.x, plek.y, 0.0), "plek %d is geen loop- of meubelplek" % i)
 	for l in lopen:
 		for naam in voeten:
-			waar(not Rooms._snijdt(voeten[naam], l[0], l[1]), "%s (%s -> %s) gaat niet door %s"
+			# the legs of the real walk (`World.looppad`), not a straight line: since
+			# 2026-12-29 a second row of stalls stands free in the room, between the
+			# lift and the floor in front (`games/kraam/test_kraam.gd` says why)
+			waar(not _loop_snijdt(voeten[naam], l[0], l[1]), "%s (%s -> %s) gaat niet door %s"
 				% [l[2], str(l[0]), str(l[1]), naam])
 	var dwaal: Array = []
 	for p in r.plekken:
 		dwaal.append(Vector2(p[0], p[1]))
 	for a in dwaal + [deur]:
 		for b in dwaal:
-			waar(not Rooms._snijdt(hokje, a, b), "de wandeling %s -> %s gaat niet door het hokje" % [str(a), str(b)])
+			waar(not _loop_snijdt(hokje, a, b), "de wandeling %s -> %s gaat niet door het hokje" % [str(a), str(b)])
 
 func _voet_van(stuk: Dictionary) -> Rect2:
 	var vox: Array = Art.model(str(stuk["n"]))
@@ -1353,3 +1356,14 @@ func test_staand_is_het_geld_te_lezen() -> void:
 		waar((k as Button).get_theme_font_size("font_size") >= 19, "leesbaar (%d)" % (k as Button).get_theme_font_size("font_size"))
 	Games.stop()
 	_af()
+
+## Does the walk from `a` to `b` — every leg of the path the animals take
+## (`World.looppad`) — cross the foot `vlak`?
+func _loop_snijdt(vlak: Rect2, a: Vector2, b: Vector2) -> bool:
+	var van := a
+	for p in World.looppad(KAMER, a, b):
+		var q := Vector2(p.x, p.y) if p is Vector2 else Vector2(float(p["x"]), float(p["z"]))
+		if Rooms._snijdt(vlak, van, q):
+			return true
+		van = q
+	return false

@@ -85,7 +85,9 @@ const BALIE_MARGE := 6.0
 ## wall of the key board (`definitie().dichtbij`): there the plates hang ON the
 ## wall beside the board (`wand`), and the guest waits right under them instead
 ## of at the far end of the lobby.
-const GAST_STAAND := Vector2(28, 72)
+## (2026-12-29: the board moved from z 84 to z 52, into the room's core; he
+## stands in front of it to the left, so that he covers none of it.)
+const GAST_STAAND := Vector2(30, 84)
 const SLEUTEL_STAAND := Vector2(34, 42)   ## his key: on the free floor right of him, always there
 const LETTER_STAAND := 21                 ## the number on a plate ...
 const LETTER_STAAND_DRIE := 16            ## ... of three digits
@@ -482,8 +484,18 @@ func _hulp_tekst() -> String:
 	if s.is_empty():
 		return ""
 	if _stap() == STAP_REKEN:
+		# Een staand scherm met een laag paneel (de staande tablet: 198 hoog, de
+		# S23 in een tab heeft 218): met deze vierde regel erbij past de lei niet
+		# meer in de som en viel de kaart terug op vier knoppen in kleine letters
+		# (2026-12-28).  Daar wijkt de regel voor de lei.
+		if Ui.staand() and Ui.antwoord_wijze() != Antwoord.KNOP \
+				and Ui.paneel_rect().size.y < PANEEL_MET_HULP:
+			return ""
 		return HULP_KIES
 	return HULP_HANG
+
+## Vanaf deze paneelhoogte passen vraag, wachtregel, rij met lei EN hulpregel.
+const PANEEL_MET_HULP := 212.0
 
 
 ## Een kort wolkje op de plek van de gast: de vervanger van de lege
@@ -513,7 +525,18 @@ func _plek(fx: float, fz: float) -> Vector2:
 
 ## Where the guest of the key in hand waits on this screen.
 func _balieplek() -> Vector2:
-	return GAST_STAAND if Ui.staand() else _plek(0.75, 0.85)
+	if Ui.staand():
+		return GAST_STAAND
+	# A lying phone (2026-12-29): the card stands against the left edge and its
+	# strip beside it, on the floor in the front of the lobby — where he waited.
+	# There he waits at the desk itself, between the row and the strip — seven
+	# voxels nearer the counter than the check-in's place, so that his paws stay
+	# over the band the strip takes (measured on 740 x 360: 4.7 units too low).
+	if ctx.wereld.kader_rect().size.y < LAAG_KADER:
+		var b: Dictionary = Hotel.balieplek()
+		if b.has("x"):
+			return Vector2(float(b["x"]), float(b["z"]) - 7.0)
+	return _plek(0.75, 0.85)
 
 
 func _hoog(f: float) -> float:
@@ -675,17 +698,22 @@ func _opbouw(b: Dictionary) -> Dictionary:
 	# 1. de kaart kiest eerst — zij is `vast` en de rij moet weten waar zij komt
 	var kaart_py := kaart_py_nat
 	var links_min := RAND
+	var naast_px := -1.0          # `naast`: where the card's middle goes
 	match modus:
 		"stapel":
 			kaart_py = maxf(kaart_py_nat, RAND + kaart_maat.y * 0.5)
 		"naast":
-			# de kaart uiterst links op halve hoogte, de rij rechts ernaast
-			kaart_py = clampf(werk.size.y * 0.5, RAND + kaart_maat.y * 0.5,
-				maxf(RAND + kaart_maat.y * 0.5, werk.size.y - RAND - kaart_maat.y * 0.5))
-			var kaart_px := clampf(_px_van({"x": float(_bord_plek.get("x", 0.0)),
-				"z": float(_bord_plek.get("z", 0.0)), "y": 0.0}),
-				2.0 + kaart_maat.x * 0.5,
-				maxf(2.0 + kaart_maat.x * 0.5, kader.size.x - 2.0 - kaart_maat.x * 0.5))
+			# de kaart uiterst links, de rij rechts ernaast.  (2026-12-29: tegen
+			# de ONDERrand, het was op halve hoogte — de strook hangt naast de
+			# kaart en moet onder de gast blijven, die nu aan de balie wacht.)
+			kaart_py = maxf(RAND + kaart_maat.y * 0.5, werk.size.y - RAND - kaart_maat.y * 0.5)
+			# (2026-12-29: really against the left edge.  The board hung at the
+			# far end of the left wall and the card under it was there by itself;
+			# since the board hangs in the room's core the card is sent there.)
+			# The column is as wide as the wider of card and strip, the card in
+			# its middle: the strip keeps the top of that column, over the board.
+			var kaart_px := 2.0 + maxf(kaart_maat.x, _strook_breed()) * 0.5
+			naast_px = kaart_px
 			# de kolom van de kaart is zo breed als de breedste van kaart en
 			# getallenstrook: staat de gast aan de balie (en dat doet hij sinds
 			# het bord op hem wacht, eigenaar 2026-09-23), dan neemt hij de vloer
@@ -713,6 +741,11 @@ func _opbouw(b: Dictionary) -> Dictionary:
 	var hoog := KNOP + float(regels - 1) * float(Hits.RIJ)
 	# ... en dan schuift de rij langs de wand tot ze binnen haar ruimte valt
 	var schuif := _pas_schuif(dx, 0.0, per_regel, werk, k, links_min)
+	# (2026-12-29: the board hangs nearer the middle of the frame, so the row is
+	# pushed back along the wall more often.)  Never so far that a plate lands on
+	# the board itself: within `Hits.VLAK_NABIJ` it would take the board as its
+	# own object and stick to it.
+	schuif = _los_van_bord(dx, schuif, per_regel)
 
 	# 3. de hoogte van de rij, ten opzichte van de kaart zoals die er nu staat
 	var rij_py := rij_py_nat
@@ -753,10 +786,13 @@ func _opbouw(b: Dictionary) -> Dictionary:
 				wolk_y, not in_balk)
 			if not r.is_empty():
 				return r
-	return {"modus": modus, "haak_y": _hoogte_voor(rij_py), "dx": dx, "schuif": schuif,
+	var uit := {"modus": modus, "haak_y": _hoogte_voor(rij_py), "dx": dx, "schuif": schuif,
 		"wolk_y": wolk_y, "kaart_y": _hoogte_voor(kaart_py), "kaart_py": kaart_py,
 		"kaart_maat": kaart_maat, "rij_py": rij_py, "n": n,
 		"per_regel": per_regel, "regels": regels}
+	if modus == "naast" and naast_px > 0.0 and not in_balk:
+		uit["kaart_px"] = naast_px
+	return uit
 
 
 ## De opstelling `wand` (zie `_opbouw`).  Eén voxel langs de muur is 2k px
@@ -795,6 +831,23 @@ func _opbouw_wand(n: int, k: float, kaart_maat: Vector2, bord_vlak: Rect2, werk:
 		# five plates from over the front half of the board would just touch the
 		# notice board round the corner: a little further to the front they fit
 		begins.append(bord_mid - richting * (bord_half - half + 3.5))
+	# 2026-12-29: the board hangs in the room's core (z 52; it hung at z 84) and
+	# the wall behind it is too short for a whole row.  So the row may also start
+	# in FRONT of the board, with the board under its second, third ... plate.
+	# Last, so every row that fits behind the board keeps its place.
+	for j in range(1, n):
+		begins.append(bord_mid - richting * stap * float(j))
+	# ... and, on a frame that shows only the core's part of this wall, as far to
+	# the front (the left wall) or to the right (the back wall) as the glass
+	# shows: one voxel along the wall is 2k units on the screen
+	var nul: Vector2 = ctx.wereld.mik_punt(0.0 if langs_z else WAND_AF, WAND_AF if langs_z else 0.0, 0.0)
+	var rand_px := KNOP * 0.5 + RAND + 1.0
+	if langs_z:
+		var z_max := minf((nul.x - werk.position.x - rand_px) / (2.0 * k), lengte - 2.0 - half)
+		begins.append(floorf(z_max * 2.0) / 2.0)
+	else:
+		var x_max := minf((werk.end.x - rand_px - nul.x) / (2.0 * k), lengte - 2.0 - half)
+		begins.append(floorf(x_max * 2.0) / 2.0 - stap * float(n - 1))
 	var h := 6.0
 	# het midden van elk plaatje op de muur: op een kleine wereld (staand, met
 	# de rekenbalk) past de rij alleen hoog boven de deur langs
@@ -1099,6 +1152,19 @@ func _pas_schuif(dx: float, schuif: float, n: int, kader: Rect2, k: float,
 	var links := _px_van(_haak_plek(0, dx, 0.0, schuif)) - KNOP * 0.5
 	if links < links_min:
 		schuif += ceilf((links_min - links) / stap)
+	return schuif
+
+
+## Schuif de rij verder terug tot geen plaatje meer op het bord zelf mikt.
+func _los_van_bord(dx: float, schuif: float, per_regel: int) -> float:
+	for _i in 4:
+		var raak := false
+		for kol in maxi(1, per_regel):
+			if absf(schuif + dx * float(kol + 1)) <= Hits.VLAK_NABIJ:
+				raak = true
+		if not raak:
+			break
+		schuif -= 2.0
 	return schuif
 
 

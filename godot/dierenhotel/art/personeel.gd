@@ -16,6 +16,11 @@ extends RefCounted
 ## layers), but the face stays free: every hat starts at the layer over the
 ## eyes, like the wardrobe's.  Who stands where is `WereldPersoneel`.
 
+## The kinds a staff animal can be: the six of before 2026-12-28.  The four
+## guest kinds of that day (beer, kikker, pinguin, olifant) have no coat here and
+## the costumes were never fitted to them — the penguin stands upright.
+const SOORTEN := ["hond", "poes", "konijn", "gans", "vos", "varken"]
+
 const WIT := Color("#FFFBF4")
 const WIT_D := Color("#E9E2D6")
 const ROOD := Color("#E0625A")

@@ -84,6 +84,12 @@ func rekenwacht_uit() -> void:
 	if reken != null:
 		reken.zet_wacht(false)
 
+## The adventure (`hotel/avontuur.gd`) ON for the rest of this test: rooms open
+## for stars earned, as in the real game.  The runner switches it off again
+## before the next test (`Hotel.avontuur_voor_test`: every room open).
+func avontuur_aan() -> void:
+	Avontuur.aan = true
+
 ## Voorlezen (`ui/voorlezen.gd`): pretend this machine has a Dutch voice
 ## (`naam`), or (`""`) that it has none.  The engine is never called; the
 ## runner takes the voice away again before the next test.
@@ -93,6 +99,13 @@ func doe_alsof_stem(naam := "Test Nederlands") -> void:
 ## Every sentence `fn` asked to be read aloud, as it would be said.
 func spraak_van(fn: Callable) -> Array[String]:
 	return Ui.luister_spraak(fn)
+
+## Zeggen (`ui/spraak.gd`): pretend this machine has a speech recogniser (or,
+## with `false`, that it has none).  The page is never called; what it "hears"
+## is `Ui.spraak.proef_hoor(["zevenentwintig", "27"])`, `proef_stil()` or
+## `proef_fout("network")`.  The runner takes the ear away before the next test.
+func doe_alsof_oor(aan := true) -> void:
+	Ui.spraak.doe_alsof(aan)
 
 func verwacht_fout(aantal := 1, waarom := "") -> void:
 	_verwacht += aantal

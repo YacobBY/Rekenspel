@@ -388,6 +388,13 @@ static func _op_hoofdje(naam: String, voet := true) -> Array:
 			ArtGasten.feestmuts(v, k, y0 + 1)
 		"bloem":
 			ArtGasten.bloem(v, k, y0 + 1)
+		# the hats of 2026-12-28
+		"cowboyhoed":
+			ArtGasten.cowboyhoed(v, k, y0)
+		"muts":
+			ArtGasten.muts(v, k, y0)
+		"bloemenkrans":
+			ArtGasten.bloemenkrans(v, k, y0 + 1)
 	for q in v:
 		q["z"] = int(q["z"]) - 7
 	return v
@@ -460,8 +467,122 @@ static func waar(naam: String) -> Array:
 		# ---- the goods of 2026-10-07 (owner: "nog extra accessoires om te kopen
 		# bij de kraampjes"): each one its neighbour's model in its own colours,
 		# so what is on the counter is what the animal wears afterwards
-		"feestmuts", "bloem":
+		"feestmuts", "bloem", "cowboyhoed", "muts", "bloemenkrans":
 			return _op_hoofdje(naam)
+		# ---- the clothes of 2026-12-28 (owner: "extra dieren en kleren"): every
+		# piece in its own cloth and pattern, so what lies on the counter is what
+		# the animal wears afterwards
+		"trui":
+			# folded, the patterned band across it, a cuff of each sleeve in front
+			ArtVorm.bx(v, -3, 0, -3, 7, 3, 6, ArtGasten.TRUI)
+			ArtVorm.verf(v, -3, 3, 0, 2, -3, -3, ArtGasten.TRUI_RAND)
+			ArtVorm.verf(v, 0, 0, 0, 2, -3, 2, ArtGasten.TRUI_RAND)
+			for q in v:
+				if absi(int(q["x"])) == 1 and (int(q["y"]) + int(q["z"])) % 2 == 0:
+					q["k"] = ArtGasten.TRUI_RAND
+			ArtVorm.bx(v, -3, 0, 3, 2, 2, 1, ArtGasten.TRUI_RAND)
+			ArtVorm.bx(v, 2, 0, 3, 2, 2, 1, ArtGasten.TRUI_RAND)
+		"pyjama":
+			ArtVorm.bx(v, -3, 0, -3, 7, 3, 6, ArtGasten.PYJ)
+			for q in v:
+				if posmod(int(q["x"]), 3) == 1:
+					q["k"] = ArtGasten.WIT
+			ArtVorm.bx(v, -1, 3, -3, 3, 1, 2, ArtGasten.WIT)
+		"jurkje", "regenjas", "cape":
+			# standing on a little stand: wide at the hem, narrow at the neck
+			ArtVorm.bx(v, 0, 0, 0, 1, 8, 1, HOUT_D)
+			for y in range(1, 8):
+				var half := 3.4 - float(y) * (0.3 if naam == "jurkje" else 0.12)
+				if naam == "cape":
+					half = 3.6 - float(y) * 0.3
+				var diep := 0.5 if naam == "cape" else half * 0.7
+				for x in range(-4, 5):
+					for z in range(-4, 5):
+						if absf(float(x)) > half or absf(float(z)) > diep:
+							continue
+						var kl := ArtGasten.JURK
+						match naam:
+							"jurkje":
+								kl = ArtGasten.WIT if y == 1 or y == 7 else (ArtGasten.JURK_ROK if y < 4 else ArtGasten.JURK)
+								if y >= 4 and y < 7 and posmod(x * 2 + y * 3 + z, 5) == 0:
+									kl = ArtGasten.WIT
+							"regenjas":
+								kl = ArtGasten.REGENJAS_D if y == 1 or y == 7 else ArtGasten.REGENJAS
+							"cape":
+								kl = ArtGasten.CAPE_D if y == 1 else ArtGasten.CAPE
+								if y == 7 and x == 0:
+									kl = ArtGasten.GOUD
+						v.append({"x": x, "y": y, "z": z, "k": kl})
+			if naam == "regenjas":
+				ArtVorm.bx(v, -1, 8, -2, 3, 1, 3, ArtGasten.REGENJAS_D)      # the hood
+		"zwemband":
+			for x in range(-4, 5):
+				for z in range(-4, 5):
+					var d := Vector2(float(x), float(z)).length()
+					if d > 4.3 or d < 2.0:
+						continue
+					var deel := int(floor((atan2(float(z), float(x)) + PI) / (TAU / 8.0) + 0.5)) % 2
+					for y in [0, 1]:
+						v.append({"x": x, "y": y, "z": z,
+							"k": ArtGasten.WIT if deel == 0 else ArtGasten.BAND_ROOD})
+		"tuinbroek":
+			# two legs, a seat, a bib and its two straps
+			ArtVorm.bx(v, -3, 0, -1, 3, 3, 3, ArtGasten.DENIM)
+			ArtVorm.bx(v, 1, 0, -1, 3, 3, 3, ArtGasten.DENIM)
+			ArtVorm.verf(v, -3, 3, 0, 0, -1, 1, ArtGasten.DENIM_D)
+			ArtVorm.bx(v, -3, 3, -1, 7, 2, 3, ArtGasten.DENIM)
+			ArtVorm.bx(v, -2, 5, 1, 5, 2, 1, ArtGasten.DENIM)
+			ArtVorm.bx(v, -2, 7, 1, 1, 2, 1, ArtGasten.DENIM_D)
+			ArtVorm.bx(v, 2, 7, 1, 1, 2, 1, ArtGasten.DENIM_D)
+			v.append({"x": -2, "y": 6, "z": 2, "k": ArtGasten.GOUD})
+			v.append({"x": 2, "y": 6, "z": 2, "k": ArtGasten.GOUD})
+		"schort":
+			# hanging on a little stand: the checked bib and skirt, the band, the loop
+			ArtVorm.bx(v, 0, 0, -1, 1, 9, 1, HOUT_D)
+			for y in range(1, 8):
+				var half := 3 if y < 5 else 2
+				for x in range(-half, half + 1):
+					v.append({"x": x, "y": y, "z": 0, "k": ArtGasten.SCHORT_BAND if y == 4
+						else (ArtGasten.WIT if posmod(x + y, 2) == 0 else ArtGasten.SCHORT_B)})
+			v.append({"x": -2, "y": 8, "z": 0, "k": ArtGasten.SCHORT_BAND})
+			v.append({"x": 2, "y": 8, "z": 0, "k": ArtGasten.SCHORT_BAND})
+		"rugzak":
+			ArtVorm.bx(v, -2, 0, -2, 5, 6, 4, ArtGasten.RUGZAK)
+			ArtVorm.verf(v, -2, 2, 5, 5, -2, 1, ArtGasten.RUGZAK_L)
+			ArtVorm.bx(v, -1, 1, 2, 3, 2, 1, ArtGasten.RUGZAK_ZAK)
+			ArtVorm.bx(v, -1, 6, -1, 3, 1, 1, ArtGasten.RUGZAK_D)      # the handle
+		"vleugeltjes":
+			# the two wings spread on a little stand
+			ArtVorm.bx(v, 0, 0, 0, 1, 3, 1, HOUT_D)
+			for kant in [-1, 1]:
+				for i in range(-4, 5):
+					for j in range(-4, 5):
+						var d := pow(float(i) / 2.6, 2.0) + pow(float(j) / 3.4, 2.0)
+						if d > 1.0:
+							continue
+						v.append({"x": kant * 3 + i, "y": 5 + j, "z": 0,
+							"k": ArtGasten.VLEUGEL_L if d > 0.6 else (ArtGasten.VLEUGEL_STIP if d < 0.14
+								else ArtGasten.VLEUGEL)})
+		"rolschaatsen":
+			# a pair on a little board, a boot on a row of wheels
+			for sz in [-3, 1]:
+				ArtVorm.bx(v, -3, 0, sz, 6, 1, 2, ArtGasten.ROL_WIEL)
+				for q in v:
+					if int(q["y"]) == 0 and posmod(int(q["x"]), 2) == 0:
+						q["k"] = ArtGasten.WIT
+				ArtVorm.bx(v, -3, 1, sz, 6, 1, 2, ArtGasten.ROL)
+				ArtVorm.bx(v, 1, 2, sz, 2, 3, 2, ArtGasten.ROL)
+		"knuffel":
+			# the little bear sits on the counter
+			ArtVorm.ell(v, 0.0, 2.3, 0.0, 2.3, 2.3, 2.3, ArtGasten.KNUFFEL, {"e": 2.2})
+			ArtVorm.ell(v, 0.0, 6.0, 0.0, 2.0, 1.8, 2.0, ArtGasten.KNUFFEL, {"e": 2.2})
+			for q in v:
+				if int(q["y"]) == 4:
+					q["k"] = ArtGasten.ROBIJN
+			ArtVorm.bx(v, -2, 8, -1, 1, 1, 1, ArtGasten.KNUFFEL)
+			ArtVorm.bx(v, 1, 8, -1, 1, 1, 1, ArtGasten.KNUFFEL)
+			ArtVorm.bx(v, -1, 5, 2, 2, 1, 1, ArtGasten.KNUFFEL_L)
+			ArtVorm.bx(v, -1, 1, 2, 2, 2, 1, ArtGasten.KNUFFEL_L)
 		"tiara":
 			# the crown's cushion, with the silver tiara on a gold band (the
 			# band is what shows it on a white animal)
@@ -473,6 +594,25 @@ static func waar(naam: String) -> Array:
 			for q in t:
 				q["z"] = int(q["z"]) - 7
 			_zet(v, t, 0, 2, 0)
+		# ---- the adventure's own pieces (2026-12-28, `hotel/avontuur.gd`): no
+		# stall sells them, but every piece of the wardrobe has its model
+		"sterrenkroon":
+			ArtVorm.bx(v, -3, 0, -3, 7, 2, 7, KUSSEN)
+			var sk: Array = []
+			ArtGasten.kroon(sk, [0.0, 0.0, 2.9, 2.9], 0, ArtGasten.STERKROON,
+				ArtGasten.NACHTBAND, PAPIER)
+			for q in sk:
+				q["z"] = int(q["z"]) - 7
+			_zet(v, sk, 0, 2, 0)
+		"medaille":
+			# on the pearls' cushion: the ribbon in a ring, the medal in its middle
+			ArtVorm.bx(v, -4, 0, -4, 8, 1, 8, KUSSEN)
+			for i in 10:
+				var a := float(i) / 10.0 * TAU
+				v.append({"x": int(round(cos(a) * 3.0)), "y": 1, "z": int(round(sin(a) * 3.0)),
+					"k": ArtGasten.LINT if i % 2 == 0 else PAPIER})
+			ArtVorm.bx(v, -1, 1, -1, 2, 1, 2, ArtGasten.GOUD)
+			v.append({"x": 0, "y": 2, "z": 0, "k": ArtGasten.GOUD_D})
 		"bandana":
 			# folded like the scarves, blue with white dots
 			ArtVorm.bx(v, -3, 0, -2, 7, 3, 5, ArtGasten.BANDANA)

@@ -231,6 +231,11 @@ func test_soort_en_terugval() -> void:
 	# and as a guest in the world (2026-10-07: no buffers of their own)
 	gelijk(Snd.dier_geluid("vos", false), "hond_sip", "de vos klinkt als de hond")
 	gelijk(Snd.dier_geluid("varken", true), "gans_blij", "het varken klinkt als de gans")
+	# the four of 2026-12-28 borrow one too
+	gelijk(Snd.dier_geluid("beer", false), "hond_sip", "de beer bromt als de hond")
+	gelijk(Snd.dier_geluid("kikker", true), "gans_blij", "de kikker kwaakt als de gans")
+	gelijk(Snd.dier_geluid("pinguin", true), "gans_blij", "de pinguïn ook")
+	gelijk(Snd.dier_geluid("olifant", false), "poes_sip", "de olifant leent de stem van de poes")
 	World.zet(GAST, World.kamer_nu(), 20.0, 20.0, {"kind": "varken"})
 	gelijk(Snd.dier_geluid(GAST, false), "gans_sip", "ook als gast in de wereld")
 	# an unknown animal gets the neutral pair every game already knows

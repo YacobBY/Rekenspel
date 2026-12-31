@@ -7,18 +7,39 @@ extends Proef
 
 ## The phones: the S23 in a Chrome tab (address bar), 360x740, the S23 full
 ## screen, a Pixel 7.
-const TELEFOONS := [Vector2i(360, 660), Vector2i(360, 740), Vector2i(360, 780), Vector2i(412, 915)]
-## ... and everything that keeps the layout it had.
+## And the upright TABLETS (owner 2026-12-28: "focussen op verticale telefoon en
+## tablet formaat"): one is laid out as a phone of `UiThema.TABLET_BREED` units
+## wide (`UiThema.zoom_voor`), so here they are the screens the shell then sees —
+## an iPad (768x1024 -> 480x640) and a long Android tablet (800x1280 -> 480x768).
+const TELEFOONS := [Vector2i(360, 660), Vector2i(360, 740), Vector2i(360, 780), Vector2i(412, 915),
+	Vector2i(480, 640), Vector2i(480, 768)]
+## ... and everything that keeps the layout it had.  768x1024 and 800x1280 are
+## in it as UNITS: a window that size of nearly square shape, or the tablet with
+## `?tablet=0` — the real upright tablet never reaches the shell at that size.
 const ANDERE := [Vector2i(1024, 768), Vector2i(768, 1024), Vector2i(1280, 800),
 	Vector2i(800, 1280), Vector2i(740, 360), Vector2i(915, 412)]
+## [the window in CSS pixels, the units it is laid out in]; zoom = the ratio.
+const TABLETS := [
+	[Vector2(768, 1024), Vector2(480, 640)],      # iPad, full screen
+	[Vector2(768, 954), Vector2(480, 596)],       # iPad in Safari
+	[Vector2(744, 1026), Vector2(480, 662)],      # iPad mini
+	[Vector2(800, 1280), Vector2(480, 768)],      # a long Android tablet
+	[Vector2(1024, 1366), Vector2(480, 640)],     # iPad Pro 12.9
+	[Vector2(600, 960), Vector2(480, 768)],       # a small 7 inch tablet
+]
 
 ## [frame, room walking, room in a game], by hand: whole bands of 52 plus 6.
+## ONE border since 2026-12-29 (the rooms are narrow and long and take the height
+## themselves): walking is what a game was.
 const MATEN := [
 	[Vector2(360, 536), 318.0, 318.0],     # 360x660
-	[Vector2(360, 616), 318.0, 370.0],     # 360x740
-	[Vector2(360, 656), 318.0, 422.0],     # 360x780
-	[Vector2(412, 791), 422.0, 526.0],     # 412x915
+	[Vector2(360, 616), 370.0, 370.0],     # 360x740
+	[Vector2(360, 656), 422.0, 422.0],     # 360x780, the S23
+	[Vector2(412, 791), 526.0, 526.0],     # 412x915
 	[Vector2(360, 456), 266.0, 266.0],     # the smallest
+	[Vector2(480, 516), 318.0, 318.0],     # an upright iPad: 768x1024 as 480x640
+	[Vector2(480, 644), 422.0, 422.0],     # an upright 800x1280 tablet as 480x768
+	[Vector2(480, 472), 266.0, 266.0],     # the iPad in Safari: 768x954 as 480x596
 ]
 
 var _vp: SubViewport = null
@@ -86,7 +107,7 @@ func test_de_grens_per_kader() -> void:
 		gelijk(UiThema.kamer_hoog(k), rij[1], "%s: de kamer bij het rondlopen" % str(k))
 		gelijk(UiThema.kamer_hoog(k, true), rij[2], "%s: de kamer in een spel" % str(k))
 	for y in range(456, 960, 7):
-		for x in [320.0, 340.0, 360.0, 393.0, 412.0, 460.0]:
+		for x in [320.0, 340.0, 360.0, 393.0, 412.0, 460.0, 480.0]:
 			var k := Vector2(x, y)
 			if not UiThema.is_staand(k):
 				continue
@@ -95,6 +116,30 @@ func test_de_grens_per_kader() -> void:
 				waar(k.y - h >= UiThema.PANEEL_MIN, "%s: het paneel is hoog genoeg (%.0f)" % [str(k), k.y - h])
 				waar(h >= 5.0 * UiThema.BAND, "%s: de kamer houdt vijf banden (%.0f)" % [str(k), h])
 				waar(is_equal_approx(fmod(h - UiThema.BAND_RAND, UiThema.BAND), 0.0), "%s: hele banden" % str(k))
+
+## An upright tablet is a large upright phone: one unit is `zoom` CSS pixels, the
+## window is 480 units wide, and the frame that is left is an upright one.
+func test_een_staande_tablet_is_een_grote_telefoon() -> void:
+	for rij in TABLETS:
+		var css: Vector2 = rij[0]
+		var eenheden: Vector2 = rij[1]
+		var zoom := UiThema.zoom_voor(css)
+		waar(zoom > 1.0, "%s: een eenheid is groter dan een pixel" % str(css))
+		gelijk(roundf(css.x / zoom), eenheden.x, "%s: %d eenheden breed" % [str(css), int(eenheden.x)])
+		gelijk(roundf(css.y / zoom), eenheden.y, "%s: %d eenheden hoog" % [str(css), int(eenheden.y)])
+		# what the shell leaves the world: the badges over it, the tabs under it
+		var kader := Vector2(eenheden.x, eenheden.y - 12.0 - UiThema.HOT - UiTabbalk.HOOG - 8.0)
+		waar(UiThema.is_staand(kader), "%s: het kader %s is staand" % [str(css), str(kader)])
+		waar(kader.y - UiThema.kamer_hoog(kader) >= UiThema.PANEEL_MIN, "%s: het paneel is hoog genoeg" % str(css))
+	# a phone, a lying screen and a nearly square window keep one unit = one pixel
+	for css in [Vector2(360, 780), Vector2(412, 915), Vector2(519, 900), Vector2(1024, 768),
+			Vector2(1280, 800), Vector2(915, 412), Vector2(768, 900), Vector2(820, 880)]:
+		gelijk(UiThema.zoom_voor(css), 1.0, "%s: geen zoom" % str(css))
+	# the switch to compare with the tablet layout of before
+	UiThema.tablet_staand_aan = false
+	gelijk(UiThema.zoom_voor(Vector2(768, 1024)), 1.0, "uit: de tablet als tablet")
+	UiThema.tablet_staand_aan = true
+	gelijk(UiThema.zoom_voor(Vector2(768, 1024)), 1.6, "aan: weer een grote telefoon")
 
 func test_geen_ander_scherm_is_staand() -> void:
 	for k in [Vector2(990, 637), Vector2(734, 788), Vector2(1170, 669), Vector2(766, 1044),
@@ -144,7 +189,9 @@ func test_een_spel_krijgt_zijn_eigen_grens() -> void:
 	await _op(Vector2i(360, 780))
 	var lopen := Ui.paneel_rect()
 	Ui.zet_staand_spel(true)
-	waar(Ui.paneel_rect().size.y < lopen.size.y, "in een spel is het paneel lager (%s)" % str(Ui.paneel_rect()))
+	# one border since 2026-12-29: a game starts and the room does not move
+	gelijk(Ui.paneel_rect(), lopen, "in een spel staat de grens waar hij stond (%s)" % str(Ui.paneel_rect()))
+	gelijk(lopen.size.y, 234.0, "op de S23 is het paneel 234 hoog, de kamer 422")
 	gelijk(World.balk_hoog(), Ui.paneel_rect().size.y, "de wereld weet het meteen")
 	Ui.zet_staand_spel(false)
 	gelijk(Ui.paneel_rect(), lopen, "en erna is het terug")
@@ -316,14 +363,19 @@ func test_de_spellen_van_elke_kamer_staan_in_het_paneel() -> void:
 			gelijk(tegels.size() - (1 if dbg.has("bel") else 0), wil, "%s: alle spellen staan er" % wat)
 		await _af()
 
-## A small pictogram over the thing, and the thing itself starts the game too.
+## The thing glitters (since 2026-12-29, `Hits.PIPS`; a small round pictogram
+## before), and the thing itself starts the game too.
 func test_het_voorwerp_start_het_spel() -> void:
 	await _op(Vector2i(360, 660))
 	Hotel.naar_kamer("tuin")
 	await _frames(3)
 	var s := Hits.spot("spel_tobbe")
-	waar(s.pip != null and s.pip.visible, "er staat een rondje bij de tobbe")
-	gelijk(s.pip.text, (s.knoop as UiHotKnop).icoon(), "met het pictogram van de tegel")
+	waar(s.pip != null and s.pip.visible, "de tobbe is gemerkt")
+	if Hits.PIPS:
+		gelijk((s.pip as Label).text, (s.knoop as UiHotKnop).icoon(), "met het pictogram van de tegel")
+	else:
+		waar(s.pip is UiGlinster, "de tobbe glinstert")
+		waar(s.vlak_nu.grow(1.5).encloses(Rect2(s.pip.position, s.pip.size)), "op de tobbe zelf")
 	waar(s.vangvlak != null and s.vangvlak.visible, "de tobbe zelf neemt een tik")
 	waar(Ui.kamer_deel().intersects(Rect2(s.vangvlak.position, s.vangvlak.size)), "in de kamer, niet in het paneel")
 	gelijk(s.vangvlak.knop, s.knoop, "en drukt op de knop")

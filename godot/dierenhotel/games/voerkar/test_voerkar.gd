@@ -2197,7 +2197,10 @@ func _keur_dichterbij(wat: String, was: float, vakken: Array) -> void:
 	var kamer := Ui.kamer_deel().size
 	var nu := float(World.schaal()["k"])
 	print("[probe] voerkar staand ", wat, " schaal %.2f -> %.2f" % [was, nu])
-	waar(nu >= was * 1.3, "%s: de camera staat dichterbij (%.2f, was %.2f)" % [wat, nu, was])
+	# 1.3 times closer than a WHOLE room — or, in a room that is narrow already
+	# (`Rooms.Kamer.kern`, 2026-12-29), at least as close as the child walks in it
+	waar(nu >= was * 1.3 or (nu >= was and nu >= 1.0),
+		"%s: de camera staat dichterbij (%.2f, was %.2f)" % [wat, nu, was])
 	var kar: Dictionary = World.ding("kar")
 	vakken.append(World.vlak_van(str(kar["model"]), float(kar["x"]), float(kar["z"]), 0.0))
 	for v: Rect2 in vakken:

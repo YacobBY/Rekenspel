@@ -686,7 +686,11 @@ const DIER_LENGTE := {
 const DIEREN := ["hond", "poes", "konijn", "gans"]   ## = the HTML's four of ArtGasten.SOORTEN
 ## The two of 2026-10-07 borrow a voice (no buffer of their own): the fox yips
 ## and whimpers like the dog, the pig's grunt is nearest the goose's nasal honk.
-const DIER_STEM := {"vos": "hond", "varken": "gans"}
+## The four of 2026-12-28 borrow one too: the bear growls low like the dog, the
+## frog's croak and the penguin's squawk are nearest the goose, and the
+## elephant's little trumpet is the cat's long "mauw".
+const DIER_STEM := {"vos": "hond", "varken": "gans",
+	"beer": "hond", "kikker": "gans", "pinguin": "gans", "olifant": "poes"}
 const DIER_MS := 400      ## one animal voice per mood within this many ms
 const SLIK_MS := 150      ## a `zacht` this close to an animal's "aww" is swallowed
 const BLIJ_NA := 0.20     ## s after `ja()` before the animal of the turn cheers
@@ -973,6 +977,7 @@ const WERELD_LENGTE := {
 	"gewicht": 0.36, "sleutel": 0.32, "plof": 0.18, "sticker": 0.24,
 	"bubbel": 0.34, "kleed_aan": 0.52, "kleed_uit": 0.22, "avond": 1.10,
 	"vogel": 0.42, "bloop": 0.16, "sterval": 0.70, "snurk": 0.70,
+	"krijt": 0.16,
 }
 ## Not twice within this many ms: a burst of taps, or the bowls chewing.
 const WERELD_MS := {
@@ -980,6 +985,7 @@ const WERELD_MS := {
 	"gewicht": 60, "sleutel": 80, "plof": 60, "sticker": 60, "bubbel": 120,
 	"kleed_aan": 80, "kleed_uit": 80, "avond": 1000,
 	"vogel": 2000, "bloop": 600, "sterval": 3000, "snurk": 5000,
+	"krijt": 110,
 }
 const KASSA_MS := 120     ## a `ster` this soon after `kassa` waits for the coins ...
 const KASSA_S := 0.30     ## ... this many seconds
@@ -1006,6 +1012,11 @@ func kassa() -> void:
 ## ZWIEP — een blad schuift open
 func zwiep() -> void:
 	_wereld("zwiep")
+
+## KRS — een krijtje over het bord (`UiSchrijfvlak`, 2026-12-27): terwijl het
+## kind schrijft, hoogstens negen keer per seconde
+func krijt() -> void:
+	_wereld("krijt")
 
 ## KRR-KRR — een dier knabbelt aan zijn bakje, één hapje uit de bak
 func knabbel() -> void:
@@ -1122,6 +1133,10 @@ func _bouw_wereld(naam: String) -> PackedFloat32Array:
 		"zwiep":
 			# a sheet slides up: air that rises from 700 to 2600 Hz and swells
 			_ruis(b, 0.18, 700, 2600, 0.45, 0.0, 21, 0.09, 1.4)
+		"krijt":
+			# chalk on slate: two short dry scrapes, high and thin, no ring
+			_ruis(b, 0.07, 3400, 2900, 0.20, 0.0, 71, 0.012, 2.4)
+			_ruis(b, 0.05, 4200, 3600, 0.13, 0.05, 72, 0.008, 2.8)
 		"knabbel":
 			# three small bites: krr-krr-krr, each one a little different
 			var hap := [2300.0, 1900.0, 2600.0]

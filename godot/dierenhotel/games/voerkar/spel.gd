@@ -90,8 +90,10 @@ const DICHTBIJ := {
 	"kamer2": {"van": Vector2(15, 35), "tot": Vector2(90, 105), "hoog": 30},
 }
 
-const SOORT_ICO := {"puppy": "🐶", "poes": "🐱", "konijn": "🐰", "gans": "🦆", "vos": "🦊", "varken": "🐷"}
-const KIND_ICO := {"hond": "🐶", "poes": "🐱", "konijn": "🐰", "gans": "🦆", "vos": "🦊", "varken": "🐷"}
+const SOORT_ICO := {"puppy": "🐶", "poes": "🐱", "konijn": "🐰", "gans": "🦆", "vos": "🦊", "varken": "🐷",
+	"beer": "🐻", "kikker": "🐸", "pinguïn": "🐧", "olifant": "🐘"}
+const KIND_ICO := {"hond": "🐶", "poes": "🐱", "konijn": "🐰", "gans": "🦆", "vos": "🦊", "varken": "🐷",
+	"beer": "🐻", "kikker": "🐸", "pinguin": "🐧", "olifant": "🐘"}
 const DIER_ONBEKEND := "🐾"
 
 # ------------------------------------------------ kindteksten (F3, §7.7)

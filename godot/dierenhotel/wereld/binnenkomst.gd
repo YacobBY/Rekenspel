@@ -20,6 +20,14 @@ extends RefCounted
 ##           — the fox's mouse jump — then sweeps its tail;
 ##   varken  (2026-10-07) roots at the doormat with a grunt, waddles in on
 ##           short legs with a little sway, and wiggles happily at the desk.
+##   beer    (2026-12-28) sniffs the air in the doorway, lumbers in with a slow
+##           roll of the shoulders, sits down with a bump at the desk and waves;
+##   kikker  (2026-12-28) leaps in — few hops, long and high, a "plop" on every
+##           landing — and croaks happily on its spot;
+##   pinguin (2026-12-28) flaps its flippers in the doorway, waddles in with the
+##           biggest sway of all, and ends with a little jump and a flap;
+##   olifant (2026-12-28) lifts its trunk in the doorway, strides in slow and
+##           level on heavy feet, and waves its trunk twice at the desk.
 ## Three to four seconds each, and every one ends in the plain waiting pose, on
 ## the spot the hotel asked for.
 ##
@@ -72,6 +80,14 @@ static func plan(kind: String, r, ingang: Dictionary, doel: Vector2) -> Array:
 			slagen = _vos(pad)
 		"varken":
 			slagen = _varken(pad)
+		"beer":
+			slagen = _beer(pad)
+		"kikker":
+			slagen = _kikker(pad)
+		"pinguin":
+			slagen = _pinguin(pad)
+		"olifant":
+			slagen = _olifant(pad)
 		_:
 			slagen = _hond(pad)
 	return _met_deur(slagen, pad[0])
@@ -274,6 +290,79 @@ static func _varken(pad: Array[Vector2]) -> Array:
 	uit.append({"soort": "geluid", "naam": "knabbel"})
 	uit.append({"soort": "stil", "n": 8, "poses": ["blijA", "blijB"], "per": 2,
 		"hup": 1.5, "zij": 1.6})
+	uit.append({"soort": "pluis", "n": 2, "kl": ArtEffect.STER_KL[1], "omhoog": true})
+	uit.append({"soort": "stil", "n": 2, "poses": ["rust"], "per": 2})
+	return uit
+
+# ------------------------------------------------- de vier van 2026-12-28
+
+## The bear: a look and a long sniff at the air, a slow lumber in with a roll
+## from side to side, and at the desk it sits down with a bump, waves and is glad.
+static func _beer(pad: Array[Vector2]) -> Array:
+	var uit: Array = [
+		{"soort": "stil", "n": 3, "poses": ["kijk"], "per": 3},
+		{"soort": "stil", "n": 6, "poses": ["snuif", "kijk"], "per": 3},
+	]
+	for i in range(1, pad.size()):
+		uit.append({"soort": "loop", "naar": pad[i], "v": 2.5, "poses": ["loopA", "loopB"],
+			"stap": 2.4, "bob": 1.2, "zij": 1.1, "rem": i == pad.size() - 1})
+	uit.append({"soort": "geluid", "naam": "plof"})
+	uit.append({"soort": "stil", "n": 6, "poses": ["zit"], "per": 6})
+	uit.append({"soort": "stil", "n": 6, "poses": ["zwaai", "blijA"], "per": 3})
+	uit.append({"soort": "pluis", "n": 2, "kl": ArtEffect.STER_KL[1], "omhoog": true})
+	uit.append({"soort": "stil", "n": 2, "poses": ["rust"], "per": 2})
+	return uit
+
+## How far a frog's leap goes, and how many ticks it hangs in the air.
+const SPRONG_KIKKER := 16.0
+
+## The frog: a look, then long high leaps all the way with a "plop" on every
+## landing and a short squat between them, and a happy croak on its spot.
+static func _kikker(pad: Array[Vector2]) -> Array:
+	var uit: Array = [
+		{"soort": "stil", "n": 4, "poses": ["kijk"], "per": 4},
+	]
+	var hops := _langs(pad, 0, SPRONG_KIKKER)
+	for i in hops.size():
+		uit.append({"soort": "hup", "naar": hops[i], "n": 5, "hoog": 6.5, "land": 2})
+		uit.append({"soort": "geluid", "naam": "plop", "hand": i % 4})
+	uit.append({"soort": "stil", "n": 8, "poses": ["blijA", "blijB"], "per": 2, "hup": 3.0})
+	uit.append({"soort": "pluis", "n": 2, "kl": ArtEffect.STER_KL[0], "omhoog": true})
+	uit.append({"soort": "stil", "n": 2, "poses": ["rust"], "per": 2})
+	return uit
+
+## The penguin: a look, three flaps of its flippers in the doorway, a waddle in
+## with the biggest sway of all, and at the desk one little jump and a last flap.
+static func _pinguin(pad: Array[Vector2]) -> Array:
+	var uit: Array = [
+		{"soort": "stil", "n": 3, "poses": ["kijk"], "per": 3},
+		{"soort": "geluid", "naam": "plop", "hand": 2},
+		{"soort": "stil", "n": 6, "poses": ["fladder", "rust"], "per": 2, "zij": 1.0},
+	]
+	for i in range(1, pad.size()):
+		uit.append({"soort": "loop", "naar": pad[i], "v": 2.3, "poses": ["loopA", "loopB"],
+			"stap": 1.8, "bob": 0.8, "zij": 3.6, "rem": i == pad.size() - 1})
+	uit.append({"soort": "geluid", "naam": "hup"})
+	uit.append({"soort": "hup", "n": 4, "hoog": 3.0, "land": 1})
+	uit.append({"soort": "stil", "n": 6, "poses": ["fladder", "blijA"], "per": 2})
+	uit.append({"soort": "pluis", "n": 2, "kl": ArtEffect.STER_KL[0], "omhoog": true})
+	uit.append({"soort": "stil", "n": 2, "poses": ["rust"], "per": 2})
+	return uit
+
+## The elephant: its trunk goes up in the doorway (the glad pose lifts it), it
+## strides in slow and level with a thump at every turn, pricks its big ears at
+## the desk and waves its trunk twice.
+static func _olifant(pad: Array[Vector2]) -> Array:
+	var uit: Array = [
+		{"soort": "stil", "n": 3, "poses": ["kijk"], "per": 3},
+		{"soort": "stil", "n": 6, "poses": ["blijA", "kijk"], "per": 3},
+	]
+	for i in range(1, pad.size()):
+		uit.append({"soort": "geluid", "naam": "plof"})
+		uit.append({"soort": "loop", "naar": pad[i], "v": 2.5, "poses": ["loopA", "loopB"],
+			"stap": 3.0, "bob": 0.6, "rem": i == pad.size() - 1})
+	uit.append({"soort": "stil", "n": 3, "poses": ["tril"], "per": 3})
+	uit.append({"soort": "stil", "n": 8, "poses": ["blijB", "rust"], "per": 2, "hup": 1.0})
 	uit.append({"soort": "pluis", "n": 2, "kl": ArtEffect.STER_KL[1], "omhoog": true})
 	uit.append({"soort": "stil", "n": 2, "poses": ["rust"], "per": 2})
 	return uit

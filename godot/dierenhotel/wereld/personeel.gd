@@ -33,9 +33,13 @@ const LIJST := [
 	{"id": "p_balie", "kamer": "receptie", "kind": "konijn", "vacht": "konijn_grijs",
 		"pak": "receptie", "x": 80, "z": 6, "kijk": 1, "hoog": 3, "doet": ["kijk", "kwispel", "tril"]},
 	{"id": "p_piccolo", "kamer": "receptie", "kind": "vos", "vacht": "vos_pool",
-		"pak": "piccolo", "x": 30, "z": 112, "kijk": 1, "doet": ["kijk", "kwispel"]},
+		# 2026-12-29: right of the front door (it moved to x 72..98), in the room's
+		# core, by the corner of the rug.  The furniture book's counter stands on
+		# the rug in front of him and the guest of `sleutels` waits there on a
+		# lying screen (90, 102): he steps aside for both
+		"pak": "piccolo", "spel": ["meubels", "sleutels"], "x": 113, "z": 90, "kijk": -1, "doet": ["kijk", "kwispel"]},
 	{"id": "p_tuinman", "kamer": "tuin", "kind": "konijn", "vacht": "konijn_bruin",
-		"pak": "tuinman", "x": 118, "z": 24, "kijk": -1, "doet": ["snuif", "kijk"],
+		"pak": "tuinman", "spel": ["pootjes"], "spel_staand": ["poortjes"], "x": 110, "z": 90, "kijk": -1, "doet": ["snuif", "kijk"],
 		"prop": [{"n": "gieter", "dx": -13, "dz": 8}]},
 	{"id": "p_badmeester", "kamer": "zwembad", "kind": "gans", "vacht": "gans_eend",
 		"pak": "badmeester", "acc": ["zonnebril"], "x": 76, "z": 7, "kijk": 1, "hoog": 13,
@@ -44,7 +48,7 @@ const LIJST := [
 	{"id": "p_ranja", "kamer": "zwembad", "kind": "konijn", "vacht": "konijn_zwart",
 		"pak": "ranja", "x": 32, "z": 59, "kijk": 1, "doet": ["kijk", "kwispel"]},
 	{"id": "p_kweker", "kamer": "kas", "kind": "hond", "vacht": "hond_bruin",
-		"pak": "kweker", "spel_staand": ["hekjes"], "acc": ["laarsjes"], "x": 42, "z": 106, "kijk": 1, "doet": ["snuif", "kijk"]},
+		"pak": "kweker", "spel_staand": ["hekjes"], "acc": ["laarsjes"], "x": 50, "z": 104, "kijk": 1, "doet": ["snuif", "kijk"]},
 	{"id": "p_postbode", "kamer": "postkamer", "kind": "hond", "vacht": "hond_wit",
 		"spel": ["nota", "route"], "pak": "postbode", "x": 62, "z": 84, "kijk": -1, "doet": ["kijk", "kwispel"]},
 	# ---- de eerste verdieping
@@ -53,35 +57,40 @@ const LIJST := [
 	{"id": "p_kok", "kamer": "keuken", "kind": "varken", "vacht": "varken_bruin",
 		"pak": "kok", "x": 54, "z": 21, "kijk": 1, "doet": ["snuif", "hap", "kijk"]},
 	{"id": "p_afwas", "kamer": "keuken", "kind": "gans", "vacht": "gans_grijs",
-		"pak": "afwas", "x": 10, "z": 56, "kijk": 1, "doet": ["kijk", "tril"]},
+		"pak": "afwas", "x": 10, "z": 42, "kijk": 1, "doet": ["kijk", "tril"]},
 	{"id": "p_bakker", "kamer": "bakkerij", "kind": "hond", "vacht": "hond_zwart",
 		"pak": "bakker", "x": 68, "z": 20, "kijk": -1, "doet": ["snuif", "kijk"]},
 	# ---- de winkels
 	{"id": "p_hoeden", "kamer": "winkels", "kind": "poes", "vacht": "poes_zwart",
-		"pak": "hoeden", "spel_staand": ["sjaals"], "spel": ["hoeden"], "x": 39, "z": 31, "kijk": -1, "doet": ["kijk", "kwispel"]},
+		"pak": "hoeden", "spel_staand": ["sjaals"], "spel": ["hoeden", "foto"], "x": 39, "z": 31, "kijk": -1, "doet": ["kijk", "kwispel"]},
 	{"id": "p_sjaals", "kamer": "winkels", "kind": "konijn", "vacht": "konijn_bruin",
-		"pak": "sjaals", "spel_staand": ["schoenen"], "spel": ["sjaals"], "acc": ["streepsjaal"], "x": 71, "z": 31, "kijk": -1,
+		"pak": "sjaals", "spel_staand": ["schoenen"], "spel": ["sjaals", "foto"], "acc": ["streepsjaal"], "x": 69, "z": 31, "kijk": -1,
 		"doet": ["tril", "kijk"]},
 	{"id": "p_schoenen", "kamer": "winkels", "kind": "hond", "vacht": "hond_grijs",
-		"pak": "schoenen", "spel_staand": ["kraam"], "spel": ["schoenen"], "acc": ["gympjes"], "x": 103, "z": 31, "kijk": -1,
+		"pak": "schoenen", "spel_staand": ["kraam"], "spel": ["schoenen"], "acc": ["gympjes"], "x": 117, "z": 93, "kijk": -1,
 		"doet": ["kwispel", "kijk"]},
 	{"id": "p_souvenirs", "kamer": "winkels", "kind": "varken", "vacht": "varken_vlek",
-		"pak": "souvenirs", "spel": ["kraam"], "acc": ["bloem"], "x": 135, "z": 31, "kijk": -1,
+		"pak": "souvenirs", "spel": ["kraam"], "acc": ["bloem"], "x": 147, "z": 93, "kijk": -1,
 		"doet": ["kijk", "tril"]},
 	{"id": "p_luxe", "kamer": "winkels", "kind": "vos", "vacht": "vos_zilver",
 		"pak": "luxe", "x": 15, "z": 60, "kijk": -1, "doet": ["kijk"]},
 	{"id": "p_fotograaf", "kamer": "winkels", "kind": "poes", "vacht": "poes_rood",
-		"pak": "fotograaf", "spel_staand": ["kraam"], "x": 150, "z": 66, "kijk": -1, "doet": ["kijk", "tril"]},
+		"pak": "fotograaf", "x": 94, "z": 20, "kijk": -1, "doet": ["kijk", "tril"]},
 	# ---- spelen, muziek, het dak, de kelder
 	{"id": "p_spelleider", "kamer": "speelzaal", "kind": "hond", "vacht": "hond_grijs",
 		"spel": ["sjoel"], "pak": "spelleider", "spel_staand": ["spiegel", "bouwplan", "wip"], "x": 78, "z": 92, "kijk": 1, "doet": ["blij", "kijk", "kwispel"]},
 	{"id": "p_dirigent", "kamer": "muziekkamer", "kind": "poes", "vacht": "poes_wit",
-		"pak": "dirigent", "x": 12, "z": 36, "kijk": 1, "doet": ["tril", "kijk"]},
+		"pak": "dirigent", "spel_staand": ["schooltje"], "x": 12, "z": 36, "kijk": 1, "doet": ["tril", "kijk"]},
 	{"id": "p_sterrenkijker", "kamer": "dakterras", "kind": "konijn", "vacht": "konijn_grijs",
 		"spel": ["sterren", "groepsfoto"], "pak": "sterrenkijker", "spel_staand": ["feesttafel", "film"], "acc": ["sterrenbril"], "x": 78, "z": 90, "kijk": 1,
 		"doet": ["kijk", "tril"]},
 	{"id": "p_ober", "kamer": "dakterras", "kind": "gans", "vacht": "gans_grijs",
-		"spel": ["feesttafel"], "pak": "ober", "x": 96, "z": 24, "kijk": -1, "doet": ["kijk", "tril"]},
+		# (2026-12-29: from (96, 24), where he stood in front of the stack of party
+		# tables — the thing the game's entry hangs on — to the middle of the party
+		# floor, left of the stack and clear of the lift's sign; upright the film's
+		# chairs stand right in front of that place and the star view and the
+		# photo's view hang half over him, so he steps aside for those three)
+		"spel": ["feesttafel"], "pak": "ober", "spel_staand": ["film", "sterren", "groepsfoto"], "x": 90, "z": 38, "kijk": -1, "doet": ["kijk", "tril"]},
 	{"id": "p_was", "kamer": "wasserij", "kind": "varken", "vacht": "varken_vlek",
 		"pak": "was", "x": 86, "z": 19, "kijk": -1, "doet": ["kijk", "snuif"]},
 ]

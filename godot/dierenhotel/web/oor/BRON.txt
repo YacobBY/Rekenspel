@@ -1,0 +1,28 @@
+Het oor van Dierenhotel Kwispelsteeg ("Zeggen": een kind zegt het antwoord van een som) draait helemaal op het toestel.
+Het bestaat uit deze delen; elk met zijn bron en licentie.
+
+  lib/vosk-kern.js
+      De WebAssembly-bouw van Vosk (https://github.com/alphacep/vosk-api, Alpha Cephei Inc., Apache License 2.0), dat
+      rust op Kaldi (https://github.com/kaldi-asr/kaldi, Apache License 2.0) en OpenFst (http://www.openfst.org,
+      Apache License 2.0), uit het npm-pakket vosk-browser 0.0.8 (https://github.com/ccoreilly/vosk-browser,
+      Copyright Ciaran O'Reilly, Apache License 2.0;
+      https://registry.npmjs.org/vosk-browser/-/vosk-browser-0.0.8.tgz,
+      sha256 fd16fc7e64c935d7a79cf07c8f67d84232b6485376a59144af8a234979a9a4b4).
+      GEWIJZIGD: het is de tekst van de rekendraad uit dat pakket met een regel veranderd (`new RecognizerWorker();` is
+      `self.DhVosk = LoadVosk;` geworden) en een kop van vijf regels erboven.  Het script dat dat doet, en dat nagaat of
+      het bestand hier daar byte voor byte uit komt: tools/maak_oor_kern.sh in de bron van het spel.
+      In dat bestand staat ook tslib (Copyright Microsoft Corporation, 0BSD; de tekst staat in het bestand zelf).
+
+  modellen/vosk-model-small-nl-0.22.zip
+      Het kleine Nederlandse model van Vosk, ongewijzigd: https://alphacephei.com/vosk/models (Apache License 2.0),
+      sha256 039811c3b829de64e4f123a9f684a53784005b212a346ac0b899dc7efce2ed0a.  Niet in git; tools/haal_oor.sh haalt het.
+
+  oor.js, oor-werker.js
+      Van het spel zelf, met delen naar het oor van Leesspel (https://github.com/YacobBY/Leesspel, map oor/: oor.js,
+      microfoon.js, omreken.js, opname-worklet.js, tinyasr-werker.js, beurt.js; zelfde eigenaar): de microfoon, het
+      omrekenen naar 16 kHz, het ophalen met controle en bewaren, en de regel wanneer een uiting voorbij is.
+      GNU General Public License, versie 3 of later (GPL-3.0-or-later): https://www.gnu.org/licenses/gpl-3.0.html.
+      De bron is wat hier staat: het zijn gewone tekstbestanden.
+
+De tekst van de Apache License 2.0 staat hiernaast: LICENSE-Apache-2.0.txt (https://www.apache.org/licenses/LICENSE-2.0).
+Er is geen enkele garantie, van geen van de delen.

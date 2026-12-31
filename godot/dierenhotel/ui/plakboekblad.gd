@@ -88,7 +88,7 @@ static func open() -> UiBlad:
 		if not per_kamer.has(k):
 			continue
 		var r := Rooms.get_kamer(k)
-		inhoud.append(_kop("Kop_" + k, "%s %s" % [r.icoon, r.naam], mt))
+		inhoud.append(_kop("Kop_" + k, kamer_kop(s, k), mt))
 		var raster := _raster("Raster_" + k)
 		var kleur: Color = KLEUREN[nr % KLEUREN.size()]
 		for id in per_kamer[k]:
@@ -199,6 +199,20 @@ static func _regel_hoogte(maat: int) -> float:
 	if f == null:
 		return float(maat) * 1.4
 	return f.get_height(maat)
+
+## A room's heading: "🍪 Keuken", with the room's cup behind it once every game
+## of the room has its sticker ("🍪 Keuken 🥉", `Avontuur.beker`), and a lock
+## in front while the adventure has not opened the room yet ("🔒 Zwembad").
+static func kamer_kop(s: Dictionary, kamer: String) -> String:
+	var r := Rooms.get_kamer(kamer)
+	if r == null:
+		return kamer
+	if not Avontuur.is_open(s, kamer):
+		return "%s %s" % [UiTekst.AVONTUUR_SLOT_ICOON, r.naam]
+	var beker := Avontuur.beker(s, kamer) if Avontuur.aan else 0
+	if beker > 0:
+		return "%s %s %s" % [r.icoon, r.naam, Avontuur.beker_icoon(beker)]
+	return "%s %s" % [r.icoon, r.naam]
 
 static func _kop(naam: String, tekst: String, mt: Dictionary) -> Label:
 	var l := Label.new()

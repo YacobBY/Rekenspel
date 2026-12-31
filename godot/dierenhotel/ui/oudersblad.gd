@@ -115,6 +115,11 @@ static func open(n: int, terug: Callable, stil := false) -> UiBlad:
 		maxi(1, dag - sinds + 1) if sinds > 0 else dag, sinds), int(mt.get("basis", 16)),
 		UiThema.INKT2, w))
 
+	# the adventure (`hotel/avontuur.gd`): how far this hotel has opened, and
+	# the grown-up's switch that opens every room at once (and back)
+	if Avontuur.aan:
+		inhoud.append(_avontuur(n, s, terug, mt, w))
+
 	# the strands: played ones first, in school order, then the rest
 	var gespeeld: Array[Control] = []
 	var niet: Array[Control] = []
@@ -139,6 +144,44 @@ static func open(n: int, terug: Callable, stil := false) -> UiBlad:
 	print("[probe] ouders hotel=", n, " beurten=", int(tot["n"]), " goed=", int(tot["g"]),
 		" lijnen=", gespeeld.size(), "+", niet.size())
 	return blad
+
+## The adventure of hotel `n`: one line — the rank, the stars earned, how many
+## of the nine rooms are open — and the switch `Kavontuur`, "🔓 Alle kamers
+## openen" (a visiting cousin, a child who wants one game in the music room) or
+## "🔒 Kamers weer verdienen".  Switched off again, every room in use stays
+## open (`Avontuur.zet_vrij`).  `systeem:` for the rekenwacht, like every
+## button here.
+static func _avontuur(n: int, s: Dictionary, terug: Callable, mt: Dictionary, w: float) -> Control:
+	var kolom := VBoxContainer.new()
+	kolom.name = "Avontuur"
+	kolom.add_theme_constant_override("separation", 4)
+	var vrij := Avontuur.is_vrij(s)
+	var open := Avontuur.STAPPEN.size() - Avontuur.dicht(s).size()
+	var zin := UiTekst.AVONTUUR_OUDERS_VRIJ if vrij else UiTekst.avontuur_ouders(
+		Avontuur.rang_tekst(s), Avontuur.sterren(s), open, Avontuur.STAPPEN.size())
+	kolom.add_child(_regel("Stand", zin, int(mt.get("basis", 16)), UiThema.INKT2, w))
+	var b := _knop("Kavontuur", UiTekst.AVONTUUR_WEER_SLOT if vrij else UiTekst.AVONTUUR_ALLES_OPEN, mt)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(func() -> void:
+		Reken.laat_door("spel", "systeem:ouders_avontuur", b)
+		Snd.tik()
+		zet_avontuur(n, not vrij)
+		UiOudersBlad.open(n, terug, true))
+	kolom.add_child(b)
+	return kolom
+
+## The parents' switch for hotel `n`: the running hotel in memory (and its
+## doors at once), another one in its file.
+static func zet_avontuur(n: int, vrij: bool) -> void:
+	if State.gestart() and n == State.hotel:
+		Hotel.zet_avontuur_vrij(vrij)
+		return
+	var s := State.lees_hotel(n)
+	if s.is_empty():
+		return
+	Avontuur.zet_vrij(s, vrij)
+	State.zet_hotel(n, s)
+	print("[probe] avontuur vrij=", vrij, " hotel=", n)
 
 ## One strand: name and turns, the bar with its percentage and verdict, and
 ## its games — or, never played, the name greyed with "nog niet gespeeld" and

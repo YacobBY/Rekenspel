@@ -313,6 +313,10 @@ func _toon() -> void:
 				"keuze_titel": Beurt.T_STROOK,
 				"keuzes": _keuzes_bedrag(Ui.dutje_wissel(id)),
 				"dutje_keuzes": func(wissel: int) -> Array: return _keuzes_bedrag(wissel),
+				# the amount is a number: written or said where the board has
+				# room (`Ui.somkaart`, `schrijf`); the same judge as the buttons
+				"schrijf": {"goed": int(h["goed"]),
+					"kies": func(n: int, kaart) -> void: _bedrag(n, kaart)},
 			})
 	_meld()
 

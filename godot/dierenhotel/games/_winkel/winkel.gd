@@ -72,7 +72,8 @@ const VOORUIT := 6.0
 const FEEST_TOON_S := 1.7
 ## Where on the animal a piece of each slot sits, in voxels over the floor:
 ## the sparkles of the payoff land on it.
-const STUK_Y := {"hoofd": 24.0, "ogen": 18.0, "nek": 12.0, "poten": 3.0, "speel": 5.0}
+const STUK_Y := {"hoofd": 24.0, "ogen": 18.0, "nek": 12.0, "poten": 3.0, "speel": 5.0,
+	"lijf": 10.0, "rug": 16.0}
 
 ## The turn.  Lives in `ctx.data()["stand"]`, so it survives a reload and the
 ## walk out of the shop; every number is read back through `int()`.

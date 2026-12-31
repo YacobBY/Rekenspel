@@ -242,8 +242,8 @@ func test_een_oud_hotel_krijgt_vlam_en_knor() -> void:
 	var ids: Array = []
 	for g in State.s["wachtlijst"]:
 		ids.append(str(g["id"]))
-	gelijk(ids, ["vlam", "gerrit", "pip", "knor", "vlok", "stamp", "bikkel", "pluis"],
-		"Vlam is de vierde gast en Knor de zevende")
+	gelijk(ids, ["vlam", "gerrit", "bruin", "knor", "olli", "kiki", "flip", "pip", "vlok", "stamp", "bikkel", "pluis"],
+		"Vlam is de vierde gast en Knor de zevende, met de vier van 2026-12-28 op hun plek")
 	gelijk(_tekst(2), tekst, "lezen veranderde het bestand niet")
 	var gelezen := JSON.stringify(State.s)
 	State.start_gekozen()

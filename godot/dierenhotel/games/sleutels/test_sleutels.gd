@@ -27,7 +27,12 @@ const SCHERMEN := [Vector2i(1024, 768), Vector2i(768, 1024), Vector2i(360, 740),
 ## langs de muur hangen?"): van boven het sleutelbord schuin omhoog naar
 ## achteren, boven de koffer en het bankje.  Op beeld nagekeken.  Een LIGGENDE
 ## telefoon is te klein voor vier tikdoelen langs één muur en houdt zijn opstelling.
-const MODUS := {"(1024, 768)": "wand", "(768, 1024)": "wand",
+## 2026-12-29: (768, 1024) without the tablet's zoom is no device any more (an
+## upright tablet is laid out as a large phone, `test_staand_de_rij_hangt_bij_het_bord`):
+## it is a nearly square window.  There the lobby's CORE fills the glass, the
+## left wall is cut 17 voxels in front of the board and its top is off the glass:
+## five plates do not fit on it (four voxels short) and the row is stacked.
+const MODUS := {"(1024, 768)": "wand", "(768, 1024)": "stapel",
 	# upright the camera stands close to the wall of the board (2026-12-22, `definitie().
 	# dichtbij`): the row hangs on it there too; it was "stapel", loose in the lobby
 	"(360, 740)": "wand", "(740, 360)": "naast"}

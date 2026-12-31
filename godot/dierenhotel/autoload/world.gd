@@ -43,7 +43,13 @@ const MATRAS := 7           ## the top of a mattress, in voxels
 const ZWEM_DIEP := ArtEffect.ZWEM_DIEP   ## a swimmer sinks this many voxels
 const SPRING_TIKKEN := 6    ## ticks in the air per jump, at tempo 1
 const SQUASH := 3           ## ticks flat on the stone after landing
-const SPRING_HOOG := {"hond": 5.0, "poes": 6.0, "konijn": 7.0, "gans": 4.0, "vos": 6.0, "varken": 3.5}
+const SPRING_HOOG := {"hond": 5.0, "poes": 6.0, "konijn": 7.0, "gans": 4.0, "vos": 6.0, "varken": 3.5,
+	"beer": 3.5, "kikker": 8.0, "pinguin": 3.5, "olifant": 3.0}
+## How the four kinds of 2026-12-28 walk: [speed, stride, bob, sway].  The bear
+## lumbers, the frog hops like the rabbit, the penguin waddles more than the
+## goose, the elephant strides slow and level.
+const GANG_NIEUW := {"beer": [1.1, 0.44, 1.3, 0.7], "kikker": [1.4, 0.26, 5.0, 0.0],
+	"pinguin": [0.9, 0.50, 1.0, 1.9], "olifant": [1.0, 0.52, 0.8, 0.4]}
 const ZIJ_VARKEN := 0.9     ## the pig's waddle from side to side (`Dier.zij`; the goose's is 1.6)
 ## The hop onto a bed (owner, 2026-09-23: "een animatie dat het dier op het bed
 ## springt wanneer je een vrij bed kiest"): the hinkel's own arc, a little
@@ -421,7 +427,9 @@ func scherm_dicht() -> float:
 	var kort := minf(_kader.size.x, _kader.size.y)
 	if dpr > 2.0 and kort < DICHT_KLEIN:
 		return 2.0
-	return minf(3.0, dpr)
+	# an upright tablet: a unit is `UiThema.zoom` CSS pixels (2026-12-28), so the
+	# room is drawn that much denser — or it would be a phone's picture blown up
+	return minf(3.0, dpr * UiThema.zoom)
 
 ## world.md §1.9 `maatVan()`: q, then the whole-number g, then dicht.
 func _bereken_schaal() -> void:
@@ -429,10 +437,17 @@ func _bereken_schaal() -> void:
 	var d := scherm_dicht()
 	var box_w := 200.0
 	var nodig_h := 150.0
+	var heel_w := 200.0
+	var heel_h := 150.0
 	if r != null:
-		var box := Rooms.kader(r)
+		# the room's CORE is what must fit (`Rooms.kader_zicht`): the whole room
+		# where it has none
+		var box := Rooms.kader_zicht(r)
 		box_w = float(box[1] - box[0])
 		nodig_h = nodig_hoog(r)
+		var heel := Rooms.kader(r)
+		heel_w = float(heel[1] - heel[0])
+		heel_h = float(heel[3] - heel[2]) - maxf(0.0, float(-heel[2] - WAND_ZICHT))
 	# The maths bar comes off the top of the height budget before anything is
 	# fitted: the room is drawn in the frame MINUS the strip (PLAN.md §3.1).
 	var q := minf((maxf(240.0, _kader.size.x - _zij) - 4.0) / box_w,
@@ -440,8 +455,15 @@ func _bereken_schaal() -> void:
 	q = maxf(q, 0.01)
 	var dichtbij := _dichtbij_box()
 	if not dichtbij.is_empty():
+		# A game's own part is measured against the WHOLE room, as it was before a
+		# room had a core: never farther off than the whole room, at most twice as
+		# close — or never less close than the core is while the child walks.  So
+		# a part a game chose keeps the camera it had.
+		var q_heel := maxf(0.01, minf((maxf(240.0, _kader.size.x - _zij) - 4.0) / heel_w,
+				maxf(120.0, _kader.size.y - 4.0 - _balk) / heel_h))
 		q = clampf(minf((_kader.size.x - 8.0) / maxf(1.0, dichtbij[1] - dichtbij[0]),
-			(_kader.size.y - _balk - 12.0) / maxf(1.0, dichtbij[3] - dichtbij[2])), q, q * DICHTBIJ_MAX)
+			(_kader.size.y - _balk - 12.0) / maxf(1.0, dichtbij[3] - dichtbij[2])),
+			q_heel, maxf(q, q_heel * DICHTBIJ_MAX))
 	var ng := clampi(JsGetal.rond(q * d), 2, 4)
 	if float(ng) / d < q * 0.9:
 		ng = clampi(JsGetal.plafond(q * d), 2, 4)
@@ -454,20 +476,27 @@ func _bereken_schaal() -> void:
 ## The floor plus a 56 voxel-px strip of wall must always fit; bare wall above
 ## that may be cut off.  The floor never may be.
 func nodig_hoog(r: Rooms.Kamer) -> float:
-	var box := Rooms.kader(r)
+	var box := Rooms.kader_zicht(r)
 	return float(box[3] - box[2]) - maxf(0.0, float(-box[2] - WAND_ZICHT))
 
 ## world.md §1.9 `camDoel()` — the floor stays whole; bare wall is cut at the top.
 func cam_doel(r: Rooms.Kamer) -> Vector2:
 	if r == null or _viewport == null:
 		return Vector2.ZERO
-	var box := Rooms.kader(r)
+	var heel := Rooms.kader(r)
+	var box := Rooms.kader_zicht(r)
 	var g: int = _schaal["g"]
 	var dicht: float = _schaal["dicht"]
 	var w := float(_viewport.size.x)
 	var h := float(_viewport.size.y)
 	# the side bar's column is not the room's: centre in what is left of it
-	var cx := (w - _zij * dicht) / 2.0 - float(box[0] + box[1]) / 2.0 * g
+	var breed := w - _zij * dicht
+	var cx := breed / 2.0 - float(heel[0] + heel[1]) / 2.0 * g
+	# A room with a core that is wider than the glass: the core in the middle,
+	# and never air beside a tip while the other tip is cut off.
+	if float(heel[1] - heel[0]) * g > breed:
+		cx = clampf(breed / 2.0 - float(box[0] + box[1]) / 2.0 * g,
+			breed - float(heel[1]) * g, -float(heel[0]) * g)
 	var over := h - float(box[3] - box[2]) * g
 	# The strip of the maths bar is part of what the camera keeps free under
 	# the room, so the room ends ABOVE the paper in both branches (§3.1).
@@ -485,8 +514,8 @@ func cam_doel(r: Rooms.Kamer) -> Vector2:
 		# the part the game plays on in the middle of what is over the panel, but
 		# never air under the floor, nor (indoors) beside the walls
 		var kx: float = w * 0.5 - (vak[0] + vak[1]) * 0.5 * g
-		if not r.erf and float(box[1] - box[0]) * g > w:
-			kx = clampf(kx, w - 2.0 - float(box[1]) * g, 2.0 - float(box[0]) * g)
+		if not r.erf and float(heel[1] - heel[0]) * g > w:
+			kx = clampf(kx, w - 2.0 - float(heel[1]) * g, 2.0 - float(heel[0]) * g)
 		var ky: float = (h - _balk * dicht) * 0.5 - (vak[2] + vak[3]) * 0.5 * g
 		return Vector2(kx, maxf(ky, laagst))
 	if over >= 0.0:
@@ -1089,6 +1118,11 @@ func _zaai(d: Dier) -> void:
 		d.vmax = 1.0 * d.tempo
 		d.stap_lengte = 0.40
 		d.bob_hoog = 0.9
+	elif GANG_NIEUW.has(d.kind):
+		var gang: Array = GANG_NIEUW[d.kind]
+		d.vmax = float(gang[0]) * d.tempo
+		d.stap_lengte = float(gang[1])
+		d.bob_hoog = float(gang[2])
 
 ## The day seeds every animal; call it from `Hotel.morgen()`.
 func zet_dag(dag: int) -> void:
@@ -2281,6 +2315,8 @@ func _loop_beeld(d: Dier) -> void:
 		d.zij = sin(d.gang * PI) * 1.0 if d.kind == "gans" else 0.0
 		if d.kind == "varken":
 			d.zij = sin(d.gang * PI) * ZIJ_VARKEN * 0.6
+		elif GANG_NIEUW.has(d.kind):
+			d.zij = sin(d.gang * PI) * float(GANG_NIEUW[d.kind][3]) * 0.6
 		return
 	d.pose = "loopA" if int(d.gang) % 2 == 0 else "loopB"
 	d.hoogte = 0.0                  # whoever walks, walks on the floor
@@ -2289,6 +2325,8 @@ func _loop_beeld(d: Dier) -> void:
 	d.zij = sin(d.gang * PI) * 1.6 if d.kind == "gans" else 0.0
 	if d.kind == "varken":
 		d.zij = sin(d.gang * PI) * ZIJ_VARKEN
+	elif GANG_NIEUW.has(d.kind):
+		d.zij = sin(d.gang * PI) * float(GANG_NIEUW[d.kind][3])
 
 ## Jumping deliberately does not glide: it stops and squashes on every stone.
 func _spring_start(d: Dier) -> void:

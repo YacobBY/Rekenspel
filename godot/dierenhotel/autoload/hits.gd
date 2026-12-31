@@ -114,7 +114,7 @@ class Spot extends RefCounted:
 	## the room instead of a label over its thing — the hotel's game entries and
 	## the bell, and whatever a game or the bill asks for with `paneel: true`.
 	var paneel := false
-	var pip: Label = null             ## a tile's pictogram over its thing in the room
+	var pip: Control = null           ## a tile's mark over its thing in the room: glitter (`UiGlinster`), or the round pictogram of before (`PIPS`)
 	var eigen_reken := false          ## what a borrowed button was before (`leen`)
 	var eigen_vrij := false
 
@@ -619,6 +619,8 @@ func plaats() -> void:
 	_paneel_bezet = not tegels.is_empty()
 	var letter_nu := 24
 	for tid in tegels:
+		if not ((_spots[tid] as Spot).knoop is UiHotKnop):
+			continue          # a game's own field (`_eigen_veld`)
 		letter_nu = mini(letter_nu, ((_spots[tid] as Spot).knoop as UiHotKnop).tegel_letter(
 			(tegels[tid] as Rect2).size, _tegel_beeld(_spots[tid]) != null))
 	# the door signs of this room, chosen as one set before anything is placed
@@ -632,6 +634,9 @@ func plaats() -> void:
 			continue
 		s.knoop.visible = true
 		var mik := World.mik_punt(s.x, s.z, s.y)
+		if tegels.has(s.id) and s.kind == "eigen":
+			_zet_veld(s, tegels[s.id], mik)
+			continue
 		if tegels.has(s.id):
 			_zet_tegel(s, tegels[s.id], mik, letter_nu)
 			continue
@@ -683,6 +688,8 @@ func plaats() -> void:
 
 ## A small round pictogram never lies over a guest's name: he walks on.
 func _pips_wijken() -> void:
+	if not PIPS:
+		return
 	for id in _volgorde:
 		var s: Spot = _spots[id]
 		if s.pip == null or not is_instance_valid(s.pip) or not s.pip.visible:
@@ -721,11 +728,40 @@ const TEGEL_RAND := 10.0
 const TEGEL_LAAG := 56.0     ## a row under this takes another column first
 const TEGEL_HOOG := 112.0    ## and it never gets higher than this
 const PIP := 28.0
+## The mark of a tile's thing in the room.  false (owner 2026-12-29: "De
+## icoontjes bij elke opdracht zijn misschien een beetje saai … als die een
+## beetje glitteren, zodat er geen icoontjes bij hoeven"): the thing GLITTERS
+## (`UiGlinster` over its box).  true: the small round pictogram of before, kept
+## whole to compare.
+const PIPS := false
 
 ## Did the last pass put a button on this piece of the frame?
 func staat_iets(r: Rect2) -> bool:
 	for id in _laatste:
 		if (_laatste[id]["rect"] as Rect2).intersects(r):
+			return true
+	return false
+
+## Does a tile's small round pictogram (`Spot.pip`) lie in this rect of the room?
+## The room's name on an upright screen steps aside for one (2026-12-29: a room
+## that fills the glass brings a pip up to where the name stands).
+func staat_pip(r: Rect2) -> bool:
+	if not PIPS:
+		return false
+	for id in _volgorde:
+		var s: Spot = _spots[id]
+		if s.pip != null and is_instance_valid(s.pip) and s.pip.visible \
+				and Rect2(s.pip.position, s.pip.size).intersects(r):
+			return true
+	return false
+
+## Does a thing glitter in this rect of the room (`UiGlinster`)?  The room's name
+## on an upright screen stands beside it where it can: the stars are drawn over it.
+func staat_glans(r: Rect2) -> bool:
+	for id in _volgorde:
+		var s: Spot = _spots[id]
+		if s.pip is UiGlinster and is_instance_valid(s.pip) and s.pip.visible \
+				and Rect2(s.pip.position, s.pip.size).intersects(r):
 			return true
 	return false
 
@@ -765,6 +801,23 @@ func _leg_paneel(lijstje: Array) -> Dictionary:
 			rest.append(s)
 	var binnen := Rect2(vak.position + Vector2(TEGEL_RAND, TEGEL_RAND),
 		vak.size - Vector2(2.0 * TEGEL_RAND, 2.0 * TEGEL_RAND))
+	# A game's own FIELD in the panel (`kind: "eigen"` with `paneel: true`: the
+	# slate of schooltje, 2026-12-27): under the docked card, in the place of an
+	# answer strip and as high as the panel leaves — what the child writes on
+	# lies under the thumb, as the answers do.  Only with a card in the panel
+	# and no "➕ Rekenen": without them the field is placed like any own picture.
+	var veld := _eigen_veld(lijstje)
+	if veld != null and groot == null and Ui.balk_kaart() != "":
+		var kaart := Ui.balk_kaart_node()
+		var kaart_hoog := kaart.maat_balk().y if kaart != null else 40.0
+		var veld_hoog := floorf(vak.size.y - UiThema.PANEEL_VOET - kaart_hoog - VELD_LUCHT)
+		if veld_hoog >= VELD_MIN:
+			for s in eerst + rest:
+				s.zichtbaar = false
+			uit[veld.id] = Rect2(Vector2(binnen.position.x, vak.end.y - UiThema.PANEEL_VOET - veld_hoog),
+				Vector2(binnen.size.x, veld_hoog))
+			Ui.zet_paneel_voet(veld_hoog)
+			return uit
 	if groot != null:
 		# ... but the families at the desk: their bill IS a sum, and the rekenwacht
 		# lets them through at this moment (`Reken._altijd`)
@@ -817,6 +870,27 @@ func _leg_paneel(lijstje: Array) -> Dictionary:
 	_vul_rooster(uit, rest, over, kol)
 	return uit
 
+const VELD_LUCHT := 20.0     ## air over the card, between card and field, in the panel
+const VELD_MIN := 96.0       ## a field lower than this is no place to write
+
+## The first own field of this room that asks for the panel, or null.
+func _eigen_veld(lijstje: Array) -> Spot:
+	for id in _volgorde:
+		var s: Spot = _spots[id]
+		if s.kind == "eigen" and s.paneel and s.zichtbaar and lijstje.has(s) \
+				and is_instance_valid(s.knoop):
+			return s
+	return null
+
+## An own field in its cell of the panel (`_leg_paneel`).
+func _zet_veld(s: Spot, cel: Rect2, mik: Vector2) -> void:
+	s.knoop.custom_minimum_size = cel.size
+	s.knoop.size = cel.size
+	s.knoop.position = cel.position
+	_laatste[s.id] = {"id": s.id, "op": "paneel", "laag": s.laag, "prio": s.prio,
+		"rect": cel, "vlak": s.vlak_nu, "krap": false, "mik": mik, "gestapeld": true,
+		"dekking": 0.0, "deurplek": ""}
+
 func _vul_rooster(uit: Dictionary, stukken: Array, vlak: Rect2, kol: int) -> void:
 	var rijen := ceili(stukken.size() / float(kol))
 	var breed := floorf((vlak.size.x - (kol - 1) * TEGEL_GAT) / kol)
@@ -863,12 +937,24 @@ func _zet_tegel(s: Spot, cel: Rect2, mik: Vector2, letter: int) -> void:
 			s.pip.visible = false
 		return
 	if s.pip == null or not is_instance_valid(s.pip):
-		s.pip = _maak_pip(knop.icoon())
+		s.pip = _maak_pip(knop.icoon()) if PIPS else _maak_glinster(s.id)
 		Ui.laag_voor("naam").add_child(s.pip)
 	s.pip.visible = true
 	var kamer := Ui.kamer_deel()
+	if not PIPS:
+		# the glitter lies over the thing itself, as far as the room part shows it
+		var vak := s.vlak_nu.intersection(Rect2(Vector2.ZERO, kamer.size))
+		s.pip.visible = vak.size.x > 4.0 and vak.size.y > 4.0
+		s.pip.position = vak.position.floor()
+		s.pip.size = vak.size.floor()
+		return
 	s.pip.position = Vector2(clampf(s.vlak_nu.get_center().x - PIP * 0.5, 2.0, kamer.size.x - PIP - 2.0),
 		clampf(s.vlak_nu.position.y - PIP * 0.6, 2.0, kamer.size.y - PIP - 2.0)).floor()
+
+func _maak_glinster(id: String) -> Control:
+	var g := UiGlinster.new()
+	g.zaad = hash(id)
+	return g
 
 func _maak_pip(icoon: String) -> Label:
 	var l := Label.new()
@@ -1261,6 +1347,12 @@ const DEUR_GEEN := 1000000.0                 ## no place of the rule at all: the
 ## mixed set is only taken when no single height fits every door.
 const DEUR_GEMENGD := 100000.0
 const DEUR_RAND := 8.0   ## a sign keeps the middle of its door at least this far inside it
+## A sign ON its own door that lies over the edge of a neighbouring thing's box
+## (2026-12-29, the Lift of the shopping street in a Chrome tab): the last place
+## of the rule, taken only when none of the three heights fits — dearer than a
+## mixed set, far cheaper than the band grid (`_deurbord_over`).
+const DEUR_OVER := 500000.0
+const DEUR_OVER_STAP := 2.0   ## the places it tries along its row, this far apart
 
 static func deurbord_plekken(deur: Rect2, maat: Vector2) -> Array[Rect2]:
 	var x := deur.get_center().x - maat.x * 0.5
@@ -1292,6 +1384,16 @@ func _kies_deurborden(lijstje: Array[Spot], kader: Rect2) -> void:
 			borden.append(s)
 	if borden.is_empty():
 		return
+	# where the tiles' pips of this pass will stand (the formula of `_zet_tegel`)
+	_pip_straks.clear()
+	if PIPS and Ui.staand():
+		var deel := Ui.kamer_deel()
+		for s in lijstje:
+			if s.zichtbaar and _is_tegel(s) and s.vlak_nu.size.x > 0.0 and s.vlak_nu.size.y > 0.0 \
+					and (s.door == "registry" or s.tik_vlak):
+				_pip_straks.append(Rect2(
+					clampf(s.vlak_nu.get_center().x - PIP * 0.5, 2.0, deel.size.x - PIP - 2.0),
+					clampf(s.vlak_nu.position.y - PIP * 0.6, 2.0, deel.size.y - PIP - 2.0), PIP, PIP))
 	# left to right: a sign that has to slide steps away from the one before it
 	borden.sort_custom(func(a: Spot, b: Spot) -> bool:
 		return a.vlak_nu.get_center().x < b.vlak_nu.get_center().x)
@@ -1330,10 +1432,12 @@ func _zoek_deurborden(borden: Array[Spot], maten: Array[Vector2], kader: Rect2, 
 		return
 	var deur := borden[i].vlak_nu
 	var plekken := deurbord_plekken(deur, maten[i])
+	var past := false
 	for h in plekken.size():
 		var r := _deurbord_op(plekken[h], deur, kader, h == 1)
 		if r.size.x <= 0.0:
 			continue
+		past = true
 		# a hair per unit of sliding, so the most centred set wins a tie
 		var k := kosten + float(DEUR_KOSTEN[h]) + absf(r.get_center().x - deur.get_center().x) * 0.01
 		_geplaatst.append(r)
@@ -1341,9 +1445,80 @@ func _zoek_deurborden(borden: Array[Spot], maten: Array[Vector2], kader: Rect2, 
 		_zoek_deurborden(borden, maten, kader, i + 1, k, pad, beste)
 		pad.pop_back()
 		_geplaatst.pop_back()
+	if not past:
+		# no height of the rule fits this door: on the door all the same, over
+		# the edge of what stands beside it (`_deurbord_over`) — last, so every
+		# set that fits today keeps its places
+		var over := _deurbord_over(plekken[0], deur, kader)
+		if over.size.x > 0.0:
+			var ko := kosten + DEUR_OVER + absf(over.get_center().x - deur.get_center().x) * 0.01
+			_geplaatst.append(over)
+			pad.append({"rect": over, "plek": DEURPLEK[0], "h": 0})
+			_zoek_deurborden(borden, maten, kader, i + 1, ko, pad, beste)
+			pad.pop_back()
+			_geplaatst.pop_back()
 	pad.append({})
 	_zoek_deurborden(borden, maten, kader, i + 1, kosten + DEUR_GEEN, pad, beste)
 	pad.pop_back()
+
+## The last place of a door sign (2026-12-29): centred on its own opening at the
+## opening's half height like the first, but allowed to lie over the EDGE of the
+## box of a thing that stands beside the door — less than `VREEMD_DEEL` of it,
+## the house rule for "this button is not that thing's" — where the three
+## heights of the rule leave it nothing.  The shopping street in a Chrome tab:
+## the lift stands between the luxury shop's front and the hat stall, 45 units
+## of wall for a sign of 71, and its lintel is the top edge of the room part —
+## the sign hung in the middle of the floor.  Never over another sign, the
+## maths bar or a tile's pictogram (a pip), never off the middle of its door
+## (`DEUR_RAND`), never pushed up or down; of the places along its row the one
+## that covers the smallest share of any thing, then the most centred.
+func _deurbord_over(p: Rect2, deur: Rect2, kader: Rect2) -> Rect2:
+	var r := _klem(p, kader)
+	if absf(r.position.y - p.position.y) > 0.5:
+		return Rect2()
+	var cx := deur.get_center().x
+	var speel := maxf(0.0, r.size.x * 0.5 - DEUR_RAND)
+	var beste := Rect2()
+	var beste_deel := VREEMD_DEEL
+	var beste_af := INF
+	var stappen := int(floor(speel / DEUR_OVER_STAP))
+	for n in range(-stappen, stappen + 1):
+		var q := Rect2(Vector2(cx + float(n) * DEUR_OVER_STAP - r.size.x * 0.5, r.position.y), r.size)
+		if q.position.x < KRAP or q.end.x > kader.size.x - KRAP:
+			continue
+		if _botst(q) or _op_pip(q):
+			continue
+		var deel := _grootste_deel(q, deur)
+		if deel >= VREEMD_DEEL:
+			continue
+		var af := absf(float(n))
+		if deel < beste_deel - 0.005 or (deel < beste_deel + 0.005 and af < beste_af):
+			beste = q
+			beste_deel = minf(beste_deel, deel)
+			beste_af = af
+	return beste
+
+## The largest share of one thing's box (`_vakken`) that `r` covers; the door's
+## own box does not count.
+func _grootste_deel(r: Rect2, eigen: Rect2) -> float:
+	var meeste := 0.0
+	for v in _vakken:
+		if eigen.size.x > 0.0 and v.is_equal_approx(eigen):
+			continue
+		var snij := r.intersection(v)
+		if snij.size.x > 0.0 and snij.size.y > 0.0:
+			meeste = maxf(meeste, snij.size.x * snij.size.y / maxf(1.0, v.size.x * v.size.y))
+	return meeste
+
+## Would `r` lie on a tile's small round pictogram?  The pips are laid after the
+## signs (`_zet_tegel`), so this asks where each WILL stand: over its thing.
+func _op_pip(r: Rect2) -> bool:
+	for v in _pip_straks:
+		if r.intersects(v):
+			return true
+	return false
+
+var _pip_straks: Array[Rect2] = []   ## where this pass's pips will stand (`_kies_deurborden`)
 
 ## One height of a door sign made real: inside the frame (which may push it
 ## sideways, never up or down), free of everything already chosen and of every

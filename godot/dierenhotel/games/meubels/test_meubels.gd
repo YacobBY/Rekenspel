@@ -2307,7 +2307,9 @@ func test_staand_de_toonbank_en_het_boek() -> void:
 		for _f in 3:
 			await boom.process_frame
 		waar(World.kijkt_dichtbij(), "%s: de camera staat bij de toonbank" % wat)
-		waar(float(World.schaal()["k"]) >= gewoon * 1.5, "%s: anderhalf keer zo groot" % wat)
+		# (2026-12-29: 1.25, it was 1.5 — the lobby's core fills the glass now, so
+		# walking is 1.45 times as large as it was and the counter kept its size)
+		waar(float(World.schaal()["k"]) >= gewoon * 1.25, "%s: een kwart groter" % wat)
 		var bank := Rooms.plek("receptie", 0.55, 0.75)
 		waar(Ui.kamer_deel().has_point(World.mik_punt(float(bank["x"]), float(bank["z"]))),
 			"%s: de toonbank is in beeld" % wat)

@@ -217,25 +217,42 @@ func test_gastenpool_en_wachtlijst() -> void:
 	var pool := State.gasten_pool()
 	# the two kinds of 2026-10-07 came in as the 4th (Vlam the fox) and the 7th
 	# (Knor the pig) guest: the hotel holds 8, so the end of the list is never seen
-	gelijk(pool.size(), 11, "elf gasten in de pool")
+	# the four kinds of 2026-12-28: Bruin the bear 6th and Olli the elephant 8th
+	# (eight kinds in the eight beds), Kiki the frog and Flip the penguin next
+	gelijk(pool.size(), 15, "vijftien gasten in de pool")
+	for paar in [[5, "Bruin", "beer"], [7, "Olli", "olifant"], [8, "Kiki", "kikker"], [9, "Flip", "pinguin"]]:
+		gelijk(pool[paar[0]]["naam"], paar[1], "gast %d heet %s" % [int(paar[0]) + 1, paar[1]])
+		gelijk(pool[paar[0]]["kind"], paar[2], "en is een %s" % paar[2])
+	var soorten := {}
+	for i in 8:
+		soorten[str(pool[i]["kind"])] = true
+	gelijk(soorten.size(), 8, "de acht bedden van een nieuw hotel: acht verschillende soorten")
+	gelijk(State.met_lidwoord(pool[9]), "de pinguïn", "de pinguïn met zijn trema")
+	# Bruin and Olli took Pip's and Vlok's places and their numbers: no sum of
+	# the first eight guests moved
+	gelijk([pool[5]["scoops"], pool[5]["act"], pool[5]["mins"]], [pool[10]["scoops"], pool[10]["act"],
+		pool[10]["mins"]], "Bruin eet en wandelt als Pip")
+	gelijk([pool[7]["scoops"], pool[7]["act"], pool[7]["mins"]], [pool[11]["scoops"], pool[11]["act"],
+		pool[11]["mins"]], "Olli eet en speelt als Vlok")
+	gelijk(pool[10]["naam"], "Pip", "Pip komt nu na de nieuwe vier")
 	gelijk(pool[0]["id"], "boef", "eerste gast")
 	gelijk(pool[0]["naam"], "Boef", "naam")
 	gelijk(pool[3]["naam"], "Vlam", "vierde gast heet Vlam")
 	gelijk(pool[3]["kind"], "vos", "en is een vos")
 	gelijk(pool[6]["naam"], "Knor", "zevende gast heet Knor")
 	gelijk(pool[6]["kind"], "varken", "en is een varken")
-	gelijk(pool[8]["naam"], "Stampertje", "negende gast heet Stampertje")
-	gelijk(pool[5]["scoops"], 3, "Pip eet 3 scheppen")
+	gelijk(pool[12]["naam"], "Stampertje", "dertiende gast heet Stampertje")
+	gelijk(pool[5]["scoops"], 3, "de zesde gast eet 3 scheppen")
 	var ids := []
 	for q in pool:
 		waar(not ids.has(q["id"]), "%s staat er één keer in" % q["id"])
 		ids.append(q["id"])
 		waar(ArtGasten.SOORTEN.has(str(q["kind"])), "%s is een soort met een model" % q["id"])
 		waar(State.LIDWOORD.has(str(q["soort"])), "%s heeft een lidwoord" % q["id"])
-	gelijk((State.s["wachtlijst"] as Array).size(), 11, "de wachtlijst is gevuld")
+	gelijk((State.s["wachtlijst"] as Array).size(), 15, "de wachtlijst is gevuld")
 	var g := State.pak_gast()
 	gelijk(g["id"], "boef", "de bel pakt ze op volgorde")
-	gelijk((State.s["wachtlijst"] as Array).size(), 10, "eentje van de lijst af")
+	gelijk((State.s["wachtlijst"] as Array).size(), 14, "eentje van de lijst af")
 	for i in 2:
 		State.pak_gast()
 	gelijk(State.pak_gast()["id"], "vlam", "de vierde aan de bel is de vos")
@@ -253,8 +270,9 @@ func test_lege_wachtlijst_wordt_bijgevuld() -> void:
 	gelijk(g2["id"], "boef_d4_2", "een botsende id krijgt _2")
 
 ## An old hotel as it stands on a tablet today: the pool of before 2026-10-07
-## (no Vlam, no Knor), its first `n` guests in the bedrooms and the rest on the
-## waiting list the save keeps.  Returns a copy of that save.
+## (no Vlam, no Knor — and none of the four of 2026-12-28), its first `n` guests
+## in the bedrooms and the rest on the waiting list the save keeps.  Returns a
+## copy of that save.
 func _oude_opslag(n: int) -> Dictionary:
 	State.nieuw_spel()
 	var oud: Array = State.gasten_pool().filter(
@@ -289,19 +307,24 @@ static func _leesbaar(s: Dictionary) -> Dictionary:
 ## in the save moves, and a second read changes nothing.
 func test_een_oud_hotel_ontmoet_vlam_en_knor() -> void:
 	var pool := State.gasten_pool()
-	# [guests in the hotel, Vlam's place on the list, Knor's place]
-	for geval in [[0, 3, 6], [3, 0, 3], [5, 0, 1], [8, 0, 1]]:
+	# [guests in the hotel, Vlam's place on the list, Knor's place]; since
+	# 2026-12-28 Bruin the bear stands between them and Olli, Kiki and Flip
+	# follow Knor (`test_een_oud_hotel_ontmoet_de_vier_van_december`)
+	for geval in [[0, 3, 6], [3, 0, 3], [5, 0, 2], [8, 0, 2]]:
 		var n: int = geval[0]
 		var oud := _oude_opslag(n)
 		var uit := _leesbaar(oud)
 		waar(not uit.is_empty(), "%d gasten: de oude opslag wordt gelezen" % n)
 		if uit.is_empty():
 			continue
-		var verwacht := oud.duplicate(true)
-		(verwacht["wachtlijst"] as Array).insert(geval[1], pool[3])
-		(verwacht["wachtlijst"] as Array).insert(geval[2], pool[6])
-		gelijk(JSON.stringify(uit), JSON.stringify(verwacht),
-			"%d gasten: alleen Vlam en Knor komen erbij, de rest blijft byte voor byte" % n)
+		gelijk(_ids(uit["wachtlijst"]).find("vlam"), geval[1], "%d gasten: de plek van Vlam" % n)
+		gelijk(_ids(uit["wachtlijst"]).find("knor"), geval[2], "%d gasten: de plek van Knor" % n)
+		# take the newcomers out again and the save is what it was, byte for byte
+		var zonder := uit.duplicate(true)
+		zonder["wachtlijst"] = (zonder["wachtlijst"] as Array).filter(
+			func(g): return not State.NIEUWE_GASTEN.has(str(g["id"])))
+		gelijk(JSON.stringify(zonder), JSON.stringify(oud),
+			"%d gasten: alleen de nieuwe gasten komen erbij, de rest blijft byte voor byte" % n)
 		gelijk(_ids(uit["gasten"]), _ids(oud["gasten"]), "%d gasten: de gasten blijven" % n)
 		var rij := _ids(uit["gasten"]) + _ids(uit["wachtlijst"])
 		gelijk(rij.count("vlam"), 1, "%d gasten: één Vlam" % n)
@@ -310,7 +333,8 @@ func test_een_oud_hotel_ontmoet_vlam_en_knor() -> void:
 			gelijk(rij.find("vlam"), 3, "%d gasten: Vlam is de vierde gast" % n)
 		else:
 			gelijk(_ids(uit["wachtlijst"])[0], "vlam", "%d gasten: Vlam is de volgende" % n)
-		if n <= 6:
+		if n <= 3:
+			# (with five guests Vlam and Bruin, who were missed, ring before him)
 			gelijk(rij.find("knor"), 6, "%d gasten: Knor is de zevende gast" % n)
 		waar(rij.find("vlam") < rij.find("knor"), "%d gasten: Vlam voor Knor" % n)
 		gelijk(JSON.stringify(_leesbaar(uit)), JSON.stringify(uit),
@@ -332,8 +356,43 @@ func test_een_oud_hotel_ontmoet_vlam_en_knor() -> void:
 	balie["checkin"] = {"gastId": "wolkje", "stap": 1}
 	var bij_balie := _leesbaar(balie)
 	gelijk(str(bij_balie.get("nieuweGast", {}).get("id", "")), "wolkje", "Wolkje blijft aan de balie")
-	gelijk(_ids(bij_balie.get("wachtlijst", [])).slice(0, 4), ["vlam", "gerrit", "pip", "knor"],
-		"met een gast aan de balie: Vlam de vierde, Knor de zevende")
+	gelijk(_ids(bij_balie.get("wachtlijst", [])).slice(0, 4), ["vlam", "gerrit", "bruin", "knor"],
+		"met een gast aan de balie: Vlam de vierde, Bruin de zesde, Knor de zevende")
+
+## 2026-12-28: the same for the four of that day.  A hotel saved before them
+## meets Bruin as its 6th guest, Olli as its 8th, Kiki as its 9th and Flip as
+## its 10th — or, when it is already past that, as the very next guests, in
+## that order.  An empty old hotel waits in the order of today's pool.
+func test_een_oud_hotel_ontmoet_de_vier_van_december() -> void:
+	var pool := State.gasten_pool()
+	var vier := ["bruin", "olli", "kiki", "flip"]
+	for n in [0, 2, 5, 6, 8]:
+		var uit := _leesbaar(_oude_opslag(n))
+		waar(not uit.is_empty(), "%d gasten: de oude opslag wordt gelezen" % n)
+		if uit.is_empty():
+			continue
+		var rij := _ids(uit["gasten"]) + _ids(uit["wachtlijst"])
+		var vorige := -1
+		for id in vier:
+			gelijk(rij.count(id), 1, "%d gasten: één %s" % [n, id])
+			var plek := int(State.NIEUWE_GASTEN[id])
+			if n <= 3:
+				# (past three guests Vlam was missed and rings first: the rest shift)
+				gelijk(rij.find(id), plek, "%d gasten: %s is gast %d" % [n, id, plek + 1])
+			waar(rij.find(id) <= maxi(plek, n) + 5, "%d gasten: %s komt snel (plek %d)" % [n, id, rij.find(id)])
+			waar(rij.find(id) > vorige, "%d gasten: de vier komen in hun volgorde (%s)" % [n, id])
+			vorige = rij.find(id)
+		if n >= 8:
+			# a full old hotel: the next six who ring are all new faces
+			gelijk(_ids(uit["wachtlijst"]).slice(0, 6), ["vlam", "bruin", "knor", "olli", "kiki", "flip"],
+				"een vol oud hotel: de eerstvolgende zes zijn de nieuwe dieren")
+		gelijk(JSON.stringify(_leesbaar(uit)), JSON.stringify(uit),
+			"%d gasten: nog een keer lezen verandert niets" % n)
+	gelijk(_ids(_leesbaar(_oude_opslag(0))["wachtlijst"]), _ids(pool), "leeg: de volgorde van de pool")
+	# a hotel that has a bear in a bed already is left alone
+	State.nieuw_spel()
+	var kent := State.s.duplicate(true)
+	gelijk(JSON.stringify(_leesbaar(kent)), JSON.stringify(kent), "een nieuw hotel van vandaag blijft gelijk")
 
 ## A hotel that already knows them is read byte for byte as it was written:
 ## a new hotel, a full one of today's pool (8 guests with Vlam and Knor in a
@@ -704,3 +763,49 @@ func test_frozen_deel_en_geld() -> void:
 	gelijk(g["totaal"], 40, "5 x 8 = 40")
 	gelijk(g["betaald"], 50, "betaald met een biljet van 50")
 	gelijk(g["wissel"], 10, "10 terug")
+
+## 2026-12-28 (four new kinds): every kind of guest stands in every table that
+## is kept per kind or per child-facing word — a pictogram wherever the hotel or
+## a game shows who it is, a number of legs, a jump, a voice, a way of coming in
+## — and every pictogram is in the font.
+func test_elke_soort_staat_in_elke_tabel() -> void:
+	if Ui.thema == null or Ui.thema.default_font == null:
+		Ui._bouw_thema(17)
+	var per_kind := {
+		"Hotel.DIER_ICOON": Hotel.DIER_ICOON,
+		"voerkar KIND_ICO": preload("res://games/voerkar/spel.gd").KIND_ICO,
+		"pakje DIER_ICOON": preload("res://games/pakje/beurt.gd").DIER_ICOON,
+		"groepsfoto KL_SOORT": preload("res://games/groepsfoto/beeld.gd").KL_SOORT,
+		"pootjes POTEN": preload("res://games/pootjes/beurt.gd").POTEN,
+		"World.SPRING_HOOG": World.SPRING_HOOG,
+		"ArtGasten.PAL": ArtGasten.PAL,
+		"ArtGasten.ROMP": ArtGasten.ROMP,
+	}
+	var per_woord := {
+		"State.LIDWOORD": State.LIDWOORD,
+		"hinkel DIER_ICO": preload("res://games/hinkel/spel.gd").DIER_ICO,
+		"tobbe DIER_ICO": preload("res://games/tobbe/spel.gd").DIER_ICO,
+		"voerkar SOORT_ICO": preload("res://games/voerkar/spel.gd").SOORT_ICO,
+	}
+	var woorden := {}
+	var in_pool := {}
+	for g in State.gasten_pool():
+		woorden[str(g["soort"])] = true
+		in_pool[str(g["kind"])] = true
+	for kind in ArtGasten.SOORTEN:
+		waar(in_pool.has(kind), "er komt een %s naar het hotel" % kind)
+		for tabel in per_kind:
+			waar((per_kind[tabel] as Dictionary).has(kind), "%s kent de %s" % [tabel, kind])
+		gelijk(preload("res://games/pootjes/beurt.gd").poten(kind), ArtGasten.poten_van(kind),
+			"de %s heeft bij de laarsjes de poten van zijn model" % kind)
+		waar(Snd.DIEREN.has(kind) or Snd.DIER_STEM.has(kind), "de %s heeft een stem" % kind)
+		var icoon := str(Hotel.DIER_ICOON.get(kind, ""))
+		waar(not icoon.is_empty() and Ui.mist_tekens(icoon).is_empty(), "het pictogram van de %s bestaat" % kind)
+	var iconen := {}
+	for kind in Hotel.DIER_ICOON:
+		waar(not iconen.has(Hotel.DIER_ICOON[kind]), "de %s heeft een eigen pictogram" % kind)
+		iconen[Hotel.DIER_ICOON[kind]] = true
+	for woord in woorden:
+		for tabel in per_woord:
+			waar((per_woord[tabel] as Dictionary).has(woord), "%s kent '%s'" % [tabel, woord])
+		waar(Ui.mist_tekens(str(woord)).is_empty(), "'%s' is te schrijven" % woord)

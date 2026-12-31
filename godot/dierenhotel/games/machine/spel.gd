@@ -38,6 +38,11 @@ const PLEK_VRIJ := 14.0
 ## width over his head (beside the machine it was 180 wide, its numbers 10 px).
 const GAST_STAAND := Vector2(56, 80)
 const DIER_HOOG := 30.0
+## The camera on an upright phone (2026-12-29, the laundry got a core and is
+## drawn a third larger): the core's width as while walking, but so far down
+## that he stands at the foot of the room part — the view over his head keeps
+## the height it had when the room was small (`World.zet_dichtbij`).
+const DICHTBIJ := {"van": Vector2(-2, -2), "tot": Vector2(90, 58), "hoog": 61.5}
 
 const KNOP_HOOG := 20
 const KAART_HOOG := 22.0
@@ -64,6 +69,7 @@ func definitie() -> Dictionary:
 		"stub": false,
 		"hotspot": {"obj": MACHINE, "icoon": Beurt.ICOON, "label": Beurt.T_KNOP,
 			"hoog": KNOP_HOOG},
+		"dichtbij": DICHTBIJ,
 		"unlock": func(n: int, _band: int) -> bool: return n >= 1,
 		"taak": {"id": TAAK, "icoon": Beurt.ICOON, "tekst": Beurt.T_TAAK, "kamer": KAMER,
 			"prio": 6},
@@ -265,6 +271,9 @@ func _toon() -> void:
 		"titel": "de wasmachine", "keuze_titel": Beurt.T_STROOK,
 		"keuzes": _keuzes(Ui.dutje_wissel(KAART_ID)),
 		"dutje_keuzes": func(wissel: int) -> Array: return _keuzes(wissel),
+		# the answer is a number: written or said where the board has room
+		# (`Ui.somkaart`, `schrijf`); the same judge as the four buttons
+		"schrijf": {"goed": int(B["goed"]), "kies": func(n: int, k) -> void: _kies(n, k)},
 	})
 	_meld()
 

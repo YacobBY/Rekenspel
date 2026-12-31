@@ -7,6 +7,6 @@ extends WinkelSpel
 
 func winkel() -> Dictionary:
 	return {"id": "schoenen", "naam": "Schoenenkraam", "icoon": "👟", "label": "Schoenen",
-		"decor": "schoenenkraam", "x": 86.0, "z": 12.0, "top": 10.0, "knop_hoog": 30.0,
+		"decor": "schoenenkraam", "x": 100.0, "z": 74.0, "top": 10.0, "knop_hoog": 30.0,
 		"plekken": [Vector2(-8, 4), Vector2(0, 4), Vector2(8, 4)],
-		"klant": Vector2(86, 34), "buiten": Vector2(92, 90)}
+		"klant": Vector2(100, 96), "buiten": Vector2(84, 104)}

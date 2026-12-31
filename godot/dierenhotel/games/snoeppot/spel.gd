@@ -44,10 +44,13 @@ const TAAK := "snoeppot"
 ## The jar on the desk top (`Kamer.balie` x 28..102, z 13..27, top at y 14),
 ## between the bell (x 36) and the till (x 60); the animal of the turn in front
 ## of the desk, a little to the left of the jar so he never hides it.
-const POT_X := 46.0
+## (2026-12-29: 48.5, it was 46 — the garden door came to the back corner left
+## of the desk, and at 46 the jar's mark lay on that door's sign on a phone; at
+## 49 the jar on its side would touch the till.)
+const POT_X := 48.5
 const POT_Z := 20.0
 const POT_Y := 14.0
-const GAST_X := 42.0
+const GAST_X := 45.0
 const GAST_Z := 44.0
 ## On an upright phone (`Ui.staand`, 2026-12-22) the view stands over the jar on
 ## the desk, as large as the room part lets it: the animal waits at the other

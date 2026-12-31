@@ -129,8 +129,42 @@ func bouw(o: Dictionary, mt: Dictionary, smal: bool) -> void:
 			UiThema.vulling(UiThema.vlak(UiThema.ZON, 999, 2, UiThema.WIT), 10, 3))
 		rij.add_child(knop_label)
 	_smal = smal
+	zet_badge(o.get("badge", null))
 	tooltip_text = str(o.get("titel", ("%s %s %s" % [icoon_label.text, getal_label.text,
 		zeg_label.text]).strip_edges()))
+
+## How many this bubble stands for (2026-12-28: on an upright phone one wish
+## bubble for every animal in the room that wants the same): a small round
+## number on its top right corner, as a hot button has; `null`, 0 or 1 = none.
+var badge_label: Label = null
+
+func zet_badge(n: Variant) -> void:
+	var aantal := 0 if n == null else int(n)
+	if aantal <= 1:
+		if badge_label != null:
+			badge_label.visible = false
+		return
+	if badge_label == null:
+		badge_label = Label.new()
+		badge_label.name = "Badge"
+		badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		badge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		badge_label.add_theme_font_size_override("font_size", UiThema.VLOER)
+		badge_label.add_theme_color_override("font_color", UiThema.INKT)
+		badge_label.add_theme_stylebox_override("normal",
+			UiThema.vulling(UiThema.vlak(UiThema.ZON, 999, 2, UiThema.WIT), 5, 0))
+		badge_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		add_child(badge_label)
+	badge_label.text = str(aantal)
+	badge_label.visible = true
+	# inside the bubble's own corner: outside it the number fell off the glass
+	# for a bubble at the right edge
+	var m := badge_label.get_combined_minimum_size()
+	badge_label.offset_left = -m.x - 1.0
+	badge_label.offset_right = -1.0
+	badge_label.offset_top = -7.0
+	badge_label.offset_bottom = -7.0 + m.y
 
 ## How big the bubble has to be, asked by `Hits` every placement pass.
 ##

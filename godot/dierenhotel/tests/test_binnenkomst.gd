@@ -14,7 +14,8 @@ const T := "t_binnen"
 const DOEL := Vector2(65, 44)          ## BALIEPLEK(0): in front of the middle of the desk
 ## "A few seconds at most": five, at the world's 15 ticks a second.
 const MAX_TIKKEN := 75
-const SOORTEN := ["hond", "poes", "konijn", "gans", "vos", "varken"]
+const SOORTEN := ["hond", "poes", "konijn", "gans", "vos", "varken",
+	"beer", "kikker", "pinguin", "olifant"]
 
 func _na_afloop() -> void:
 	World.weg(T)
@@ -129,6 +130,25 @@ func test_elk_dier_komt_anders_binnen() -> void:
 	gelijk(int(varken["sprongen"]), 0, "het varken waggelt, het springt niet")
 	waar((varken["poses"] as Array).has("blijA") and (varken["poses"] as Array).has("blijB"),
 		"en wiebelt blij aan de balie")
+	# the four of 2026-12-28
+	gelijk(SOORTEN, ArtGasten.SOORTEN, "elke soort komt hier voorbij")
+	var beer: Dictionary = r["beer"]
+	waar((beer["poses"] as Array).has("snuif"), "de beer snuift in de deur")
+	waar((beer["poses"] as Array).has("zit") and (beer["poses"] as Array).has("zwaai"),
+		"gaat zitten aan de balie en zwaait")
+	gelijk(int(beer["sprongen"]), 0, "de beer sjokt, hij springt niet")
+	var kikker: Dictionary = r["kikker"]
+	waar(int(kikker["sprongen"]) >= 3 and int(kikker["sprongen"]) < int(konijn["sprongen"]),
+		"de kikker springt naar binnen, in minder en grotere sprongen dan het konijn (%d / %d)"
+			% [kikker["sprongen"], konijn["sprongen"]])
+	waar(float(kikker["hoogst"]) > 5.0, "hoge sprongen (top %.1f)" % kikker["hoogst"])
+	var pinguin: Dictionary = r["pinguin"]
+	waar((pinguin["poses"] as Array).has("fladder"), "de pinguïn slaat met zijn vinnen")
+	gelijk(int(pinguin["sprongen"]), 1, "en maakt één sprongetje aan de balie")
+	var olifant: Dictionary = r["olifant"]
+	waar((olifant["poses"] as Array).has("blijA") and (olifant["poses"] as Array).has("tril"),
+		"de olifant steekt zijn slurf op en spitst zijn oren")
+	gelijk(int(olifant["sprongen"]), 0, "de olifant springt niet")
 	Ui.zet_rust_modus(was)
 	_na_afloop()
 

@@ -43,6 +43,21 @@ extends Control
 ## whole plan as its own minimum size so the sheet can measure it.
 
 signal kamer_gekozen(kamer: String)
+## A room the adventure has not opened yet was tapped: the map said how many
+## stars are still to earn (`zin`) and went nowhere.
+signal slot_getikt(kamer: String, zin: String)
+
+## THE ADVENTURE'S MAP (2026-12-28, `hotel/avontuur.gd`).  A room that is still
+## shut keeps its cell and its name, wears a lock where its pictogram was, is
+## pale, and carries the stars still to earn in its corner ("3 ⭐").  The room
+## that opens NEXT has the sunny rim and a small bar along its foot that fills
+## as the stars come in.  A tap on a shut room is no dead end and no counted
+## tap: a line appears over the map, "🔒 Nog 3 ⭐ voor het zwembad", and the
+## map stays.  A room with a cup (`Avontuur.beker`) shows it in its corner.
+const SLOT_GRIJS := Color("#E9E2DA")
+const SLOT_INKT := Color("#8C8178")
+const BALK_HOOG := 5.0
+const ZEG_S := 2.8
 
 const GAT := 8            ## air between two cells — the doors are drawn in it
 const GAT_KRAP := 4       ## ... and this little on a phone
@@ -62,6 +77,24 @@ const DEUR_DIK := 6.0     ## the doorway stroke in the gap
 const DEUR_DEEL := 0.4    ## ... spanning this much of the shared edge
 const BADGE_MIN := 18.0
 const BAND_ALFA := 0.35   ## the sunny band behind the floor the child is on
+
+## THE TOWER IS A BUILDING (2026-12-28, owner: "progressie dat het kind steeds
+## hoger op in het hotel kan komen" and the game upright): behind the cells a
+## wall from the ground floor to the roof, a roof edge in the hotel's peach with
+## a flag on it, grass at the foot of the ground floor and earth round the
+## cellar.  Drawn only (`_teken_gebouw`), it moves no cell; the roof takes `DAK`
+## units over the top floor and the earth `VOET` under the cellar.
+const DAK := 18.0
+const DAK_KRAP := 9.0     ## the roof edge without its flag, where the sheet would scroll for it
+const VOET := 4.0
+const CEL_HOOG_KRAP := 0.5    ## ... and a wide cell a little flatter, before a name gets smaller
+var _dak := DAK
+const MUUR := Color("#F7E6D0")
+const MUUR_RAND := Color("#E9CDAE")
+const AARDE := Color("#E6D3BF")
+const AARDE_RAND := Color("#D4BBA2")
+const GRAS := Color("#A9D7A0")
+const GRAS_D := Color("#8CC487")
 
 var _maten: Dictionary = {}
 var _cellen: Dictionary = {}   ## kamer id -> {knop, icoon, naam, badge, plek}
@@ -191,29 +224,114 @@ func _maak_cel(id: String, plek: Vector2i) -> void:
 	var r := Rooms.get_kamer(id)
 	if r == null:
 		return
+	var slot := not Avontuur.is_open(State.s, id)
+	var eerst := slot and Avontuur.volgende(State.s) == id
+	var nog := Avontuur.nog(State.s, id)
 	var b := Button.new()
 	b.name = "P" + id
 	b.text = ""                      # the two labels below are the whole cell
-	b.tooltip_text = UiTekst.ga_naar(r.naam)
+	b.tooltip_text = UiTekst.avontuur_slot(nog, Avontuur.met_lidwoord(id)) if slot \
+		else UiTekst.ga_naar(r.naam)
 	b.focus_mode = Control.FOCUS_ALL
-	_kleed(b, id, r)
+	_kleed(b, id, r, slot, eerst)
 	add_child(b)
-	var icoon := _label("Icoon", r.icoon, maxi(UiThema.VLOER, int(_maten.get("icoon", 20))))
+	var icoon := _label("Icoon", UiTekst.AVONTUUR_SLOT_ICOON if slot else r.icoon,
+		maxi(UiThema.VLOER, int(_maten.get("icoon", 20))))
 	b.add_child(icoon)
 	var naam := _label("Naam", r.naam,
 		maxi(UiThema.VLOER, int(_maten.get("klein", UiThema.VLOER))))
 	naam.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if slot:
+		naam.add_theme_color_override("font_color", SLOT_INKT)
+		icoon.modulate.a = 0.75
 	b.add_child(naam)
 	var badge: Label = null
-	if _wacht(id) > 0:
+	var beker := 0 if slot or not Avontuur.aan else Avontuur.beker(State.s, id)
+	if slot:
+		# the stars still to earn, where a waiting guest's counter would hang
+		badge = _label("Slot", UiTekst.avontuur_nog(nog), UiThema.VLOER)
+		badge.add_theme_stylebox_override("normal", UiThema.vulling(UiThema.vlak(
+			UiThema.ZON if eerst else UiThema.WIT, 999, 2, UiThema.WIT), 5, 1))
+		b.add_child(badge)
+	elif _wacht(id) > 0:
 		badge = _label("Wacht", str(_wacht(id)), UiThema.VLOER)
 		badge.add_theme_stylebox_override("normal",
 			UiThema.vulling(UiThema.vlak(UiThema.PERZIK, 999, 2, UiThema.WIT), 5, 1))
 		b.add_child(badge)
+	elif beker > 0:
+		# the room's cup (every game of it has its sticker, silver or gold rim)
+		badge = _label("Beker", Avontuur.beker_icoon(beker), UiThema.VLOER + 2)
+		b.add_child(badge)
+	var balk: Control = null
+	if eerst:
+		balk = _voortgang(Avontuur.voortgang(State.s, id))
+		b.add_child(balk)
 	b.pressed.connect(func() -> void:
+		if not Avontuur.is_open(State.s, id):
+			_zeg_slot(id)
+			return
 		Snd.tik()
 		kamer_gekozen.emit(id))
-	_cellen[id] = {"knop": b, "icoon": icoon, "naam": naam, "badge": badge, "plek": plek}
+	_cellen[id] = {"knop": b, "icoon": icoon, "naam": naam, "badge": badge, "plek": plek,
+		"slot": slot, "balk": balk}
+
+## The bar along the foot of the room that opens next: a pale track and a
+## sunny fill, `deel` (0..1) of the way from the step before it.
+func _voortgang(deel: float) -> Control:
+	var spoor := Panel.new()
+	spoor.name = "Voortgang"
+	spoor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spoor.add_theme_stylebox_override("panel", UiThema.vlak(UiThema.WIT, 999, 0))
+	var vul := Panel.new()
+	vul.name = "Vul"
+	vul.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vul.add_theme_stylebox_override("panel", UiThema.vlak(UiThema.PERZIK_D, 999, 0))
+	spoor.add_child(vul)
+	spoor.set_meta("deel", clampf(deel, 0.0, 1.0))
+	return spoor
+
+## A shut room was tapped: a line over the map says how far it still is, for a
+## moment, and the map stays as it is.  Not a toast — a toast hangs UNDER a
+## sheet — and not a tap the rekenwacht counts or refuses.
+var _zeg: Label = null
+var _zeg_tw: Tween = null
+func _zeg_slot(id: String) -> void:
+	var zin := Hotel.zeg_slot(id, false)
+	if _zeg == null or not is_instance_valid(_zeg):
+		_zeg = _label("Zeg", zin, maxi(UiThema.VLOER, int(_maten.get("klein", UiThema.VLOER)) + 1))
+		_zeg.add_theme_color_override("font_color", UiThema.WIT)
+		_zeg.add_theme_stylebox_override("normal",
+			UiThema.vulling(UiThema.vlak(UiThema.PERZIK_D, 999, 0), 14, 7))
+		_zeg.z_index = 2
+		add_child(_zeg)
+	_zeg.text = zin
+	_zeg.visible = true
+	_zeg.modulate.a = 1.0
+	var m := _zeg.get_combined_minimum_size()
+	_zeg.size = m
+	# over the tapped room, inside the plan, never over the cell's own word
+	var cel: Button = _cellen[id]["knop"]
+	var x := clampf(cel.position.x + cel.size.x * 0.5 - m.x * 0.5, 0.0, maxf(0.0, size.x - m.x))
+	var y := cel.position.y - m.y - 2.0
+	if y < 0.0:
+		y = cel.position.y + cel.size.y + 2.0
+	_zeg.position = Vector2(x, y)
+	if _zeg_tw != null and _zeg_tw.is_valid():
+		_zeg_tw.kill()
+	_zeg_tw = null
+	if is_inside_tree() and DisplayServer.get_name() != "headless":
+		_zeg_tw = create_tween()
+		_zeg_tw.tween_interval(ZEG_S)
+		_zeg_tw.tween_property(_zeg, "modulate:a", 0.0, 0.4)
+	slot_getikt.emit(id, zin)
+
+## What the map said about the last shut room tapped ("" = nothing on it now).
+func zegt() -> String:
+	return _zeg.text if _zeg != null and is_instance_valid(_zeg) and _zeg.visible else ""
+
+## Is room `id` drawn as shut?  (For the tests and the probe.)
+func op_slot(id: String) -> bool:
+	return _cellen.has(id) and bool(_cellen[id].get("slot", false))
 
 func _label(naam: String, tekst: String, maat: int) -> Label:
 	var l := Label.new()
@@ -229,13 +347,20 @@ func _label(naam: String, tekst: String, maat: int) -> Label:
 ## A cell wears its own floor (art-sound-rules.md §2.3), lightened towards the
 ## paper so the ink on it stays readable; the room the child is in is the sunny
 ## one, exactly like the pressed chip in the room bar.
-func _kleed(b: Button, id: String, r) -> void:
+##
+## A room that is still shut (`slot`) is pale grey with a faint memory of its
+## floor; the one that opens next (`eerst`) has the sunny rim of a goal.
+func _kleed(b: Button, id: String, r, slot := false, eerst := false) -> void:
 	var kl := _vloerkleur(r).lerp(UiThema.WIT, 0.35)
 	var nu := id == World.kamer_nu()
 	if nu:
 		kl = kl.lerp(UiThema.ZON, 0.45)
 	var rand := 3 if nu else 2
 	var randkl := UiThema.PERZIK_D if nu else UiThema.KURK
+	if slot:
+		kl = SLOT_GRIJS.lerp(_vloerkleur(r), 0.12)
+		rand = 3 if eerst else 2
+		randkl = UiThema.ZON.darkened(0.12) if eerst else SLOT_GRIJS.darkened(0.12)
 	b.add_theme_stylebox_override("normal", UiThema.vlak(kl, 10, rand, randkl))
 	b.add_theme_stylebox_override("hover", UiThema.vlak(kl.darkened(0.06), 10, rand, randkl))
 	var in_druk := UiThema.vlak(kl.darkened(0.12), 10, maxi(rand, 3), UiThema.PERZIK_D)
@@ -371,9 +496,10 @@ func _leg_uit() -> void:
 	_lucht = float(gekozen["lucht"])
 	_naam_max = int(gekozen["naam"])
 	_hoog_min = float(gekozen.get("hoog_min", CEL_HOOG_MIN))
+	_dak = float(gekozen.get("dak", DAK))
 	cel_w = _cel_met(breedte, gekozen)
 	var nodig := _tekst_hoogte(cel_w)
-	_cel = Vector2(cel_w, maxf(maxf(_hoog_min, round(cel_w * CEL_HOOG)),
+	_cel = Vector2(cel_w, maxf(maxf(_hoog_min, round(cel_w * float(gekozen.get("deel", CEL_HOOG)))),
 		ceilf(nodig + 2.0 * _lucht)))
 	var maat := Vector2(_breedte(), _hoogte(_cel.y))
 	if custom_minimum_size != maat:
@@ -443,11 +569,20 @@ func _hoogte_trappen() -> Array:
 	uit.append({"gat": gat, "lucht": _lucht, "naam": klein})
 	var lucht := minf(_lucht, LUCHT_KRAP)
 	uit.append({"gat": gat, "lucht": lucht, "naam": klein})
+	# the building's own air (2026-12-28): a wide cell flatter, then the roof
+	# without its flag — both before a room's name loses a point
+	uit.append({"gat": gat, "lucht": lucht, "naam": klein, "deel": CEL_HOOG_KRAP})
+	uit.append({"gat": gat, "lucht": lucht, "naam": klein, "deel": CEL_HOOG_KRAP, "dak": DAK_KRAP})
 	for maat in range(klein - 1, UiThema.VLOER - 1, -1):
-		uit.append({"gat": gat, "lucht": lucht, "naam": maat})
+		uit.append({"gat": gat, "lucht": lucht, "naam": maat, "deel": CEL_HOOG_KRAP, "dak": DAK_KRAP})
 	# the last step, for a phone upright with an address bar (660 units): the
 	# whole tower without scrolling, its cells one tap target high
-	uit.append({"gat": gat, "lucht": lucht, "naam": UiThema.VLOER, "hoog_min": UiThema.HOT})
+	uit.append({"gat": gat, "lucht": lucht, "naam": UiThema.VLOER, "hoog_min": UiThema.HOT,
+		"deel": CEL_HOOG_KRAP, "dak": DAK_KRAP})
+	# ... and there the roof goes before the tower has to scroll: a wall, grass
+	# and earth cost no height
+	uit.append({"gat": gat, "lucht": lucht, "naam": UiThema.VLOER, "hoog_min": UiThema.HOT,
+		"deel": CEL_HOOG_KRAP, "dak": 0.0})
 	return uit
 
 ## The cell width of a height step: a tighter gap gives the cells its units.
@@ -460,13 +595,16 @@ func _plan_hoogte(cel_w: float, trap: Dictionary) -> float:
 	var oud_lucht := _lucht
 	var oud_naam := _naam_max
 	var oud_hoog := _hoog_min
+	var oud_dak := _dak
 	_hoog_min = float(trap.get("hoog_min", CEL_HOOG_MIN))
 	_gat = float(trap["gat"])
 	_lucht = float(trap["lucht"])
 	_naam_max = int(trap["naam"])
-	var cel_h := maxf(maxf(_hoog_min, round(cel_w * CEL_HOOG)),
+	_dak = float(trap.get("dak", DAK))
+	var cel_h := maxf(maxf(_hoog_min, round(cel_w * float(trap.get("deel", CEL_HOOG)))),
 		ceilf(_tekst_hoogte(cel_w) + 2.0 * _lucht))
 	var uit := _hoogte(cel_h)
+	_dak = oud_dak
 	_gat = oud_gat
 	_lucht = oud_lucht
 	_naam_max = oud_naam
@@ -486,7 +624,7 @@ func _tekst_hoogte(cel_w: float) -> float:
 ## The whole tower: half a gap above and below, the lines and the gaps between them.
 func _hoogte(cel_h: float) -> float:
 	var n := float(_lijnen)
-	return 2.0 * _boven() + n * cel_h + (n - 1.0) * _gat
+	return _boven() + _onder() + n * cel_h + (n - 1.0) * _gat
 
 ## The height the sheet leaves this plan before it has to scroll: what its
 ## scrolling column shows, minus everything else in that column (the title,
@@ -527,9 +665,13 @@ func _links() -> float:
 	return _schacht + _gat * 0.5
 
 ## Half a gap above the top floor and below the cellar, so the sunny band of
-## either has room to stick out of its row as far as it does on the others.
+## either has room to stick out of its row as far as it does on the others —
+## and over that the ROOF (`DAK`, see `_teken_gebouw`).
 func _boven() -> float:
-	return _gat * 0.5
+	return _gat * 0.5 + _dak
+
+func _onder() -> float:
+	return _gat * 0.5 + (VOET if _dak > 0.0 else 0.0)
 
 ## The width of the whole tower: shaft, the cells of a line and the gaps between them.
 func _breedte() -> float:
@@ -604,11 +746,13 @@ func _zet_cel(c: Dictionary) -> void:
 			break
 		maat -= 1
 	ic_h = minf(ic_h, maxf(0.0, binnen - naam_h - 2.0))
-	var y := maxf(_lucht, (_cel.y - (ic_h + 2.0 + naam_h)) * 0.5)
+	# the room that opens next keeps its foot for the bar of the adventure
+	var voet := BALK_HOOG + 3.0 if c.get("balk", null) is Control else 0.0
+	var y := maxf(_lucht, (_cel.y - voet - (ic_h + 2.0 + naam_h)) * 0.5)
 	icoon.position = Vector2(_lucht, y)
 	icoon.size = Vector2(breed, ic_h)
 	naam.position = Vector2(_lucht,
-		clampf(y + ic_h + 2.0, _lucht, _cel.y - _lucht - naam_h))
+		clampf(y + ic_h + 2.0, _lucht, _cel.y - voet - _lucht - naam_h))
 	# The word's minimum is its OWN measurement, written down: `UiBlad._wrap()`
 	# hands every autowrapping label without one the full width of the sheet,
 	# and a Control is never smaller than its minimum — that is how the names
@@ -621,6 +765,19 @@ func _zet_cel(c: Dictionary) -> void:
 		badge.size = Vector2(clampf(m.x, BADGE_MIN, _cel.x - 6.0),
 			clampf(m.y, BADGE_MIN, _cel.y - 6.0))
 		badge.position = Vector2(_cel.x - badge.size.x - 3.0, 3.0)
+		# a shut room: its lock stands in what the stars in the corner leave of
+		# the cell's width, never under them
+		if bool(c.get("slot", false)):
+			icoon.size.x = maxf(icoon.get_minimum_size().x, badge.position.x - _lucht)
+	var balk = c.get("balk", null)
+	if balk is Control:
+		var bb := balk as Control
+		bb.position = Vector2(8.0, _cel.y - BALK_HOOG - 4.0)
+		bb.size = Vector2(maxf(8.0, _cel.x - 16.0), BALK_HOOG)
+		var vul := bb.get_node_or_null("Vul") as Control
+		if vul != null:
+			vul.position = Vector2.ZERO
+			vul.size = Vector2(maxf(BALK_HOOG, bb.size.x * float(bb.get_meta("deel", 0.0))), BALK_HOOG)
 
 # ------------------------------------------------------------------ tekenen
 
@@ -629,9 +786,75 @@ func _zet_cel(c: Dictionary) -> void:
 func _draw() -> void:
 	if _cellen.is_empty():
 		return
+	_teken_gebouw()
 	_teken_band()
 	_teken_schacht()
 	_teken_deuren()
+
+## Where the ground is: the top of the first line under the ground floor (the
+## cellar), or the foot of the last line when the hotel has no cellar.
+func grond_y() -> float:
+	var onder := _boven() + float(_lijnen) * (_cel.y + _gat) - _gat * 0.5
+	for i in _etages.size():
+		if _etages[i] < 0:
+			var lijnen := _lijnen_van(i + 1)
+			return _boven() + lijnen.x * (_cel.y + _gat) - _gat * 0.5
+	return onder
+
+## The building behind the cells (see `DAK`): earth, wall, roof edge, flag, grass.
+func _teken_gebouw() -> void:
+	var b := _breedte()
+	var top := _boven() - _gat * 0.5
+	var onder := _boven() + float(_lijnen) * (_cel.y + _gat) - _gat * 0.5
+	var grond := grond_y()
+	# the cellar lies in the earth
+	if onder - grond > 1.0:
+		var aarde := StyleBoxFlat.new()
+		aarde.bg_color = AARDE
+		aarde.border_color = AARDE_RAND
+		aarde.set_border_width_all(2)
+		aarde.border_width_top = 0
+		aarde.corner_radius_bottom_left = 10
+		aarde.corner_radius_bottom_right = 10
+		draw_style_box(aarde, Rect2(0.0, grond, b, onder - grond + (VOET if _dak > 0.0 else 0.0)))
+	# the wall, from the ground to the roof
+	var muur := StyleBoxFlat.new()
+	muur.bg_color = MUUR
+	muur.border_color = MUUR_RAND
+	muur.set_border_width_all(2)
+	muur.border_width_top = 0
+	draw_style_box(muur, Rect2(0.0, top, b, grond - top))
+	# the roof edge: a peach band with a cream rim under it, a little wider than
+	# the wall, and battlements of the awning's scallops on it
+	if _dak < DAK_KRAP:
+		draw_rect(Rect2(0.0, top, b, 2.0), UiThema.LUIFEL_RAND)
+		_teken_gras(b, grond)
+		return
+	var rand := 7.0
+	draw_style_box(UiThema.vlak(UiThema.LUIFEL_A, 4), Rect2(0.0, top - rand, b, rand))
+	draw_rect(Rect2(0.0, top - 2.0, b, 2.0), UiThema.LUIFEL_RAND)
+	var r := minf(4.5, _dak - rand)
+	var n := maxi(3, int(floor((b - 26.0) / (2.0 * 4.5 + 3.0))))
+	var stap := (b - 26.0) / float(n)
+	for i in n:
+		var c := Vector2(stap * (float(i) + 0.5), top - rand)
+		draw_circle(c, r, UiThema.LUIFEL_A if i % 2 == 0 else UiThema.LUIFEL_B, true, -1.0, true)
+	# ... and the flag at its right end, where the roof has its whole height
+	if _dak >= DAK:
+		var paal := Vector2(b - 12.0, top - rand)
+		draw_line(paal, paal + Vector2(0.0, -(DAK - rand - 1.0)), UiThema.KNOP_RAND, 2.0, true)
+		var vt := paal + Vector2(1.0, -(DAK - rand - 1.0))
+		draw_colored_polygon(PackedVector2Array([vt, vt + Vector2(9.0, 2.8), vt + Vector2(0.0, 5.6)]), UiThema.PERZIK_D)
+	_teken_gras(b, grond)
+
+## Grass at the foot of the ground floor.
+func _teken_gras(b: float, grond: float) -> void:
+	draw_style_box(UiThema.vlak(GRAS, 2), Rect2(0.0, grond - 2.0, b, 4.0))
+	var x := 9.0
+	while x < b - 6.0:
+		draw_line(Vector2(x, grond - 2.0), Vector2(x - 1.5, grond - 5.0), GRAS_D, 1.5, true)
+		draw_line(Vector2(x + 2.0, grond - 2.0), Vector2(x + 3.5, grond - 5.5), GRAS_D, 1.5, true)
+		x += 23.0
 
 ## The row of the floor the child is on, a faint sunny band from the shaft to
 ## the last column that sticks out half a gap above and below its cells — over

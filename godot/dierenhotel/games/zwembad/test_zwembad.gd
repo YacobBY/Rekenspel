@@ -183,7 +183,8 @@ func test_aanmelding_en_ontgrendeling() -> void:
 ## his name after the tick (§1.2, `zwemGast(s, true)`).
 func test_taakkaartje_houdt_zijn_naam() -> void:
 	State.nieuw_spel()
-	var g: Dictionary = State.gasten_pool()[8]      # Stampertje, the longest name
+	var g: Dictionary = State.gasten_pool().filter(
+		func(q): return str(q["naam"]) == "Stampertje")[0]      # the longest name
 	g["kamer"] = "kamer1"
 	g["bed"] = "bed1"
 	g["behoefte"] = "zwemmen"
@@ -1652,7 +1653,14 @@ func test_het_hek_staat_langs_de_lange_kant() -> void:
 					var snij := r.intersection(v)
 					meeste = maxf(meeste, maxf(0.0, snij.size.x) * maxf(0.0, snij.size.y)
 						/ maxf(1.0, v.size.x * v.size.y))
-				if wacht_er_een and telefoon and sid == "spel_zwembad":
+				# 2026-12-29: on a phone ON ITS SIDE the same holds with nobody on the
+				# deck.  The gate to the garden came into the room's core (z 60 -> 34,
+				# rooms.gd), so the rose arch and its sign stand beside the block now,
+				# and on a frame 558 x 289 the button (93 x 48) finds no side of the
+				# block that is free: the arch over it, the ranja table under it, the
+				# sign to the left.  Tablets and the upright phone keep the rule.
+				var op_zijn_kant: bool = telefoon and maat.x > maat.y
+				if (wacht_er_een or op_zijn_kant) and telefoon and sid == "spel_zwembad":
 					print("[probe] zwembad hek ", wat, " spel_zwembad bedekt een paal voor %.0f %%"
 						% (meeste * 100.0))
 					continue

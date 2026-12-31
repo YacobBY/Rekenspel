@@ -637,7 +637,120 @@ func test_de_nieuwe_waren() -> void:
 		var o := Beurt.opzet("hoeden", 2, 3, dag)
 		for w in o["waren"]:
 			gezien[str(w["naam"])] = true
-	gelijk(gezien.size(), 5, "de opzet draagt alle vijf hoeden")
+	gelijk(gezien.size(), 8, "de opzet draagt alle acht hoeden (vijf, en de drie van 2026-12-28)")
+
+## 2026-12-28 (owner: "Kan je ook nog extra dieren en kleren bijmaken?"): the
+## pieces of that day.  Eight are sold — three hats, a jumper, a dress and a
+## raincoat at the scarf stall, roller skates, a cuddly toy — and seven are the
+## adventure's presents, which no stall sells.  Every piece has its pictogram in
+## the font, its model on the counter and its place on the animal; the old
+## goods keep their place in every list, so yesterday's prices stay; and no
+## stall holds more things than its groep-3 range has prices.
+func test_de_kleren_van_december() -> void:
+	if Ui.thema == null or Ui.thema.default_font == null:
+		Ui._bouw_thema(17)
+	var verkocht := {"cowboyhoed": "hoeden", "muts": "hoeden", "bloemenkrans": "hoeden",
+		"trui": "sjaals", "jurkje": "sjaals", "regenjas": "sjaals",
+		"rolschaatsen": "schoenen", "knuffel": "kraam"}
+	var kado := ["zwemband", "tuinbroek", "schort", "pyjama", "rugzak", "cape", "vleugeltjes"]
+	var te_koop := {}
+	for winkel in Beurt.WAREN:
+		for naam in Beurt.WAREN[winkel]:
+			waar(not te_koop.has(str(naam)) or winkel == "kraam" or te_koop[str(naam)] == "kraam",
+				"%s ligt in één winkel (de souvenirs van de tuin daargelaten)" % naam)
+			te_koop[str(naam)] = winkel
+	for naam in verkocht:
+		gelijk(str(te_koop.get(naam, "")), str(verkocht[naam]), "%s is te koop bij %s" % [naam, verkocht[naam]])
+	for naam in kado:
+		waar(not te_koop.has(naam), "%s is een cadeau van het avontuur, niet te koop" % naam)
+		var geeft := false
+		for st in Avontuur.STAPPEN:
+			geeft = geeft or str(st.get("stuk", "")) == naam
+		waar(geeft, "een kamer geeft de %s" % naam)
+	for naam in verkocht.keys() + kado:
+		var kl: Dictionary = ArtGasten.KLEDING.get(naam, {})
+		waar(not kl.is_empty(), "%s staat in de garderobe" % naam)
+		gelijk(Ui.mist_tekens(str(kl.get("icoon", ""))).size(), 0, "het pictogram van %s bestaat" % naam)
+		waar(Art.heeft_model("waar_" + naam) and Art.plaat("waar_" + naam, 2) != null,
+			"%s heeft een model voor op de toonbank" % naam)
+		waar(WinkelSpel.STUK_Y.has(str(kl["slot"])), "de fonkels weten waar de %s zit" % naam)
+	for slot in ArtGasten.SLOTEN:
+		waar(Ui.mist_tekens(str(preload("res://games/paskamer/spel.gd").SLOT_ICOON.get(slot, ""))).is_empty()
+			and preload("res://games/paskamer/spel.gd").SLOT_ICOON.has(slot),
+			"de paskamer heeft een pictogram voor %s" % slot)
+	# the old goods first, in their order: k (and so the price) of each is what it was
+	gelijk(Beurt.WAREN["hoeden"].slice(0, 5), ["strik", "pet", "strohoed", "feestmuts", "bloem"], "de hoeden")
+	gelijk(Beurt.WAREN["sjaals"].slice(0, 5), ["das", "sjaaltje", "streepsjaal", "bandana", "belletjes"], "de sjaals")
+	gelijk(Beurt.WAREN["schoenen"].slice(0, 4), ["sokjes", "gympjes", "laarsjes", "regenlaarsjes"], "de schoenen")
+	gelijk(Beurt.WAREN["kraam"].slice(0, 7), ["sjaaltje", "hoedje", "bal", "pompoen", "goudbal", "zwemvliezen",
+		"pantoffels"], "de souvenirs")
+	gelijk(Beurt.WAREN["luxe"], ["zonnebril", "slofjes", "parels", "kroon", "tiara", "sterrenbril"], "de luxe winkel is vol")
+	for winkel in Beurt.WAREN:
+		for band in [3, 4, 5]:
+			if winkel == "schoenen" and band == 3:
+				continue
+			var prijzen: Array = Beurt._lijst(winkel, band)
+			var bereik: Array = Beurt._bereik(winkel, band)
+			var ruimte: int = prijzen.size() if not prijzen.is_empty() else int(bereik[1]) - int(bereik[0]) + 1
+			if band == 5 and winkel != "schoenen" and prijzen.is_empty():
+				ruimte = (int(bereik[1]) - int(bereik[0])) / 2 + 1
+			waar((Beurt.WAREN[winkel] as Array).size() <= ruimte,
+				"%s groep %d: %d dingen, %d prijzen" % [winkel, band, (Beurt.WAREN[winkel] as Array).size(), ruimte])
+	# every new thing comes round on its counter
+	for winkel in ["hoeden", "sjaals", "schoenen", "kraam"]:
+		var gezien := {}
+		for dag in range(1, 15):
+			for w in Beurt.te_koop(Beurt.opzet(winkel, 4, 4, dag), [], 3):
+				gezien[str(w["naam"])] = true
+		gelijk(gezien.size(), (Beurt.WAREN[winkel] as Array).size(), "%s: alles komt op de toonbank" % winkel)
+	# shoes are sold per paw: the penguin stands on two, like the goose
+	var o := Beurt.opzet("schoenen", 4, 4, 2)
+	var p := Beurt.prijs_van(o, "rolschaatsen")
+	gelijk(int(Beurt.sommen(o, "rolschaatsen", "pinguin")["som"]), 2 * p, "twee rolschaatsen voor de pinguïn")
+	gelijk(int(Beurt.sommen(o, "rolschaatsen", "olifant")["som"]), 4 * p, "vier voor de olifant")
+	gelijk(str(Beurt.kaart("som", o, "rolschaatsen", Beurt.sommen(o, "rolschaatsen", "beer"), "Bruin")[0]),
+		"Hoeveel kosten 4 rolschaatsen?", "de kaart van de schoenenkraam")
+
+## Seven slots since 2026-12-28 and a strip of four: an animal with something
+## for more than four of them gets three and "👉 Meer", which turns the page —
+## every slot can be reached, and a piece of the body goes on and off like a hat.
+func test_de_paskamer_met_lijf_en_rug() -> void:
+	_op()
+	var gasten := _wereld(4, 4)
+	var id := str(gasten[0]["id"])
+	for naam in ["pet", "sjaaltje", "trui", "jurkje", "rugzak", "gympjes"]:
+		State.in_kast(id, naam)
+	State.s["speler"] = id
+	waar(Games.start("paskamer"), "de paskamer start")
+	await _wacht(0.3)
+	gelijk(str(_keuzes(PK)), str(["s_hoofd", "s_nek", "s_lijf", "meer"]), "vijf sloten: drie en Meer")
+	_kies("s_lijf", PK)
+	await _wacht(0.05)
+	gelijk(str(World.accessoires(id)), str(["trui"]), "de trui aan")
+	_kies("s_lijf", PK)
+	await _wacht(0.05)
+	gelijk(str(World.accessoires(id)), str(["jurkje"]), "dan het jurkje (de trui gaat uit)")
+	_kies("meer", PK)
+	await _wacht(0.05)
+	gelijk(str(_keuzes(PK)), str(["s_rug", "s_poten", "meer"]), "de volgende sloten")
+	_kies("s_rug", PK)
+	await _wacht(0.05)
+	gelijk(str(World.accessoires(id)), str(["jurkje", "rugzak"]), "de rugzak erbij")
+	gelijk(str(State.gast_van(id)["accessoires"]), str(["jurkje", "rugzak"]), "de opslag weet het")
+	_kies("meer", PK)
+	await _wacht(0.05)
+	gelijk(str(_keuzes(PK)), str(["s_hoofd", "s_nek", "s_lijf", "meer"]), "en weer vooraan")
+	# four slots still fit the strip without a page
+	Games.stop()
+	var twee := str(gasten[1]["id"])
+	for naam in ["pet", "trui", "cape", "gympjes"]:
+		State.in_kast(twee, naam)
+	State.s["speler"] = twee
+	waar(Games.start("paskamer"), "de paskamer start voor de tweede")
+	await _wacht(0.3)
+	gelijk(str(_keuzes(PK)), str(["s_hoofd", "s_lijf", "s_rug", "s_poten"]), "vier sloten: vier knoppen, geen Meer")
+	State.s.erase("speler")
+	_af()
 
 ## The strip says a piece by the LAST word of its name (`_kies_keuzes`), so no
 ## two pieces of one stall may share that word: "⚽ Bal" stood beside "🎾 Bal"
@@ -1781,11 +1894,13 @@ func test_staand_de_paskamer() -> void:
 		waar((k as Button).text.length() > 4, "een woord op de knop (%s)" % (k as Button).text)
 	var d = World.dier(id)
 	waar(Ui.kamer_deel().encloses(World.vlak_van_dier(id)), "hij staat in beeld")
-	d.x = 60.0
-	d.z = 90.0
+	# the mirror stands free in the room since 2026-12-29, he before it at
+	# (54, 92) (was (20, 94)): he is put away from it further to the front
+	d.x = 84.0
+	d.z = 102.0
 	d.staat = "wacht"
 	await _wacht(1.9)
-	waar(Vector2(d.x, d.z).distance_to(Vector2(20, 94)) <= 2.0, "hij staat weer voor de spiegel (%.0f, %.0f)" % [d.x, d.z])
+	waar(Vector2(d.x, d.z).distance_to(Vector2(54, 92)) <= 2.0, "hij staat weer voor de spiegel (%.0f, %.0f)" % [d.x, d.z])
 	Games.stop()
 	Ui.naamplaten_leeg()
 	Hits.wis_alles()
@@ -1796,3 +1911,81 @@ func test_staand_de_paskamer() -> void:
 	Ui.set("_scherm", scherm_terug)
 	Ui.zet_rust_modus(rust_voor)
 	Games.hersteek()
+
+## 2026-12-29: the lift's sign hangs AT the lift on an upright screen, also
+## where the room part is low (the S23 in a Chrome tab, the upright iPad: 318
+## units).  The lift stands between the luxury shop's front and the hat stall —
+## 45 units of wall for a sign of 71 — and its lintel is the top edge of the
+## room part there, so none of the three heights of the door sign rule fits and
+## the sign hung in the middle of the floor.  It takes the rule's last place
+## (`Hits._deurbord_over`): on its own door, over less than `Hits.VREEMD_DEEL`
+## of any shop beside it, on no pip and under no other button.
+func test_staand_het_liftbord_hangt_aan_de_lift() -> void:
+	var bewaard: Dictionary = State.s.duplicate(true)
+	var scherm_terug = Ui.get("_scherm")
+	var rust_voor := Ui.rust_modus()
+	Ui.zet_rust_modus(true)
+	var boom := Engine.get_main_loop() as SceneTree
+	for maat in [Vector2i(360, 660), Vector2i(480, 640), Vector2i(360, 780)]:
+		var vp := SubViewport.new()
+		vp.size = maat
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		boom.root.add_child(vp)
+		var shell = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+		shell.set_meta("geen_start", true)
+		vp.add_child(shell)
+		for _f in 4:
+			await boom.process_frame
+		_wereld(4, 4)
+		Hotel.start()
+		World.naar(KAMER)
+		await _wacht(0.8)
+		Hotel.render()
+		for _f in 4:
+			await boom.process_frame
+		var wat := str(maat)
+		waar(Ui.staand(), "%s: een staand scherm" % wat)
+		var id := Hotel.lift_knop_id(KAMER)
+		var dbg := Hits.debug()
+		waar(dbg.has(id), "%s: het liftbord staat er" % wat)
+		var d: Dictionary = dbg.get(id, {})
+		var r: Rect2 = d.get("rect", Rect2())
+		var lift := World.vlak_van_lift(KAMER)
+		waar(Hits.DEURPLEK.has(str(d.get("deurplek", ""))),
+			"%s: het liftbord hangt op de lift of erboven, niet ergens (%s, lift %s)" % [wat, str(r), str(lift)])
+		waar(r.position.x <= lift.get_center().x and r.end.x >= lift.get_center().x
+			and r.position.y < lift.end.y
+			# (over the lintel the rule has a second row, one sign higher: the S23's full screen)
+			and r.end.y > lift.position.y - 2.0 * (r.size.y + float(Hits.GAT)) - 1.0,
+			"%s: het hangt bij de lift (%s, lift %s)" % [wat, str(r), str(lift)])
+		waar(not bool(d.get("krap", false)), "%s: op een echte plek" % wat)
+		waar(Ui.kamer_deel().grow(0.5).encloses(r), "%s: binnen het kamerdeel (%s)" % [wat, str(r)])
+		waar(not Hits.staat_pip(r), "%s: op geen pictogram van een tegel" % wat)
+		for ander in dbg.keys():
+			if str(ander) == id:
+				continue
+			var s = Hits.spot(ander)
+			if s == null:
+				continue
+			var a: Dictionary = dbg[ander]
+			if s.kind != "naam" and s.kind != "tag":
+				waar(not (a["rect"] as Rect2).grow(-0.5).intersects(r),
+					"%s: het liftbord ligt niet op %s" % [wat, ander])
+			# the shops beside the lift: the sign hides less of each than reads as
+			# "this is that shop's button"
+			var ding: Rect2 = a.get("vlak", Rect2())
+			if str(ander).begins_with("spel_") and ding.size.x > 0.0 and ding.size.y > 0.0:
+				var snij := r.intersection(ding)
+				var deel := maxf(0.0, snij.size.x) * maxf(0.0, snij.size.y) / maxf(1.0, ding.size.x * ding.size.y)
+				waar(deel < Hits.VREEMD_DEEL, "%s: het liftbord bedekt %s voor minder dan %d %% (%.0f %%)"
+					% [wat, ander, int(Hits.VREEMD_DEEL * 100.0), deel * 100.0])
+		Ui.naamplaten_leeg()
+		Hits.wis_alles()
+		vp.queue_free()
+		await boom.process_frame
+		Ui.registreer_lagen(null, null, null)
+	State.s = bewaard
+	Ui.set("_scherm", scherm_terug)
+	Ui.zet_rust_modus(rust_voor)
+	Games.hersteek()
+

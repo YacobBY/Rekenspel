@@ -89,7 +89,10 @@ func test_de_checkin_staat_dichtbij() -> void:
 		await _frames(3)
 		var gid := str(State.s["checkin"]["gastId"])
 		waar(World.kijkt_dichtbij(), "%s: de camera staat bij de balie" % wat)
-		waar(_schaal() >= gewoon * 1.5, "%s: en anderhalf keer zo groot (%.2f, was %.2f)" % [wat, _schaal(), gewoon])
+		# (2026-12-29: the lobby itself is drawn 1.45 times as large as it was — its
+		# core fills the glass — and the camera at the desk kept its own size, so
+		# the step is a quarter now; it was a half.  His size is checked below.)
+		waar(_schaal() >= gewoon * 1.25, "%s: en een kwart groter (%.2f, was %.2f)" % [wat, _schaal(), gewoon])
 		var dier := World.vlak_van_dier(gid)
 		waar(Ui.kamer_deel().encloses(dier), "%s: hij staat heel in beeld (%s)" % [wat, dier])
 		waar(dier.size.y >= 60.0, "%s: en groot genoeg om naar te kijken (%.0f)" % [wat, dier.size.y])

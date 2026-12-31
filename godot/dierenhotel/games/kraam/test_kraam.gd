@@ -233,8 +233,8 @@ func test_aanmelding() -> void:
 	# the same three souvenirs as in the garden first, each a real wardrobe
 	# piece; the extra goods of 2026-10-07 after them
 	gelijk(Beurt.WAREN[SPEL].slice(0, 3), ["sjaaltje", "hoedje", "bal"], "sjaaltje, hoedje en bal")
-	gelijk(Beurt.WAREN[SPEL].slice(3), ["pompoen", "goudbal", "zwemvliezen", "pantoffels"],
-		"en daarna de nieuwe souvenirs")
+	gelijk(Beurt.WAREN[SPEL].slice(3), ["pompoen", "goudbal", "zwemvliezen", "pantoffels", "knuffel"],
+		"en daarna de nieuwe souvenirs (de knuffel sinds 2026-12-28)")
 	for naam in Beurt.WAREN[SPEL]:
 		waar(ArtGasten.KLEDING.has(naam), "%s is een kledingstuk" % naam)
 		waar(Art.heeft_model("waar_" + str(naam)), "%s heeft een uitstalmodel" % naam)
@@ -335,8 +335,13 @@ func test_de_kraam_staat_in_de_rij() -> void:
 		var ander := _voet_van(stuk)
 		waar(not ander.grow(-0.5).intersects(voet), "%s staat niet op de souvenirkraam (%s / %s)"
 			% [stuk["n"], str(ander), str(voet)])
+		# two rows since 2026-12-29 (the market, rooms.gd): the hat and scarf
+		# stalls along the back wall (z 12), the shoe and souvenir stalls 62
+		# voxels in front of them (z 74) — one row of four was too wide for an
+		# upright phone
 		if str(stuk["n"]).ends_with("kraam"):
-			gelijk(float(stuk["z"]), 12.0, "%s staat in dezelfde rij" % stuk["n"])
+			var rij := 12.0 if str(stuk["n"]) in ["hoedenkraam", "sjaalkraam"] else 74.0
+			gelijk(float(stuk["z"]), rij, "%s staat in zijn rij" % stuk["n"])
 	for naar in r.deur_punten:
 		var dp: Dictionary = r.deur_punten[naar]
 		gelijk(str(dp["wand"]), "x", "de deur naar %s zit in de linkerwand" % naar)
@@ -352,12 +357,17 @@ func test_de_kraam_staat_in_de_rij() -> void:
 		and klant.y >= float(zone["z0"]) and klant.y <= float(zone["z1"]),
 		"in de zone kraam van de winkelstraat")
 
-## "Walking paths stay free": every walk a shop makes in the arcade, as the
-## straight line `World.stappen` walks — from the door to the counter or the
-## mirror, from the counter out when sent away, and from there back to the
-## door — crosses no stall, no counter, no mirror and no pot.  And no stroll
-## between two places a guest may wander to, or from a customer's place to
-## one, crosses the souvenir stall.
+## "Walking paths stay free": every walk a shop makes in the arcade — from the
+## door to the counter or the mirror, from the counter out when sent away, and
+## from there back to the door — crosses no stall, no counter, no mirror and no
+## pot.  And no stroll between two places a guest may wander to, or from a
+## customer's place to one, crosses the souvenir stall.
+##
+## A walk is the way the animals really go: `World.looppad`, round what stands
+## in the room.  Until 2026-12-29 this test drew STRAIGHT lines, which one row
+## of stalls along the back wall allowed; the market has a second row standing
+## free in the room, and no straight line from the lift reaches the front of a
+## free-standing stall — so it measures the legs of the real path instead.
 func test_geen_loop_gaat_door_een_kraam() -> void:
 	var r := Rooms.get_kamer(KAMER)
 	var voeten := {}
@@ -380,7 +390,7 @@ func test_geen_loop_gaat_door_een_kraam() -> void:
 	plekken.append(paskamer)
 	for l in lopen:
 		for naam in voeten:
-			waar(not Rooms._snijdt(voeten[naam], l[0], l[1]), "%s (%s -> %s) gaat niet door %s"
+			waar(not _loop_snijdt(voeten[naam], l[0], l[1]), "%s (%s -> %s) gaat niet door %s"
 				% [l[2], str(l[0]), str(l[1]), naam])
 	for p in plekken:
 		for naam in voeten:
@@ -391,13 +401,24 @@ func test_geen_loop_gaat_door_een_kraam() -> void:
 	var stal: Rect2 = voeten[STAL]
 	for a in dwaal + plekken + [deur]:
 		for b in dwaal:
-			waar(not Rooms._snijdt(stal, a, b), "de wandeling %s -> %s gaat niet door de souvenirkraam"
+			waar(not _loop_snijdt(stal, a, b), "de wandeling %s -> %s gaat niet door de souvenirkraam"
 				% [str(a), str(b)])
 	for a in dwaal:
 		for b in dwaal:
 			for naam in voeten:
-				waar(not Rooms._snijdt(voeten[naam], a, b), "de wandeling %s -> %s gaat niet door %s"
+				waar(not _loop_snijdt(voeten[naam], a, b), "de wandeling %s -> %s gaat niet door %s"
 					% [str(a), str(b), naam])
+
+## Does the walk from `a` to `b` — every leg of the path the animals take
+## (`World.looppad`) — cross the foot `vlak`?
+func _loop_snijdt(vlak: Rect2, a: Vector2, b: Vector2) -> bool:
+	var van := a
+	for p in World.looppad(KAMER, a, b):
+		var q := Vector2(p.x, p.y) if p is Vector2 else Vector2(float(p["x"]), float(p["z"]))
+		if Rooms._snijdt(vlak, van, q):
+			return true
+		van = q
+	return false
 
 ## A guest with the 🎁 wish shops first; the whole turn in every band, through
 ## the real strip: choose a souvenir, pay, wear it — and the wish is fulfilled,
@@ -455,7 +476,9 @@ func test_een_souvenir_kopen_vervult_de_wens() -> void:
 ## on the stall brings the SAME question back.
 func test_verkeerd_geld_stuurt_het_dier_de_kraam_uit() -> void:
 	_op()
-	var gasten := _wereld(4, 4)
+	# day 4: with eight souvenirs (the cuddly toy of 2026-12-28) the counter
+	# turns by the day, and this is a day the hat stands on it
+	var gasten := _wereld(4, 4, 4)
 	gasten[0]["behoefte"] = "souvenir"
 	var gast := str(gasten[0]["id"])
 	var sterren := int(State.s["sterren"])

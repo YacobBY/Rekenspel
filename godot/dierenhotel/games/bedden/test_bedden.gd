@@ -868,7 +868,9 @@ func test_staand_staat_de_vraag_dicht_bij_de_balie() -> void:
 	var gid := _gid()
 	waar(await _kies_kamer("kamer1"), "kamer 1 gekozen")
 	waar(World.kijkt_dichtbij(), "de camera staat bij de balie")
-	waar(float(World.schaal()["k"]) >= gewoon * 1.5, "anderhalf keer zo groot")
+	# (2026-12-29: 1.25, it was 1.5 — the lobby's core fills the glass now, so
+	# walking is 1.45 times as large as it was and the desk kept its size)
+	waar(float(World.schaal()["k"]) >= gewoon * 1.25, "een kwart groter")
 	var dier := World.vlak_van_dier(gid)
 	waar(Ui.kamer_deel().encloses(dier) and dier.size.y >= 60.0, "hij staat groot en heel in beeld (%s)" % dier)
 	waar(World.wacht_aan_balie(gid), "hij blijft aan de balie")

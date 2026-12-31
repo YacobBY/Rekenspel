@@ -81,6 +81,8 @@ var dutje := UiDutje.new()
 ## `ui/voorlezen.gd`.  A child node, because it asks the browser for its voices
 ## again until they come.
 var voorlezen := UiVoorlezen.new()
+## Zeggen (2026-12-28): the ear for an answer that is SAID, `ui/spraak.gd`.
+var spraak := UiSpraak.new()
 var _dutje_nr := 0                 ## counts the naps; a wake-up timer of an older one does nothing
 var _dutje_kaarten: Dictionary = {}  ## card id -> Kaart the nap holds shut
 
@@ -222,6 +224,9 @@ var _strook_hoog := 0.0           ## the strip's height, kept after its card is 
 ## An answer strip was laid out again after it opened (another rung): the probe
 ## has to hear where its buttons are now.
 signal strook_verlegd(kaart_id: String)
+## The strip of this card is a board that was built, opened again or answered
+## (`UiKeuzes`): the shell reports where it is, for `tools/speel.js`.
+signal bord_veranderd(kaart_id: String)
 
 func staand() -> bool:
 	return UiThema.is_staand(World.kader_rect().size)
@@ -294,17 +299,48 @@ func _bepaal_staand() -> float:
 		_trap_kader = vak
 	if oud != _balk_kaart:
 		_zet_balk_render(oud, false)
+	_zet_naast(0.0)
 	if _balk_kaart != "":
+		var bord := _strook_bord()
+		var kn := balk_kaart_node()
+		# the board in the sum line first (see `_inlijn`)
+		_inlijn = bord != null and kn != null and kn.inlijn_kan() \
+			and _inlijn_nee.get(bord.get_instance_id(), Vector2.ZERO) != k
+		if kn != null and bord != null and (not _inlijn or not zelfde or kn.inlijn() == Vector2.ZERO):
+			kn.zet_inlijn(bord.maat_vlak("min") if _inlijn else Vector2.ZERO)
 		while true:
 			_zet_balk_render(_balk_kaart, true)
+			if _inlijn:
+				kn.houd_inlijn()
 			var sm := _strook_mat()
-			if sm.y > 0.0:
+			if _inlijn:
+				_strook_hoog = 0.0
+			elif sm.y > 0.0:
 				_strook_hoog = sm.y
-			if _trap >= UiThema.STAAND_TRAPPEN.size() - 1 or _past_staand(k):
+			var past := _past_staand(k)
+			if bord != null and not past and _trap >= VLAK_TRAP:
+				# No room for the board, even with the smallest letters a board is
+				# worth: first the least boxes, from the top rung again; then out of
+				# the sum line to a row of its own under the card, roomy and then
+				# tight; then this card keeps its four buttons.
+				if bord.maak_krap():
+					if _inlijn:
+						kn.zet_inlijn(bord.maat_vlak("min"))
+				elif _inlijn:
+					_inlijn_nee[bord.get_instance_id()] = k
+					_zet_inlijn(false)
+					bord.maak_ruim()
+				else:
+					bord.laat_vlak_los()
+					bord = null
+				_trap = 0
+				continue
+			if _trap >= UiThema.STAAND_TRAPPEN.size() - 1 or past:
 				break
 			_trap += 1
 		if not zelfde:
 			_zin_op_een_regel(k)
+		_vlak_rek()
 		if zelfde and _trap != trap_was and balk_strook_node() != null:
 			strook_verlegd.emit(_balk_kaart)
 	if balklaag != null and is_instance_valid(balklaag):
@@ -312,8 +348,116 @@ func _bepaal_staand() -> float:
 	return _balk_kost
 
 func _past_staand(k: Vector2) -> bool:
-	return balk_nodig() <= _balk_kost \
-		and balk_breed_nodig() - 2.0 * BALK_LUCHT <= k.x - 2.0 * UiThema.PANEEL_ZIJ + 0.5
+	return balk_nodig("min") <= _balk_kost \
+		and balk_breed_nodig("min") - 2.0 * BALK_LUCHT <= k.x - 2.0 * UiThema.PANEEL_ZIJ + 0.5
+
+# ------------------------------------------------- het bord in de balk (2026-12-28)
+
+## A number card's strip that is a BOARD — a slate to write the answer on or a
+## microphone to say it into (`UiKeuzes.schrijf`, `hotel/antwoord.gd`) — takes
+## another place in the bar than four buttons do.  The fit is measured with the
+## board at its least; where the bar then has more, the board grows into it
+## (`_vlak_rek`); where it does not fit at all the strip is four buttons again
+## (`UiKeuzes.laat_vlak_los`).  In the tall bar of a tablet the board stands
+## BESIDE the card (`_naast`): the bar keeps its height and the boxes are as
+## big as a finger wants them.
+const NAAST_GAT := 16.0
+## On the panel of an upright phone the letters go down this many rungs for a
+## board (to a sentence of 18), not further.
+const VLAK_TRAP := 4
+## The part of the tall bar's width a board beside the card takes at most.
+const NAAST_DEEL := 0.42
+## On the PANEL of an upright screen the board stands IN the card's sum line,
+## where the answer box was (`UiSomkaart.zet_inlijn`, 2026-12-28): "6 × 7 =" and
+## then the slate.  That costs one row less than a box over a board, so a card
+## of two sentences keeps its slate on a panel of 200 units.  Where the sum and
+## the least board are wider than the card together, the board stands under the
+## card as before (`_inlijn_nee`), and where that does not fit it is buttons.
+var _inlijn := false
+var _inlijn_nee := {}        ## strip instance id -> the frame on which the sum line had no room
+
+func balk_inlijn() -> bool:
+	return _inlijn
+
+func _zet_inlijn(aan: bool) -> void:
+	_inlijn = aan
+	if not aan:
+		var k := balk_kaart_node()
+		if k != null:
+			k.zet_inlijn(Vector2.ZERO)
+
+## The docked card's measure: with the board in its sum line at its least when
+## the fit is measured (`soort` "min"), as it stands otherwise.
+func _kaart_mat(soort := "") -> Vector2:
+	var k := balk_kaart_node()
+	if k == null:
+		return Vector2.ZERO
+	if _inlijn and soort == "min":
+		return k.maat_inlijn(_strook_mat("min"))
+	return k.maat_balk()
+
+var _naast := false
+var _naast_ruimte := 0.0     ## the width kept beside the docked card for its board (with the gap)
+var _naast_nee := {}         ## strip instance id -> the frame on which beside did not fit
+
+## What the docked card gives up of the bar's width for the board beside it.
+func balk_naast_ruimte() -> float:
+	return _naast_ruimte
+
+func _zet_naast(ruimte: float) -> void:
+	_naast = ruimte > 0.0
+	if is_equal_approx(ruimte, _naast_ruimte):
+		return
+	_naast_ruimte = ruimte
+	var k := balk_kaart_node()
+	if k != null:
+		k.herzie_balk_breed()
+
+## The docked candidate's strip when it wants to be a board, else null.
+func _strook_bord() -> UiKeuzes:
+	var s := balk_strook_node()
+	if s is UiKeuzes and (s as UiKeuzes).wil_vlak():
+		return s as UiKeuzes
+	return null
+
+## The board stands beside the card (the tall bar of a wide frame).
+func balk_naast() -> bool:
+	return _naast
+
+## Give the docked board the height (and beside the card: the width) the bar
+## has for it.
+func _vlak_rek() -> void:
+	var s := balk_strook_node()
+	if not (s is UiKeuzes) or not (s as UiKeuzes).heeft_vlak():
+		return
+	var k := balk_kaart_node()
+	if k == null:
+		return
+	var km := k.maat_balk()
+	var kader := World.kader_rect().size
+	var hoog := 0.0
+	var breed := INF
+	if staand() and _inlijn:
+		# in the sum line: the height the panel has beside the sentences, the
+		# width the card has beside the sum
+		var rest := k.inlijn_rest()
+		var voet := (_paneel_voet + _balk_gat()) if _paneel_voet > 0.0 else 0.0
+		hoog = _balk_kost - (UiThema.PANEEL_ZIJ * 0.5 + rest.y + voet + UiThema.PANEEL_VOET)
+		breed = rest.x
+		(s as UiKeuzes).rek_vlak(hoog, breed)
+		k.zet_inlijn((s as UiKeuzes).maat_balk())
+		return
+	if staand():
+		hoog = _balk_kost - (UiThema.PANEEL_ZIJ * 0.5 + km.y + _balk_gat() + UiThema.PANEEL_VOET)
+	elif _balk_zij > 0.0:
+		hoog = kader.y - km.y - _balk_gat() - 2.0 * BALK_LUCHT
+	elif _naast:
+		hoog = _balk_kost - 2.0 * BALK_LUCHT
+		breed = kader.x - 4.0 * BALK_LUCHT - km.x - NAAST_GAT
+	else:
+		hoog = _balk_kost - km.y - _balk_gat() - 2.0 * BALK_LUCHT
+	if (s as UiKeuzes).rek_vlak(hoog, breed) and staand():
+		_strook_hoog = _strook_mat().y
 
 ## A new card whose sentence breaks with a word or two on a line of their own
 ## ("Hoeveel punten in het vak van / 4?") goes one or two rungs down when the
@@ -347,7 +491,7 @@ func _zin_op_een_regel(k: Vector2) -> void:
 		_trap = beste
 		_zet_balk_render(_balk_kaart, true)
 	var st := _strook_mat()
-	if st.y > 0.0:
+	if st.y > 0.0 and not _inlijn:
 		_strook_hoog = st.y
 
 ## The card that owns the bar: the open card with the highest `prio`, newest
@@ -429,26 +573,30 @@ func kaart_mat(k: UiSomkaart) -> Vector2:
 	k.custom_minimum_size = pin
 	return m
 
-func _strook_mat() -> Vector2:
+## `soort` "" = as it stands; "min" = what the fit is measured with (a board at
+## its least, `UiKeuzes.maat_vlak`; a strip of buttons is the same either way).
+func _strook_mat(soort := "") -> Vector2:
 	var s := balk_strook_node()
 	if s == null:
 		return Vector2.ZERO
 	if s is UiKeuzes:
-		return (s as UiKeuzes).maat_balk()
+		return (s as UiKeuzes).maat_balk() if soort.is_empty() else (s as UiKeuzes).maat_vlak(soort)
 	return s.get_combined_minimum_size()
 
 ## What the docked card and its strip need, in frame units, in the form the
 ## frame asks for.  `INF` when there is nothing to dock.
-func balk_nodig() -> float:
+func balk_nodig(soort := "") -> float:
 	var k := balk_kaart_node()
 	if k == null:
 		return INF
-	var km := k.maat_balk()
-	var sm := _strook_mat()
+	var km := _kaart_mat(soort)
+	var sm := _strook_mat(soort)
+	if _naast and sm.y > 0.0:
+		return maxf(km.y, sm.y) + 2.0 * BALK_LUCHT
 	if staand():
 		# the air of the panel: over the card and between the answers and the
 		# game bar, where a finger that lands a little low must hit nothing
-		var onder := sm.y if sm.y > 0.0 else _paneel_voet
+		var onder := sm.y if sm.y > 0.0 and not _inlijn else _paneel_voet
 		var gat := _balk_gat() if onder > 0.0 else 0.0
 		return UiThema.PANEEL_ZIJ * 0.5 + km.y + gat + onder + UiThema.PANEEL_VOET
 	if sm.y <= 0.0:
@@ -456,14 +604,16 @@ func balk_nodig() -> float:
 	return km.y + _balk_gat() + sm.y + 2.0 * BALK_LUCHT
 
 ## The width the same stack needs.
-func balk_breed_nodig() -> float:
+func balk_breed_nodig(soort := "") -> float:
 	var k := balk_kaart_node()
 	if k == null:
 		return 0.0
-	var km := k.maat_balk()
-	var sm := _strook_mat()
-	if sm.y <= 0.0:
+	var km := _kaart_mat(soort)
+	var sm := _strook_mat(soort)
+	if sm.y <= 0.0 or (_inlijn and staand()):
 		return km.x + 2.0 * BALK_LUCHT
+	if _naast:
+		return km.x + NAAST_GAT + sm.x + 2.0 * BALK_LUCHT
 	return maxf(km.x, sm.x) + 2.0 * BALK_LUCHT
 
 ## What the bar costs the world RIGHT NOW: 0 while nothing is docked, and 0
@@ -510,6 +660,15 @@ func balk_plek(kind: String, maat: Vector2) -> Rect2:
 		# stays where it was.
 		var onder := b.end.y - UiThema.PANEEL_VOET
 		var px := b.position.x + (b.size.x - maat.x) * 0.5
+		if kind == "keuzes" and _inlijn:
+			# in the card's sum line, where the answer box was
+			var kn := balk_kaart_node()
+			if kn != null:
+				var km := kn.maat_balk()
+				var kr := balk_plek("kaart", km)
+				var vak := kn.inlijn_plek(km.x)
+				if kr.size.x > 0.0 and vak.size.x > 0.0:
+					return Rect2(kr.position + vak.position + (vak.size - maat) * 0.5, maat)
 		if kind == "keuzes":
 			return Rect2(Vector2(px, onder - maat.y), maat)
 		var onder_kaart := maxf(_strook_hoog, _paneel_voet)
@@ -529,6 +688,15 @@ func balk_plek(kind: String, maat: Vector2) -> Rect2:
 		if kind == "keuzes":
 			return Rect2(Vector2(x, top + kaart_hoog + gat), maat)
 		return Rect2(Vector2(x, top), maat)
+	if _naast and strook.y > 0.0:
+		# the board beside the card, the pair centred on the paper, each in the
+		# middle of the bar's height
+		var kaart_breed := maat.x if kind == "kaart" else _balk_kaart_breed()
+		var links := b.position.x + (b.size.x - (kaart_breed + NAAST_GAT + strook.x)) * 0.5
+		var y := b.position.y + maxf(BALK_LUCHT, (b.size.y - maat.y) * 0.5)
+		if kind == "keuzes":
+			return Rect2(Vector2(links + kaart_breed + NAAST_GAT, y), maat)
+		return Rect2(Vector2(links, y), maat)
 	if kind == "keuzes":
 		return Rect2(Vector2(b.position.x + (b.size.x - maat.x) * 0.5,
 			bodem - maat.y), maat)
@@ -554,6 +722,10 @@ func _balk_kaart_hoog() -> float:
 	var k := balk_kaart_node()
 	return 0.0 if k == null else k.maat_balk().y
 
+func _balk_kaart_breed() -> float:
+	var k := balk_kaart_node()
+	return 0.0 if k == null else k.maat_balk().x
+
 ## Decide again which card owns the bar and what it costs the frame.  This
 ## COMPUTES and caches; it does not tell the world.  `World.meet()` calls it
 ## between taking the new frame and fitting the room into it, because the fit
@@ -568,25 +740,48 @@ func balk_bepaal() -> float:
 	# the strip.  Deciding after measuring would measure nothing.
 	var oud := _balk_kaart
 	_balk_kaart = balk_kandidaat()
+	_zet_inlijn(false)
 	var kost := 0.0
 	var zij := 0.0
+	# a strip that is a board (2026-12-28): where it does not fit the strip is
+	# four buttons again, and the card docks as it always did
+	var bord := _strook_bord() if _balk_kaart != "" else null
 	if _balk_kaart != "" and balk_vorm() == "zij":
 		# The side column costs the room WIDTH, never height: it docks when the
 		# stack fits the frame's height and the column's width, else the card
 		# floats as it always did on such a frame.
 		var k := World.kader_rect().size
 		var kolom := UiThema.zij_breed(k)
-		if balk_nodig() <= k.y and balk_breed_nodig() <= kolom:
+		_zet_naast(0.0)
+		if bord != null and not (balk_nodig("min") <= k.y and balk_breed_nodig("min") <= kolom):
+			bord.laat_vlak_los()
+		if balk_nodig("min") <= k.y and balk_breed_nodig("min") <= kolom:
 			zij = kolom
 	elif _balk_kaart != "":
-		var nodig := balk_nodig()
 		# Both ceilings apply, whichever is lower.  `balk_dak()` is the
 		# owner's rule of a third; `balk_ruimte()` is the room's own claim.
 		var plafond := minf(balk_dak(), balk_ruimte())
 		var bodem := minf(balk_hoog(), plafond)
-		if nodig <= plafond and balk_breed_nodig() \
-				<= World.kader_rect().size.x - 2.0 * BALK_LUCHT:
+		var breed := World.kader_rect().size.x - 2.0 * BALK_LUCHT
+		var ruimte := 0.0
+		var kader := World.kader_rect().size
+		if bord != null and _naast_nee.get(bord.get_instance_id(), Vector2.ZERO) != kader:
+			ruimte = minf(bord.vlak_wens().x, floorf(breed * NAAST_DEEL)) + NAAST_GAT
+		_zet_naast(ruimte)
+		if bord != null:
+			# beside the card first, then under it, then the buttons
+			if _naast and not (balk_nodig("min") <= plafond and balk_breed_nodig("min") <= breed):
+				_naast_nee[bord.get_instance_id()] = kader
+				_zet_naast(0.0)
+			if not _naast and not (balk_nodig("min") <= plafond and balk_breed_nodig("min") <= breed):
+				bord.laat_vlak_los()
+		var nodig := balk_nodig("min")
+		if nodig <= plafond and balk_breed_nodig("min") <= breed:
 			kost = clampf(nodig, bodem, plafond)
+		else:
+			_zet_naast(0.0)
+	else:
+		_zet_naast(0.0)
 	if kost <= 0.0 and zij <= 0.0:
 		_balk_kaart = ""
 	# The look follows the dock: the card and its strip that own the bar render
@@ -597,6 +792,11 @@ func balk_bepaal() -> float:
 	_zet_balk_render(_balk_kaart, true)
 	_balk_kost = maxf(0.0, kost)
 	_balk_zij = maxf(0.0, zij)
+	if _naast_nee.size() > 24:
+		_naast_nee.clear()
+	if _inlijn_nee.size() > 24:
+		_inlijn_nee.clear()
+	_vlak_rek()
 	return _balk_kost
 
 ## Put one card and its answer strip into the bar look (`aan`) or back to the
@@ -863,6 +1063,7 @@ func maak_knop(kind: String, o: Dictionary) -> Control:
 			return k
 		"keuzes":
 			var s := UiKeuzes.new()
+			s.schrijf = o.get("schrijf", {})
 			s.bouw(o.get("keuzes", []), World.kader_rect().size.x, maten,
 				str(o.get("titel", "")), o.get("kaart", null), bool(o.get("in_balk", false)))
 			return s
@@ -1151,6 +1352,8 @@ func wolk(o: Dictionary) -> String:
 		"vlak": o.get("vlak", Rect2()), "aan": tik,
 		"voortgang": o.get("voortgang", null), "knop": o.get("knop", ""),
 		"actie": actie,
+		# how many it stands for (the wishes of one kind on an upright phone)
+		"badge": o.get("badge", null),
 	})
 
 func wolk_weg(id: String) -> void:
@@ -1203,6 +1406,77 @@ func bron_van(id: String) -> UiBron:
 	var s := Hits.spot(id)
 	return null if s == null or not is_instance_valid(s.knoop) else s.knoop as UiBron
 
+# ------------------------------------------------------- hoe geef je antwoord
+
+## How a number card is answered right now (`hotel/antwoord.gd`, owner
+## 2026-12-28): the hotel's own way — "schrijf" (the chalk board, the default),
+## "zeg" (speech recognition) or "knop" (four buttons) — unless a test or the
+## runner pinned one.  "zeg" without a recogniser (another browser, the desktop)
+## is "schrijf": never a dead end.
+var _antwoord_proef := ""
+
+func antwoord_wijze() -> String:
+	if not _antwoord_proef.is_empty():
+		return _antwoord_proef
+	var w := Antwoord.van(State.s) if State.s is Dictionary else Antwoord.STANDAARD
+	if w == Antwoord.ZEG and not oor_kan():
+		return Antwoord.SCHRIJF
+	return w
+
+## Can this device listen (`ui/spraak.gd`)?  Asked by name: the game also runs
+## where there is no ear at all.
+func oor_kan() -> bool:
+	var oor = get("spraak")
+	return oor != null and oor.has_method("kan") and bool(oor.call("kan"))
+
+## A test's own way of answering ("" = the hotel's again).
+func zet_antwoord_proef(wijze: String) -> void:
+	_antwoord_proef = wijze if Antwoord.WIJZEN.has(wijze) else ""
+
+## The runner, before every test (`tests/run_tests.gd`): four buttons, as every
+## test of before 2026-12-28 expects; `tests/test_antwoord.gd` writes and speaks.
+func antwoord_voor_test() -> void:
+	_antwoord_proef = Antwoord.KNOP
+
+## The last miss a board read or heard, per card: {getal, goed, tot}.  A game that
+## draws its card again after a miss gets a new strip and so a new board; that
+## board shows what the old one read for the rest of its time (`bord_mis`).
+var _bord_missers := {}
+
+## {getal, rest (s)} while a miss on question `goed` of card `id` still shows.
+func bord_mis(id: String, goed: int) -> Dictionary:
+	var m: Dictionary = _bord_missers.get(id, {})
+	if m.is_empty() or int(m["goed"]) != goed:
+		return {}
+	var rest := float(m["tot"]) - Time.get_ticks_msec() / 1000.0
+	if rest <= 0.05:
+		_bord_missers.erase(id)
+		return {}
+	return {"getal": int(m["getal"]), "rest": rest}
+
+## What the strip of number card `k` needs to be a board instead of buttons
+## (`UiKeuzes.schrijf`), {} when this card keeps its buttons: the way, the boxes,
+## the answer and what to do with a number that was written or said.
+func _schrijf_van(k: Kaart) -> Dictionary:
+	var wijze := antwoord_wijze()
+	if k != null and wijze != Antwoord.KNOP and not k.eigen_bord.is_empty():
+		# a card with its OWN row of numbers that said what the number is
+		# (`o.schrijf`, see `somkaart`): the same board, the game's own judge
+		var eigen_goed := int(k.eigen_bord.get("goed", -1))
+		var kies: Callable = k.eigen_bord.get("kies", Callable())
+		var hokjes := Antwoord.hokjes(eigen_goed, k.max_cijfers)
+		if eigen_goed < 0 or hokjes > Antwoord.HOKJES_MAX or not kies.is_valid():
+			return {}
+		return {"wijze": wijze, "hokjes": hokjes, "goed": eigen_goed,
+			"kies": _eigen_antwoord(k.id, eigen_goed, kies)}
+	if k == null or wijze == Antwoord.KNOP or not k.has_meta("getal_o"):
+		return {}
+	var goed := int((k.get_meta("getal_o") as Dictionary).get("goed", -1))
+	var n := Antwoord.hokjes(goed, k.max_cijfers)
+	if goed < 0 or n > Antwoord.HOKJES_MAX:
+		return {}
+	return {"wijze": wijze, "hokjes": n, "goed": goed, "kies": _getal_antwoord(k.id, goed)}
+
 # ------------------------------------------------------------------ kaart
 
 ## `Ui.somkaart(obj, som, o)` — the mini squared-paper card: one mandatory Dutch
@@ -1234,6 +1508,8 @@ func somkaart(obj: Variant, som: String, o: Dictionary) -> Kaart:
 	# (the wekker: the child reads the clock and turns the hands), so the room
 	# shortcuts wait for it too (`is_som`)
 	kaart.getal_vraag = o.has("goed") or bool(o.get("reken", false))
+	if o.get("schrijf", null) is Dictionary and not o.has("goed"):
+		kaart.eigen_bord = o["schrijf"]
 	var keuzes: Array = o.get("keuzes", [])
 	var vak := keuzes.is_empty()
 	# the question as the dutje knows it: a number card by its id and its right
@@ -1314,6 +1590,11 @@ func somkaart(obj: Variant, som: String, o: Dictionary) -> Kaart:
 		bewaard.erase("kaart")
 		bewaard.erase("keuzes")
 		kaart.set_meta(STROOK_META, bewaard)
+		# a number card is written or said where the board has room (2026-12-28);
+		# after the plain copy above: a callable in a meta of the card is a cycle
+		var bord := _schrijf_van(kaart)
+		if not bord.is_empty():
+			strook["schrijf"] = bord
 		_balk_stil += 1
 		Hits.maak(strook)
 		_balk_stil -= 1
@@ -1354,33 +1635,59 @@ func _getal_keuzes(id: String, goed: int, kaart: Kaart, o: Dictionary) -> Array:
 	# `knop_icoon`: the pictogram ON the answer buttons when it is not the
 	# card's own (the bill's sentence is about nights 🛏, its answer is money 💶)
 	var icoon := str(o.get("knop_icoon", o.get("icoon", "")))
+	var antwoord := _getal_antwoord(id, goed)
 	var uit: Array = []
 	for g in getallen:
 		var n: int = g
 		uit.append({"id": "n%d" % n, "icoon": icoon, "tekst": str(n), "kort": str(n),
 			"titel": str(n),
 			"kies": func(_k, k: Kaart) -> void:
-				if k == null or k.pauze:
-					return
-				k.zet(str(n))
-				k.zet_goed(false)
-				if n != goed:
-					# The miss is answered here, centrally, so every game that
-					# hands out four numbers gets it without knowing about it.
-					# `on_ok` still runs right after: the game keeps its own
-					# misser count (for the adaptive signal) and its own
-					# `Snd.zacht()` (S5 step 3) — and shows no help after a
-					# mistake, in any game (owner 2026-09-24).
-					misser(k, k.dier)
-				else:
-					# ... and so is the right one, for the rekenwacht: the
-					# maths since its last pay-back buys free play back.  A game
-					# does not call `ctx.reken_goed()` for a number strip.
-					Reken.goed(id)
-					# answered: next time this question has its own strip again
-					dutje.vergeet(sleutel)
-				roep(k.on_ok, [n, k])})
+				antwoord.call(n, k)})
 	return uit
+
+## What number `n` does as the answer of number card `id` — tapped on the strip,
+## written on the board or said (`UiKeuzes`): one path for all three.
+func _getal_antwoord(id: String, goed: int) -> Callable:
+	var sleutel := "%s|%d" % [id, goed]
+	return func(n: int, k: Kaart) -> void:
+		if k == null or k.pauze:
+			return
+		k.zet(str(n))
+		k.zet_goed(false)
+		if n != goed:
+			# The miss is answered here, centrally, so every game that
+			# hands out four numbers gets it without knowing about it.
+			# `on_ok` still runs right after: the game keeps its own
+			# misser count (for the adaptive signal) and its own
+			# `Snd.zacht()` (S5 step 3) — and shows no help after a
+			# mistake, in any game (owner 2026-09-24).
+			_bord_missers[id] = {"getal": n, "goed": goed,
+				"tot": Time.get_ticks_msec() / 1000.0 + UiSchrijfvlak.MIS_S}
+			misser(k, k.dier)
+		else:
+			_bord_missers.erase(id)
+			# ... and so is the right one, for the rekenwacht: the
+			# maths since its last pay-back buys free play back.  A game
+			# does not call `ctx.reken_goed()` for a number strip.
+			Reken.goed(id)
+			# answered: next time this question has its own strip again
+			dutje.vergeet(sleutel)
+		roep(k.on_ok, [n, k])
+
+## The same for a card with its own row of numbers (`o.schrijf`): the game
+## judges the number itself, as it does for one of its buttons — the miss, the
+## pay-back and its own count are in ITS handler.  Here only what the board
+## needs: what was read stays visible on the board the game draws next.
+func _eigen_antwoord(id: String, goed: int, kies: Callable) -> Callable:
+	return func(n: int, k: Kaart) -> void:
+		if k == null or k.pauze:
+			return
+		if n != goed:
+			_bord_missers[id] = {"getal": n, "goed": goed,
+				"tot": Time.get_ticks_msec() / 1000.0 + UiSchrijfvlak.MIS_S}
+		else:
+			_bord_missers.erase(id)
+		kies.call(n, k)
 
 # ------------------------------------------------------------------ de misser
 
@@ -1614,6 +1921,9 @@ func _nieuwe_keuzes(k: Kaart) -> void:
 	strook = strook.duplicate()
 	strook["keuzes"] = keuzes.slice(0, MAX_KEUZES)
 	strook["kaart"] = k
+	var bord := _schrijf_van(k)
+	if not bord.is_empty():
+		strook["schrijf"] = bord
 	_balk_stil += 1
 	Hits.maak(strook)
 	_balk_stil -= 1
@@ -1878,6 +2188,11 @@ class Kaart extends RefCounted:
 	## `somkaart(..., {goed: n})`: the card asks for a number, so it is a sum
 	## even without a sum line (`Ui.is_som`, owner 2026-09-24).
 	var getal_vraag := false
+	## `somkaart(..., {keuzes: [...], schrijf: {goed: n, kies: func(n, kaart)}})`
+	## (2026-12-28): a card with its OWN four numbers whose answer is a number
+	## can be written or said too, where the board has room — `kies` is the game's
+	## own judge, for ANY number.  {} = this card is always buttons.
+	var eigen_bord := {}
 	var _getikt := ""            ## what the child chose, never what a game wrote
 
 	func _knoop() -> UiSomkaart:
@@ -2091,6 +2406,10 @@ func luister_spraak(fn: Callable) -> Array[String]:
 ## The runner, before every test (`tests/run_tests.gd`): no voice, nothing said.
 func voorlezen_voor_test() -> void:
 	voorlezen.voor_test()
+
+## The runner, before every test: no (pretended) ear, nobody listening.
+func spraak_voor_test() -> void:
+	spraak.voor_test()
 
 ## A voice came, or the sound or the parent's switch changed: every open card
 ## shows or hides its speaker, and the bar measures again.

@@ -51,16 +51,21 @@ const WAREN := {
 	# the goods of 2026-10-07 stand LAST in every list (owner: "nog extra
 	# accessoires om te kopen bij de kraampjes"): the old three keep their k,
 	# so yesterday's prices stay what they were
-	"hoeden": ["strik", "pet", "strohoed", "feestmuts", "bloem"],
-	"sjaals": ["das", "sjaaltje", "streepsjaal", "bandana", "belletjes"],
-	# groep 4 has only four shoe prices (€2..5), so the shoe stall holds four
-	# things at most; flippers and slippers are souvenirs (one price a pair)
-	"schoenen": ["sokjes", "gympjes", "laarsjes", "regenlaarsjes"],
+	# 2026-12-28 (owner: "extra dieren en kleren"): three more hats; the scarf
+	# stall sells what you WEAR too — a jumper, a dress, a raincoat (slot `lijf`);
+	# roller skates; a cuddly toy.  Last in every list again.  A stall holds at
+	# most EIGHT things (groep 3 has eight prices, €2 … €9, and no two things on
+	# a counter cost the same), the shoe stall six (€6 … €11 in groep 4), the
+	# luxe shop six (€5 … €10 in groep 3): hoeden, sjaals and kraam are full now.
+	"hoeden": ["strik", "pet", "strohoed", "feestmuts", "bloem", "cowboyhoed", "muts", "bloemenkrans"],
+	"sjaals": ["das", "sjaaltje", "streepsjaal", "bandana", "belletjes", "trui", "jurkje", "regenjas"],
+	# flippers and slippers are souvenirs (one price a pair); a shoe is sold per paw
+	"schoenen": ["sokjes", "gympjes", "laarsjes", "regenlaarsjes", "rolschaatsen"],
 	"luxe": ["zonnebril", "slofjes", "parels", "kroon", "tiara", "sterrenbril"],
 	# the souvenirs of the old garden stall (games-b.md §5, moved into the
 	# arcade on 2026-09-24): the same three pieces, so what an animal bought
 	# there is still the thing on the counter here
-	"kraam": ["sjaaltje", "hoedje", "bal", "pompoen", "goudbal", "zwemvliezen", "pantoffels"],
+	"kraam": ["sjaaltje", "hoedje", "bal", "pompoen", "goudbal", "zwemvliezen", "pantoffels", "knuffel"],
 }
 
 ## Munten en briefjes per groep, groot naar klein.

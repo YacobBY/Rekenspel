@@ -139,6 +139,14 @@ func _draai_bestand(pad: String) -> void:
 		# parent's switch on.  `tests/test_voorlezen.gd` pretends a voice.
 		if ui != null and ui.has_method("voorlezen_voor_test"):
 			ui.call("voorlezen_voor_test")
+		# Zeggen (`ui/spraak.gd`): no ear; `Proef.doe_alsof_oor()` pretends one.
+		if ui != null and ui.has_method("spraak_voor_test"):
+			ui.call("spraak_voor_test")
+		# How a number card is answered (`hotel/antwoord.gd`, 2026-12-28): four
+		# buttons, as every test of before that day taps them.
+		# `tests/test_antwoord.gd` writes and speaks.
+		if ui != null and ui.has_method("antwoord_voor_test"):
+			ui.call("antwoord_voor_test")
 		# The sfeer of the room (`wereld/sfeer.gd`) as well: OFF, so no
 		# butterfly flies through a test about something else.
 		var wereld := root.get_node_or_null(^"World")
@@ -148,6 +156,12 @@ func _draai_bestand(pad: String) -> void:
 		# stands behind a counter in a test about something else.
 		if wereld != null and wereld.has_method("personeel_voor_test"):
 			wereld.call("personeel_voor_test")
+		# ... and the adventure (`hotel/avontuur.gd`, 2026-12-28): OFF, every
+		# room open as the hotel was before it.  `Proef.avontuur_aan()` and
+		# `tests/test_avontuur.gd` switch it on.
+		var hotel := root.get_node_or_null(^"Hotel")
+		if hotel != null and hotel.has_method("avontuur_voor_test"):
+			hotel.call("avontuur_voor_test")
 		var voor := _teller.aantal
 		_teller.neem()
 		# `await` is mandatory here, also for a test without one.  A test method

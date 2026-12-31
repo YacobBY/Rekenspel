@@ -43,6 +43,12 @@ const GAST_Z := 80.0
 ## On an upright phone (`Ui.staand`) he stands a step further to the front, low
 ## on the glass: the view has the whole room over his head.
 const GAST_STAAND := Vector2(78.0, 88.0)
+## The camera on an upright phone (2026-12-29, the roof got a core and is drawn
+## a third larger, so he reached a third higher into the view's room): as wide
+## as the core while walking, but so far down that he stands at the foot of the
+## room part with his name plate, and the view over his head keeps the height
+## it had (`World.zet_dichtbij`; a part is measured against the whole room).
+const DICHTBIJ := {"van": Vector2(36, 0), "tot": Vector2(90, 96), "hoog": 62}
 const WACHT_BIJ := 45        ## world ticks: a wait this close to its end is renewed
 const PLEK_VRIJ := 16.0
 
@@ -66,6 +72,7 @@ func definitie() -> Dictionary:
 	return {
 		"naam": Beurt.T_NAAM,
 		"kamer": KAMER,
+		"dichtbij": DICHTBIJ,
 		"stub": false,
 		"hotspot": {"obj": RUST_CAMERA, "icoon": Beurt.ICOON, "label": Beurt.T_KNOP,
 			"hoog": 30, "rust": RUST_CAMERA},

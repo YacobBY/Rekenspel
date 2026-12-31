@@ -313,8 +313,10 @@ func test_lru_blijft_binnen_de_begroting() -> void:
 	waar(Art.platen_in_cache() <= Art.PLAAT_MAX,
 		"cache %d <= PLAAT_MAX %d" % [Art.platen_in_cache(), Art.PLAAT_MAX])
 	# a plate that is still in the cache does not bake again
+	# (ten kinds since 2026-12-28: more plates than the cache holds, so the one
+	# asked again is one of the last baked, not an early one that was dropped)
 	var voor: int = Art.gebakken()
-	Art.dier("gans", "snuif", 4)
+	Art.dier(str(ArtGasten.SOORTEN.back()), str(ArtGasten.POSE.keys().back()), 4)
 	gelijk(Art.gebakken(), voor, "cachetreffer bakt niet opnieuw")
 
 func test_spel_mag_geen_wereldmodel_kapen() -> void:
@@ -526,3 +528,179 @@ func test_rondaf_bijt_alleen_zonder_omlijning() -> void:
 			if int(round(b.get_pixel(x, y).a * 255.0)) == 66:
 				inkt += 1
 	waar(inkt > 0, "de achterwand draagt de contour (%d pixels op alfa 66)" % inkt)
+
+# ------------------------------------- de dieren en de kleren van 2026-12-28
+
+const NIEUWE_SOORTEN := ["beer", "kikker", "pinguin", "olifant"]
+const NIEUWE_KLEREN := ["cowboyhoed", "muts", "bloemenkrans", "trui", "jurkje", "regenjas",
+	"zwemband", "tuinbroek", "schort", "pyjama", "rugzak", "cape", "vleugeltjes",
+	"rolschaatsen", "knuffel"]
+
+static func _doos(v: Array) -> Array:
+	var lo := Vector3i(1 << 20, 1 << 20, 1 << 20)
+	var hi := -lo
+	for q in v:
+		var c := Vector3i(int(q["x"]), int(q["y"]), int(q["z"]))
+		lo = Vector3i(mini(lo.x, c.x), mini(lo.y, c.y), mini(lo.z, c.z))
+		hi = Vector3i(maxi(hi.x, c.x), maxi(hi.y, c.y), maxi(hi.z, c.z))
+	return [lo, hi]
+
+## The four kinds of 2026-12-28 (owner: "Kan je ook nog extra dieren en kleren
+## bijmaken?"): each has everything a kind has — a palette no other kind has, a
+## model in all fifteen poses and the drawn extras, anchors, eyes, a hat line —
+## and each is its own silhouette.
+func test_de_vier_dieren_van_december() -> void:
+	gelijk(ArtGasten.SOORTEN.slice(0, 6), ["hond", "poes", "konijn", "gans", "vos", "varken"],
+		"de zes die er waren houden hun plaats")
+	gelijk(ArtGasten.SOORTEN.slice(6), NIEUWE_SOORTEN, "en de vier erachter")
+	for kind in NIEUWE_SOORTEN:
+		waar(ArtGasten.PAL.has(kind), "%s heeft een palet" % kind)
+		var b: Color = ArtGasten.PAL[kind]["b"]
+		for ander in ArtGasten.SOORTEN:
+			if ander == kind:
+				continue
+			var k: Color = ArtGasten.PAL[ander]["b"]
+			var ver := absf(b.r - k.r) + absf(b.g - k.g) + absf(b.b - k.b)
+			waar(ver > 0.2, "%s en %s hebben een andere vacht (%.2f)" % [kind, ander, ver])
+	for kind in NIEUWE_SOORTEN:
+		waar(ArtGasten.ROMP.has(kind), "%s heeft een romp voor de kleren" % kind)
+		for pose in ArtGasten.POSE.keys() + ArtGasten.POSE_EXTRA.keys():
+			var v := ArtGasten.bouw(kind, pose, "")
+			waar(v.size() > 800, "%s %s is een heel dier (%d voxels)" % [kind, pose, v.size()])
+			var d := _doos(v)
+			waar(d[0].y >= 0, "%s %s zakt niet door de vloer" % [kind, pose])
+			var p: Dictionary = ArtGasten.pose_van(pose)
+			if not p["lig"] and not p["zit"] and int(p.get("buk", 0)) == 0:
+				gelijk(d[0].y, 0, "%s %s staat op de vloer" % [kind, pose])
+			# the eyes are where `_ogen_van` says: the sunglasses land on the face
+			var kaal := v.size()
+			var bril := ArtGasten.bouw(kind, pose, "zonnebril")
+			waar(bril.size() >= kaal + 6, "%s %s: de zonnebril vindt de ogen (%d erbij)"
+				% [kind, pose, bril.size() - kaal])
+		gelijk(Art.dier(kind, "rust", 4) != null, true, "%s bakt" % kind)
+	# the silhouettes
+	var beer := _doos(ArtGasten.bouw("beer", "rust", ""))
+	var kikker := _doos(ArtGasten.bouw("kikker", "rust", ""))
+	var pinguin := _doos(ArtGasten.bouw("pinguin", "rust", ""))
+	var olifant := _doos(ArtGasten.bouw("olifant", "rust", ""))
+	var hond := _doos(ArtGasten.bouw("hond", "rust", ""))
+	waar(pinguin[1].y - pinguin[0].y > pinguin[1].x - pinguin[0].x,
+		"de pinguïn staat rechtop: hoger dan lang")
+	gelijk(ArtGasten.poten_van("pinguin"), 2, "op twee poten, zoals de gans")
+	for kind in ["beer", "kikker", "olifant"]:
+		gelijk(ArtGasten.poten_van(kind), 4, "de %s op vier" % kind)
+	waar(kikker[1].y < hond[1].y - 3, "de kikker is laag (%d tegen %d)" % [kikker[1].y, hond[1].y])
+	waar(ArtGasten.bouw("beer", "rust", "").size() > ArtGasten.bouw("hond", "rust", "").size()
+		and ArtGasten.bouw("olifant", "rust", "").size() > ArtGasten.bouw("hond", "rust", "").size(),
+		"de beer en de olifant zijn zwaarder dan de hond")
+	# ... but no wider on the glass: the queue at the desk gives every guest the
+	# dog's room (`test_balie_rustig`), so no kind reaches further left or right
+	for kind in NIEUWE_SOORTEN:
+		var links := 99
+		var rechts := -99
+		for q in ArtGasten.bouw(kind, "rust", ""):
+			links = mini(links, int(q["x"]) - int(q["z"]))
+			rechts = maxi(rechts, int(q["x"]) - int(q["z"]))
+		var hl := 99
+		var hr := -99
+		for q in ArtGasten.bouw("hond", "rust", ""):
+			hl = mini(hl, int(q["x"]) - int(q["z"]))
+			hr = maxi(hr, int(q["x"]) - int(q["z"]))
+		waar(links >= hl and rechts <= hr, "de %s is op het glas niet breder dan de hond (%d..%d in %d..%d)"
+			% [kind, links, rechts, hl, hr])
+	waar(beer[1].y >= hond[1].y - 1 and olifant[1].y >= hond[1].y - 2, "en ze zijn zo hoog als hij")
+	# the trunk: it hangs down in front of the head, and goes UP when he is glad
+	var laag := 99
+	for q in ArtGasten.bouw("olifant", "rust", ""):
+		if int(q["x"]) >= 25 and int(q["z"]) >= 6 and int(q["z"]) <= 9:
+			laag = mini(laag, int(q["y"]))
+	waar(laag <= 4 and laag >= 1, "de slurf hangt voor zijn kop tot bijna op de grond (%d)" % laag)
+	var blij := _doos(ArtGasten.bouw("olifant", "blijA", ""))
+	waar(blij[1].y > olifant[1].y, "blij steekt hij zijn slurf op (%d boven %d)" % [blij[1].y, olifant[1].y])
+	# the frog's eyes: two white bulges on top, shut when it sleeps
+	var wit := 0
+	for q in ArtGasten.bouw("kikker", "rust", ""):
+		if q["k"] == ArtGasten.WIT and int(q["y"]) >= 14:
+			wit += 1
+	waar(wit >= 8, "de kikker heeft twee witte oogbollen bovenop (%d)" % wit)
+	for q in ArtGasten.bouw("kikker", "lig", ""):
+		waar(q["k"] != ArtGasten.WIT, "slapend zijn ze dicht")
+
+## The trunk table the clothes paint on (`ArtGasten.ROMP`) is the body of the
+## model itself: every cell of it is in the model, for every kind — also when
+## the penguin bows to its bowl.
+func test_de_romp_is_het_lijf_van_het_model() -> void:
+	for kind in ArtGasten.SOORTEN:
+		waar(ArtGasten.ROMP.has(kind), "%s staat in de romptabel" % kind)
+		for pose in ["rust", "loopA", "hap2", "blijA"]:
+			var p: Dictionary = ArtGasten.pose_van(pose)
+			var cellen := {}
+			for q in ArtGasten.soort(kind, p.duplicate()):
+				cellen[Vector3i(int(q["x"]), int(q["y"]), int(q["z"]))] = true
+			var R := ArtGasten.romp(kind, p)
+			var mist := 0
+			for c in R["cel"]:
+				if not cellen.has(c):
+					mist += 1
+			gelijk(mist, 0, "%s %s: elke cel van de romp zit in het model (%d cellen)"
+				% [kind, pose, (R["cel"] as Dictionary).size()])
+			waar((R["cel"] as Dictionary).size() > 300, "%s: een romp van formaat" % kind)
+
+## The clothes of 2026-12-28 on all ten kinds.  A piece for the BODY repaints
+## the trunk and the tops of the legs and may add a frill — it never touches the
+## head, and the animal keeps every voxel it had.  A piece on the BACK only adds.
+## Every piece shows (a real number of voxels in its own colour), in every pose.
+func test_de_kleren_op_alle_tien() -> void:
+	gelijk(ArtGasten.ACC_NAMEN.slice(ArtGasten.ACC_NAMEN.size() - NIEUWE_KLEREN.size()), NIEUWE_KLEREN,
+		"de nieuwe stukken staan ACHTERAAN in de sleutelvolgorde: geen oude sleutel verschuift")
+	gelijk(ArtGasten.ACC_NAMEN.size(), ArtGasten.KLEDING.size(), "elk stuk één keer")
+	gelijk(ArtGasten.SLOTEN.size(), 7, "zeven sloten: lijf en rug erbij")
+	for naam in ArtGasten.LIJF_NAMEN:
+		gelijk(ArtGasten.slot_van(naam), "lijf", "%s is voor het lijf" % naam)
+	for naam in ArtGasten.RUG_NAMEN:
+		gelijk(ArtGasten.slot_van(naam), "rug", "%s is voor de rug" % naam)
+	for naam in NIEUWE_KLEREN:
+		var w: Dictionary = ArtGasten.KLEDING[naam]
+		waar(ArtGasten.SLOTEN.has(str(w["slot"])), "%s heeft een slot" % naam)
+		waar(("Stampertje draagt nu %s %s!" % [w["lid"], w["naam"]]).length() <= 40,
+			"%s: de zin van de winkel past in 40 tekens" % naam)
+		for kind in ArtGasten.SOORTEN:
+			for pose in ["rust", "loopA", "zit", "lig", "hap2"]:
+				var kaal := ArtGasten.bouw(kind, pose, "")
+				var aan := ArtGasten.bouw(kind, pose, naam)
+				var wat := "%s op de %s (%s)" % [naam, kind, pose]
+				waar(aan.size() >= kaal.size(), "%s: het dier houdt elke voxel" % wat)
+				var anders := aan.size() - kaal.size()
+				for i in kaal.size():
+					if aan[i]["k"] != kaal[i]["k"]:
+						anders += 1
+				waar(anders >= 6, "%s is te zien (%d voxels)" % [wat, anders])
+				# small enough: the animal is still most of the picture
+				waar(aan.size() - kaal.size() <= kaal.size() / 3,
+					"%s: er komt niet meer bij dan een derde van het dier (%d bij %d)"
+						% [wat, aan.size() - kaal.size(), kaal.size()])
+			# the head stays the animal's own: nothing of a body piece above the neck
+			if ArtGasten.slot_van(naam) == "lijf" or ArtGasten.slot_van(naam) == "rug":
+				var p: Dictionary = ArtGasten.pose_van("rust")
+				var kop: Array = ArtGasten.ankers(kind, p)["kop"]
+				var ogen: Array = ArtGasten._ogen_van(kind, p)
+				var kaal := ArtGasten.bouw(kind, "rust", "")
+				var aan := ArtGasten.bouw(kind, "rust", naam)
+				for i in kaal.size():
+					if int(kaal[i]["x"]) >= int(ogen[0]) - 1 and int(kaal[i]["y"]) >= int(ogen[1]) - 1:
+						waar(aan[i]["k"] == kaal[i]["k"], "%s op de %s laat het gezicht met rust" % [naam, kind])
+				var top := 0
+				for q in aan:
+					top = maxi(top, int(q["y"]))
+				var kaal_top := 0
+				for q in kaal:
+					kaal_top = maxi(kaal_top, int(q["y"]))
+				waar(top <= maxi(kaal_top, JsGetal.plafond(float(kop[1])) + 1) + (5 if naam == "vleugeltjes" else 0),
+					"%s op de %s steekt niet boven het dier uit (%d / %d)" % [naam, kind, top, kaal_top])
+			waar(Art.dier(kind, "rust", 3, naam) != null, "%s op de %s bakt" % [naam, kind])
+		waar(not ArtDecorWinkels.waar(naam).is_empty(), "%s heeft een model voor op de toonbank" % naam)
+	# one piece per slot: a jumper and a dress do not go together, a jumper and
+	# a backpack do
+	gelijk(ArtGasten.slot_van("trui"), ArtGasten.slot_van("jurkje"), "trui en jurkje: hetzelfde slot")
+	var samen := ArtGasten.bouw("hond", "rust", ArtGasten.acc_sleutel(["trui", "rugzak", "muts", "sjaaltje"]))
+	waar(samen.size() > ArtGasten.bouw("hond", "rust", "trui").size(), "trui, rugzak, muts en sjaal samen")

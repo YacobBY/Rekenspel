@@ -92,6 +92,39 @@ if [ "$code" -eq 0 ]; then
     fi
   done
 fi
+# The ear ("Zeggen", 2026-12-28: godot/dierenhotel/web/oor/): the recogniser that
+# runs on the device travels beside the page, never inside the pck — its two
+# scripts, the recogniser's core (lib/vosk-kern.js), the Dutch model (40 MB, not
+# in git: tools/haal_oor.sh fetches it at a pinned version), BRON.txt, which
+# names sources and licences, and the Apache licence text: both must travel with
+# every build.  The page only
+# fetches any of it for a hotel that answers by speaking.
+if [ "$code" -eq 0 ]; then
+  if ! "$ROOT/tools/haal_oor.sh"; then
+    echo "FOUT: het model van het oor kon niet worden opgehaald (tools/haal_oor.sh)"
+    code=1
+  else
+    rm -rf "$UITMAP/oor"; mkdir -p "$UITMAP/oor/lib" "$UITMAP/oor/modellen"
+    cp "$WEB/oor/oor.js" "$WEB/oor/oor-werker.js" "$WEB/oor/BRON.txt" "$WEB/oor/LICENSE-Apache-2.0.txt" "$UITMAP/oor/" \
+      && cp "$WEB/oor/lib/vosk-kern.js" "$UITMAP/oor/lib/" \
+      && cp "$WEB/oor/modellen/vosk-model-small-nl-0.22.zip" "$UITMAP/oor/modellen/" \
+      || { echo "FOUT: de bestanden van het oor ontbreken in $WEB/oor"; code=1; }
+    # the sizes and checksums the ear itself checks on the device must be those of the files
+    kern_sha=$(sha256sum "$WEB/oor/lib/vosk-kern.js" | cut -d' ' -f1)
+    kern_bytes=$(stat -c%s "$WEB/oor/lib/vosk-kern.js")
+    model_sha=$(sha256sum "$WEB/oor/modellen/vosk-model-small-nl-0.22.zip" | cut -d' ' -f1)
+    model_bytes=$(stat -c%s "$WEB/oor/modellen/vosk-model-small-nl-0.22.zip")
+    if ! grep -q "bytes: $kern_bytes, sha: '$kern_sha'" "$WEB/oor/oor.js"; then
+      echo "FOUT: oor/oor.js kent een andere vosk-kern.js dan er staat ($kern_bytes B, $kern_sha): pas KERN aan"
+      code=1
+    fi
+    if ! grep -q "bytes: $model_bytes, sha: '$model_sha'" "$WEB/oor/oor-werker.js"; then
+      echo "FOUT: oor/oor-werker.js kent een ander model dan er staat ($model_bytes B, $model_sha): pas MODEL aan"
+      code=1
+    fi
+    [ "$code" -eq 0 ] && echo "OK: het oor staat naast $STAM.html ($(du -sb "$UITMAP/oor" | cut -f1) B in oor/, met BRON.txt)"
+  fi
+fi
 if [ "$code" -eq 0 ]; then
   if ! command -v python3 >/dev/null 2>&1; then
     echo "FOUT: python3 ontbreekt — het manifest kan niet worden aangevuld"
@@ -141,7 +174,7 @@ fi
 
 if [ "$code" -eq 0 ]; then
   aantal=$(find "$UITMAP" -maxdepth 1 -type f | wc -l)
-  bytes=$(du -sb "$UITMAP" | cut -f1)
+  bytes=$(du -sb --exclude=oor "$UITMAP" | cut -f1)
   wasm=$(stat -c%s "$UITMAP/$STAM.wasm")
   pck=$(stat -c%s "$UITMAP/$STAM.pck")
   echo "OK: export zonder fouten — $aantal bestanden, $bytes B in $UITMAP"

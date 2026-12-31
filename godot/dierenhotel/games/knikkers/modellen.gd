@@ -1,7 +1,7 @@
 extends RefCounted
 ## The voxel model of `knikkers` (spec: .fanout/specs/godot/games-g-knikkers.md):
 ## a guest's marble collection on a small rug in the front-left corner of
-## kamer 1, beside the toy blocks (decor `blokken`, x 14 z 100) — a cardboard
+## kamer 1, beside the toy blocks (decor `blokken`, x 26 z 100) — a cardboard
 ## box, a few glass tubes and some loose marbles — and, only after the last
 ## right answer, a NEW box with its lid open beside it.  One model, one plate.
 ##

@@ -33,6 +33,16 @@ const PAPIER_RAND := Color("#EAE0C8")
 ## (owner: "maak het lijntje misschien iets transparanter") — a line that
 ## crosses the tail of a g or a p must not compete with the letter.
 const PAPIER_LIJN := Color("#C2D8EA", 0.6)
+## How the maths bar and the panel look (owner 2026-12-28: "Het schrijfpapierthema
+## aan de onderkant voelt ook een beetje te schoolachtig en saai aan"):
+## "luifel" — the hotel's own: warm paper without ruling, faint paw prints beside
+## the card and a scalloped awning along its top edge; "papier" — the ruled
+## school paper of before (kept whole, `ui/rekenbalk.gd`, `ui/kaart.gd`).
+const BALK_STIJL := "luifel"
+const LUIFEL_A := Color("#FFB88C")          ## the awning's scallops: peach ...
+const LUIFEL_B := Color("#FFF6E6")          ## ... and cream, in turn
+const LUIFEL_RAND := Color("#F2A877")
+const POOTJE := Color("#F2915B", 0.13)      ## a paw print on the paper
 const VAK := Color("#FFFFFF")
 const VAK_ONDER := Color("#EAF1F8")
 const VAK_GOED := Color("#D8F3E4")
@@ -236,9 +246,9 @@ static func balk_maten(kader: Vector2) -> Dictionary:
 ## (under 456 high) out.
 const STAAND_BREED := 486.0
 const STAAND_HOOG := 456.0
-const STAAND_RATIO := 1.2
-## The room never gets higher than this times its width: the widest room is
-## fitted to the width, and what is over it is only air for its signs.
+const STAAND_RATIO := 1.2        ## of the SCREEN (a sheet on it), not of the frame
+## The room is never higher than this times its width by choice: only a panel
+## that would otherwise be taller than a game needs (`PANEEL_SPEL`) gives more.
 const STAAND_KAMER := 1.05
 ## The least the panel may be, and what it wants while the child walks around.
 const PANEEL_MIN := 190.0
@@ -254,8 +264,38 @@ const BAND_RAND := 6.0
 ## Off = the phone layout as it was (`?staand=0` in the browser, to compare).
 static var staand_aan := true
 
+## UPRIGHT IS THE HOME FORMAT (owner 2026-12-28: "ik wil toch graag het spel
+## focussen op verticale telefoon en tablet formaat").  An upright TABLET gets
+## the same layout as an upright phone — the room on top, the panel under it,
+## the tabs at the thumb — by making one unit bigger than one CSS pixel there:
+## the tablet is `TABLET_BREED` units wide whatever its size, so everything on
+## it is as large in the hand as on a phone, times the size of the tablet.
+## `zoom` is that factor (1.0 everywhere else: a phone, any lying screen, a
+## nearly square window); `scenes/main.gd::_op_venster` sets it, the world
+## draws that much denser (`World.scherm_dicht`).  Off = the tablet layout of
+## before on an upright tablet (`?tablet=0` in the browser, to compare).
+const TABLET_BREED := 480.0
+const TABLET_VANAF := 520.0        ## CSS px; under it the phone shell fits as it is
+## The window must be this upright, or the frame that is left under the badges
+## and over the tabs is lower than `STAAND_HOOG` and the layout would not be the
+## upright one (iPad in Safari: 768 x 954, 1.24).  The shell checks the outcome
+## and takes the zoom back where a safe area still makes it too low.
+const TABLET_RATIO := 1.21
+static var tablet_staand_aan := true
+static var zoom := 1.0
+
+static func zoom_voor(css: Vector2) -> float:
+	if not (staand_aan and tablet_staand_aan):
+		return 1.0
+	if css.x < TABLET_VANAF or css.y < css.x * TABLET_RATIO:
+		return 1.0
+	return css.x / TABLET_BREED
+
 static func is_staand(k: Vector2) -> bool:
-	return staand_aan and k.x < STAAND_BREED and k.y >= STAAND_HOOG and k.y >= k.x * STAAND_RATIO
+	# No ratio any more (2026-12-28): a frame this narrow and this high has room
+	# for a room over a panel whatever its shape — an upright 4:3 tablet's frame
+	# is 480 x 520 units, lower than a phone's and just as good.
+	return staand_aan and k.x < STAAND_BREED and k.y >= STAAND_HOOG
 
 ## The height of the room part, always a whole number of bands.  `spel`: a game
 ## runs.
@@ -263,11 +303,12 @@ static func kamer_hoog(k: Vector2, spel := false) -> float:
 	var past := func(paneel: float) -> int: return floori((k.y - paneel - BAND_RAND) / BAND)
 	var meest := floori((STAAND_KAMER * k.x - BAND_RAND) / BAND)
 	var minst: int = past.call(PANEEL_MIN)
-	var n: int
-	if spel:
-		n = maxi(past.call(PANEEL_SPEL), mini(meest, minst))
-	else:
-		n = mini(meest, maxi(past.call(PANEEL_RUIM), mini(meest - 1, minst)))
+	# ONE border since 2026-12-29: walking, the room is as high as in a game (the
+	# S23 full screen: 422 where it was 318), because a narrow long room fills
+	# that height and the tiles need no more paper than a card does.  Until then
+	# the panel took `PANEEL_RUIM` while the child walked.  `spel` is kept for
+	# the callers; the border no longer moves when a game starts.
+	var n: int = maxi(past.call(PANEEL_SPEL), mini(meest, minst))
 	return BAND_RAND + BAND * float(n)
 
 ## The rungs of the panel, big to small: letters of the sentence, the sum and the

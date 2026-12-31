@@ -148,6 +148,18 @@ class Kamer extends RefCounted:
 	var ingang: Dictionary = {}
 	var ingang_punt: Dictionary = {}  ## {x, z, ix, iz, dx, dz, wand}, or {}
 	var vast_kader: PackedInt32Array = PackedInt32Array()
+	## THE CORE of the room (owner 2026-12-29: "Herbouw ze smaller en langer voor
+	## verticaal tablet en telefoon formaat"): the band of floor round the room's
+	## long diagonal, as `Vector2(u0, u1)` with u = x - z — what is left and right
+	## on the screen.  Everything that matters stands in it: doors, the lift, the
+	## slots and bed places, what a game hangs on, the staff, every wander place
+	## and every cell a bought piece may stand on (`tests/test_kern.gd`).  The
+	## camera fits THIS band (`Rooms.kader_zicht`, `World._bereken_schaal`), so on
+	## an upright phone the room is drawn as wide as its core and as tall as the
+	## whole room: narrow and long.  The two tips of the diamond beside it are
+	## still room — bare floor and wall, a plant — and fall off a narrow screen.
+	## Zero = no core: the whole room, as every room was before.
+	var kern := Vector2.ZERO
 	var box: PackedInt32Array       ## [x0, x1, y0, y1] in voxel-px
 	var deur_punten: Dictionary = {}  ## naar -> {x, z, ix, iz}
 	var vrij: Array = []            ## free cells [{id, x, z, soort}]
@@ -203,6 +215,55 @@ func kader(r: Kamer) -> PackedInt32Array:
 	return PackedInt32Array([
 		-r.d * Art.S - 10, r.w * Art.S + 10,
 		-r.wand * Art.HG - 12, JsGetal.rond((r.w + r.d) * (Art.S / 2.0)) + 10])
+
+## Has this room a core (`Kamer.kern`)?
+func heeft_kern(r: Kamer) -> bool:
+	return r != null and r.kern.y > r.kern.x
+
+## The room's core as (u0, u1); the whole room where it has none.
+func kern_van(r: Kamer) -> Vector2:
+	if r == null:
+		return Vector2.ZERO
+	return r.kern if heeft_kern(r) else Vector2(-float(r.d), float(r.w))
+
+## Does the floor point (x, z) lie in the room's core, `rand` voxels inside its
+## two edges?  Always true in a room without one.
+func in_kern(r: Kamer, x: float, z: float, rand := 0.0) -> bool:
+	if not heeft_kern(r):
+		return true
+	var u := x - z
+	return u >= r.kern.x + rand and u <= r.kern.y - rand
+
+## How far a wander place and a free cell stay inside the core's edge: an animal
+## is about 14 voxels wide and carries a name plate.
+const KERN_RAND := 10.0
+## ... and a point something may stand on (`vrij_vak`: a place to eat at a bowl,
+## a piece from an old save) this far, like the 4 voxels from the room's edge.
+const KERN_VAK := 4.0
+
+## The box the CAMERA fits, in voxel-px like `kader`: the core's width and the
+## whole room's height.  Equal to `kader` for a room without a core.
+func kader_zicht(r: Kamer) -> PackedInt32Array:
+	var box := kader(r)
+	if not heeft_kern(r):
+		return box
+	if not r.vast_kader.is_empty():
+		# outdoors (the garden, the pool): the literal frame stays the whole
+		# picture — the lawn runs on past it — and the core cuts only its width
+		return PackedInt32Array([maxi(box[0], JsGetal.rond(r.kern.x * Art.S) - 10),
+			mini(box[1], JsGetal.rond(r.kern.y * Art.S) + 10), box[2], box[3]])
+	var links := maxi(box[0], JsGetal.rond(r.kern.x * Art.S) - 10)
+	var rechts := mini(box[1], JsGetal.rond(r.kern.y * Art.S) + 10)
+	# the lowest floor point inside the band: the front tip, or where the band's
+	# edge leaves the floor when the tip lies beside it
+	var punt := float(r.w - r.d)
+	var v := float(r.w + r.d)
+	if punt > r.kern.y:
+		v = 2.0 * float(r.d) + r.kern.y
+	elif punt < r.kern.x:
+		v = 2.0 * float(r.w) - r.kern.x
+	var onder := mini(box[3], JsGetal.rond(v * (Art.S / 2.0)) + 10)
+	return PackedInt32Array([links, rechts, box[2], onder])
 
 ## world.md §1.2 — the derived door point and the step INSIDE the room where an
 ## animal stands before it walks through.
@@ -441,6 +502,10 @@ func _bouw_vrij(r: Kamer) -> void:
 ## A cell is dropped when it is too close to decor, a slot, a door — or when it
 ## would put an animal in the pool.
 func _cel_vrij(r: Kamer, x: int, z: int) -> bool:
+	# outside the core nobody strolls and nothing bought stands: a narrow screen
+	# does not show it
+	if not in_kern(r, x, z, KERN_RAND):
+		return false
 	if not r.bad.is_empty() and z < int(r.bad["z1"]) + 6:
 		return false
 	# the strip behind and beside the desk is not floor a guest may stand on:
@@ -621,6 +686,8 @@ func vrij_vak(kamer_id: String, x: float, z: float) -> bool:
 	if r == null:
 		return false
 	if x < 4 or z < 4 or x > r.w - 4 or z > r.d - 4:
+		return false
+	if not in_kern(r, x, z, KERN_VAK):
 		return false
 	return not _bezet(r, x, z)
 
@@ -945,7 +1012,10 @@ func meubel_zet(kamer_id: String, type: String, x: float = NAN, z: float = NAN,
 	# room has no fully clear place left, and furniture bought with coins would
 	# vanish after an update (blind check 2026-12-17).
 	var voet_type := type if op_vloer and soort["soort"] != "bed" and id.is_empty() else ""
+	# ... but never outside the room's core (2026-12-29): a piece from a save of
+	# before the rooms were made narrow comes back on the nearest cell in it
 	if op_vloer and (x < 4 or z < 4 or x > r.w - 4 or z > r.d - 4 or _bezet(r, x, z)
+			or not in_kern(r, x, z, KERN_VAK)
 			or (not voet_type.is_empty() and not _voet_vrij(r, voet_type, x, z))):
 		var vak := _naar_raster(r, x, z, voet_type)
 		if vak.is_empty():
@@ -1089,6 +1159,9 @@ func _naar_wandplek(r: Kamer, x: float, z: float) -> Dictionary:
 func _wand_open(r: Kamer, wand: String, a: float) -> bool:
 	var lo := a - WAND_HALF
 	var hi := a + WAND_HALF
+	# only the wall the core shows: a picture in a tip hangs off a narrow screen
+	if heeft_kern(r) and ((wand == "z" and hi > r.kern.y - 2.0) or (wand == "x" and -hi < r.kern.x + 2.0)):
+		return false
 	var gaten: Array = []
 	for dr in r.deuren:
 		gaten.append(dr)
@@ -1278,7 +1351,18 @@ func _bouw_kamers() -> void:
 	# straight walk between two places in this room stays in front of the desk.
 	_kamer({"id": "receptie", "naam": "Receptie", "icoon": "🛎️", "w": 120, "d": 120,
 		"wand": 54, "vloer": "hout", "loop": 1.5,
-		"matten": {"x0": 45, "x1": 99, "z0": 78, "z1": 114,
+		# The core (2026-12-29, owner: "Herbouw ze smaller en langer voor
+		# verticaal tablet en telefoon formaat"): the desk with its queue stayed
+		# where it was and everything else came to it.  The garden door moved
+		# from the back wall right of the desk (x 106) to the back wall LEFT of
+		# it (x 2: as far from the bell and the candy jar as the corner allows,
+		# so that its sign and their marks do not touch), the notice board from that corner onto the wall behind the
+		# desk, the key board along the left wall from z 84 to z 52, the front
+		# door with its rug 13 to the right (towards the front tip) and the
+		# bellhop to its other side.  The bench, the case and a plant stand in
+		# the left tip as they did: a wide screen shows them, a phone does not.
+		"kern": [-68, 92],
+		"matten": {"x0": 58, "x1": 112, "z0": 78, "z1": 114,
 			"kl": [Color("#E9BFC9"), Color("#E3B4C0")]},
 		# a door into the receptie shows its planks AND the edge of its pink
 		# rug, so it is not the playroom's wooden floor (owner, 2026-09-23)
@@ -1298,7 +1382,7 @@ func _bouw_kamers() -> void:
 		# vervangen voor een selectie menu") where the flight up stood; the
 		# flight down at the front of this wall (2026-10-01..11-19) is gone.
 		"lift": {"wand": "x", "at": 24, "breed": 12},
-		"deuren": [{"naar": "tuin", "wand": "z", "at": 106, "breed": 12}],
+		"deuren": [{"naar": "tuin", "wand": "z", "at": 2, "breed": 12}],
 		# The hotel's front door (owner, 2026-09-23: the guests "komen momenteel
 		# vanuit de gang binnen ipv ingang").  It stands where the pink rug lies,
 		# in the FRONT edge of the lobby — the side the camera looks in through,
@@ -1311,11 +1395,11 @@ func _bouw_kamers() -> void:
 		# who arrives steps in over the rug and walks straight
 		# up to the counter; no door button, path or chip goes through it
 		# (`Kamer.ingang`, world.md §1.2).  `open`: no leaf, nothing to shut.
-		"ingang": {"wand": "voor", "at": 59, "breed": 26, "hoog": 38, "open": true},
+		"ingang": {"wand": "voor", "at": 72, "breed": 26, "hoog": 38, "open": true},
 		"decor": [
 			# the outline of the front door, on the front edge in the middle of
-			# the rug (`matten` x 45..99)
-			{"n": "voordeuromlijst", "x": 72, "z": 119},
+			# the rug (`matten` x 58..112)
+			{"n": "voordeuromlijst", "x": 85, "z": 119},
 			{"n": "balie", "x": 48, "z": 20}, {"n": "balie", "x": 83, "z": 20},
 			{"n": "bel", "x": 36, "z": 20, "y": 14, "d": 12.5},   # sorts after the desk piece at (48, 20)
 			{"n": "kassa", "x": 60, "z": 20, "y": 14},
@@ -1331,15 +1415,19 @@ func _bouw_kamers() -> void:
 			# zetten is ... helemaal niet relevant aan waar de tekst geplaatst
 			# is"), and over the bench it pushed the key board's "Sleutels" off
 			# its board and onto the bench.
-			{"n": "prikbord", "x": 12, "z": 1, "ver": true},
+			# 2026-12-29: on the wall BEHIND the desk, over its left half (the desk
+			# stands 13 voxels off the wall and hides none of it above y 8); in
+			# the corner where it hung, the garden door is now
+			{"n": "prikbord", "x": 46, "z": 1, "y": 14, "ver": true},
 			{"n": "klok", "x": 70, "z": 1, "y": 36, "ver": true},
-			# the paw poster made room for the garden door
-			{"n": "poster_poot", "x": 88, "z": 1, "y": 36, "ver": true},
-			{"n": "sleutelbordz", "x": 1, "z": 84, "ver": true},
-			# the waiting corner along the left wall, between the door (z 24..36)
-			# and the key board (z 84): the bench runs z 48..67, the case z 70..73
-			{"n": "bankjez", "x": 6, "z": 58}, {"n": "koffer", "x": 6, "z": 72},
-			{"n": "plant", "x": 16, "z": 96}, {"n": "plant", "x": 104, "z": 96}]})
+			# the paw poster hangs where the garden door was, in the right tip
+			{"n": "poster_poot", "x": 110, "z": 1, "y": 36, "ver": true},
+			# between the lift (z 24..36) and the core's edge
+			{"n": "sleutelbordz", "x": 1, "z": 52, "ver": true},
+			# the waiting corner along the left wall, in the left tip beyond the
+			# key board: the bench runs z 77..96, the case z 99..102
+			{"n": "bankjez", "x": 6, "z": 87}, {"n": "koffer", "x": 6, "z": 101},
+			{"n": "plant", "x": 20, "z": 110}, {"n": "plant", "x": 114, "z": 68}]})
 	# The first floor (owner, 2026-10-01: "Maak de kamers de eerste
 	# verdieping"; it was the top floor from 2026-09-24): the corridor of the
 	# guest rooms, with the kitchen at its end, one floor up from the lobby.
@@ -1348,6 +1436,8 @@ func _bouw_kamers() -> void:
 	# 2026-11-19; the flight up round the corner in the back wall is gone.
 	_kamer({"id": "gang", "naam": "Gang", "icoon": "🚪", "w": 120, "d": 36,
 		"wand": 56, "vloer": "loper", "loop": 1.0, "etage": 1,
+		# the core (2026-12-29) is the whole corridor: 120 x 36 is narrow already
+		"kern": [-36, 120],
 		"lift": {"wand": "x", "at": 22, "breed": 12},
 		"deuren": [
 			{"naar": "kamer1", "wand": "z", "at": 24, "breed": 12},
@@ -1380,15 +1470,18 @@ func _bouw_kamers() -> void:
 	# with a picture over it against the left wall, blocks in the near corner.
 	_kamer({"id": "kamer1", "naam": "Kamer 1", "icoon": "🛏️",
 		"w": 114, "d": 114, "wand": 58, "vloer": "zacht", "loop": 1.5, "etage": 1,
+		# the core (2026-12-29): the door to the gang moved from x 72 to 58 into it,
+		# and the toy corner with the marble rug 12 voxels to the right
+		"kern": [-80, 76],
 		"matten": {"x0": 51, "x1": 93, "z0": 45, "z1": 87,
 			"kl": [Color("#DFCBEA"), Color("#D6BFE4")]},
-		"deuren": [{"naar": "gang", "wand": "z", "at": 72, "breed": 12}],
+		"deuren": [{"naar": "gang", "wand": "z", "at": 58, "breed": 12}],
 		"decor": [
-			{"n": "raam", "x": 40, "z": 1, "y": 25, "ver": true},
+			{"n": "raam", "x": 36, "z": 1, "y": 25, "ver": true},
 			{"n": "schilderijz", "x": 1, "z": 51, "y": 29, "ver": true},
 			{"n": "nachtkastje", "x": 8, "z": 51},
-			{"n": "blokken", "x": 14, "z": 100},
-			# (107, 8), not (102, 12): there it hid the corner of the door
+			{"n": "blokken", "x": 26, "z": 100},
+			# in the right tip, beside the core: a narrow screen does not show it
 			{"n": "plant", "x": 107, "z": 8},
 			# against the right-hand edge between the two new beds; at (93, 99)
 			# it stood on the fourth bed place
@@ -1412,17 +1505,28 @@ func _bouw_kamers() -> void:
 	# right of the door.  Slot ids stay bed1, bed2, bak.
 	_kamer({"id": "kamer2", "naam": "Kamer 2", "icoon": "🛏️",
 		"w": 114, "d": 114, "wand": 58, "vloer": "zacht", "loop": 1.5, "etage": 1,
+		# the core (2026-12-29): the door to the gang moved from x 72 to 66, as
+		# near to the second bed (x 44..61) as its threshold allows; the second
+		# row of bed places came 6 voxels nearer the first (z 72, it was 78), so
+		# the front left bed ends at u -79; and the toy basket — a button of the
+		# hotel and the place of the "spelen" wish — moved from the near-left
+		# corner (14, 106) to the right-hand edge, between the chest and the bowl
+		"kern": [-82, 80],
 		"matten": {"x0": 24, "x1": 96, "z0": 58, "z1": 76,
 			"kl": [Color("#CBE3D6"), Color("#BFDBCB")]},
-		"deuren": [{"naar": "gang", "wand": "z", "at": 72, "breed": 12}],
+		"deuren": [{"naar": "gang", "wand": "z", "at": 66, "breed": 12}],
 		"decor": [
 			{"n": "raamz", "x": 1, "z": 72, "y": 25, "ver": true},
-			{"n": "schilderij", "x": 64, "z": 1, "y": 31, "ver": true},
+			# over the two beds (at x 64 it would hang over the door now)
+			{"n": "schilderij", "x": 35, "z": 1, "y": 31, "ver": true},
 			{"n": "boekenplank", "x": 100, "z": 1, "y": 30, "ver": true},
-			{"n": "staande_lamp", "x": 12, "z": 52},
+			# in the near-left corner since 2026-12-29: between the two rows of beds,
+			# at (12, 52), it stands on the third bed place now
+			{"n": "staande_lamp", "x": 12, "z": 102},
 			{"n": "speelgoedkist", "x": 104, "z": 44},
-			# in the near-left corner; at (14, 96) it stood on the third bed place
-			{"n": "mand", "x": 14, "z": 106},
+			# against the right-hand edge, as in kamer 1 (2026-12-29; it stood in the
+			# near-left corner, which a narrow screen does not show)
+			{"n": "mand", "x": 104, "z": 60},
 			# (48, 106), not (48, 102): a little air before the fourth bed
 			{"n": "plant", "x": 48, "z": 106}],
 		"slots": [
@@ -1430,15 +1534,19 @@ func _bouw_kamers() -> void:
 			{"id": "bed2", "soort": "bed", "model": "bedz", "x": 52, "z": 30},
 			{"id": "bak", "soort": "bak", "model": "kom", "x": 96, "z": 84}],
 		# The bed places: a second row of `bedz` straight in front of bed1 and
-		# bed2, 48 further forward, so the four beds stand two by two.  A third
+		# bed2, 42 further forward (48 until 2026-12-29: a lane of 8 between the
+		# rows instead of 14), so the four beds stand two by two.  A third
 		# column would stand in the doorway (row 1) and on the bowl (row 2).
 		"bed_model": "bedz",
-		"bedden": [[18, 30], [52, 30], [18, 78], [52, 78]]})
+		"bedden": [[18, 30], [52, 30], [18, 72], [52, 72]]})
 	_kamer({"id": "keuken", "naam": "Keuken", "icoon": "🍪", "w": 120, "d": 114,
 		"wand": 56, "vloer": "tegel", "loop": 1.5, "etage": 1,
 		# an apricot runner in front of the sink: the laundry and the pool deck
 		# have the same tiles, so a door into the kitchen shows the runner too
 		# (`kijk`, owner 2026-09-23)
+		# the core (2026-12-29): the door to the gang moved along the left wall
+		# from z 75 to 52 into it; the kitchen help and the sack made room
+		"kern": [-66, 94],
 		"matten": {"x0": 48, "x1": 76, "z0": 14, "z1": 26,
 			"kl": [Color("#EBC3A8"), Color("#E3B598")]},
 		"kijk": Vector2(62, 22),
@@ -1454,7 +1562,7 @@ func _bouw_kamers() -> void:
 		# a window, and the laundry went down to the cellar — where its door
 		# was, the left wall has a window too.  From up here both show sky.
 		"deuren": [
-			{"naar": "gang", "wand": "x", "at": 75, "breed": 12},
+			{"naar": "gang", "wand": "x", "at": 52, "breed": 12},
 			# 2026-10-07 (owner: "Verzin nog vier kamers met activiteiten"): the
 			# bakery lies behind the kitchen, through a door in the left wall at
 			# the BACK corner, before the sack (z 16..28) and under nothing (the
@@ -1471,9 +1579,11 @@ func _bouw_kamers() -> void:
 		# middle of the floor stays open for the guests and the voerkar's bowls.
 		# `keukenkar` is the kitchen's own trolley model (art/decor_keuken.gd);
 		# it keeps the thing key "kar", so the game and the save do not notice.
-		# the sack stands under the window (z 22..50) since the bakery's door
-		# took the back corner (2026-10-07); at z 22 it hid 16 % of that door
-		"decor": [{"n": "kast", "x": 33, "z": 6}, {"n": "zak", "x": 12, "z": 40},
+		# the sack stood under the window (z 22..50) since the bakery's door took
+		# the back corner (2026-10-07; at z 22 it hid 16 % of that door); since
+		# 2026-12-29 the kitchen help stands there and the sack in the left tip,
+		# beyond the door to the gang (z 52..64)
+		"decor": [{"n": "kast", "x": 33, "z": 6}, {"n": "zak", "x": 10, "z": 80},
 			{"n": "aanrecht", "x": 60, "z": 6}, {"n": "fornuis", "x": 80, "z": 6},
 			{"n": "koelkast", "x": 94, "z": 8},
 			{"n": "pottenplank", "x": 55, "z": 2, "y": 18, "ver": true},
@@ -1505,6 +1615,11 @@ func _bouw_kamers() -> void:
 	_kamer({"id": "tuin", "naam": "Tuin", "icoon": "🌳", "w": 130, "d": 130,
 		"wand": 0, "vloer": "gras", "loop": 1.0, "erf": true, "etage": 0,
 		"hek_x": 0,
+		# the core (2026-12-29): the garden's literal frame is 180 voxels wide
+		# (u -85..95) and stays what a wide screen shows; a narrow one fits the
+		# core in it (`kader_zicht`).  Left of the core only the tree; the gardener
+		# came in from the right tip, to the lawn front right (`personeel.gd`).
+		"kern": [-84, 76],
 		"vast_kader": [-170, 190, -70, 220],
 		# `etages`: over the ground floor the facade rises three floors, a row
 		# of windows each (`scenes/vloer.gd`, the tower of 2026-09-24)
@@ -1553,20 +1668,28 @@ func _bouw_kamers() -> void:
 	_kamer({"id": "zwembad", "naam": "Zwembad", "icoon": "🏊", "w": 144, "d": 88,
 		"wand": 0, "vloer": "gras", "loop": 1.5, "erf": true, "etage": 0,
 		"hek_x": 4, "hek_z": 4,
+		# the core (2026-12-29) is chosen round the lane, which keeps its place
+		# and its length (u -26..122): the gate to the garden came to it, from
+		# z 60 to 34 — just in front of the startblok, on the deck west of the
+		# water — with its rose arch, the tree and the flowers beyond it.
+		"kern": [-48, 126],
 		"vast_kader": [-190, 300, -60, 250],
 		"bad": {"x0": 18, "x1": 134, "z0": 12, "z1": 44},
 		# `over` stands beside the finish flag (x 134, z 50), not in its foot:
 		# a guest who climbed out at (132, 56) stood inside the flag
 		"dek": {"start": Vector2(12, 56), "over": Vector2(116, 56)},
-		"deuren": [{"naar": "tuin", "wand": "x", "at": 60, "breed": 12, "poort": true}],
+		"deuren": [{"naar": "tuin", "wand": "x", "at": 34, "breed": 12, "poort": true}],
 		# The way back to the garden looks like a garden (owner, 2026-09-23): a
 		# rose arch in the line of the side fence, and beyond it the garden's
 		# tree and its flowers.
 		"decor": [{"n": "plant", "x": 136, "z": 80},
-			{"n": "rozenboog", "x": 4, "z": 66},
+			{"n": "rozenboog", "x": 4, "z": 40},
 			{"n": "startblok", "x": 14, "z": 28},
+			# the tree and the flowers keep to the FRONT of the gate: the lawn behind
+			# the block is where its 🏊 button hangs on a phone on its side
+			# (`test_het_hek_staat_langs_de_lange_kant`)
 			{"n": "boom", "x": -22, "z": 46},
-			{"n": "bloemstruik", "x": -8, "z": 40}, {"n": "bloemstruik", "x": -9, "z": 79}]})
+			{"n": "bloemstruik", "x": -9, "z": 56}, {"n": "bloemstruik", "x": -9, "z": 79}]})
 	# The laundry was "heel kaal" — a cupboard and a tub (owner, 2026-09-17).
 	# It is furnished with `art/decor_wasserij.gd` now, and every piece stands
 	# where the `was` game does NOT draw (games-b.md §4.4): its crates fill the
@@ -1584,6 +1707,9 @@ func _bouw_kamers() -> void:
 	# below the lobby; the lift stands where its door to the kitchen was.
 	_kamer({"id": "wasserij", "naam": "Wasserij", "icoon": "🧺", "w": 100, "d": 90,
 		"wand": 52, "vloer": "tegel", "loop": 1.25, "etage": -1,
+		# the core (2026-12-29): nothing moved; the drying rack in the left tip
+		# is decoration a wide screen shows
+		"kern": [-56, 88],
 		"lift": {"wand": "z", "at": 62, "breed": 12},
 		"matten": {"x0": 40, "x1": 80, "z0": 36, "z1": 68,
 			"kl": [Color("#C9E7EC"), Color("#BCDFE6")]},
@@ -1609,6 +1735,10 @@ func _bouw_kamers() -> void:
 		# (the flight up to the dakterras in the left wall, 2026-10-07..11-19,
 		# went with the stairs: the lift goes there too)
 		"lift": {"wand": "z", "at": 57, "breed": 12},
+		# the core (2026-12-29): the four games' things, the door, the lift and the
+		# play leader lie in it as they lay; the ball pit with its bunting (right
+		# tip) and half the block tower (left tip) are scenery for a wide screen
+		"kern": [-76, 78],
 		# U2 (2026-10-07): the door to the music room, in the back wall between
 		# the climbing frame and the lift
 		"deuren": [{"naar": "muziekkamer", "wand": "z", "at": 36, "breed": 12}],
@@ -1617,7 +1747,9 @@ func _bouw_kamers() -> void:
 		"zones": {"dans": {"x0": 40, "x1": 74, "z0": 56, "z1": 80}},
 		# the easel of `spiegel` (Spiegelmaskers, 2026-09-25) and the spot of
 		# the guest who makes the mask: no wander place, no bought furniture
-		"mijd": [{"x0": 10, "x1": 32, "z0": 46, "z1": 86},
+		# (z1 86 -> 84 with the core: the easel's foot ends at z 83, and the two
+		# voxels kept the room's band 2 wider)
+		"mijd": [{"x0": 10, "x1": 32, "z0": 46, "z1": 84},
 			{"x0": 74, "x1": 86, "z0": 38, "z1": 50},
 			# 2026-12-11 (`bouwplan`, "Het bouwplan"): the drawing on its stand,
 			# the castle site and the box of blocks, between the lift and the
@@ -1641,10 +1773,16 @@ func _bouw_kamers() -> void:
 	# resting props).
 	_kamer({"id": "kas", "naam": "Kas", "icoon": "🪴", "w": 128, "d": 112,
 		"wand": 40, "vloer": "tegel", "loop": 1.25, "glas": true, "etage": 0,
+		# the core (2026-12-29): the four games' beds and tables lie in it as they
+		# lay; the door to the postkamer came to it (z 82 -> 58, where the watering
+		# can stood), the right-hand vegetable bed 4 nearer the garden door, the
+		# wheelbarrow 12 to the right.  The pot cupboard and the seed chest stay in
+		# the right tip, as scenery for a wide screen.
+		"kern": [-78, 84],
 		"matten": [{"x0": 50, "x1": 66, "z0": 0, "z1": 112,
 			"kl": [Color("#DDA88C"), Color("#D39B7E")]}],
 		"kijk": Vector2(58, 48),
-		"zones": {"rijen": {"x0": 12, "x1": 102, "z0": 3, "z1": 17}},
+		"zones": {"rijen": {"x0": 12, "x1": 85, "z0": 3, "z1": 17}},
 		# the picking table in front of the strawberries (`oogst`), the balance
 		# and its row of weights (`weeg`)
 		"mijd": [{"x0": 16, "x1": 44, "z0": 19, "z1": 57},
@@ -1665,19 +1803,22 @@ func _bouw_kamers() -> void:
 			# into the walk of the guests (`tests/test_hits.gd`,
 			# `tests/test_knoppen_staan_stil.gd`; the search is in
 			# .fanout/scratch/uitbreiding/I1a-integratie.md).
-			{"naar": "postkamer", "wand": "x", "at": 82, "breed": 12}],
+			# 2026-12-29: from z 82 to 58, into the core, where the watering can stood
+			{"naar": "postkamer", "wand": "x", "at": 58, "breed": 12}],
 		"decor": [
 			{"n": "zonnebloem", "x": 6, "z": 6},
 			{"n": "moesbak", "x": 28, "z": 10, "params": {"groei": 3}},
-			{"n": "moesbak", "x": 86, "z": 10, "params": {"groei": 2}},
+			{"n": "moesbak", "x": 82, "z": 10, "params": {"groei": 2}},
 			{"n": "potkast", "x": 118, "z": 5},
 			{"n": "hangplant", "x": 28, "z": 1, "y": 22, "ver": true},
 			{"n": "hangplantz", "x": 1, "z": 76, "y": 22, "ver": true},
 			{"n": "aardbeienbakz", "x": 7, "z": 38},
-			{"n": "gieter", "x": 14, "z": 66},
+			# in the left tip, beside the core (at (14, 66) it stood in the new door;
+			# along the wall up to z 90 the rabbit of `hekjes` sits)
+			{"n": "gieter", "x": 10, "z": 96},
 			{"n": "zaadkist", "x": 118, "z": 20},
 			{"n": "pompoenen", "x": 114, "z": 100},
-			{"n": "kruiwagen", "x": 22, "z": 104}]})
+			{"n": "kruiwagen", "x": 34, "z": 106}]})
 	# De Winkelstraat 🛍 (owner, 2026-09-24: "Maak een level in een winkel level
 	# in het hotel met kraampjes en een luxe winkel waarin veel gerekend moet
 	# worden ... Maak verschillende winkels met verschillende items zoals hoeden
@@ -1718,41 +1859,67 @@ func _bouw_kamers() -> void:
 	# grew from 132 to 156 wide and the runner with it.  Standing against the
 	# wall it hides no customer and no counter; its animals stand in front of
 	# it on the street, and `mijd` keeps that floor free as well.
+	# 2026-12-29 (owner: "Herbouw ze smaller en langer voor verticaal tablet en
+	# telefoon formaat"): the street is a MARKET now.  One row of five along the
+	# back wall was 150 voxels of u; no upright phone shows that.  In the core:
+	# the hat stall, the scarf stall and the photo booth along the back wall (the
+	# booth came from x 144 to 76), the lift and the luxury shop along the left
+	# wall where they stood, and a SECOND ROW in the room, 62 voxels in
+	# front of the first: the shoe stall (100, 74) and the souvenir stall
+	# (130, 74), free-standing with their faces to the camera — far enough to the
+	# front that their awnings hide no customer of the back row.  The fitting
+	# room's mirror stands on its own foot front left (36, 92), turned to the
+	# street.  A plain stall has its customer on its left on the glass, so the
+	# plain stalls stand on the right half and the luxury shop (turned, customer
+	# on its right) on the left.  The room keeps its size; its right tip (the
+	# back wall beyond x 94) is scenery for a wide screen.
 	_kamer({"id": "winkels", "naam": "Winkels", "icoon": "🛍️", "w": 156, "d": 112,
 		"wand": 54, "vloer": "tegel", "loop": 1.5, "etage": 2,
+		"kern": [-86, 84],
 		# The lift between the lantern and the luxury shop (z 16..40 is the
 		# only stretch of wall the shops leave), where it stood before the two
 		# flights of stairs (2026-10-01..11-19): a customer from the lobby
 		# steps out of it at (8, 30), clear of the hat stall and of the
 		# straight way past the luxury counter.
 		"lift": {"wand": "x", "at": 24, "breed": 12},
-		"matten": [{"x0": 0, "x1": 156, "z0": 28, "z1": 42,
+		# two runners: the street before the back row, and the one before the
+		# second row
+		"matten": [{"x0": 0, "x1": 96, "z0": 28, "z1": 42,
+			"kl": [Color("#E9C2B4"), Color("#E2B5A6")]},
+			{"x0": 84, "x1": 156, "z0": 90, "z1": 104,
 			"kl": [Color("#E9C2B4"), Color("#E2B5A6")]}],
-		"kijk": Vector2(96, 34),
-		"mijd": [{"x0": 8, "x1": 126, "z0": 22, "z1": 36},
-			{"x0": 34, "x1": 58, "z0": 50, "z1": 74},
+		"kijk": Vector2(60, 34),
+		# the customers' floor of the back row and the animals at the photo booth
+		"mijd": [{"x0": 8, "x1": 100, "z0": 20, "z1": 38},
+			# the luxury customer, and the strip between the shop front and its counter
+			{"x0": 34, "x1": 62, "z0": 50, "z1": 74},
 			{"x0": 0, "x1": 24, "z0": 38, "z1": 84},
-			{"x0": 26, "x1": 76, "z0": 76, "z1": 104},
-			{"x0": 8, "x1": 26, "z0": 84, "z1": 102},
-			{"x0": 110, "x1": 156, "z0": 22, "z1": 50},
-			{"x0": 130, "x1": 156, "z0": 50, "z1": 112}],
+			# the mirror on its foot and who stands before it
+			{"x0": 32, "x1": 62, "z0": 82, "z1": 110},
+			# the two stalls of the second row, each with its customer and its vendor
+			{"x0": 84, "x1": 116, "z0": 64, "z1": 106},
+			{"x0": 114, "x1": 146, "z0": 66, "z1": 106}],
 		# where the souvenir stall's customer stands, and where a guest with the
 		# 🎁 wish waits for it (`Hotel.plek_van_behoefte`)
-		"zones": {"kraam": {"x0": 112, "x1": 124, "z0": 28, "z1": 40}},
+		"zones": {"kraam": {"x0": 124, "x1": 136, "z0": 90, "z1": 102}},
 		"decor": [
 			{"n": "hoedenkraam", "x": 22, "z": 12},
-			{"n": "sjaalkraam", "x": 54, "z": 12},
-			{"n": "schoenenkraam", "x": 86, "z": 12},
-			{"n": "souvenirkraam", "x": 118, "z": 12},
-			{"n": "fotohokje", "x": 144, "z": 12},
+			{"n": "sjaalkraam", "x": 52, "z": 12},
+			{"n": "fotohokje", "x": 76, "z": 12},
+			{"n": "schoenenkraam", "x": 100, "z": 74},
+			{"n": "souvenirkraam", "x": 130, "z": 74},
 			{"n": "luxepuiz", "x": 1, "z": 62, "ver": true},
 			{"n": "vitrinez", "x": 30, "z": 62},
-			{"n": "spiegelz", "x": 1, "z": 94, "ver": true},
+			# free-standing since 2026-12-29: at the wall (1, 94) it stood in the
+			# left tip, where no upright phone looks
+			{"n": "spiegelz", "x": 36, "z": 92},
 			# (4, 14), not (4, 18): moved for a flight of stairs on 2026-10-01
 			{"n": "lantaarn", "x": 4, "z": 14},
-			{"n": "tassen", "x": 122, "z": 102},
-			{"n": "plant", "x": 146, "z": 84},
-			{"n": "bloembak", "x": 90, "z": 104}]})
+			# the right tip, beside the core: scenery for a wide screen
+			{"n": "tassen", "x": 150, "z": 46},
+			{"n": "plant", "x": 146, "z": 12},
+			{"n": "bloembak", "x": 126, "z": 6},
+			{"n": "plant", "x": 8, "z": 100}]})
 	# De bakkerij (2026-10-07, owner: "Verzin nog vier kamers met activiteiten";
 	# .fanout/scratch/uitbreiding/U1-bakkerij.md).  Floor 1, behind the kitchen:
 	# along the back wall the counter and the shelf with the pot board above
@@ -1769,7 +1936,12 @@ func _bouw_kamers() -> void:
 	# LAST on purpose: every room index before it stays what it was.
 	_kamer({"id": "bakkerij", "naam": "Bakkerij", "icoon": "🥐", "w": 114, "d": 100,
 		"wand": 56, "vloer": "hout", "loop": 1.5, "etage": 1,
-		"deuren": [{"naar": "keuken", "wand": "x", "at": 72, "breed": 12}],
+		# the core (2026-12-29): the door to the kitchen moved along the left
+		# wall from z 72 to 36 into it, between the sack (z 18..31) and the
+		# recipe board of `recept` (z 59..74), which stayed; the cupboard and
+		# the window stand in the right tip, half on a narrow screen
+		"kern": [-76, 80],
+		"deuren": [{"naar": "keuken", "wand": "x", "at": 36, "breed": 12}],
 		# the oven of `koekjes` (x 17..43 with its top, z 1..20 with its sill)
 		# and its table (`ArtDecorBakkerij.BANK_W` × `BANK_D` round (56, 50))
 		"mijd": [{"x0": 17, "x1": 43, "z0": 0, "z1": 20},
@@ -1793,6 +1965,12 @@ func _bouw_kamers() -> void:
 	# icon: the bundled fonts have no 🎵/🥁 yet (`Ui.mist_tekens`), the bell 🔔 they have
 	_kamer({"id": "muziekkamer", "naam": "Muziekkamer", "icoon": "🎵",
 		"w": 100, "d": 90, "wand": 50, "vloer": "hout", "loop": 1.5, "etage": 3,
+		# the core (2026-12-29): from the chalkboard on the left wall (z 51..74) to
+		# the lane right of the stage; nothing had to move.  Its right edge is 82
+		# and not 66 for the eighth wander place, (84, 12): the ring round the
+		# stage has no other (`test_elke_kamer_is_compleet`, a place per guest).
+		# The music box's table (left tip) is scenery for a wide screen.
+		"kern": [-76, 82],
 		"matten": {"x0": 22, "x1": 78, "z0": 22, "z1": 70,
 			"kl": [Color("#F2C4B0"), Color("#EBB49E")]},
 		"zones": {"podium": {"x0": 22, "x1": 78, "z0": 22, "z1": 70}},
@@ -1823,17 +2001,26 @@ func _bouw_kamers() -> void:
 	_kamer({"id": "dakterras", "naam": "Dakterras", "icoon": "🌙",
 		"w": 114, "d": 100, "wand": 56, "vloer": "hout", "loop": 1.5,
 		"erf": true, "nacht": true, "etage": 4,
+		# the core (2026-12-29), round the roof's long diagonal (the front tip is
+		# u 14): the film's screen, the lift house, the party floor with its
+		# stack of tables (u 77..87), the telescope's corner and the camera lie in
+		# it as they lay; the cushions came 20 to the right (x 16 -> 36); the
+		# plant on the left and the lantern on the right are scenery for a wide
+		# screen.  The left lantern stands 10 nearer (z 8 -> 18): in the back
+		# corner its cap stuck out over a screen on which the room's HEIGHT is
+		# the limit (the Chrome tab, a tablet).
+		"kern": [-60, 90],
 		"lift": {"wand": "z", "at": 51, "breed": 12},
 		"zones": {"sterren": {"x0": 78, "x1": 112, "z0": 60, "z1": 98}},
 		"mijd": [{"x0": 78, "x1": 112, "z0": 60, "z1": 98}],
 		"decor": [
-			{"n": "lantaarn", "x": 8, "z": 8},
+			{"n": "lantaarn", "x": 8, "z": 18},
 			{"n": "bloembak", "x": 24, "z": 5},
 			{"n": "bloembak", "x": 94, "z": 5},
 			{"n": "lantaarn", "x": 108, "z": 10},
 			{"n": "bankjez", "x": 7, "z": 44},
 			{"n": "plant", "x": 8, "z": 70},
-			{"n": "kussenhoek", "x": 16, "z": 84}]})
+			{"n": "kussenhoek", "x": 36, "z": 86}]})
 	# De postkamer (U4, 2026-10-07; owner: "Verzin nog vier kamers met
 	# activiteiten"): a small room on the ground floor, behind the glass house
 	# (U4 put it behind the lobby; the lobby has no room for a fifth opening on
@@ -1851,6 +2038,9 @@ func _bouw_kamers() -> void:
 	# font subset (`fonts/tekens.txt`, `Ui.mist_tekens`).
 	_kamer({"id": "postkamer", "naam": "Postkamer", "icoon": "📮", "w": 96, "d": 88,
 		"wand": 44, "vloer": "hout", "loop": 1.25, "etage": 0,
+		# the core (2026-12-29): everything lay in it but the door to the kas,
+		# which moved 6 towards the back (z 60 -> 54)
+		"kern": [-68, 92],
 		"kijk": Vector2(48, 44),
 		"mijd": [{"x0": 6, "x1": 90, "z0": 0, "z1": 14},
 			{"x0": 0, "x1": 16, "z0": 19, "z1": 49},
@@ -1860,7 +2050,7 @@ func _bouw_kamers() -> void:
 			# 2026-12-15: the parcel scale of `games/weegpost` in front of the
 			# shelf's right half, and the floor its post cart rolls off on
 			{"x0": 63, "x1": 95, "z0": 15, "z1": 31}],
-		"deuren": [{"naar": "kas", "wand": "x", "at": 60, "breed": 12}],
+		"deuren": [{"naar": "kas", "wand": "x", "at": 54, "breed": 12}],
 		# the clock hangs on the wall over the shelf's right end; a post sack
 		# and the plant stand on the right, out of the cart's column
 		"decor": [
@@ -1904,6 +2094,8 @@ func _kamer(o: Dictionary) -> void:
 	r.decor = o.get("decor", []).duplicate(true)
 	if o.has("vast_kader"):
 		r.vast_kader = PackedInt32Array(o["vast_kader"])
+	if o.has("kern"):
+		r.kern = Vector2(float(o["kern"][0]), float(o["kern"][1]))
 	for slot in o.get("slots", []):
 		var s: Dictionary = slot.duplicate()
 		s["sx"] = s["x"]
@@ -1920,7 +2112,7 @@ func _kamer(o: Dictionary) -> void:
 ## 2026-09-23: "zet het hek aan de bovenste zijkant van het zwembad niet aan
 ## de korte kant bij de startblokken").  Nothing stands by the startblok: the
 ## short side has no fence, only the rose arch of the gate to the garden in
-## its line (door at z 60..72), so the walk from the gate to the stair stays
+## its line (door at z 34..46 since 2026-12-29, 60..72 before), so the walk from the gate to the stair stays
 ## open, and the corner over the block stays free for the block's own 🏊
 ## button — on a phone a post in that corner stood under it.  Until
 ## 2026-09-23 it was the other way round: a side fence along the startblok
