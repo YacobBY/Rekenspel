@@ -301,6 +301,10 @@ func _kaart_neer() -> void:
 	if fase() == "af":
 		o["icoon"] = "⭐"
 		o["regel"] = slotzin()
+		if _in_beeld():
+			o["voet"] = true
+			if not Ui.staand():
+				o["balk"] = false
 	else:
 		var zaad := (hash(_id("kaart") + van) % 100003) + int(S["dag"]) * 17 + int(S["nr"]) * 101
 		match str(v.get("soort", "")):
@@ -330,7 +334,7 @@ func _kaart_neer() -> void:
 	_kaart = ctx.ui.somkaart(str(spel_def()["obj"]), str(v.get("som", "")) if fase() != "af" else "", o)
 	if _kaart != null and fase() == "vraag" and str(v.get("soort", "")) == "beeld":
 		_kaart.set_meta(Ui.OPEN_META, Ui.dutje.nu())
-	if _kaart != null and fase() == "af":
+	if _kaart != null and fase() == "af" and not _in_beeld():
 		_kaart.klaar()
 
 func _keuzes(v: Dictionary, wissel: int) -> Array:
@@ -342,11 +346,16 @@ func _keuzes(v: Dictionary, wissel: int) -> Array:
 		uit.append(k)
 	return uit
 
+## Is the question of this moment (or the last one of the turn) one that is answered
+## IN the picture?
+func _in_beeld() -> bool:
+	return str(vraag().get("soort", "")) == "beeld"
+
 ## May the child act in the picture now: a question that is asked there, no
 ## pause after a miss, no nap.
 func mag_tikken() -> bool:
 	return actief and not S.is_empty() and fase() == "vraag" and _kaart != null \
-		and str(vraag().get("soort", "")) == "beeld" and not bool(_kaart.pauze) and not Ui.dutje.slaapt()
+		and _in_beeld() and not bool(_kaart.pauze) and not Ui.dutje.slaapt()
 
 func _op_tik(id: String, waarde) -> void:
 	if not mag_tikken():
@@ -384,7 +393,10 @@ func _oordeel(waarde, strook: bool) -> void:
 		return
 	if strook and _kaart != null:
 		_kaart.zet(str(waarde))
-	if _kaart != null:
+	# A ticked card is three times as high: under a picture that runs on down to it
+	# the picture would shrink at the very moment something happens in it.  There
+	# the picture says that it was right.
+	if _kaart != null and not _in_beeld():
 		_kaart.klaar()
 	if not strook:
 		ctx.reken_goed()
@@ -485,7 +497,7 @@ func bord_vrij() -> Rect2:
 	var onder := kader.y - rand
 	if Ui.staand():
 		onder = Ui.kamer_deel().size.y - rand
-		if str(vraag().get("soort", "")) == "beeld" and fase() != "af":
+		if _in_beeld():
 			onder = kader.y - UiThema.PANEEL_VOET - KAART_STAAND
 			var kn := Hits.spot(_id("kaart"))
 			if kn != null and is_instance_valid(kn.knoop) and Ui.balk_kaart() == _id("kaart"):
