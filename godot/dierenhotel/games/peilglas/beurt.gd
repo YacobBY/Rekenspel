@@ -7,7 +7,7 @@ extends RefCounted
 ##   1. the sign shows a fraction t/d — which of the `m1` equal marks is that?
 ##   2. a full glass holds `vol` litres — how much is in it now? (t/d of vol)
 ##   3. a new glass with OTHER marks (`m2`): the sign shows litres — which mark?
-## Every step of the sum is whole: vol : d, and vol : m2.
+## Every step of the sum is whole and within the group's reach: vol : d, and vol : m2 (`te_doen`).
 
 ## [numerator, denominator, marks on the glass, weight].  The glass may have more
 ## marks than the denominator: 3/4 on eight marks is the sixth.
@@ -41,7 +41,7 @@ static func maak(n: int, band: int, dag: int, nr: int) -> Dictionary:
 	var b: Array = _trek(BREUKEN[g], r, BREUKEN[g].map(func(q): return q[3]))
 	for j in range(van, van + breed):
 		var v: int = lijst[j]
-		if v % int(b[1]) == 0 and not _tweede(b, v, g).is_empty():
+		if v % int(b[1]) == 0 and te_doen(v / int(b[1]), int(b[1]), g) and not _tweede(b, v, g).is_empty():
 			gevallen.append(v)
 			gewicht.append(ROND_ZWAAR if v in ROND[g] else 1)
 	var vol: int = _trek(gevallen, r, gewicht)
@@ -61,10 +61,18 @@ static func maak(n: int, band: int, dag: int, nr: int) -> Dictionary:
 	var doel := vol / m2 * k2
 	return {"t": t, "d": d, "m1": m1, "m2": m2, "vol": vol, "doel": doel,
 		"vissen": _school(r), "vragen": [
-			{"soort": "beeld", "zin": "Vul het glas tot het bordje.", "icoon": "💧", "goed": m1 / d * t},
+			{"soort": "beeld", "zin": "Vul %d/%d deel van het glas." % [t, d], "icoon": "💧", "goed": m1 / d * t},
 			{"soort": "getal", "zin": "Hoeveel liter zit er nu in?", "icoon": "💧", "goed": deel,
 				"liever": afleiders(t, d, vol), "min": 0, "max": 99 if g == 4 else 999},
 			{"soort": "beeld", "zin": "Vul %d liter in het glas." % doel, "icoon": "💧", "goed": k2}]}
+
+## Can a child of this group work out what ONE part holds?  Groep 4: a table, or
+## halving twice (60 : 4), never 80 : 5 = 16.  Groep 5: tens, small fives and the
+## quarters of a hundred, never 540 : 5 = 108 or 720 : 5 = 144.
+static func te_doen(deel: int, delen: int, g: int) -> bool:
+	if g == 4:
+		return deel <= 12 or deel % 10 == 0 or delen <= 4
+	return deel % 10 == 0 or (deel % 5 == 0 and deel < 50) or (deel % 25 == 0 and deel <= 125)
 
 ## Which marks and which level the second glass may have: another number of marks,
 ## another level and another amount than the first; never empty, never full.
@@ -72,7 +80,7 @@ static func _tweede(b: Array, vol: int, g: int) -> Array:
 	var uit: Array = []
 	var deel: int = vol / int(b[1]) * int(b[0])
 	for m in MERKEN[g]:
-		if m == int(b[2]) or vol % int(m) != 0:
+		if m == int(b[2]) or vol % int(m) != 0 or not te_doen(vol / int(m), int(m), g):
 			continue
 		for k in range(1, m):
 			if float(k) / float(m) < LAAGST or k == int(b[2]) / int(b[1]) * int(b[0]):

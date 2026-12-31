@@ -32,6 +32,7 @@ const SPRONG_NA := 0.28        ## ... and the next leaves this much later
 const KRAAN_S := 1.65          ## the turtle on its way through the pipe
 const VAL_S := 0.32            ## ... and falling into the water
 const BREED_VANAF := 560.0     ## wider than this the sign stands at the left of the glass
+const PLAT := 1.8              ## ... and flatter than this too (an upright tablet is 1.55)
 const WIELEN_S := 0.9          ## the next glass rolling in
 const KOP_UIT := 0.85          ## the lump is at the spout: out comes a head
 
@@ -49,8 +50,10 @@ func maten(v: Rect2) -> Dictionary:
 	var w := v.size.x
 	var h := v.size.y
 	# by its WIDTH alone: an upright tablet's picture gets lower between the questions
-	# and during the payoff, and the glass must not jump to another place then
-	var breed := w > BREED_VANAF
+	# and during the payoff, and the glass must not jump to another place then.  Only
+	# the flat strip of a small phone on its side is wide too: there the animal has no
+	# room under the sign and stood in front of the number on it.
+	var breed := w > BREED_VANAF or w > h * PLAT
 	var u := h / 450.0 if breed else minf(h / 450.0, w / 352.0)
 	u = clampf(u, 0.45, 1.5)
 	var m := maxi(1, int(p.get("m", 4)))

@@ -56,6 +56,11 @@ func test_de_som_klopt_met_wat_je_ziet() -> void:
 				raak.append(k)
 		gelijk(str(raak), str([int(b["vragen"][2]["goed"])]), "%s: één streepje is %d liter" % [wat, b["doel"]])
 		waar(vol % d == 0 and vol % int(b["m2"]) == 0, "%s: elk deel is heel" % wat)
+		for deel in [[vol / d, d], [vol / int(b["m2"]), int(b["m2"])]]:
+			var een := int(deel[0])
+			waar(een <= 12 or een % 10 == 0 or int(deel[1]) <= 4 if band == 4
+				else een % 10 == 0 or (een % 5 == 0 and een < 50) or een in [75, 125],
+				"%s: %d : %d = %d is uit te rekenen" % [wat, vol, deel[1], een])
 		waar(int(b["m1"]) != int(b["m2"]), "%s: het tweede glas heeft andere streepjes" % wat)
 		waar(int(b["vragen"][0]["goed"]) != int(b["vragen"][2]["goed"]), "%s: en een andere plek" % wat)
 		waar(int(b["doel"]) != int(b["vragen"][1]["goed"]), "%s: en een ander getal" % wat)
@@ -107,6 +112,23 @@ func test_het_plaatje_verklapt_niets() -> void:
 	gelijk(int(q["m"]), int(g.B["m2"]), "met andere streepjes")
 	gelijk(str(q["label"]), "", "en geen getal bij het water")
 	af()
+
+## The sign may not lie behind the animal: on a small phone on its side the cat stood
+## in front of the 2 of 1/2.
+func test_het_dier_staat_niet_voor_het_bordje() -> void:
+	var b := PeilglasBord.new()
+	for m in [4, 8]:
+		b.zet({"m": m, "stap": 1, "fase": "vraag"})
+		for maat in [Vector2(465, 165), Vector2(465, 230), Vector2(540, 170), Vector2(700, 170), Vector2(700, 285), Vector2(960, 440),
+				Vector2(352, 310), Vector2(352, 414), Vector2(352, 446), Vector2(352, 565), Vector2(472, 310), Vector2(472, 440)]:
+			var q := b.maten(Rect2(Vector2.ZERO, maat))
+			var h := float(q["dier_h"])
+			var dier := Rect2((q["dier"] as Vector2) - Vector2(h * 0.55, h), Vector2(h * 1.1, h))
+			var bord_: Rect2 = q["bord"]
+			waar(not bord_.grow(-1.0).intersects(dier), "%s: het bordje staat vrij (%s, %s)" % [str(maat), str(bord_), str(dier)])
+			waar(Rect2(Vector2.ZERO, maat).encloses(bord_), "%s: en in beeld (%s)" % [str(maat), str(bord_)])
+			waar(not bord_.intersects(q["glas"]), "%s: en naast het glas" % str(maat))
+	b.free()
 
 ## The finger: the water comes along from mark to mark, only letting go answers,
 ## and back at the bottom it is no answer at all.
