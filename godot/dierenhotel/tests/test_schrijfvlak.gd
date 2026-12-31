@@ -97,6 +97,36 @@ func test_een_goed_begin_wacht() -> void:
 	gelijk(_uit.size(), 0, "eerst de eenheden: ook een goed begin")
 	_af()
 
+## 540, and the child writes 54: no answer ever came.  Left in the boxes it may still
+## be a beginning, so it waits long; in the last boxes it is a number, 54.
+func test_een_vergeten_nul_blijft_niet_hangen() -> void:
+	var v := _vlak(3, 540)
+	v.proef_schrijf("54")
+	v.verstrijk(UiSchrijfvlak.NUL_S - 1.0)
+	gelijk(_uit.size(), 0, "eerst alle tijd voor de nul")
+	v.verstrijk(1.2)
+	gelijk(_soorten(), "mis", "dan staat er 54")
+	gelijk(int(_uit[0]["getal"]), 54, "en dat las het")
+	_af()
+	v = _vlak(3, 540)
+	v.proef_schrijf(" 54")
+	v.verstrijk(UiSchrijfvlak.HALF_S + 0.2)
+	gelijk(_soorten(), "mis", "in de laatste twee hokjes is het gewoon 54")
+	_af()
+	# the nought in time is still right, and a beginning without a nought waits on
+	v = _vlak(3, 540)
+	v.proef_schrijf("54")
+	v.verstrijk(6.0)
+	v.proef_schrijf("  0")
+	v.verstrijk(1.0)
+	gelijk(_soorten(), "goed", "met de nul erbij is het goed")
+	_af()
+	v = _vlak(3, 543)
+	v.proef_schrijf("54")
+	v.verstrijk(20.0)
+	gelijk(_uit.size(), 0, "54 van 543: dat wacht")
+	_af()
+
 ## A wrong first digit of a longer answer gets the long wait: the second digit
 ## may still come, and then the whole number is read.
 func test_een_half_getal_krijgt_meer_tijd() -> void:

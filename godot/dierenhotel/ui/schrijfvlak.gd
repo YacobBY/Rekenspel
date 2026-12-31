@@ -36,6 +36,11 @@ signal weer_open()
 const SNEL_S := 0.45
 const OORDEEL_S := 1.6
 const HALF_S := 4.0
+## A FORGOTTEN NOUGHT (54 for 9 × 60) is a right beginning of the answer and waited
+## for ever, with a child who thought it was done (play round, 2026-12-31).  After
+## this long without a stroke it is read as the number that stands there; right
+## away, after the usual wait, when it stands in the units' box.
+const NUL_S := 10.0
 const MIS_S := 1.3            ## what was read stands this long before it is wiped
 const WIS_S := 0.35           ## a wipe
 const SCHUD_S := 0.4
@@ -389,6 +394,16 @@ func _tik(delta: float) -> void:
 			_gelezen = _lees()
 		if str(_gelezen["soort"]) != "bezig":
 			_doe(_gelezen, false)
+		elif _nul_vergeten(str(_gelezen["cijfers"])) \
+				and _stil >= (HALF_S if _per_hokje().has(hokjes - 1) else NUL_S):
+			_gelezen["soort"] = "mis"
+			_doe(_gelezen, true)
+
+## Is what stands there the answer without the noughts at its end?
+func _nul_vergeten(tekst: String) -> bool:
+	var s := str(goed)
+	return not tekst.is_empty() and tekst.length() < s.length() and s.begins_with(tekst) \
+		and s.substr(tekst.length()).replace("0", "").is_empty()
 
 ## Let `s` seconds pass at once (a test).
 func verstrijk(s: float) -> void:
