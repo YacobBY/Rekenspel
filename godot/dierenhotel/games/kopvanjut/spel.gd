@@ -106,8 +106,9 @@ func bord_params() -> Dictionary:
 			uit["bel"].append(i)
 	return uit
 
-## The animal at the foot of every tower: the one whose turn it is, then the
-## other guests, then visitors of the fair.
+## The animal at the foot of every tower.  The one whose turn it is stands at the tower that
+## is asked, so HE swings the hammer (until the play round of 2026-12-31 he stood at tower 1,
+## where nobody hits anything); beside him the other guests, then visitors of the fair.
 func wie() -> Array:
 	var uit: Array = [gast_id()]
 	for g in spelers():
@@ -119,6 +120,8 @@ func wie() -> Array:
 	for k in BEZOEK:
 		if uit.size() < 3 and not soorten.has(k):
 			uit.append(k)
+	uit.erase(gast_id())
+	uit.insert(clampi(stap(), 0, uit.size()), gast_id())
 	return uit
 
 # ------------------------------------------------------------------- de tik

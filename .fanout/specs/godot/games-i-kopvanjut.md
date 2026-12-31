@@ -15,6 +15,8 @@ Three high strikers side by side ARE a picture graph: six lamps on each, the pla
 | 2 | tower 2 is dark, its ticket says `42` | TAPS the lamp the puck must reach (`beeld`) | `🔔 Tik het lampje voor 42 punten` | the hammer falls, the puck flies, the lamps light one by one with their count, bell, confetti |
 | 3 | tower 3, ticket `28` | the same | the same | the same; then the end card, the highest tower gets a crown |
 
+- **Who hits**: the animal of the turn stands at the tower that is asked, so the child's own animal swings every hammer; other guests
+  (or visitors) stand at the other two.
 - **Wrong tap**: the hammer falls, the puck rises to the tapped lamp, NOTHING lights, no number, it drops with a "poef".
   **Wrong number**: the ticket shakes.  No help in either case (owner's rule).
 - **Free**: the bell of a tower that is done can be rung once per turn.  It counts as play: at most two rings

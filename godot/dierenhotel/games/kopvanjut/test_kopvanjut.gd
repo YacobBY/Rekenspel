@@ -88,6 +88,22 @@ func test_het_plaatje_verklapt_niets() -> void:
 		await antwoord_goed(g, g.vraag())
 	af()
 
+## Play round 2026-12-31: the animal of the turn hits the hammer himself, at every tower.
+func test_het_dier_van_de_beurt_slaat_zelf() -> void:
+	for n in [1, 2, 5]:
+		op()
+		wereld(n, 4)
+		waar(Games.start(spel()), "%d gasten: start" % n)
+		var g := draait() as Node
+		for i in 3:
+			waar(await tot_vraag(i), "%d gasten: vraag %d" % [n, i])
+			var w: Array = g.call("wie")
+			gelijk(w.size(), 3, "%d gasten: bij elke toren staat er een (%s)" % [n, str(w)])
+			gelijk(str(w[i]), str(stand()["gast"]), "%d gasten: het dier van de beurt staat bij toren %d (%s)" % [n, i, str(w)])
+			waar(str(w[0]) != str(w[1]) and str(w[1]) != str(w[2]) and str(w[0]) != str(w[2]), "%d gasten: drie verschillende" % n)
+			await antwoord_goed(draait(), draait().vraag())
+		af()
+
 ## Play round 2026-12-31: at the end the picture shrank to the room part, over an empty
 ## panel.  It keeps the size and the layout of the last question.
 func test_het_slot_houdt_het_grote_plaatje() -> void:
