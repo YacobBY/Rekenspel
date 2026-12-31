@@ -1334,7 +1334,32 @@ after a nap they too show new wrong choices).
   a throttled static server: `tools/firefox.js` and `tools/traag.js` (their
   headers say how).
 
-## 9. Current state and backlog (2026-09-16; updated 2026-12-29)
+## 9. Current state and backlog (2026-09-16; updated 2026-12-31)
+
+- 2026-12-31: **ten new rooms, each with a game invented for a tall screen** (owner:
+  "Ik wil ook graag 10 nieuwe maps voor de nieuwe spelletjes. Probeer eerst online
+  research te doen naar inspiratie en overleg ook voor inspiratie met een Fable5.2
+  agent. Gebruik daarna 10 of meer agents om de 10 nieuwe maps met spelletjes te
+  developen"; an Opus 5.6 lead, the design by Fable 5.2, twelve Opus builders in
+  worktrees — a room each, the wardrobe, the tower — and three play testers who had
+  not built anything and went on to deepen seven games).  §4 "De tien hoge kamers",
+  §5 "A tall game", §6; design, research and sources `docs/ontwerp/tien-kamers.md`.
+  Also: eleven floors, nineteen steps in the adventure (every opened room the child
+  has not seen is marked ✨ on the map, leads the doors one after the other and gets one
+  of the board's three places), ten earn-only presents, two ranks, `tools/amd.sh`
+  running here when the box is off.  **Decided without the owner, to overrule:** the
+  thresholds (four rooms between the old nine, six above the roof, the rocket at 140);
+  the slides on a floor of their own instead of behind the pool (no wall free for a
+  door); `peilglas` instead of Fable's "who sees this" game, and wheels instead of a
+  written time in `torenklok`; the tower clock's big dial runs clockwise although it is
+  seen from behind.  **Left open:** (1) no real phone, no child, nobody listened to
+  the sounds; payoff times were judged on a busy PC; (2) guests in a full room walk
+  through staff and furniture; (3) on a 660–740 × 360 phone the pictures are small and
+  the slate becomes buttons; (4) a blind tap is right 1 in 3 or 4 in `uitstap` and
+  `ijswand` (the nap is the only guard); (5) some models are over 3000 voxels
+  (`raketbasis_raket`, `glijbaan_toren`), not measured on a phone; (6) the free taps
+  "the fish come and look" and "a suitcase rides by" were not built: a room file cannot
+  make a button.
 
 - 2026-12-29: **the rooms narrow and tall, and glitter instead of pictograms**
   (owner: "Herbouw ze smaller en Langer voor verticaal tablet en telefoon formaat",
