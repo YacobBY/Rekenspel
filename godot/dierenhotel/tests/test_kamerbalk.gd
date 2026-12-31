@@ -997,3 +997,48 @@ func test_de_ruime_rail_houdt_elke_naam_heel() -> void:
 		waar(breed <= float(UiKamerbalk.RAIL_BREED - 2 * UiKamerbalk.VULLING) + 0.5,
 			"%s past op één regel (%.0f)" % [nm.text, breed])
 	_af()
+
+## A child who comes back in a room at the far end of the row (a reload on the rocket base)
+## sees that room in the bar, also after a game.  With a bought bed in the save every chip
+## is made anew while the hotel loads, and the bar rolled by where those stood before they
+## were laid out: nowhere (play round of 2026-12-31).
+func test_na_het_laden_en_na_een_spel_staat_de_kamer_in_beeld() -> void:
+	var boom := Engine.get_main_loop() as SceneTree
+	var bewaard: Dictionary = State.s.duplicate(true)
+	var scherm_terug = Ui.get("_scherm")
+	for maat: Vector2i in [Vector2i(1024, 768), Vector2i(915, 412)]:
+		for geval in [["raketbasis", "aftellen"], ["berghut", "ijswand"], ["aquarium", "peilglas"]]:
+			var vp := SubViewport.new()
+			vp.size = maat
+			boom.root.add_child(vp)
+			var shell = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+			shell.set_meta("geen_start", true)
+			vp.add_child(shell)
+			await _beelden(4)
+			State.nieuw_spel()
+			var g := (State.gasten_pool()[0] as Dictionary).duplicate(true)
+			g["bed"] = "bed1"; g["kamer"] = "kamer1"; g["waar"] = "kamer1"; g["nachten"] = 5
+			State.s["gasten"] = [g]
+			State.s["meubels"] = [{"id": "m1_bed", "kamer": "kamer1", "type": "bed", "x": 57, "z": 57, "rot": 0, "soort": "bed"}]
+			State.s["meubelNr"] = 1
+			State.s["kamerNu"] = geval[0]
+			Hotel.start()
+			await _beelden(6)
+			_kamer_in_beeld(shell.kamerbalk, geval[0], "%s na het laden" % str(maat))
+			Ui.zet_rust_modus(true)
+			waar(Games.start(geval[1]), "het spel start")
+			await _beelden(6)
+			Games.stop()
+			await _beelden(6)
+			_kamer_in_beeld(shell.kamerbalk, geval[0], "%s na een spel" % str(maat))
+			Hits.wis_alles()
+			vp.queue_free()
+			await boom.process_frame
+			Ui.registreer_lagen(null, null, null)
+	State.s = bewaard
+	Ui.set("_scherm", scherm_terug)
+
+func _kamer_in_beeld(balk: UiKamerbalk, id: String, wat: String) -> void:
+	var r: Rect2 = (balk.chips()[id] as Button).get_global_rect()
+	waar(balk.is_visible_in_tree() and balk.get_global_rect().grow(0.5).encloses(r),
+		"%s: %s staat in de balk (%s in %s)" % [wat, id, str(r), str(balk.get_global_rect())])

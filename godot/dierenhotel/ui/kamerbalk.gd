@@ -110,6 +110,10 @@ var _rolt := false            ## the rail ran out of height and scrolls (R1)
 ## a row on a landscape screen that does not fit even at the smallest step
 ## scrolls sideways instead of wrapping (2026-10-07, see the top)
 var _rij_rolt := false
+## Frames until the bar looks once more whether the room you are in is on screen: new
+## chips (`vul`: every reload of bought furniture) and a new size have no place of their
+## own before the containers laid them out, and rolling to a chip at 0,0 rolls nowhere.
+var _kijk_over := 0
 var _maten: Dictionary = {}
 var _raster: GridContainer = null
 var _kaart: Button = null     ## the map chip, over the grid ...
@@ -166,6 +170,7 @@ func _zet_rollen(strook: bool, rol_v := false) -> void:
 
 ## (Re)create the chips.  Called once at boot and again when `Rooms` changes.
 func vul() -> void:
+	_kijk_over = 2
 	for k in _raster.get_children():
 		_raster.remove_child(k)
 		k.queue_free()
@@ -529,6 +534,10 @@ func _rol_naar(plek: Rect2, as_n: int, begin: float) -> int:
 ## the answer also changes when the camera changes room (a card in another room
 ## does not count), and one question over the few open cards costs nothing.
 func _process(_delta: float) -> void:
+	if _kijk_over > 0:
+		_kijk_over -= 1
+		if _kijk_over == 0 and not _veegt:
+			_toon_huidige()
 	verstop(Ui.som_in_beeld())
 	dim(Reken.dimt())
 
@@ -620,6 +629,7 @@ func pas_aan(breedte: float, rail: bool, hoogte: float = 0.0, strook: bool = fal
 	_rail = rail
 	_strook = strook and not rail
 	_rij_rolt = false
+	_kijk_over = 2
 	if not rail:
 		_rail_rolt(false, 0.0)
 	_zet_rollen(_strook, _rolt)
