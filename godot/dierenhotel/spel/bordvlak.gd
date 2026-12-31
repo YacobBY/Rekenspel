@@ -223,5 +223,6 @@ func _plaat(pl, voet: Vector2, hoog: float, spiegel: bool) -> void:
 	var m := Vector2(pl.w, pl.h) * f
 	var r := Rect2(voet - Vector2(m.x * 0.5, m.y), m)
 	if spiegel:
-		r = Rect2(r.position + Vector2(m.x, 0.0), Vector2(-m.x, m.y))
+		# a negative width flips the picture IN its place (the corner stays)
+		r = Rect2(r.position, Vector2(-m.x, m.y))
 	draw_texture_rect(pl.tex, r, false)

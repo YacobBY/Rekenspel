@@ -62,6 +62,6 @@ func model(naam: String, p: Vector3, params := {}, rot := 0, spiegel := false) -
 	var maat := Vector2(pl.w, pl.h) * f
 	var hoek := punt(p) + Vector2(-pl.dx - pl.w if spiegel else pl.dx, pl.dy) * f
 	if spiegel:
-		draw_texture_rect(pl.tex, Rect2(hoek + Vector2(maat.x, 0.0), Vector2(-maat.x, maat.y)), false)
+		draw_texture_rect(pl.tex, Rect2(hoek, Vector2(-maat.x, maat.y)), false)
 	else:
 		draw_texture_rect(pl.tex, Rect2(hoek, maat), false)
