@@ -3,7 +3,7 @@ extends BordSpel
 ## `.fanout/specs/godot/games-i-torenklok.md`).
 ##
 ## The child spins the two wheels of the tower's display and pulls the bell rope:
-## first to the time the dial shows, then to the time some minutes later.  Only
+## first to the time the dial shows, then to the time some minutes later (or earlier).  Only
 ## the rope is judged; turning a wheel is a maths step.  Right: the bells ring
 ## the hour, the pigeons burst out, a cuckoo comes for one silly second and the
 ## animal stays hanging on the rope.  Wrong: a dull "klonk", and the wheels stay
@@ -140,7 +140,7 @@ func feest(i: int) -> void:
 	var tijd := int(v["wijzer"]) + int(v["later"])
 	var b := bord() as TorenklokBord
 	if i == 1:
-		# the hands run on, as many minutes as the sign says
+		# the hands run on — or back — as many minutes as the sign says
 		if b != null:
 			b.draai(float(v["wijzer"]), float(tijd), DRAAI_S)
 		for _k in 5:

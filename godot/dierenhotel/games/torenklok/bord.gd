@@ -11,7 +11,7 @@ extends BordVlak
 ## rope next to it.
 ##
 ## Params (`TorenklokSpel.bord_params`): uren, minuten, wiel [index, index],
-## wijzer (minutes on the dial), later (the sign, 0 = none), hemel, fase, stap,
+## wijzer (minutes on the dial), later (the sign, 0 = none, < 0 = earlier), hemel, fase, stap,
 ## gast.  What moves is the board's own (`slag`, `klonk`, `vlieg`, `koek`,
 ## `draai`, `hang`): a film the game starts, never kept in the save.
 
@@ -30,6 +30,8 @@ const HOUT := Color("#8A5F45")
 const HOUT_L := Color("#B78359")
 const HOUT_D := Color("#6B4836")
 const NACHT := Color("#27356E")
+const EERDER := Color("#23877A")          ## what goes back in time: never the pink of later
+const EERDER_L := Color("#DDF3EA")
 
 const RIJ_MIN := 45.0        ## a row of a wheel is never lower than this
 const VEER := 11.0           ## how eagerly a wheel runs to its row
@@ -263,17 +265,21 @@ static func _liggend(m: Vector2, kaal := false) -> Dictionary:
 	var top := maxf(50.0, m.y * 0.23)
 	var r := minf((m.y - top - 14.0) * 0.5, m.x * 0.215)
 	top = m.y - 14.0 - 2.0 * r if m.y - 14.0 - 2.0 * r < m.y * 0.32 else m.y * 0.32
-	var toren := Rect2(10.0, 0.0, 2.0 * r + 30.0, m.y)
+	# a phone in a browser tab on its side: the display gives way, or the sign is a sliver
+	var smal := m.x < 560.0 and not kaal
+	var toren := Rect2(10.0, 0.0, 2.0 * r + (22.0 if smal else 30.0), m.y)
 	var schermh := clampf(m.y * 0.62, minf(3.0 * RIJ_MIN + 20.0, m.y - 24.0), 320.0)
-	var schermb := maxf(200.0, minf(schermh * 1.25, minf(m.x * 0.38, m.x - toren.end.x - 170.0)))
-	var scherm := Rect2(toren.end.x + 14.0, m.y - schermh - 8.0, schermb, schermh)
+	var schermb := maxf(152.0 if smal else 200.0, minf(schermh * 1.25, minf(m.x * 0.38, m.x - toren.end.x - 170.0)))
+	if smal:
+		schermb = 152.0
+	var scherm := Rect2(toren.end.x + (8.0 if smal else 14.0), m.y - schermh - 8.0, schermb, schermh)
 	if kaal:
 		scherm = Rect2(toren.end.x, m.y, 0.0, 0.0)
 	var arm := clampf(top * 0.9, 44.0, maxf(46.0, m.y - schermh - 40.0))
 	if kaal:
 		arm = top * 0.9
 	var kol := m.x - scherm.end.x
-	var touw := m.x - maxf(34.0, kol * 0.24)
+	var touw := m.x - (20.0 if smal else maxf(34.0, kol * 0.24))
 	var dierh := clampf(minf(m.y * 0.34, kol * 0.62), 70.0, 190.0)
 	return _af({"toren": toren, "top": top, "r": r, "hart": Vector2(toren.get_center().x, top + 4.0 + r),
 		"scherm": scherm, "arm": arm, "touw": touw,
@@ -515,12 +521,15 @@ func _uurplaat(pl: Dictionary) -> void:
 	draw_circle(c, r * 0.9, GOUD_D)
 	draw_circle(c, r * 0.885, PLAAT if not _is_nacht() else Color("#FFF3C4"))
 	var nu := _nu()
-	# the minutes that went by: the slice of the sign, now on the dial itself
+	# the minutes that went by: the slice of the sign, now on the dial itself; back in
+	# time it lies on the other side of where the long hand stood
 	if not _loop.is_empty():
-		var weg := nu - float(_loop[0])
+		var weg := absf(nu - float(_loop[0]))
+		var kl := MINUUT if float(_loop[1]) >= float(_loop[0]) else EERDER
 		if weg >= 60.0:
-			draw_circle(c, r * 0.6, Color(MINUUT, 0.2))
-		_taartpunt(c, r * 0.6, fposmod(float(_loop[0]), 60.0) / 60.0, fposmod(weg, 60.0) / 60.0, Color(MINUUT, 0.32))
+			draw_circle(c, r * 0.6, Color(kl, 0.2))
+		var deel := fposmod(weg, 60.0) / 60.0
+		_taartpunt(c, r * 0.6, fposmod(float(_loop[0]), 60.0) / 60.0 - (0.0 if kl == MINUUT else deel), deel, Color(kl, 0.32))
 	for i in 60:
 		var h := TAU * i / 60.0
 		var uit := Vector2(sin(h), -cos(h))
@@ -646,11 +655,15 @@ func _arm(pl: Dictionary) -> void:
 	draw_rect(Rect2(t.end.x - 4.0, y - 4.0, x - t.end.x + 8.0, 8.0), _k(HOUT))
 	draw_rect(Rect2(t.end.x - 4.0, y - 4.0, x - t.end.x + 8.0, 3.0), _k(HOUT_L))
 
-## The sign: how much later.  A slice of an hour for each part of it.
+## The sign: how much later.  A slice of an hour for each part of it.  EARLIER is another
+## sign at a glance: green, its board points back, its slice lies left of the twelve with
+## an arrow that runs back round the clock, and a minus.
 func _bordje_teken(pl: Dictionary) -> void:
 	var later := int(p.get("later", 0))
-	if later <= 0 or (pl["scherm"] as Rect2).size.x < 1.0:
+	if later == 0 or (pl["scherm"] as Rect2).size.x < 1.0:
 		return
+	var terug := later < 0
+	var duur := absi(later)
 	var b: Rect2 = pl["bordje"]
 	var haak := Vector2(b.get_center().x, float(pl["arm"]))
 	var af := _t - _bordje
@@ -664,23 +677,54 @@ func _bordje_teken(pl: Dictionary) -> void:
 	var r := Rect2(o, b.size)
 	for x in [r.position.x + 12.0, r.end.x - 12.0]:
 		draw_line(Vector2(x, 0), Vector2(x, r.position.y + 4.0), GOUD_D, 3.0)
-	paneel(Rect2(r.position + Vector2(0, 3), r.size), Color(0.25, 0.15, 0.2, 0.28), 10.0)
-	paneel(r, HOUT_L, 10.0, HOUT_D, 3)
-	paneel(r.grow(-6.0), Color("#FFF7E6"), 6.0)
-	var mx := r.get_center().x
-	var klokjes := [1.0, (later - 60) / 60.0] if later > 60 else [later / 60.0]
+	if terug:
+		# (its point lies over the wall of the tower, or over the display's roof)
+		for q in [[0.0, 3.0, Color(0.25, 0.15, 0.2, 0.28)], [0.0, 0.0, HOUT_D], [3.0, 0.0, HOUT_L], [7.0, 0.0, EERDER_L]]:
+			draw_colored_polygon(_pijlbord(r.grow(-float(q[0])), 15.0), q[2])
+			draw_set_transform(haak + Vector2(0, val), hoek, Vector2.ONE)
+	else:
+		paneel(Rect2(r.position + Vector2(0, 3), r.size), Color(0.25, 0.15, 0.2, 0.28), 10.0)
+		paneel(r, HOUT_L, 10.0, HOUT_D, 3)
+		paneel(r.grow(-6.0), Color("#FFF7E6"), 6.0)
+	# (the point makes the middle of the board lie further left)
+	var mx := r.get_center().x - (4.0 if terug else 0.0)
+	var kl := EERDER if terug else MINUUT
+	var klokjes := [1.0, (duur - 60) / 60.0] if duur > 60 else [duur / 60.0]
+	if terug:
+		# the part first: the arrow has the point of the board to itself
+		klokjes.reverse()
 	var kr := minf(17.0 if klokjes.size() == 1 else 14.0, (b.size.x - 20.0) / (2.2 * klokjes.size()))
+	if terug:
+		kr = minf(kr, 15.0 if klokjes.size() == 1 else 12.5)
 	for i in klokjes.size():
 		var c := Vector2(mx + (i - (klokjes.size() - 1) * 0.5) * kr * 2.25, r.position.y + 12.0 + kr)
 		draw_circle(c, kr, INKT)
 		draw_circle(c, kr - 2.0, Color.WHITE)
-		_taartpunt(c, kr - 2.0, 0.0, float(klokjes[i]), MINUUT)
+		_taartpunt(c, kr - 2.0, -float(klokjes[i]) if terug else 0.0, float(klokjes[i]), kl)
+		if terug and i == 0:
+			_pijl_terug(c, kr + 4.0, kl)
 		for q in 4:
 			var h := TAU * q / 4.0
 			draw_line(c + Vector2(sin(h), -cos(h)) * (kr - 5.0), c + Vector2(sin(h), -cos(h)) * (kr - 1.0), INKT, 1.5)
-	tekst(Vector2(mx, r.end.y - 41.0), "+ %d" % later, 27.0, MINUUT.darkened(0.12))
-	tekst(Vector2(mx, r.end.y - 17.0), "minuten", 14.0, INKT)
+	# groep 4 goes back in halves and wholes, and the sign says it as the card does
+	var uren_ := terug and int(p.get("band", 4)) < 5
+	var zoveel := ("1" if duur == 60 else "½") if uren_ else str(duur)
+	tekst(Vector2(mx, r.end.y - 41.0), ("− " if terug else "+ ") + zoveel, 27.0, kl.darkened(0.12))
+	tekst(Vector2(mx, r.end.y - 17.0), "uur" if uren_ else "minuten", 14.0, INKT)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+## A board with a point at its left: it points back.
+static func _pijlbord(r: Rect2, punt: float) -> PackedVector2Array:
+	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y),
+		Vector2(r.position.x - punt, r.get_center().y)])
+
+## An arrow that runs back round a little clock, from past the twelve to the eight.
+func _pijl_terug(c: Vector2, r: float, kl: Color) -> void:
+	draw_arc(c, r, deg_to_rad(-62.0), deg_to_rad(-196.0), 20, kl, 3.0, true)
+	var eind := c + Vector2.from_angle(deg_to_rad(-196.0)) * r
+	var langs := Vector2.from_angle(deg_to_rad(-196.0 - 90.0))
+	var dwars := langs.orthogonal()
+	draw_colored_polygon(PackedVector2Array([eind + langs * 8.5, eind + dwars * 5.5, eind - dwars * 5.5]), kl)
 
 ## How far the rope is down (+) or up (−) from its rest.
 func _trek() -> float:

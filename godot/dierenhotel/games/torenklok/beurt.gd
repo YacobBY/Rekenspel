@@ -6,14 +6,15 @@ extends RefCounted
 ## Two questions, both answered by setting a display of two wheels (hours,
 ## minutes) and pulling the bell rope:
 ##   1. the dial shows a time: set the display to it;
-##   2. a sign says how much later: the dial keeps its OLD time, set the new one.
+##   2. a sign says how much later — or, now and then, EARLIER: the dial keeps its
+##      OLD time, set the new one.
 ##
 ## Times are minutes since midnight (band 4: since twelve, `uur` 1..12).  An
 ## answer is what stands on the display, as a child reads it: "3:45", "15:20".
 ##
 ## Per question, for the picture (never `goed`):
 ##   wijzer   what the dial shows, minutes
-##   later    what the sign adds, minutes (0 = no sign)
+##   later    what the sign adds, minutes (0 = no sign, negative = so much earlier)
 ##   begin    [hour index, minute index] the wheels start on
 ## and per turn `uren` / `minuten` (the numbers on the wheels) and `hemel`
 ## ("" band 4, else "zon" | "maan": which half of the day the dial means).
@@ -27,6 +28,9 @@ const KWART_RING := [45, 15, 30, 0, 15, 45, 30]
 const UREN_5 := [15, 9, 21, 13, 2, 17, 11, 22, 14, 4, 20, 8, 16, 0, 10, 23, 12, 3, 5, 1]
 const ZON_VAN := 7
 const ZON_TOT := 19
+
+const HALF_UUR := -30
+const HEEL_UUR := -60
 
 static func maak(n: int, band: int, dag: int, nr: int) -> Dictionary:
 	return _groep5(n, dag, nr) if band >= 5 else _groep4(n, dag, nr)
@@ -50,20 +54,37 @@ static func _groep4(n: int, dag: int, nr: int) -> Dictionary:
 	if kan.size() > 1 and r.volgende() < 0.7:
 		kan.erase(75)
 	var later: int = kan[int(r.volgende() * kan.size())]
+	var terug := _eerder_4(n, dag, nr, m)
+	if terug != 0:
+		later = terug
 	return _beurt(4, nu, later, _begin(nu, 4, r), "")
+
+## Groep 4 now and then goes back: half an hour or a whole one, no other step (0 = no).
+## Drawn apart from the rest, so a turn without it is the turn it always was.  Half an
+## hour that stays inside the hour only where the turn before or after goes over it.
+static func _eerder_4(n: int, dag: int, nr: int, m: int) -> int:
+	var r := Sommen.Prng.new(n * 6007 + dag * 15485863 + nr * 32452843 + 44)
+	r.volgende()
+	if r.volgende() >= 0.2:
+		return 0
+	if r.volgende() < 0.35:
+		return HEEL_UUR
+	return HALF_UUR if m < 30 or posmod(dag + nr, 2) == 0 else HEEL_UUR
 
 # ------------------------------------------------------------------- groep 5
 
-## The 24-hour time, minutes per five; the later time always across the hour.
+## The 24-hour time, minutes per five; the other time always across the hour.  One turn
+## in three goes back: `45 minuten eerder`.
 static func _groep5(n: int, dag: int, nr: int) -> Dictionary:
 	var r := Sommen.Prng.new(n * 7919 + dag * 104729 + nr * 1299709 + 5)
 	var uur: int = UREN_5[posmod(3 * n + 7 * dag + 5 * nr, UREN_5.size())]
 	var m := 5 * (1 + posmod(4 * n + 7 * dag + 5 * nr, 11))
 	var nu := uur * 60 + m
+	var terug := posmod(n + dag + nr, 3) == 1
 	var kan: Array = []
 	for d in range(20, 100, 5):
-		if m + d >= 60 and d != 60:
-			kan.append(d)
+		if d != 60 and (d > m if terug else m + d >= 60):
+			kan.append(-d if terug else d)
 	var later: int = kan[int(r.volgende() * kan.size())]
 	return _beurt(5, nu, later, _begin(nu, 5, r), "zon" if is_dag(uur) else "maan")
 
@@ -122,10 +143,24 @@ static func _begin(nu: int, band: int, r: Sommen.Prng) -> Array:
 	var dm := 2 + int(r.volgende() * 4.0) if band >= 5 else 1 + int(r.volgende() * 3.0)
 	return [posmod(int(goed[0]) + du, u), posmod(int(goed[1]) + dm, m)]
 
+static func zin(later: int, band: int) -> String:
+	if later >= 0:
+		return "Hoe laat is het %d minuten later?" % later
+	if band < 5:
+		# (one line on a phone; "Hoe laat was het een half uur eerder?" is also a word too
+		# long, HOTEL.md §9)
+		return "Welke tijd is een uur eerder?" if later == HEEL_UUR else "Welke tijd is een half uur eerder?"
+	return "Welke tijd is %d minuten eerder?" % -later
+
 static func _beurt(band: int, nu: int, later: int, begin: Array, hemel: String) -> Dictionary:
+	# the display still says the time of question 1: from there the child counts on (or
+	# back).  Only for a whole hour the wheels are turned away again: else the answer would
+	# be a single tap, never less than two rows
+	var staat := op_wielen(nu, band)
+	if stappen(nu, nu + later, band) < 2:
+		staat = [posmod(int(staat[0]) + 2, uren(band).size()), posmod(int(staat[1]) + 1, minuten(band).size())]
 	return {"band": band, "uren": uren(band), "minuten": minuten(band), "hemel": hemel, "vragen": [
 		{"soort": "beeld", "icoon": "🕒", "zin": "Hoe laat is het op de klok?",
 			"goed": tekst(nu, band), "wijzer": nu, "later": 0, "begin": begin},
-		# the display still says the time of question 1: from there the child counts on
-		{"soort": "beeld", "icoon": "🕒", "zin": "Hoe laat is het %d minuten later?" % later,
-			"goed": tekst(nu + later, band), "wijzer": nu, "later": later, "begin": op_wielen(nu, band)}]}
+		{"soort": "beeld", "icoon": "🕒" if later > 0 else "⏪", "zin": zin(later, band),
+			"goed": tekst(nu + later, band), "wijzer": nu, "later": later, "begin": staat}]}

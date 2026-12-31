@@ -75,13 +75,16 @@ func test_een_tijd_is_goed_en_de_wielen_staan_er_nooit_vlakbij() -> void:
 			waar(rijen >= 2, "%s vraag %d: meer dan een tik ver (%d)" % [wat, i, rijen])
 		var later := int(b["vragen"][1]["later"])
 		var nu := int(b["vragen"][0]["wijzer"])
+		var zin := str(b["vragen"][1]["zin"])
+		gelijk(zin.contains("eerder"), later < 0, "%s: de kaart zegt eerder of later (%s, %d)" % [wat, zin, later])
+		gelijk(str(b["vragen"][1]["icoon"]), "⏪" if later < 0 else "🕒", "%s: en het plaatje ervoor ook" % wat)
 		if band == 4:
-			waar(later in [15, 30, 45, 75] and nu % 15 == 0 and nu < 720, "%s: kwartieren (%d, + %d)" % [wat, nu, later])
+			waar(later in [15, 30, 45, 75, -30, -60] and nu % 15 == 0 and nu < 720, "%s: kwartieren (%d, %d)" % [wat, nu, later])
 			waar(not (str(b["vragen"][0]["goed"]).begins_with("0:")), "%s: twaalf uur heet 12" % wat)
 			gelijk(str(b["hemel"]), "", "%s: geen zon of maan" % wat)
 		else:
-			waar(later >= 20 and later <= 95 and later % 5 == 0 and later != 60, "%s: + %d minuten" % [wat, later])
-			waar(nu % 60 + later >= 60, "%s: over het uur heen" % wat)
+			waar(absi(later) >= 20 and absi(later) <= 95 and later % 5 == 0 and absi(later) != 60, "%s: %d minuten" % [wat, later])
+			waar(nu % 60 + later >= 60 or nu % 60 + later < 0, "%s: over het uur heen" % wat)
 			# the sun or the moon says WHICH of the two hours it is, and only one fits
 			var uur := int(nu / 60.0)
 			gelijk(str(b["hemel"]), "zon" if B.is_dag(uur) else "maan", "%s: %d uur" % [wat, uur])
@@ -98,13 +101,74 @@ func test_groep_4_gaat_vaak_over_het_uur_en_zelden_heel_uur() -> void:
 			for nr in 3:
 				var b := beurt(n, 4, dag, nr)
 				var nu := int(b["vragen"][0]["wijzer"])
-				var over := nu % 60 + int(b["vragen"][1]["later"]) >= 60
+				var naar := nu % 60 + int(b["vragen"][1]["later"])
+				var over := naar >= 60 or naar < 0
 				if not vorige.is_empty():
 					waar(over or vorige["over"], "%d gasten, dag %d, beurt %d: om de beurt over het uur" % [n, dag, nr])
 					waar(nu % 60 != 0 or not vorige["heel"], "%d gasten, dag %d, beurt %d: niet twee keer een heel uur" % [n, dag, nr])
 				vorige = {"over": over, "heel": nu % 60 == 0}
 			waar(int(beurt(n, 4, dag, 0)["vragen"][0]["wijzer"]) % 60 != 0 \
 				or int(beurt(n, 4, dag + 1, 0)["vragen"][0]["wijzer"]) % 60 != 0, "%d gasten, dag %d en %d" % [n, dag, dag + 1])
+
+## Back in time: groep 5 one turn in three, groep 4 now and then and only half an hour or
+## an hour; for a whole hour the wheels do not stand one tap from the answer.
+func test_eerder_komt_af_en_toe() -> void:
+	for band in [4, 5]:
+		var soort := {}
+		var terug := 0
+		var alle := 0
+		for n in range(1, 9):
+			var bij_n := 0
+			for dag in range(1, 61):
+				for nr in 3:
+					alle += 1
+					var v: Dictionary = B.maak(n, band, dag, nr)["vragen"][1]
+					if int(v["later"]) >= 0:
+						continue
+					terug += 1
+					bij_n += 1
+					soort[int(v["later"])] = int(soort.get(int(v["later"]), 0)) + 1
+					waar(Ui.keur_regel(spel(), "%s %s" % [v["icoon"], v["zin"]]), "de zin past: %s" % v["zin"])
+			waar(bij_n * 100 >= 180 * (8 if band == 4 else 30), "groep %d, %d gasten: %d van 180 keer eerder" % [band, n, bij_n])
+		if band == 5:
+			gelijk(terug * 3, alle, "groep 5: een op de drie")
+			waar(soort.size() >= 12, "groep 5: veel verschillende stukken (%s)" % str(soort.keys()))
+		else:
+			waar(terug * 100 >= alle * 12 and terug * 100 <= alle * 25, "groep 4: af en toe (%d van %d)" % [terug, alle])
+			gelijk(soort.size(), 2, "groep 4: alleen een half uur en een uur (%s)" % str(soort))
+			waar(int(soort.get(-30, 0)) * 4 >= terug and int(soort.get(-60, 0)) * 4 >= terug, "groep 4: allebei (%s)" % str(soort))
+	gelijk(B.tekst(20 - 45, 5), "23:35", "0:20 en 45 minuten eerder: gisteravond")
+	gelijk(B.tekst(15 - 30, 4), "11:45", "kwart over twaalf en een half uur eerder")
+
+## A whole turn that goes back, played: the board has the minus sign's minutes, the hands
+## run back, and the bells ring the earlier hour.
+func test_een_beurt_die_teruggaat() -> void:
+	for band in [4, 5]:
+		var geval := []
+		for dag in range(1, 40):
+			if geval.is_empty() and int(B.maak(5, band, dag, 0)["vragen"][1]["later"]) < 0:
+				geval = [dag]
+		waar(not geval.is_empty(), "groep %d: er is er een" % band)
+		op()
+		wereld(5, band, int(geval[0]))
+		waar(Games.start(spel()), "groep %d: start" % band)
+		var g := draait()
+		waar(await tot_vraag(0), "groep %d: vraag 0" % band)
+		await beelden(3)
+		await antwoord_goed(g, g.vraag())
+		waar(await tot_vraag(1), "groep %d: vraag 1" % band)
+		await beelden(3)
+		var v := g.vraag()
+		waar(int(v["later"]) < 0, "groep %d: terug in de tijd" % band)
+		gelijk(int(g.bord_params()["later"]), int(v["later"]), "groep %d: het bordje weet hoeveel" % band)
+		_zet(g, int(v["wijzer"]) - int(v["later"]))
+		_tik(g, "touw")
+		gelijk(int(stand()["missers"]), 1, "groep %d: later is mis als er eerder staat" % band)
+		await wacht(Ui.MIS_PAUZE + 0.2)
+		await antwoord_goed(g, v)
+		waar(await tot_vraag(-1), "groep %d: de beurt is af" % band)
+		gelijk(int(g.bord_params()["wijzer"]), int(v["wijzer"]) + int(v["later"]), "groep %d: de klok staat terug" % band)
+		af()
 
 func test_hoe_een_tijd_er_staat() -> void:
 	gelijk(B.tekst(225, 4), "3:45", "kwart voor vier")
@@ -231,7 +295,7 @@ func test_liggend_ligt_de_kaart_heel_in_beeld() -> void:
 
 func test_het_plan_past_op_elke_vorm() -> void:
 	for m in [Vector2(352, 444), Vector2(352, 565), Vector2(352, 408), Vector2(472, 500), Vector2(472, 630), Vector2(472, 454), Vector2(734, 610),
-			Vector2(984, 540), Vector2(984, 600), Vector2(724, 232), Vector2(640, 260), Vector2(1240, 620)]:
+			Vector2(984, 540), Vector2(984, 600), Vector2(724, 232), Vector2(640, 260), Vector2(1240, 620), Vector2(477, 240)]:
 		var pl := TorenklokBord.plan(m)
 		var vak := Rect2(Vector2.ZERO, m)
 		var dial := Rect2(pl["hart"] - Vector2.ONE * float(pl["r"]), Vector2.ONE * 2.0 * float(pl["r"]))

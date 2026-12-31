@@ -27,6 +27,8 @@ Twee vragen, allebei soort `beeld`; het dier van de beurt staat naast het touw.
 2. `🕒 Hoe laat is het 45 minuten later?` — een bordje aan de toren zegt `+ 45 minuten`, met een
    klokje waarin dat stuk van het uur gekleurd is (boven de 60: een vol klokje en een deel).  De
    wijzerplaat houdt de OUDE tijd; de wielen staan nog op die tijd, het kind telt vanaf daar.
+   Soms gaat het TERUG (sinds de speelronde van 2026-12-31): `⏪ Welke tijd is 45 minuten eerder?`, in
+   groep 4 alleen `⏪ Welke tijd is een half uur eerder?` en `⏪ Welke tijd is een uur eerder?`.
 
 **De handeling.**  Elk wiel is een grip (`uur`, `min`; `los`): slepen draait het mee met de vinger, een
 zwiep rolt door, loslaten valt in een rij.  Of tikken op de rij erboven / eronder (`uur_op`, `uur_af`,
@@ -34,7 +36,9 @@ zwiep rolt door, loslaten valt in een rij.  Of tikken op de rij erboven / eronde
 dan wordt er geoordeeld.  Draaien is een rekenstap, nooit een misser.  De minuten nemen het uur NIET mee.
 
 **Kleur in plaats van woorden**: de uurwijzer en het urenwiel zijn blauw, de minutenwijzer, het
-minutenwiel en het bordje roze.
+minutenwiel en het bordje roze.  Het bordje van **eerder** is groen, wijst met een punt naar links, heeft een
+min (`− 45 minuten`; groep 4 `− ½ uur`, `− 1 uur`), zijn stuk van het uur ligt links van de twaalf en een pijl loopt
+terug om het klokje.  Na het goede antwoord lopen de wijzers terug en is het voorbije stuk op de plaat ook groen.
 
 **Mis**: een doffe `klonk`, de duif kijkt met een vraagteken naar beneden, het dier is sip
 (`Ui.misser`).  De wielen blijven staan waar het kind ze zette.  Geen hulp.
@@ -56,10 +60,12 @@ R2: de wielen staan in `eigen` ({u, m}) en komen terug zoals ze stonden.
 | wielen | 1..12 en 00 15 30 45 | 0..23 en 00, 05 .. 55 |
 | tijd | uur `1 + (3N + dag + 5nr) mod 12`; kwartier uit een ring van zeven met één heel uur | uur uit 20 uren, minuten 5..55 |
 | later | 15, 30, 45, af en toe 75 (een op de zes) | 20..95 per 5, nooit 60, altijd over het uur |
+| eerder | ongeveer een op de vijf beurten: een half uur of een uur, niets anders | een op de drie beurten (`(N + dag + nr) mod 3 = 1`): 20..95 per 5, nooit 60, altijd terug over het uur |
 | begin van de wielen | uur 2..5 ernaast, minuten ook | uur 5..7 ernaast, minuten ook |
 
 - Nooit twee keer achter elkaar een heel uur (volgende beurt of volgende dag); in band 4 minstens om
-  de beurt over het uur heen; de goede stand is altijd minstens twee rijen draaien ver.
+  de beurt over het uur heen; de goede stand is altijd minstens twee rijen draaien ver.  Bij `een uur eerder`
+  zou het één tik zijn: daar staan de wielen bij vraag 2 weer ergens anders (het uur twee, de minuten één rij verder).
 - **Zon of maan** (band 5): zon = 7:00 t/m 18:59.  De uren 6, 7, 18 en 19 komen in vraag 1 niet voor: daar
   zouden zon en maan allebei kunnen.  Het urenwiel begint even ver van 3 als van 15, dus het begin
   verraadt het dagdeel niet.
@@ -76,12 +82,14 @@ liggend een toren met het scherm en het touw ernaast.  Een rij van een wiel is n
 - Liggend zweeft de kaart in de strook die het plaatje vrijlaat (`_kaart_plek` als `rechthoek` van
   de kaartspot): anders hing hij over de klokken.  Na het goede antwoord groeit hij en ligt hij over de
   onderste rij van de wielen; het plaatje zelf verspringt niet.
+- Een telefoon in een browsertab op zijn kant (plaatje smaller dan 560): het scherm wordt 152 breed, zodat het bordje
+  zijn 68 houdt (het was daar een onleesbaar streepje).
 - Aan het eind op een liggende telefoon (de kaart neemt een kolom) valt het scherm weg: toren en dier.
 - Rustmodus: niets zwaait of vliegt; de stand, de geluiden en de tijden blijven.
 
 ## 5. Besloten / open
 
-- Besloten: de wielen beginnen bij vraag 2 op de oude tijd (niet op een willekeurige).
+- Besloten: de wielen beginnen bij vraag 2 op de oude tijd (niet op een willekeurige), behalve bij `een uur eerder`.
 - Besloten: na een misser komt er geen getal in beeld, ook niet wat het kind zette als "fout".
 - Open: nooit door een kind gespeeld; of 6..12 tikken op het urenwiel in band 5 veel is voor wie niet veegt.
 - Open: de duur in het klokje boven de 60 minuten (vol + deel) laat zien dat het een uur en een stuk is.
