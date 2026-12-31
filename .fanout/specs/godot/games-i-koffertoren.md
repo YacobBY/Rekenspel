@@ -52,8 +52,9 @@ Een halve stapel staat in de opslag (`eigen.erin`) en is er na ⬅ of herladen n
 | groep 4 | `55 + 5·N + ((dag + 2·nr) mod 5)` = 60…99 cm | één koffer | precies 2 van de 5, over het tiental: 85 − 40 = 45 = 27 + 18 |
 | groep 5 | `150 + 20·N + 10·((dag + 2·nr) mod 5)` = 170…350 cm | leeg | precies 3 van de 5: 240 = 85 + 65 + 90; twee eindigen op een 5 |
 
-Afleiders groep 4: beide koffers één ernaast (28 en 19, of 26 en 17) en één van de twee plus tien
-(het vergeten tiental, 37); groep 5: één ± 10 en één ± 5.  De maker bewijst per beurt dat van alle
+Afleiders groep 4: beide koffers één ernaast (28 en 19, of 26 en 17) en één van de twee plus of min
+tien (het vergeten tiental: 37, of 17; altijd plus tien maakte de grootste koffer 9 van de 10 keer een
+afleider, en dan is "nooit de grootste" een truc — speelronde 2026-12-31); groep 5: één ± 10 en één ± 5.  De maker bewijst per beurt dat van alle
 31 deelverzamelingen **precies één** past en dat er een stel is dat er net naast zit (1 cm / 5 of
 10 cm).  Eén centimeter is hooguit 3,1 eenheden (4,4 op een
 liggende tablet): het oog kiest tussen groot en klein, de laatste stap

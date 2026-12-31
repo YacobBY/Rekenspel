@@ -77,7 +77,7 @@ func test_er_past_maar_een_stel_koffers() -> void:
 			waar(int(bak[past[0]]) % 10 + int(bak[past[1]]) % 10 > 10, "%s: over het tiental" % wat)
 			var x := int(bak[past[0]])
 			var y := int(bak[past[1]])
-			waar(bak.has(x + 10) or bak.has(y + 10), "%s: het vergeten tiental ligt erbij" % wat)
+			waar([x + 10, y + 10, x - 10, y - 10].any(func(q) -> bool: return bak.has(q)), "%s: het vergeten tiental ligt erbij" % wat)
 			waar((bak.has(x + 1) and bak.has(y + 1)) or (bak.has(x - 1) and bak.has(y - 1)), "%s: een ernaast ook" % wat)
 		else:
 			waar(int(b["lijn"]) >= 170 and int(b["lijn"]) <= 350, "%s: tussen 170 en 350" % wat)
@@ -85,6 +85,26 @@ func test_er_past_maar_een_stel_koffers() -> void:
 			gelijk(past.size(), 3, "%s: drie koffers" % wat)
 			for q in bak:
 				gelijk(int(q) % 5, 0, "%s: hele vijftallen" % wat))
+
+## "Never the tallest" was right nine times out of ten in groep 4 (the forgotten ten
+## was always ten MORE).  No suitcase may be told by its height alone: with 2 (3) of
+## the 5 right, the tallest and the shortest belong to it 20 to 70 % of the time.
+func test_de_grootste_koffer_hoort_er_soms_bij() -> void:
+	for band in [4, 5]:
+		var tel := {"grootste": 0, "kleinste": 0}
+		var totaal := 0
+		for n in range(1, 9):
+			for dag in range(1, 61):
+				for nr in 3:
+					var b := beurt(n, band, dag, nr)
+					var bak: Array = b["bak"]
+					var past: Array = b["past"]
+					totaal += 1
+					tel["grootste"] += int(past.has(bak.find(bak.max())))
+					tel["kleinste"] += int(past.has(bak.find(bak.min())))
+		for q in tel:
+			var d := float(tel[q]) / float(totaal)
+			waar(d >= 0.2 and d <= 0.7, "groep %d: de %s hoort er soms bij (%.0f %%)" % [band, q, d * 100.0])
 
 func test_wat_de_lift_van_een_stapel_vindt() -> void:
 	var b := {"lijn": 85, "vast": 40, "bak": [27, 18, 28, 19, 37], "past": [0, 1]}

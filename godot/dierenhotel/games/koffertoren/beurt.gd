@@ -6,7 +6,7 @@ extends RefCounted
 ## exactly TWO of the five on the belt fill the rest: 85 − 40 = 45 = 27 + 18, always
 ## across the ten.  Band 5: the lift is empty and exactly THREE of the five fill it:
 ## 240 = 85 + 65 + 90.  The other suitcases are the mistakes a child makes: the
-## partner one off, the partner ten more (the forgotten ten), a set that comes out
+## partner one off, the partner ten more or ten less (the forgotten ten), a set that comes out
 ## just beside the line.  `past` is proven to be the ONLY subset of any size that fits.
 ##
 ## A turn: {lijn, vast (0 = empty), bak: [5 lengths in cm], past: [places in bak],
@@ -47,8 +47,9 @@ static func _groep4(r: Sommen.Prng, n: int, dag: int, nr: int) -> Dictionary:
 	if nodig * 100 < h * 40 or nodig * 100 > h * 74 or h - nodig < 14:
 		return {}
 	var af := 1 if r.volgende() < 0.5 else -1
-	# the forgotten ten: this one with its partner makes ten too much
-	var tien := (x if r.volgende() < 0.5 else y) + 10
+	# the forgotten ten: this one with its partner makes ten too much — or ten too
+	# little, or the tallest suitcase of the belt would hardly ever be a right one
+	var tien := (x if r.volgende() < 0.5 else y) + (10 if r.volgende() < 0.35 else -10)
 	return _pak(r, h, h - nodig, [x, y], [x + af, y + af, tien])
 
 static func _groep5(r: Sommen.Prng, n: int, dag: int, nr: int) -> Dictionary:
