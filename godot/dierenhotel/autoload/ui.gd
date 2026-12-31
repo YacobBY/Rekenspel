@@ -33,6 +33,7 @@ const MISSERS_META := "missers"      ## on a card: its misses so far (`UiDutje.m
 const KEUZES_META := "keuzes_n"      ## on a card: how many answers its strip shows
 const SLEUTEL_META := "dutje_sleutel"  ## on a card: its question for `UiDutje.wissel` (id|goed, or id)
 const STROOK_META := "strook_o"      ## on a card: how its strip was made, to make it again after a nap
+const VOET_META := "voet"            ## on a card: upright it stands at the foot of the panel
 const WISSEL_META := "dutje_wissel"  ## on the card whose question put the animal to sleep
 
 ## The breakpoint moved: the chrome rebuilds its own labels at the new size.
@@ -644,6 +645,11 @@ func balk_rect() -> Rect2:
 		return Rect2()
 	return Rect2(Vector2(k.position.x, k.end.y - _balk_kost), Vector2(k.size.x, _balk_kost))
 
+## Does the card in the panel stand at its foot (`somkaart` with `voet: true`)?
+func balk_kaart_voet() -> bool:
+	var k = _kaarten.get(balk_kaart())
+	return k != null and is_instance_valid(k) and bool((k as Object).get_meta(VOET_META, false))
+
 ## Where a thing of `kind` ("kaart" | "keuzes") of size `maat` stands on the
 ## paper.  Everything is anchored to the BOTTOM edge of the bar and grows
 ## upward, so the strip of answer buttons is always the closest thing to the
@@ -670,6 +676,10 @@ func balk_plek(kind: String, maat: Vector2) -> Rect2:
 				if kr.size.x > 0.0 and vak.size.x > 0.0:
 					return Rect2(kr.position + vak.position + (vak.size - maat) * 0.5, maat)
 		if kind == "keuzes":
+			return Rect2(Vector2(px, onder - maat.y), maat)
+		# a card under a picture that runs on over the panel (`BordSpel`) stands at
+		# the foot of it, at the thumb: `somkaart(…, {"voet": true})`
+		if balk_kaart_voet():
 			return Rect2(Vector2(px, onder - maat.y), maat)
 		var onder_kaart := maxf(_strook_hoog, _paneel_voet)
 		if onder_kaart > 0.0:
@@ -1603,6 +1613,7 @@ func somkaart(obj: Variant, som: String, o: Dictionary) -> Kaart:
 	# and a maths card that comes up while the animal sleeps sleeps with it
 	kaart.set_meta(OPEN_META, dutje.nu())
 	kaart.set_meta(KEUZES_META, keuzes.size())
+	kaart.set_meta(VOET_META, bool(o.get("voet", false)))
 	if dutje.slaapt() and kaart_rekent(kaart):
 		_dutje_leg_op(kaart, kaart.dier)
 	return kaart

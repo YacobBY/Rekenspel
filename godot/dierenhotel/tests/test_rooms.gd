@@ -13,7 +13,10 @@ const ORDE := ["receptie", "gang", "kamer1", "kamer2", "keuken", "tuin",
 	"zwembad", "wasserij", "speelzaal", "kas", "winkels",
 	# 2026-10-07 ("Verzin nog vier kamers met activiteiten"): de bakkerij (U1),
 	# de muziekkamer (U2), het dakterras (U3), de postkamer (U4)
-	"bakkerij", "muziekkamer", "dakterras", "postkamer"]
+	"bakkerij", "muziekkamer", "dakterras", "postkamer",
+	# 2026-12-31 ("10 nieuwe maps voor de nieuwe spelletjes"): `kamers/`
+	"liftkamer", "aquarium", "kelder", "badhuis", "kermis", "circus", "glijbaan",
+	"klokzolder", "berghut", "raketbasis"]
 
 ## The five floors `ArtVloer.kleur()` knows how to draw (`art/vloer.gd:18`);
 ## any other word gives a room the plank floor by accident.
@@ -996,8 +999,10 @@ func test_de_kas_is_een_glazen_kas_achter_het_hotel() -> void:
 	# `test_koekjes.gd`), the music room (the stage of `band`), the roof terrace
 	# (the telescope of `sterren`, checked in `test_sterren.gd`) and the
 	# postkamer (the shelf, the counter and the cart of `post`)
+	# … and the ten of 2026-12-31, each round its own game's thing (`kamers/`)
+	var nieuw: Array = KamerPakket.alle().map(func(k) -> String: return k.ID)
 	for id in Rooms.lijst():
-		if id != "kas" and id != "winkels" and id != "speelzaal" and id != "bakkerij" \
+		if not nieuw.has(id) and id != "kas" and id != "winkels" and id != "speelzaal" and id != "bakkerij" \
 				and id != "muziekkamer" and id != "dakterras" and id != "postkamer":
 			gelijk(Rooms.get_kamer(id).mijd.size(), 0, "%s houdt al zijn vloer" % id)
 

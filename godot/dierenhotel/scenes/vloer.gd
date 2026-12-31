@@ -168,6 +168,11 @@ var _sterren: Array = []
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# the living scenery of a room of `kamers/` (`Kamer.achter`), over this plate
+	var achter := AchterLaag.new()
+	achter.name = "Achter"
+	achter.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(achter)
 
 func _draw() -> void:
 	var r := Rooms.get_kamer(World.kamer_nu())
@@ -177,6 +182,8 @@ func _draw() -> void:
 		_bouw(r)
 	if r.nacht:
 		_teken_nachtlucht()
+	elif r.kleuren.has("lucht"):
+		_teken_lucht(r.kleuren["lucht"])
 	if Art.pixel() and _beeld != null:
 		draw_texture(_beeld, _beeld_bij)
 	else:
@@ -200,6 +207,9 @@ func _zicht() -> Rect2:
 func herbouw() -> void:
 	_mesh = null
 	queue_redraw()
+	var achter := get_node_or_null("Achter")
+	if achter != null:
+		achter.queue_redraw()
 
 func _proj(x: float, z: float, y: float = 0.0) -> Vector2:
 	return Vector2((x - z) * Art.S, (x + z) * (Art.S / 2.0) - y * Art.HG)
@@ -221,12 +231,22 @@ func _bouw(r: Rooms.Kamer) -> void:
 	var i := PackedInt32Array()
 	if r.nacht:
 		_nachtdak(r, v, k, i)
+	elif r.erf and r.kleuren.has("lucht"):
+		_luchtdek(r, v, k, i)
 	else:
 		_vloer(r, v, k, i)
 		if r.wand > 0:
 			_wanden(r, v, k, i)
 		if not r.gevel.is_empty():
 			_gevel(r, v, k, i)
+	if r.schilder.is_valid():
+		var penseel := VloerPenseel.new()
+		r.schilder.call(penseel, r)
+		var n := v.size()
+		v.append_array(penseel.v)
+		k.append_array(penseel.k)
+		for j in penseel.i:
+			i.append(n + j)
 	_beeld = null
 	if Art.pixel():
 		if not r.erf:
@@ -299,20 +319,24 @@ func _wanden(r: Rooms.Kamer, v: PackedVector2Array, k: PackedColorArray,
 		_wanden_glas(r, v, k, i)
 		return
 	var h := float(r.wand)
+	# the hotel's plaster, or the room's own colours (`Kamer.kleuren`)
+	var kl: Array = r.kleuren.get("wand", [W_L, W_L2, W_R, W_R2])
+	var kap: Color = r.kleuren.get("top", W_TOP)
+	var plint: Color = r.kleuren.get("plint", W_PLINT)
 	# wall on z = 0, running along x
-	_vlak(v, k, i, [_proj(0, 0, 0), _proj(r.w, 0, 0), _proj(r.w, 0, h), _proj(0, 0, h)], W_L)
+	_vlak(v, k, i, [_proj(0, 0, 0), _proj(r.w, 0, 0), _proj(r.w, 0, h), _proj(0, 0, h)], kl[0])
 	_vlak(v, k, i, [_proj(0, 0, 9), _proj(r.w, 0, 9), _proj(r.w, 0, 10.4), _proj(0, 0, 10.4)],
-		W_L2)
-	_vlak(v, k, i, [_proj(0, 0, 0), _proj(r.w, 0, 0), _proj(r.w, 0, 3), _proj(0, 0, 3)], W_PLINT)
+		kl[1])
+	_vlak(v, k, i, [_proj(0, 0, 0), _proj(r.w, 0, 0), _proj(r.w, 0, 3), _proj(0, 0, 3)], plint)
 	_vlak(v, k, i, [_proj(0, 0, h), _proj(r.w, 0, h), _proj(r.w, -WAND_DIK, h),
-		_proj(0, -WAND_DIK, h)], W_TOP)
+		_proj(0, -WAND_DIK, h)], kap)
 	# wall on x = 0, running along z
-	_vlak(v, k, i, [_proj(0, 0, 0), _proj(0, r.d, 0), _proj(0, r.d, h), _proj(0, 0, h)], W_R)
+	_vlak(v, k, i, [_proj(0, 0, 0), _proj(0, r.d, 0), _proj(0, r.d, h), _proj(0, 0, h)], kl[2])
 	_vlak(v, k, i, [_proj(0, 0, 9), _proj(0, r.d, 9), _proj(0, r.d, 10.4), _proj(0, 0, 10.4)],
-		W_R2)
-	_vlak(v, k, i, [_proj(0, 0, 0), _proj(0, r.d, 0), _proj(0, r.d, 3), _proj(0, 0, 3)], W_PLINT)
+		kl[3])
+	_vlak(v, k, i, [_proj(0, 0, 0), _proj(0, r.d, 0), _proj(0, r.d, 3), _proj(0, 0, 3)], plint)
 	_vlak(v, k, i, [_proj(0, 0, h), _proj(0, r.d, h), _proj(-WAND_DIK, r.d, h),
-		_proj(-WAND_DIK, 0, h)], W_TOP)
+		_proj(-WAND_DIK, 0, h)], kap)
 	# the shadow strip where each wall meets the floor
 	_vlak(v, k, i, [_proj(0, 0), _proj(r.w, 0), _proj(r.w, SCHADUW_BREED),
 		_proj(0, SCHADUW_BREED)], WAND_SCHADUW)
@@ -853,6 +877,51 @@ func _maak_vignet() -> ImageTexture:
 			img.set_pixel(x, y, Color(VIGNET.r, VIGNET.g, VIGNET.b, a))
 	return ImageTexture.create_from_image(img)
 
+# ------------------------------------------------- een kamer in de open lucht
+
+## A sky over the whole view (`Kamer.kleuren.lucht`: high, low), hung on the view
+## as the night sky is: the room slides, the sky stays.
+func _teken_lucht(kl: Array) -> void:
+	var zicht := _zicht()
+	var inv := get_global_transform().affine_inverse()
+	var o: Vector2 = inv * zicht.position
+	var m: Vector2 = zicht.size / maxf(0.001, scale.x)
+	draw_polygon(PackedVector2Array([o, o + Vector2(m.x, 0.0), o + m, o + Vector2(0.0, m.y)]),
+		PackedColorArray([kl[0], kl[0], kl[1], kl[1]]))
+
+## An outdoor room high in the tower under a sky of its own: the floor as a
+## plate with its two front edges (`kleuren.rand`), no lawn; the lift in its
+## house, as on the roof.
+const LUCHT_RAND := 9.0
+func _luchtdek(r: Rooms.Kamer, v: PackedVector2Array, k: PackedColorArray,
+		i: PackedInt32Array) -> void:
+	var w := float(r.w)
+	var d := float(r.d)
+	var rand: Color = r.kleuren.get("rand", W_PLINT)
+	_vlak(v, k, i, [_proj(0, d, 0), _proj(w, d, 0), _proj(w, d, -LUCHT_RAND),
+		_proj(0, d, -LUCHT_RAND)], rand.darkened(0.12))
+	_vlak(v, k, i, [_proj(w, 0, 0), _proj(w, d, 0), _proj(w, d, -LUCHT_RAND),
+		_proj(w, 0, -LUCHT_RAND)], rand)
+	var x := 0
+	while x < r.w:
+		var z := 0
+		while z < r.d:
+			var x1 := mini(x + 4, r.w)
+			var z1 := mini(z + 4, r.d)
+			_vlak(v, k, i, [_proj(x, z), _proj(x1, z), _proj(x1, z1), _proj(x, z1)],
+				Rooms.vloer_kleur(r, x, z))
+			z += 4
+		x += 4
+	if r.wand > 0 and r.kleuren.has("wand"):
+		_wanden(r, v, k, i)
+	elif not r.lift.is_empty():
+		var van := k.size()
+		_lifthuis(r.lift, v, k, i)
+		# the lift house of the roof wears the night: here it stands in daylight
+		for j in range(van, k.size()):
+			k[j] = Color(k[j].lightened(0.28), k[j].a)
+		_lift(r, v, k, i)
+
 # --------------------------------------------------- het dak onder de sterren
 
 ## The night sky over the WHOLE view (`Kamer.nacht`), under the mesh: dark blue
@@ -948,8 +1017,17 @@ func _nachtdak(r: Rooms.Kamer, v: PackedVector2Array, k: PackedColorArray,
 			open_z.append(span)
 		else:
 			open_x.append(span)
+	# a gate in the railing to the next roof (2026-12-31, the fair)
+	for gat in r.deuren:
+		var g := Vector2(float(gat["at"]) - 1.0, float(gat["at"]) + float(gat["breed"]) + 1.0)
+		if str(gat.get("wand", "z")) == "z":
+			open_z.append(g)
+		else:
+			open_x.append(g)
 	_reling(w, true, open_z, v, k, i)
 	_reling(d, false, open_x, v, k, i)
+	for gat in r.deuren:
+		_dakpoort(gat, v, k, i)
 	if not dr.is_empty():
 		_lifthuis(dr, v, k, i)
 	var van := k.size()
@@ -1006,6 +1084,30 @@ func _nacht_toren(r: Rooms.Kamer, v: PackedVector2Array, k: PackedColorArray,
 	_vlak(v, k, i, [_proj(0, d, 0), _proj(w, d, 0), _proj(w, d, -3.0), _proj(0, d, -3.0)],
 		band.darkened(0.12))
 	_vlak(v, k, i, [_proj(w, 0, 0), _proj(w, d, 0), _proj(w, d, -3.0), _proj(w, 0, -3.0)], band)
+
+## A gate in the roof's railing: two posts, a rounded lintel in the fair's colours
+## and a row of lamps under it.  What lies behind it is the night.
+func _dakpoort(dr: Dictionary, v: PackedVector2Array, k: PackedColorArray, i: PackedInt32Array) -> void:
+	var langs_z := str(dr.get("wand", "z")) == "z"
+	var a := float(dr["at"])
+	var b := a + float(dr["breed"])
+	var h := float(DAKPOORT_HOOG)
+	var p := func(t: float, y: float) -> Vector2:
+		return _proj(t, 0, y) if langs_z else _proj(0, t, y)
+	for t in [a - 2.0, b]:
+		_vlak(v, k, i, [p.call(t, 0.0), p.call(t + 2.0, 0.0), p.call(t + 2.0, h), p.call(t, h)], DAKPOORT_PAAL)
+	var stap := (b - a + 4.0) / 6.0
+	for j in 6:
+		var t0 := a - 2.0 + stap * float(j)
+		_vlak(v, k, i, [p.call(t0, h), p.call(t0 + stap, h), p.call(t0 + stap, h + 5.0), p.call(t0, h + 5.0)],
+			DAKPOORT_KL[j % 2])
+		var m := t0 + stap * 0.5
+		_vlak(v, k, i, [p.call(m - 0.6, h - 1.4), p.call(m + 0.6, h - 1.4), p.call(m + 0.6, h - 0.2),
+			p.call(m - 0.6, h - 0.2)], LAMPJES[j % LAMPJES.size()])
+
+const DAKPOORT_HOOG := 24.0
+const DAKPOORT_PAAL := Color("#E9DCC8")
+const DAKPOORT_KL := [Color("#E0625A"), Color("#FFF3D8")]
 
 ## A railing along one back edge, `lang` voxels: along x on z = 0 (`langs_z`)
 ## or along z on x = 0.  A low stone curb, a post every RELING_STAP, a thin

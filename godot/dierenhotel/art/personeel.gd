@@ -47,7 +47,13 @@ const LENS := Color("#BFE3F2")
 ## Coats: the palette keys of `ArtGasten.PAL` (b body, d dark, e the kind's own
 ## accent — ear, beak, snout — and l light), per kind, because `e` means
 ## something else on every kind (a grey goose keeps its orange beak).
-const VACHT := {
+static var VACHT: Dictionary:
+	get:
+		if _vachten.is_empty():
+			_vachten = _met(VACHT_VAST, "vachten")
+		return _vachten
+static var _vachten: Dictionary = {}
+const VACHT_VAST := {
 	"hond_bruin": {"b": Color("#B98A62"), "d": Color("#96694A"), "e": Color("#6E4A36"), "l": Color("#EAD3B8")},
 	"hond_grijs": {"b": Color("#BFC3CC"), "d": Color("#9BA0AD"), "e": Color("#70768A"), "l": Color("#F1F2F5")},
 	"hond_zwart": {"b": Color("#6B5F66"), "d": Color("#51474E"), "e": Color("#3F373C"), "l": Color("#F6E9D8")},
@@ -69,7 +75,13 @@ const VACHT := {
 
 ## Costumes: the pieces in the order they go on (body, neck, head; the things
 ## that hang on the flank last — they go on after the pose is squashed).
-const PAK := {
+static var PAK: Dictionary:
+	get:
+		if _pakken.is_empty():
+			_pakken = _met(PAK_VAST, "pakken")
+		return _pakken
+static var _pakken: Dictionary = {}
+const PAK_VAST := {
 	"receptie": [["jas", {"kl": ROOD, "bies": GOUD}], ["piccolo", {"kl": ROOD}]],
 	"piccolo": [["jas", {"kl": MARINE, "bies": GOUD}], ["piccolo", {"kl": MARINE}]],
 	"kamermeisje": [["jas", {"kl": ZWART}], ["schort", {"kl": WIT}], ["kapje", {}]],
@@ -99,6 +111,19 @@ const PAK := {
 	"postbode": [["jas", {"kl": MARINE, "bies": GOUD}],
 		["pet", {"kl": MARINE, "klep": MARINE_D, "knop": GOUD}], ["tas", {}]],
 }
+
+## The hotel's own table and what the rooms of `kamers/` bring along.
+static func _met(vast: Dictionary, wat: String) -> Dictionary:
+	var basis := vast.duplicate()
+	for k in KamerPakket.alle():
+		var erbij: Dictionary = k.vachten() if wat == "vachten" else k.pakken()
+		for n in erbij:
+			if basis.has(n):
+				push_error("ArtPersoneel: %s '%s' bestaat al" % [wat, n])
+				continue
+			basis[n] = erbij[n]
+	return basis
+
 ## The pieces that hang against the already-posed skin, like the wardrobe's ball.
 const NA := ["camera", "tas"]
 

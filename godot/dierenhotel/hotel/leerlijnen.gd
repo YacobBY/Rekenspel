@@ -55,6 +55,14 @@ const LIJN := {
 	"route": "ruimte", "bouwplan": "ruimte", "spiegel": "ruimte",
 	# a measure to estimate with; tallying in a chart
 	"snoeppot": "schatten", "was": "tabellen",
+	# the ten of 2026-12-31: ordering numbers, a number row that goes on, filling
+	# up to an exact height, a number wall, the clock in digits, a picture graph
+	# with a legend, a table backwards (a rectangle of T tiles), multiples, parts
+	# of a whole on a standing bar, < and >
+	"uitstap": "getallenlijn", "glijden": "getallenlijn", "aftellen": "patronen",
+	"koffertoren": "plus-min", "tonnen": "plus-min", "torenklok": "klok",
+	"kopvanjut": "tabellen", "mozaiek": "tafels", "ijswand": "tafels",
+	"peilglas": "breuken",
 }
 
 ## The line of game `spel_id`; `STANDAARD` for a game the table does not know.

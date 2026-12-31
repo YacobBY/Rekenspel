@@ -160,6 +160,28 @@ class Kamer extends RefCounted:
 	## still room — bare floor and wall, a plant — and fall off a narrow screen.
 	## Zero = no core: the whole room, as every room was before.
 	var kern := Vector2.ZERO
+	## THE ROOM'S OWN LOOK (2026-12-31, the ten rooms of `kamers/`): colours over
+	## the hotel's own, all optional.
+	##   vloer  [Color, ...] — two or four, instead of the colours of `vloer`
+	##          (the pattern of the floor kind stays)
+	##   wand   [z wall, its rail, x wall, its rail] — instead of the plaster
+	##   top, plint   the cap and the skirting of the walls
+	##   lucht  [high, low] — outdoors: a sky over the whole view INSTEAD of the
+	##          endless lawn; the floor is then a plate with edges, like the roof
+	##   rand   the colour of that plate's two front edges
+	var kleuren: Dictionary = {}
+	## Extra painting in the floor plate, once (`scenes/vloer.gd`): `func(p, r)`
+	## with `p` a `VloerPenseel` (vlak / verloop / rond in room coordinates),
+	## over the walls and under every model — a mural, a glass tank, a rock face.
+	var schilder := Callable()
+	## Living scenery BEHIND everything that stands in the room, drawn again on
+	## every tick: `func(laag: AchterLaag, r, t)` with t in seconds (0 and
+	## standing still without `World.levendig()`) — fish behind the glass, a
+	## turning gear, a waterfall (`scenes/achterlaag.gd`).
+	var achter := Callable()
+	## Extra sources for the room's small life (`wereld/sfeer.gd`):
+	## [{soort: stoom|rook|bubbel|blad|noot|vonk|vlok, x, z, y, elke, kl?}].
+	var leven: Array = []
 	var box: PackedInt32Array       ## [x0, x1, y0, y1] in voxel-px
 	var deur_punten: Dictionary = {}  ## naar -> {x, z, ix, iz}
 	var vrij: Array = []            ## free cells [{id, x, z, soort}]
@@ -383,7 +405,8 @@ func lift_punt(kamer_id: String) -> Dictionary:
 
 ## How a floor is written on the tower's floor buttons: its number, the cellar "K".
 static func etage_teken(e: int) -> String:
-	return "K" if e < 0 else str(e)
+	# two cellars since 2026-12-31: K, and K2 under it
+	return ("K" if e == -1 else "K%d" % -e) if e < 0 else str(e)
 
 ## world.md §1.2 — breadth-first over the door graph.  Returns the whole path
 ## INCLUDING the start room, `[van]` when they are the same, `[]` when a room
@@ -1711,6 +1734,8 @@ func _bouw_kamers() -> void:
 		# is decoration a wide screen shows
 		"kern": [-56, 88],
 		"lift": {"wand": "z", "at": 62, "breed": 12},
+		# 2026-12-31: on to the luggage cellar, in the empty left wall
+		"deuren": [{"naar": "kelder", "wand": "x", "at": 36, "breed": 12}],
 		"matten": {"x0": 40, "x1": 80, "z0": 36, "z1": 68,
 			"kl": [Color("#C9E7EC"), Color("#BCDFE6")]},
 		"kijk": Vector2(60, 52),
@@ -2000,7 +2025,7 @@ func _bouw_kamers() -> void:
 	# prop (`definitie().rust`), and the animal of the turn stands beside it.
 	_kamer({"id": "dakterras", "naam": "Dakterras", "icoon": "🌙",
 		"w": 114, "d": 100, "wand": 56, "vloer": "hout", "loop": 1.5,
-		"erf": true, "nacht": true, "etage": 4,
+		"erf": true, "nacht": true, "etage": 4, "hek_x": 0, "hek_z": 0,
 		# the core (2026-12-29), round the roof's long diagonal (the front tip is
 		# u 14): the film's screen, the lift house, the party floor with its
 		# stack of tables (u 77..87), the telescope's corner and the camera lie in
@@ -2011,6 +2036,8 @@ func _bouw_kamers() -> void:
 		# the limit (the Chrome tab, a tablet).
 		"kern": [-60, 90],
 		"lift": {"wand": "z", "at": 51, "breed": 12},
+		# 2026-12-31: a gate in the left railing, on to the fair
+		"deuren": [{"naar": "kermis", "wand": "x", "at": 21, "breed": 12, "poort": true}],
 		"zones": {"sterren": {"x0": 78, "x1": 112, "z0": 60, "z1": 98}},
 		"mijd": [{"x0": 78, "x1": 112, "z0": 60, "z1": 98}],
 		"decor": [
@@ -2057,6 +2084,10 @@ func _bouw_kamers() -> void:
 			{"n": "klok", "x": 84, "z": 1, "y": 30, "ver": true},
 			{"n": "zak", "x": 86, "z": 40},
 			{"n": "plant", "x": 90, "z": 66}]})
+	# the ten rooms of 2026-12-31, each in a file of its own (`kamers/`); LAST, so
+	# every index before them stays what it was
+	for k in KamerPakket.alle():
+		_kamer(k.kamer())
 	_bouw_tuin(_kamers["tuin"])
 	_bouw_zwembad(_kamers["zwembad"])
 	for id in _volgorde:
@@ -2091,6 +2122,10 @@ func _kamer(o: Dictionary) -> void:
 	r.etage = int(o.get("etage", 0))
 	r.lift = o.get("lift", {})
 	r.ingang = o.get("ingang", {})
+	r.kleuren = o.get("kleuren", {})
+	r.schilder = o.get("schilder", Callable())
+	r.achter = o.get("achter", Callable())
+	r.leven = o.get("leven", [])
 	r.decor = o.get("decor", []).duplicate(true)
 	if o.has("vast_kader"):
 		r.vast_kader = PackedInt32Array(o["vast_kader"])

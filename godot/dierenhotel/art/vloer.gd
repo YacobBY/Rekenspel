@@ -67,6 +67,11 @@ static func kleur(r, x: int, z: int) -> Color:
 				and z >= int(mat["z0"]) and z < int(mat["z1"]):
 			return mat["kl"][k & 1]
 	var soort := str(_veld(r, "vloer", "hout"))
+	# a room with colours of its own (`Kamer.kleuren`): the pattern of its floor
+	# kind in those colours
+	var eigen: Array = (_veld(r, "kleuren", {}) as Dictionary).get("vloer", [])
+	if not eigen.is_empty() and (_veld(r, "bad", {}) as Dictionary).is_empty():
+		return _eigen_kleur(eigen, soort, x, z, k)
 	# the fence line is per room: the garden keeps HEK_X/HEK_Z, the pool stands
 	# further off its fence (owner, 2026-09-17: "Doe het hek verder van beide
 	# kanten van het zwembad")
@@ -120,6 +125,19 @@ static func kleur(r, x: int, z: int) -> Color:
 	if soort == "zacht":
 		return ZACHT[(z >> 2) & 1]
 	return PLANK_D if ((z >> 2) & 3) == 0 else PLANK[(z >> 2) & 1]
+
+## The floor kinds' patterns with `kl` (two or four colours) in them: planks in
+## stripes along x, tiles in a checker, everything else speckled.
+static func _eigen_kleur(kl: Array, soort: String, x: int, z: int, k: int) -> Color:
+	var n := kl.size()
+	match soort:
+		"tegel":
+			return kl[(((x >> 2) + (z >> 2)) & 1) % n]
+		"hout":
+			return kl[n - 1] if ((z >> 2) & 3) == 0 else kl[((z >> 2) & 1) % n]
+		"loper", "zacht":
+			return kl[((z >> 2) & 1) % n]
+	return kl[(k & 3) % n]
 
 ## A pool seen beyond the fence (`Kamer.uitzicht`): the same water, dark edge
 ## and white rim as the pool room's own `bad`, and a tiled deck of DEK voxels

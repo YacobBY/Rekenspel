@@ -39,7 +39,7 @@ static var aan := true
 ## the bill happen here.
 const START := ["receptie", "gang", "kamer1", "kamer2", "keuken", "tuin"]
 
-## The nine steps, in the order they open.  `ster`: stars earned.  `munten`:
+## The nineteen steps (nine until 2026-12-31), in the order they open.  `ster`: stars earned.  `munten`:
 ## the present in the purse when it opens.  `stuk`: a wardrobe piece no stall
 ## sells, for every guest from then on (2026-12-28, later that day: EVERY room
 ## gives one now — a swim ring at the pool, dungarees in the glass house, an
@@ -50,21 +50,34 @@ const START := ["receptie", "gang", "kamer1", "kamer2", "keuken", "tuin"]
 ## against `Rooms.buren`): the pool and the glass house lie behind the garden,
 ## the post room behind the glass house, the bakery behind the kitchen; then
 ## the lift goes on — down to the cellar first, then a floor higher each time,
-## the music room behind the play room, and the roof last.
+## the music room behind the play room, and the roof.  2026-12-31: ten rooms more,
+## four of them BETWEEN the nine — whose stars stayed what they were — so that a
+## child sees something new soon, and six over the roof: the fair and the circus
+## behind it, then a slim tower through the clouds up to the rocket.
 const STAPPEN := [
 	{"kamer": "zwembad", "ster": 4, "munten": 5, "stuk": "zwemband"},
 	{"kamer": "kas", "ster": 9, "munten": 5, "stuk": "tuinbroek"},
+	{"kamer": "liftkamer", "ster": 12, "munten": 6},
 	{"kamer": "postkamer", "ster": 15, "munten": 8, "stuk": "medaille"},
+	{"kamer": "aquarium", "ster": 19, "munten": 6},
 	{"kamer": "bakkerij", "ster": 22, "munten": 8, "stuk": "schort"},
 	{"kamer": "wasserij", "ster": 30, "munten": 10, "stuk": "pyjama"},
+	{"kamer": "kelder", "ster": 35, "munten": 8},
 	{"kamer": "winkels", "ster": 40, "munten": 15, "stuk": "rugzak"},
+	{"kamer": "badhuis", "ster": 46, "munten": 8},
 	{"kamer": "speelzaal", "ster": 52, "munten": 10, "stuk": "cape"},
 	{"kamer": "muziekkamer", "ster": 65, "munten": 10, "stuk": "vleugeltjes"},
 	{"kamer": "dakterras", "ster": 80, "munten": 20, "stuk": "sterrenkroon", "feest": true},
+	{"kamer": "kermis", "ster": 90, "munten": 12},
+	{"kamer": "circus", "ster": 100, "munten": 12},
+	{"kamer": "glijbaan", "ster": 110, "munten": 15},
+	{"kamer": "klokzolder", "ster": 120, "munten": 15},
+	{"kamer": "berghut", "ster": 130, "munten": 15},
+	{"kamer": "raketbasis", "ster": 140, "munten": 25, "feest": true},
 ]
 
 ## "het zwembad", "de kas": the room's name as a sentence says it.
-const HET := {"zwembad": 1, "dakterras": 1}
+const HET := {"zwembad": 1, "dakterras": 1, "aquarium": 1, "badhuis": 1, "circus": 1}
 
 ## The career (stars earned): a title on the hotel's tile of the start sheet.
 const RANGEN := [

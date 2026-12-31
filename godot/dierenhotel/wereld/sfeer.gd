@@ -165,7 +165,8 @@ func _lees(kamer: String) -> void:
 	if r == null:
 		return
 	_nacht = bool(r.nacht) or (avond and bool(r.erf))
-	_buiten = bool(r.erf)
+	# a room under a sky of its own (`Kamer.kleuren.lucht`) has no weather: high over the clouds
+	_buiten = bool(r.erf) and not r.kleuren.has("lucht")
 	_glas = bool(r.glas)
 	_vogel_na = 0
 	_dier_na = 0
@@ -199,6 +200,11 @@ func _lees(kamer: String) -> void:
 					"z": float(stuk.get("z", 0)), "y": float(stuk.get("y", 25)),
 					"elke": 40, "fase": i * 3})
 				break
+	# a room's own sources (`Kamer.leven`, the rooms of `kamers/`)
+	for b in r.leven:
+		var e: Dictionary = (b as Dictionary).duplicate()
+		e["fase"] = (_bronnen.size() * 7) % maxi(1, int(e.get("elke", 20)))
+		_bronnen.append(e)
 	if kamer == "bakkerij":
 		# the stone oven of `koekjes` (x 17..43, z 1..20): smoke out of its chimney
 		_bronnen.append({"soort": "rook", "x": 30.0, "z": 4.0, "y": 36.0, "elke": 16, "fase": 0})
@@ -226,13 +232,22 @@ func _bron_tik() -> void:
 		match str(b["soort"]):
 			"stoom":
 				_maak("stoom", b["x"] + _r(-3, 3), b["z"], b["y"], _r(-0.08, 0.08), 0.0,
-					_r(0.28, 0.4), 34, STOOM_KL, 1.4)
+					_r(0.28, 0.4), 34, b.get("kl", STOOM_KL), 1.4)
 			"rook":
 				_maak("rook", b["x"] + _r(-2, 2), b["z"], b["y"], _r(0.02, 0.12), 0.0,
 					_r(0.22, 0.32), 48, ROOK_KL, 1.8)
 			"bubbel":
 				_maak("bubbel", b["x"] + _r(-4, 4), b["z"] + _r(-1, 1), b["y"], 0.0, 0.0,
-					_r(0.2, 0.32), 44, BUBBEL_KL, 1.8)
+					_r(0.2, 0.32), 44, b.get("kl", BUBBEL_KL), 1.8)
+			"vonk":
+				# a spark: up, out and gone
+				_maak("fonkel", b["x"] + _r(-2, 2), b["z"], b["y"], _r(-0.3, 0.3), _r(-0.1, 0.3),
+					_r(0.3, 0.6), 16, b.get("kl", FONKEL_KL[_rnd.randi() % FONKEL_KL.size()]), 1.1)
+			"vlok":
+				# a flake (snow, a petal, a feather) that drifts down round its point
+				_maak("sneeuw", b["x"] + _r(-14, 14), b["z"] + _r(-14, 14), b["y"] + _r(-4, 6),
+					_r(-0.06, 0.1), _r(-0.04, 0.08), _r(-0.4, -0.25), 130,
+					b.get("kl", Color("#FFFFFF")), _r(0.7, 1.1))
 			"blad":
 				_maak("blad", b["x"] + _r(-8, 8), b["z"] + _r(-6, 6), b["y"] + _r(-4, 6),
 					_r(-0.1, 0.1), _r(-0.05, 0.15), -0.32, 110,

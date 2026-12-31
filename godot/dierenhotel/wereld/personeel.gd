@@ -28,7 +28,16 @@ extends RefCounted
 
 const AFSTAND := 15.0
 
-const LIJST := [
+## Everybody: the table below and who the rooms of `kamers/` bring along.  Made on
+## the first ask, not when the script loads: the room files are not compiled then.
+static var LIJST: Array:
+	get:
+		if _heel.is_empty():
+			_heel = VAST + KamerPakket.personeel()
+		return _heel
+static var _heel: Array = []
+
+const VAST := [
 	# ---- de begane grond
 	{"id": "p_balie", "kamer": "receptie", "kind": "konijn", "vacht": "konijn_grijs",
 		"pak": "receptie", "x": 80, "z": 6, "kijk": 1, "hoog": 3, "doet": ["kijk", "kwispel", "tril"]},

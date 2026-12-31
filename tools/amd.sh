@@ -48,7 +48,48 @@ RIJ
 fi
 [ $# -ge 1 ] || { sed -n '2,24p' "$0"; exit 2; }
 
-"${SSH[@]}" "mkdir -p $VER/tmp/log" || { echo "FOUT: de AMD-box antwoordt niet ($DOOS_SSH)"; exit 5; }
+# The box off or out of reach (2026-12-31: both big boxes were): the same thing
+# HERE, in a copy of its own under the main checkout's tmp/doos/<naam>, at most
+# HIER_SLOTS (8) such commands at once over all checkouts, together at most 70 %
+# of this PC in office hours and 90 % outside them.  HIER=1 skips the box, HIER=0
+# never falls back.
+hier() {
+  local hoofd copie kern pct code=0
+  hoofd="$(cd "$(git -C "$WORTEL" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)"
+  copie="$hoofd/tmp/doos/$NAAM"; mkdir -p "$copie/tmp/log" "$hoofd/tmp/doos/.slot"
+  kern=$(nproc); pct=90
+  if [ "$(date +%u)" -le 5 ] && [ "$(date +%H%M)" -ge 0815 ] && [ "$(date +%H%M)" -lt 1730 ]; then pct=70; fi
+  systemctl --user set-property --runtime rekenspel.slice CPUQuota=$((kern * pct))% CPUWeight=30 MemoryMax=22G 2>/dev/null
+  rsync -a --delete --exclude .git --exclude /tmp --exclude .godot/ \
+    --exclude godot/dierenhotel/build/web/ --exclude .claude/worktrees \
+    --exclude godot/dierenhotel/web/oor/modellen/ "$WORTEL/" "$copie/" || return 5
+  if [ -d "$hoofd/godot/dierenhotel/web/oor/modellen" ] && [ ! -d "$copie/godot/dierenhotel/web/oor/modellen" ]; then
+    cp -r "$hoofd/godot/dierenhotel/web/oor/modellen" "$copie/godot/dierenhotel/web/oor/"
+  fi
+  # a new class_name (or a first run) needs an import pass before anything loads
+  local som; som=$(cd "$copie/godot/dierenhotel" && grep -rhoE --include=*.gd '^class_name \w+' . | sort | sha1sum | cut -c1-16)
+  local eerst=""; [ "$(cat "$copie/godot/dierenhotel/.godot/klassen" 2>/dev/null)" = "$som" ] \
+    || eerst="tools/import.sh > tmp/log/import.log 2>&1 || { tail -30 tmp/log/import.log; exit 7; }; echo $som > godot/dierenhotel/.godot/klassen; "
+  while :; do
+    for n in $(seq "${HIER_SLOTS:-8}"); do
+      exec 9>"$hoofd/tmp/doos/.slot/$n"
+      if flock -n 9; then
+        ( cd "$copie" && export DH_LOG_DIR="$copie/tmp/log" XDG_CONFIG_HOME="$copie/tmp/godot-config" \
+          TEGELIJK="${TEGELIJK:-10}" && mkdir -p "$XDG_CONFIG_HOME" \
+          && systemd-run --user --quiet --scope --slice=rekenspel.slice nice -n 10 bash -c "$eerst$1" 9>&- ) || code=$?
+        if [ -n "${HAAL:-}" ]; then mkdir -p "$WORTEL/$HAAL"; rsync -a "$copie/$HAAL/" "$WORTEL/$HAAL/" || code=5; fi
+        return $code
+      fi
+    done
+    sleep 1.$((RANDOM % 10))
+  done
+}
+if [ "${HIER:-}" = 1 ]; then hier "$1"; exit $?; fi
+if ! "${SSH[@]}" "mkdir -p $VER/tmp/log" 2>/dev/null; then
+  [ "${HIER:-}" = 0 ] && { echo "FOUT: de AMD-box antwoordt niet ($DOOS_SSH)"; exit 5; }
+  echo "(de AMD-box antwoordt niet: het draait hier, in tmp/doos/$NAAM)" >&2
+  hier "$1"; exit $?
+fi
 rsync -a --delete --exclude .git --exclude /tmp --exclude .godot/ \
   --exclude godot/dierenhotel/build/web/ --exclude .claude/worktrees \
   "$WORTEL/" "$DOOS_SSH:$VER/" || exit 5

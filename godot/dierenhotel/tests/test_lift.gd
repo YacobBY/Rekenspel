@@ -17,7 +17,8 @@ const SCHERMEN := [Vector2i(1024, 768), Vector2i(768, 1024), Vector2i(360, 740),
 	Vector2i(740, 360)]
 
 ## The room the lift stops in on every floor, top down.
-const LIFTKAMERS := ["dakterras", "speelzaal", "winkels", "gang", "receptie", "wasserij"]
+const LIFTKAMERS := ["raketbasis", "berghut", "klokzolder", "glijbaan", "dakterras", "speelzaal",
+	"winkels", "gang", "receptie", "wasserij", "liftkamer"]
 
 var _gevraagd: Array[String] = []
 

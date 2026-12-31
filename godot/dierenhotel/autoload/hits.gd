@@ -114,6 +114,10 @@ class Spot extends RefCounted:
 	## the room instead of a label over its thing — the hotel's game entries and
 	## the bell, and whatever a game or the bill asks for with `paneel: true`.
 	var paneel := false
+	## A picture that names its own place on the glass (`BordSpel`, 2026-12-31):
+	## func() -> Rect2 in frame units; an empty one = placed like any other.  On an
+	## upright phone such a picture may run on over the panel, down to the card.
+	var rechthoek := Callable()
 	var pip: Control = null           ## a tile's mark over its thing in the room: glitter (`UiGlinster`), or the round pictogram of before (`PIPS`)
 	var eigen_reken := false          ## what a borrowed button was before (`leen`)
 	var eigen_vrij := false
@@ -136,6 +140,7 @@ func maak(o: Dictionary) -> String:
 	s.y = o.get("y", 0.0)
 	s.kind = o.get("kind", "btn")
 	s.geen_vlak = bool(o.get("geen_vlak", false))
+	s.rechthoek = o.get("rechthoek", Callable())
 	s.paar = bool(o.get("paar", true))
 	s.op = o.get("op", "auto")
 	s.prio = o.get("prio", 5)
@@ -640,6 +645,13 @@ func plaats() -> void:
 		if tegels.has(s.id):
 			_zet_tegel(s, tegels[s.id], mik, letter_nu)
 			continue
+		if s.rechthoek.is_valid():
+			var zelf: Rect2 = s.rechthoek.call()
+			if zelf.size.x > 1.0 and zelf.size.y > 1.0:
+				_zet_veld(s, zelf, mik)
+				_laatste[s.id]["op"] = "zelf"
+				_reserveer(zelf, kader)
+				continue
 		_geen_tegel(s)
 		if staand_nu and s.knoop is UiHotKnop:
 			(s.knoop as UiHotKnop).badge_binnen(s.knoop.position.x + s.knoop.size.x > kader.size.x - 14.0)

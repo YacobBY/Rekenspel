@@ -46,7 +46,8 @@ const POL_AANTAL := 5
 static func _extra() -> Array:
 	return [ArtDecorKeuken, ArtDecorWasserij, ArtDecorSlaapkamer, ArtDecorHotel,
 		ArtDecorSpeelzaal, ArtDecorBuiten, ArtDecorKas, ArtDecorWinkels,
-		ArtDecorBakkerij, ArtDecorMuziek, ArtDecorDak, ArtDecorPost, ArtDecorVersiering]
+		ArtDecorBakkerij, ArtDecorMuziek, ArtDecorDak, ArtDecorPost, ArtDecorVersiering] \
+		+ KamerPakket.alle()
 
 static func alle_namen() -> Array[String]:
 	var uit: Array[String] = []
