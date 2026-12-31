@@ -29,37 +29,48 @@ func test_zonder_gasten() -> void:
 # ------------------------------------------------------------- het rekenwerk
 
 func test_het_voorbeeld_van_het_ontwerp() -> void:
-	gelijk(str(AftellenBeurt.rij(5, 4, 6, 0)["rij"]), str([94, 87, 80, 73, 66, 59]), "5 gasten, dag 6")
+	gelijk(str((AftellenBeurt.rij(5, 4, 6, 0)["rij"] as Array).slice(0, 5)), str([94, 87, 80, 73, 66]), "5 gasten, dag 6")
 
-## One rule, seen in the three numbers that are given, makes the three that are asked; the
-## asked part crosses a ten (groep 4) or a hundred (groep 5): never a row that only peels
-## off units.
+## One rule, seen in the three numbers that are given, makes the two that come next and the
+## one that is hidden further down; that one lies across a ten (groep 4) or a hundred
+## (groep 5) from the number before it, which the child did not write himself.
 func test_elke_rij_telt_af_met_een_regel() -> void:
 	var soorten := {4: {}, 5: {}}
+	var over := {}
 	elke_beurt(func(b: Dictionary, n: int, band: int, dag: int, nr: int) -> void:
 		var wat := "groep %d, %d gasten, dag %d, beurt %d" % [band, n, dag, nr]
 		var r: Array = b["rij"]
-		gelijk(r.size(), 6, "%s: zes treden" % wat)
-		waar(int(r[0]) <= (100 if band == 4 else 1000) and int(r[5]) > 0, "%s: %s past bij de groep" % [wat, str(r)])
-		var over := false
-		for i in range(1, 6):
+		var half: bool = str(b["soort"]) == "half"
+		gelijk(r.size(), 7 if half else 8, "%s: %s" % [wat, str(r)])
+		waar(int(r[0]) <= (100 if band == 4 else 1000) and int(r[-1]) > 0, "%s: %s past bij de groep" % [wat, str(r)])
+		for i in range(1, r.size()):
 			waar(int(r[i]) < int(r[i - 1]), "%s: hij telt AF" % wat)
-			if str(b["soort"]) == "half":
+			if half:
 				gelijk(int(r[i]) * 2, int(r[i - 1]), "%s: telkens de helft" % wat)
+			elif i == int(b["gat"]):
+				gelijk(int(r[i - 1]) - int(r[i]), int(b["d"]) * (int(b["over"]) + 1), "%s: over het gat dezelfde regel" % wat)
+				waar(int(b["over"]) >= 1, "%s: er is echt iets overgeslagen" % wat)
 			else:
 				gelijk(int(r[i - 1]) - int(r[i]), int(b["d"]), "%s: telkens dezelfde sprong" % wat)
+		gelijk(int(b["gat"]), -1 if half else 5, "%s: waar de rij overslaat" % wat)
+		if not half:
 			var maat := 10 if band == 4 else 100
-			if i >= 3 and int(r[i]) / maat < int(r[i - 1]) / maat:
-				over = true
-		waar(over, "%s: het gevraagde stuk %s gaat over een %s" % [wat, str(r), "tiental" if band == 4 else "honderdtal"])
+			waar(int(r[6]) / maat < int(r[5]) / maat, "%s: %d naar %d gaat over een %s" % [wat, r[5], r[6], "tiental" if band == 4 else "honderdtal"])
+			over[int(b["over"])] = true
+		var asked := AftellenBeurt.gevraagd(b)
+		gelijk((b["vragen"] as Array).size(), 3, "%s: drie tanks" % wat)
 		for i in 3:
 			var v: Dictionary = b["vragen"][i]
-			gelijk(int(v["goed"]), int(r[3 + i]), "%s: vraag %d is trede %d" % [wat, i, 3 + i])
-			gelijk(str(v["som"]), "%d · %d · %d · __" % [r[i], r[i + 1], r[i + 2]], "%s: de som is de rij" % wat)
-			waar((v["liever"] as Array).size() >= 3, "%s: echte vergissingen genoeg" % wat)
+			var j: int = asked[i]
+			gelijk(int(v["goed"]), int(r[j]), "%s: vraag %d is getal %d" % [wat, i, j])
+			gelijk(str(v["som"]), "%d · __ · %d" % [r[j - 1], r[j + 1]] if i == 2 else "%d · %d · %d · __" % [r[j - 3], r[j - 2], r[j - 1]], "%s: de som is de rij" % wat)
+			waar((v["liever"] as Array).size() >= 3, "%s: echte vergissingen genoeg (%s)" % [wat, str(v["liever"])])
+			waar(i < 2 or not (v["liever"] as Array).has(int(r[j + 1])), "%s: wat ernaast staat is geen antwoord" % wat)
 		(soorten[band] as Dictionary)["%s%d" % [b["soort"], int(b["d"])]] = true)
-	gelijk((soorten[4] as Dictionary).size(), 7, "groep 4: alle sprongen 3 tot en met 9")
+	gelijk(str((soorten[4] as Dictionary).keys().size()), "5", "groep 4: de sprongen 4, 6, 7, 8 en 9")
+	waar(not soorten[4].has("min3") and not soorten[4].has("min5"), "groep 4: geen sprong van 3 of 5 meer")
 	gelijk((soorten[5] as Dictionary).size(), 9, "groep 5: acht sprongen en halveren")
+	waar(over.size() >= 4, "het gat is niet altijd even groot (%s)" % str(over.keys()))
 
 func test_de_vergissingen() -> void:
 	gelijk(AftellenBeurt.kleinste_van_grootste(86, 7), 81, "86 − 7 = 81: het kleine cijfer van het grote")
@@ -68,12 +79,12 @@ func test_de_vergissingen() -> void:
 ## More guests is another jump: N is in the numbers.
 func test_de_gasten_zitten_in_de_sprong() -> void:
 	var d := {}
-	for n in range(1, 8):
+	for n in range(1, 6):
 		d[AftellenBeurt.rij(n, 4, 3, 0)["d"]] = true
-	gelijk(d.size(), 7, "zeven groepen gasten, zeven sprongen")
+	gelijk(d.size(), 5, "vijf groepen gasten, vijf sprongen")
 
 ## Every jump comes round, however many turns a day he plays (2026-12-31: once a day it was
-## two of the eight jumps of groep 5, twice a day two of the seven of groep 4).
+## two of the eight jumps of groep 5, twice a day never a halving row).
 func test_elke_sprong_komt_langs() -> void:
 	for n in range(1, 9):
 		for per_dag in [1, 2, 3]:
@@ -81,10 +92,10 @@ func test_elke_sprong_komt_langs() -> void:
 			var vijf := {}
 			for nr in 24:
 				var dag: int = 1 + nr / per_dag
-				if nr < 7:
+				if nr < 5:
 					vier[int(AftellenBeurt.rij(n, 4, dag, nr)["d"])] = true
 				vijf[int(AftellenBeurt.rij(n, 5, dag, nr)["d"])] = true
-			gelijk(vier.size(), 7, "groep 4, %d gasten, %d per dag: zeven beurten, zeven sprongen" % [n, per_dag])
+			gelijk(vier.size(), 5, "groep 4, %d gasten, %d per dag: vijf beurten, vijf sprongen" % [n, per_dag])
 			gelijk(vijf.size(), 9, "groep 5, %d gasten, %d per dag: acht sprongen en halveren (%s)" % [n, per_dag, str(vijf.keys())])
 
 ## A guest who strolls stands where the child sees him: not behind the desk (2026-12-31:
@@ -97,22 +108,34 @@ func test_niemand_kuiert_achter_de_lessenaar() -> void:
 
 # ------------------------------------------------------------- het plaatje
 
-## What the picture knows never holds the number that is asked.
+## What the picture knows never holds the number that is asked, nor the ones further down
+## before the tower has rolled there: with 45 in sight the two before it are no question.
 func test_het_bord_verklapt_niets() -> void:
-	for geval in [[5, 4], [8, 5]]:
+	for geval in [[5, 4], [8, 5], [3, 5]]:
 		op()
 		wereld(geval[0], geval[1])
 		Games.start(spel())
 		var g := draait()
+		var half: bool = str(g.B["soort"]) == "half"
+		var rij: Array = g.B["rij"]
 		for i in 3:
 			waar(await tot_vraag(i), "vraag %d komt" % i)
 			await beelden(2)
-			gelijk((g.bord().p["rij"] as Array).size(), 3 + i, "er staan %d getallen op de toren" % (3 + i))
-			waar(not JSON.stringify(g.bord().p).contains(str(int(g.vraag()["goed"]))) \
-				or str(g.bord().p["rij"]).contains(str(int(g.vraag()["goed"]))), "het antwoord staat nergens")
-			waar(not g.bord().p.has("beurt"), "de beurt zelf gaat niet mee")
+			var p: Dictionary = g.bord().p
+			var treden: Array = p["treden"]
+			var plek: int = p["tanks"][i]
+			gelijk(int(treden[plek]), AftellenBord.DONKER, "vraag %d: die trede is donker" % i)
+			waar(not treden.has(int(g.vraag()["goed"])), "het antwoord staat nergens")
+			waar(plek >= int(p["van"]) and plek < int(p["van"]) + AftellenBord.RUITEN, "de gevraagde trede is in beeld")
+			gelijk(treden.count(AftellenBord.SPRONG), 0 if half else 1, "het gat")
+			if i < 2:
+				waar(not treden.has(int(rij[-1])), "wat verder naar onder staat is nog niet te zien")
+			else:
+				gelijk([int(treden[plek - 1]), int(treden[plek + 1])], [int(rij[-3]), int(rij[-1])], "de buren van het gat staan er")
+				waar(plek + 1 < int(p["van"]) + AftellenBord.RUITEN, "allebei in beeld")
+			waar(not p.has("beurt"), "de beurt zelf gaat niet mee")
 			await antwoord_goed(g, g.vraag())
-			gelijk((g.bord().p["rij"] as Array).size(), 4 + i, "goed: het getal gaat aan")
+			gelijk(int((g.bord().p["treden"] as Array)[plek]), int(rij[AftellenBeurt.gevraagd(g.B)[i]]), "goed: het getal gaat aan")
 		af()
 
 ## A miss leaves the panel dark; the picture only shows that nothing came.
@@ -126,7 +149,7 @@ func test_na_een_misser_blijft_het_paneel_donker() -> void:
 	await antwoord_mis(g, g.vraag())
 	var b := g.bord() as AftellenBord
 	gelijk(b.film, "mis", "de slang zakt")
-	gelijk((b.p["rij"] as Array).size(), 3, "er komt geen getal bij")
+	gelijk((b.p["treden"] as Array).count(AftellenBord.DONKER), 5, "er komt geen getal bij")
 	gelijk(b._vol(0), 0.0, "en er zit niets in de tank")
 	await wacht(AftellenBord.MIS_S + 0.2)
 	gelijk(b.film, "", "daarna is alles weer als eerst")
@@ -268,7 +291,8 @@ func test_elke_film_tekent_op_elk_formaat() -> void:
 		_lg.add_child(b)
 		b.size = maat
 		for film in ["", "vul", "mis", "toet", "klaar", "tel", "vlucht", "ruimte"]:
-			b.zet({"rij": [992, 496, 248, 124, 62, 31], "stap": 2, "fase": "vraag" if film in ["", "mis", "toet"] else "feest",
+			b.zet({"treden": [985, 910, 835, 760, 685, AftellenBord.SPRONG, 535, 460, 385], "tanks": [3, 4, 7], "van": 3,
+				"stap": 2, "fase": "vraag" if film in ["", "mis", "toet"] else "feest",
 				"gast": State.s["gasten"][0]["id"], "band": 5, "anderen": [State.s["gasten"][1]["id"]], "knop": true})
 			for tijd in [0.0, 0.9, 3.0]:
 				b.proef_film(film, tijd)
@@ -276,10 +300,13 @@ func test_elke_film_tekent_op_elk_formaat() -> void:
 		var k: Rect2 = b.doelen()[0]["vak"]
 		waar(b.vak().encloses(k) and k.size.x >= 44.0 and k.size.y >= 28.0, "%s: de knop is te raken (%s)" % [str(maat), str(k)])
 		var m := b._maten(b.vak())
-		for i in 6:
+		for i in range(3, 9):
 			var r := b._paneel_vak(m, i)
+			waar(b._zicht(m, i) > 0.98, "%s: trede %d is er helemaal" % [str(maat), i])
 			waar(b.vak().encloses(r) and r.size.y >= 26.0, "%s: trede %d ligt in het plaatje (%s)" % [str(maat), i, str(r)])
 			waar(r.end.y <= k.position.y + 4.0, "%s: ... en boven de knop" % str(maat))
+		for i in 3:
+			waar(b._zicht(m, i) < 0.02, "%s: trede %d is weggerold" % [str(maat), i])
 		b.queue_free()
 	af()
 
@@ -293,7 +320,7 @@ func test_het_aftellen_staat_heel_in_beeld() -> void:
 		var b := AftellenBord.new()
 		_lg.add_child(b)
 		b.size = maat
-		b.zet({"rij": [94, 87, 80, 73, 66, 59], "stap": 2, "fase": "feest", "gast": State.s["gasten"][0]["id"]})
+		b.zet({"treden": [94, 87, 80, 73, 66, AftellenBord.SPRONG, 45, 38, 31], "tanks": [3, 4, 7], "van": 3, "stap": 2, "fase": "feest", "gast": State.s["gasten"][0]["id"]})
 		var m := b._maten(b.vak())
 		var q := b.tel_plek(b.vak(), m)
 		var vak := Rect2(Vector2(q.x, q.y) - Vector2(q.z * 0.32, q.z * 0.36), Vector2(q.z * 0.64, q.z * 0.72))
@@ -303,3 +330,13 @@ func test_het_aftellen_staat_heel_in_beeld() -> void:
 		waar(not vak.has_point(raam) and vak.get_center().distance_to(raam) > 16.0 * s, "%s: ... en niet over het raam" % str(maat))
 		b.queue_free()
 	af()
+
+## The row the child made hangs whole under the space picture, also with eight numbers of
+## three digits, and no number runs out of its frame.
+func test_de_hele_rij_past_onder_de_sterren() -> void:
+	for maat in [Vector2(352, 310), Vector2(352, 414), Vector2(472, 300), Vector2(700, 170), Vector2(1000, 480)]:
+		var e := minf(maat.x, maat.y * 1.15)
+		var letter := clampf(e * 0.05, 14.0, 26.0)
+		var stap_ := minf((maat.x - 12.0) / 8.34, letter * 2.7)
+		var breed := AftellenBord.VET.get_string_size("985", HORIZONTAL_ALIGNMENT_LEFT, -1, int(letter)).x
+		waar(breed <= stap_ * 0.92 - 2.0, "%s: 985 past in zijn lijst (%.0f in %.0f)" % [str(maat), breed, stap_ * 0.92])

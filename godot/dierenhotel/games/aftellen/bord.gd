@@ -5,6 +5,10 @@ extends BordVlak
 ## from top to bottom, and at its foot the desk with the pump and the big red button.  The
 ## hose runs from the desk to the rocket.
 ##
+## The tower is longer than the picture: it shows `RUITEN` rungs of it, from `p.van` on, and
+## rolls up when the count goes on further down.  Where the row skips numbers there is a gap
+## in the tower with three dots (`SPRONG`), so nobody takes the next number for the next step.
+##
 ## It plays its own little films (`speel(naam)`), drawn from two clocks: `t` (its small life:
 ## stars, steam, a blink; stands still in reduced motion) and `ft` (seconds into the film):
 ##   vul     the panel lights, the pump runs, the tank fills
@@ -26,6 +30,9 @@ const RUIMTE_S := 1.9
 
 const NACHT := [Color("#141D42"), Color("#3C4A8C")]
 const RUIM := [Color("#0C1030"), Color("#2A1F5C")]
+const RUITEN := 6             ## the rungs in the picture
+const DONKER := -1            ## a rung whose number is not known yet ...
+const SPRONG := -2            ## ... and the place where the row skips some
 const INKT := Color("#20284A")
 const BORD := Color("#2A3358")
 const BORD_UIT := Color("#212947")
@@ -39,6 +46,7 @@ var ft := 0.0
 var t := 0.0
 var _na := 0.0
 var _proef := false
+var _rol := -1.0              ## the first rung in the picture; it slides to `p.van`
 
 func speel(naam: String) -> void:
 	film = naam
@@ -53,6 +61,10 @@ func _process(delta: float) -> void:
 	var leeft := World.levendig()
 	if leeft:
 		t += delta
+	var doel := float(p.get("van", 0))
+	if _rol != doel and not p.is_empty():
+		_rol = doel if _rol < 0.0 or Ui.rust_modus() else move_toward(_rol, doel, delta * 3.0)
+		queue_redraw()
 	if Ui.dutje.slaapt() != _sliep:       # without the living world nobody else redraws
 		_sliep = not _sliep
 		queue_redraw()
@@ -73,6 +85,7 @@ func proef_film(naam: String, tijd: float) -> void:
 	film = naam
 	ft = tijd
 	t = tijd + 0.4
+	_rol = float(p.get("van", 0))
 	queue_redraw()
 
 # --------------------------------------------------------------- hulpjes
@@ -122,8 +135,8 @@ func tekst(mid: Vector2, zin: String, maat: float, kl: Color, omlijn := Color.TR
 func _stap() -> int:
 	return int(p.get("stap", 0))
 
-func _rij() -> Array:
-	return p.get("rij", [])
+func _treden() -> Array:
+	return p.get("treden", [])
 
 func _doelen(v: Rect2) -> Array:
 	if not bool(p.get("knop", false)) or p.is_empty():
@@ -158,12 +171,31 @@ func _maten(v: Rect2) -> Dictionary:
 	return {"s": s, "raket": Vector2(rx, ry), "tx": tx, "tb": tb, "pw": pw, "rh": rh, "kol": kol,
 		"per": per, "top": top, "voet": voet, "grond": ry - 20.0 * s, "knop": knop, "ligt": ligt}
 
+## Place `i` of the tower as it is rolled now.  In two columns it rolls sideways.
 func _paneel_vak(m: Dictionary, i: int) -> Rect2:
-	var k := i / int(m["per"])
-	var r := i % int(m["per"])
+	var per := int(m["per"])
+	var van := maxf(0.0, _rol)
 	var links: float = m["tx"] - (float(m["pw"]) * float(m["kol"]) + 6.0 * float(int(m["kol"]) - 1)) * 0.5
-	return Rect2(links + float(k) * (float(m["pw"]) + 6.0), float(m["top"]) + float(r) * float(m["rh"]) + 2.5,
+	var k := 0.0
+	var r := float(i) - van
+	if int(m["kol"]) == 2:
+		# only by whole columns, or a rung would jump from one to the other
+		van = van / maxf(1.0, float(p.get("van", 0))) * float(per) if float(p.get("van", 0)) > 0.0 else 0.0
+		k = float(i / per) - van / float(per)
+		r = float(i % per)
+	return Rect2(links + k * (float(m["pw"]) + 6.0), float(m["top"]) + r * float(m["rh"]) + 2.5,
 		float(m["pw"]), float(m["rh"]) - 5.0)
+
+## How much of place `i` is in the picture: 1 on the tower, 0 rolled off it.
+func _zicht(m: Dictionary, i: int) -> float:
+	var r := _paneel_vak(m, i)
+	var tl: float = m["top"]
+	if int(m["kol"]) == 2:
+		var stap_ := float(m["pw"]) + 6.0
+		var x0: float = float(m["tx"]) - stap_
+		return clampf(1.0 - maxf(x0 - r.position.x, r.end.x - x0 - 2.0 * stap_) / (stap_ * 0.6), 0.0, 1.0)
+	var rh: float = m["rh"]
+	return clampf(1.0 - maxf(tl - r.position.y, r.end.y - tl - rh * float(RUITEN)) / (rh * 0.6), 0.0, 1.0)
 
 # --------------------------------------------------------------- het tekenen
 
@@ -406,16 +438,22 @@ func _toren(m: Dictionary, schuif: Vector2) -> void:
 	var aan := 0.5 + 0.5 * cos(t * 2.6)
 	draw_circle(Vector2(tx, top - 6.0), 11.0, Color(1.0, 0.4, 0.34, 0.25 * aan))
 	draw_circle(Vector2(tx, top - 6.0), 5.0, Color("#FF6B5E").lightened(0.35 * aan))
-	for i in 6:
-		_trede(m, i, schuif)
+	for i in _treden().size():
+		var a := _zicht(m, i)
+		if a > 0.02:
+			_trede(m, i, schuif, a)
 
-## One rung: a number that stands there, the one that is asked, or one still dark.
-func _trede(m: Dictionary, i: int, schuif: Vector2) -> void:
+## One rung: a number that stands there, the one that is asked, or one still dark; or the
+## gap where the row skips some.  `a` = how much of it is there while the tower rolls.
+func _trede(m: Dictionary, i: int, schuif: Vector2, a: float) -> void:
 	var r := _paneel_vak(m, i)
 	r.position += schuif
-	var rij := _rij()
-	var vraag := i - 3
-	var staat := i < rij.size()
+	var getal := int(_treden()[i])
+	if getal == SPRONG:
+		_sprong(r, a)
+		return
+	var vraag: int = (p.get("tanks", []) as Array).find(i)
+	var staat := getal != DONKER
 	var nu := vraag == _stap() and str(p.get("fase", "")) == "vraag"
 	var kleur: Color = R.BRANDSTOF[vraag] if vraag >= 0 else R.STAAL
 	var vlak := BORD if staat or nu else BORD_UIT
@@ -427,35 +465,42 @@ func _trede(m: Dictionary, i: int, schuif: Vector2) -> void:
 	if nu:
 		var f := 0.5 + 0.5 * sin(t * 4.0)
 		rand = GOUD.lerp(Color.WHITE, 0.35 * f)
-		paneel(r.grow(2.5 + 1.5 * f), Color(GOUD, 0.22 + 0.16 * f), 11.0)
+		paneel(r.grow(2.5 + 1.5 * f), Color(GOUD, (0.22 + 0.16 * f) * a), 11.0)
 		if film == "mis":
 			vlak = BORD_UIT
 			rand = GOUD.darkened(0.55 if fmod(ft, 0.24) < 0.12 and ft < 0.8 else 0.3)
-	paneel(r, vlak, 8.0, rand, 3 if staat or nu else 2)
+	paneel(r, Color(vlak, a), 8.0, Color(rand, a), 3 if staat or nu else 2)
 	# the colour of its tank, a tab along the left side
 	if vraag >= 0:
-		paneel(Rect2(r.position + Vector2(6, 6), Vector2(7, r.size.y - 12.0)), kleur if staat else Color(kleur, 0.42), 3.0)
+		paneel(Rect2(r.position + Vector2(6, 6), Vector2(7, r.size.y - 12.0)), Color(kleur, a if staat else 0.42 * a), 3.0)
 	var maat := clampf(minf(r.size.y * 0.80, r.size.x * 0.34), 18.0, 36.0)
 	var mid := r.get_center() + Vector2(2.0 if vraag >= 0 else -3.0, 0.0)
 	if staat:
-		tekst(mid, str(int(rij[i])), maat * pop, CIJFER if vraag < 0 else kleur.lightened(0.55))
+		tekst(mid, str(getal), maat * pop, Color(CIJFER if vraag < 0 else kleur.lightened(0.55), a))
 	elif nu:
 		var w := sin(ft * 26.0) * 4.0 * maxf(0.0, 1.0 - ft / 0.6) if film == "mis" else 0.0
-		tekst(mid + Vector2(w, 0), "?", maat, GOUD if film != "mis" else GOUD.darkened(0.35))
-	# its lamp
+		tekst(mid + Vector2(w, 0), "?", maat, Color(GOUD if film != "mis" else GOUD.darkened(0.35), a))
+	# its lamp; the light runs over the rungs that are in the picture
 	var lp := Vector2(r.end.x - 12.0, r.get_center().y)
 	var licht := 1.0 if staat else 0.0
 	var lk := Color("#8CF0B0") if vraag < 0 else kleur
+	var hoog := float(RUITEN - 1 - i + int(p.get("van", 0)))
 	if film == "toet":
-		var af := ft * 8.0 - float(5 - i)
+		var af := ft * 8.0 - hoog
 		licht = clampf(1.0 - absf(af - 1.0) * 0.6, 0.0, 1.0)
 		lk = GOUD
 	elif film == "klaar" or film == "tel":
-		licht = 0.35 + 0.65 * maxf(0.0, sin(ft * 9.0 - float(5 - i) * 0.9))
+		licht = 0.35 + 0.65 * maxf(0.0, sin(ft * 9.0 - hoog * 0.9))
 		lk = GOUD
-	draw_circle(lp, 5.0, Color("#46517A").lerp(lk, licht))
+	draw_circle(lp, 5.0, Color(Color("#46517A").lerp(lk, licht), a))
 	if licht > 0.3:
-		draw_circle(lp, 9.0, Color(lk, 0.22 * licht))
+		draw_circle(lp, 9.0, Color(lk, 0.22 * licht * a))
+
+## Here the count goes on without us: no rung, only the bare tower and three dots.
+func _sprong(r: Rect2, a: float) -> void:
+	var c := r.get_center()
+	for j in 3:
+		draw_circle(c + Vector2(0, (float(j) - 1.0) * r.size.y * 0.32), clampf(r.size.y * 0.09, 2.6, 4.5), Color(CIJFER, 0.9 * a))
 
 ## The desk at the foot of the tower: the pump on the left, the big red button on top.
 func _lessenaar(m: Dictionary, schuif: Vector2) -> void:
@@ -901,19 +946,29 @@ func _spoor(v: Rect2, e: float, u: float, raket: Vector2) -> void:
 
 ## ... and its numbers along the foot, in the order of the count.
 func _rijtje(v: Rect2, e: float, u: float) -> void:
-	var rij := _rij()
-	var mx := v.size.x * 0.5
-	var n := rij.size()
+	var rij := _treden()
+	var tanks: Array = p.get("tanks", [])
+	# the gap is a third as wide as a number
+	var n := 0.0
+	for g in rij:
+		n += 0.34 if int(g) == SPRONG else 1.0
 	var maat := clampf(e * 0.05, 14.0, 26.0)
-	var stap_ := minf(v.size.x - 24.0, e * 1.02) / float(maxi(1, n))
-	for i in n:
-		var aan := _zacht(float(i) * 0.12, float(i) * 0.12 + 0.3, u)
+	var stap_ := minf((v.size.x - 12.0) / maxf(1.0, n), maat * 2.7)
+	var x := v.size.x * 0.5 - n * stap_ * 0.5
+	for i in rij.size():
+		var br := stap_ * (0.34 if int(rij[i]) == SPRONG else 1.0)
+		var q := Vector2(x + br * 0.5, v.size.y - maat * 1.05)
+		x += br
+		var aan := _zacht(float(i) * 0.1, float(i) * 0.1 + 0.3, u)
 		if aan <= 0.0:
 			continue
-		var x := mx + (float(i) - float(n - 1) * 0.5) * stap_
-		var q := Vector2(x, v.size.y - maat * 1.05)
-		var kl: Color = CIJFER if i < 3 else (R.BRANDSTOF[i - 3] as Color).lightened(0.35)
-		paneel(Rect2(q - Vector2(stap_ * 0.44, maat * 0.78), Vector2(stap_ * 0.88, maat * 1.56)), Color(INKT, 0.86 * aan), 9.0, Color(kl, aan), 2)
+		if int(rij[i]) == SPRONG:
+			for j in 3:
+				draw_circle(q + Vector2((float(j) - 1.0) * br * 0.32, 0), 1.7, Color(CIJFER, aan))
+			continue
+		var tank := tanks.find(i)
+		var kl: Color = CIJFER if tank < 0 else (R.BRANDSTOF[tank] as Color).lightened(0.35)
+		paneel(Rect2(q - Vector2(stap_ * 0.46, maat * 0.78), Vector2(stap_ * 0.92, maat * 1.56)), Color(INKT, 0.86 * aan), 7.0, Color(kl, aan), 2)
 		tekst(q, str(int(rij[i])), maat * (0.6 + 0.4 * aan), Color(kl, aan))
 
 func _lijntje(a: Vector2, b: Vector2, u: float) -> void:

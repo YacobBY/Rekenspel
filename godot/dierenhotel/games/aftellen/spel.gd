@@ -1,9 +1,10 @@
 extends BordSpel
 ## Aftellen maar! 🚀 — Raketbasis (2026-12-31; design `docs/ontwerp/tien-kamers.md`, spec
 ## `.fanout/specs/godot/games-i-aftellen.md`).  The countdown runs DOWN the launch tower, a
-## number per rung; the fuel runs UP the rocket, a tank per right number.  Three written
-## numbers fill three tanks, and then it really goes: three, two, one, through the clouds
-## and into space.  No row, no launch.
+## number per rung; the fuel runs UP the rocket, a tank per right number.  The next two are
+## written; then the tower rolls on further down the count, where one number is missing in the
+## middle.  Three written numbers fill three tanks, and then it really goes: three, two, one,
+## through the clouds and into space.  No row, no launch.
 ##
 ## The picture is `AftellenBord`; it plays its own little films (`speel`), this script says
 ## which and when, and what they sound like.
@@ -40,17 +41,39 @@ func start(c: SpelCtx) -> void:
 	_getoet = false
 	super(c)
 
-## Only what the child may know: the numbers that stand on the tower.  The next one is not
-## in it until it was right.
+## Only what the child may know: the numbers that stand on the tower.  One that is still
+## asked is not in it until it was right, and neither are the three further down before the
+## tower has rolled there.  `treden` from top to bottom: a number, or DONKER or SPRONG.
 func bord_params() -> Dictionary:
-	var r: Array = B.get("rij", [])
-	var weet := Beurt.GEGEVEN + stap() + (0 if fase() == "vraag" else 1)
 	var anderen: Array = []
 	for id in spelers():
 		if id != gast_id() and anderen.size() < 4:
 			anderen.append(id)
-	return {"rij": r.slice(0, weet), "stap": stap(), "fase": fase(), "gast": gast_id(),
+	var treden := _treden()
+	return {"treden": treden, "tanks": _tanks(), "van": treden.size() - AftellenBord.RUITEN if stap() == 2 else 0,
+		"stap": stap(), "fase": fase(), "gast": gast_id(),
 		"band": int(S.get("band", 4)), "anderen": anderen, "knop": _knop_aan(), "start": _wacht_start}
+
+func _treden() -> Array:
+	var uit: Array = []
+	if B.is_empty():
+		return uit
+	var r: Array = B["rij"]
+	var asked := Beurt.gevraagd(B)
+	for i in r.size():
+		if i == int(B["gat"]):
+			uit.append(AftellenBord.SPRONG)
+		var tank := asked.find(i)
+		var weet: bool = i <= asked[1] or stap() == 2
+		if tank >= 0:
+			weet = tank < stap() or (tank == stap() and fase() != "vraag")
+		uit.append(int(r[i]) if weet else AftellenBord.DONKER)
+	return uit
+
+## The rungs that fill a tank, as places in `treden`.
+func _tanks() -> Array:
+	return [] if B.is_empty() else Beurt.gevraagd(B).map(func(i: int) -> int:
+		return i + (1 if int(B["gat"]) >= 0 and i >= int(B["gat"]) else 0))
 
 func _b() -> AftellenBord:
 	return bord() as AftellenBord
