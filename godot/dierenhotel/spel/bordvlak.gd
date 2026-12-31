@@ -40,6 +40,39 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_NONE
 	clip_contents = true
+	add_child(Sluier.new())
+
+## While the animal of the turn naps (`UiDutje`) dusk falls over the whole
+## picture, with a moon and a few z's: every board draws its own animal and none
+## of them lay down, so a child tapped on in a picture that looked wide awake.
+class Sluier extends Control:
+	var _a := 0.0
+	var _t := 0.0
+	func _init() -> void:
+		name = "Sluier"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		z_index = 1
+	func _process(delta: float) -> void:
+		var doel := 1.0 if Ui.dutje.slaapt() else 0.0
+		if _a == doel and doel == 0.0:
+			return
+		_a = move_toward(_a, doel, delta * 3.0)
+		_t += delta if World.levendig() else 0.0
+		queue_redraw()
+	func _draw() -> void:
+		if _a <= 0.0:
+			return
+		var o := get_parent_control().size
+		draw_rect(Rect2(Vector2.ZERO, o), Color(0.11, 0.13, 0.32, 0.46 * _a))
+		var m := Vector2(o.x - 34.0, 32.0)
+		draw_circle(m, 19.0, Color(1.0, 0.93, 0.7, 0.95 * _a))
+		draw_circle(m + Vector2(8.0, -5.0), 16.0, Color(0.27, 0.3, 0.5, _a))
+		var f := UiThema.laad_font(true)
+		for i in 3:
+			var h := fposmod(_t * 0.35 + float(i) / 3.0, 1.0) if _t > 0.0 else float(i) / 3.0
+			draw_string(f, m + Vector2(-30.0 - 20.0 * h, 26.0 - 26.0 * h), "z", HORIZONTAL_ALIGNMENT_LEFT, -1,
+				14 + int(12.0 * h), Color(1, 1, 1, _a * (1.0 - h * 0.6)))
 
 func inhoud_maat() -> Vector2:
 	var m: Vector2 = meet.call() if meet.is_valid() else custom_minimum_size

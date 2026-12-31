@@ -260,6 +260,15 @@ const STAART_MIN := 7.0     ## its length, at least and ...
 const STAART_MAX := 16.0    ## ... at most — it points, it never reaches over the thing
 
 var _vul := Color(UiThema.WOLK_INFO, UiThema.INFO_VUL_ALFA)
+
+## Not see-through: a bubble that lies over a sentence instead of over the room.
+func ondoorzichtig() -> void:
+	var rij := icoon_label.get_parent() as HBoxContainer if icoon_label != null else null
+	if rij != null:
+		rij.alignment = BoxContainer.ALIGNMENT_CENTER
+	if _vul.a < 1.0:
+		_vul.a = 1.0
+		queue_redraw()
 var _doel := Vector2.INF     ## what the tail points at, in this bubble's own units
 
 ## Point the tail at `doel` (in this bubble's own coordinates); `Vector2.INF`

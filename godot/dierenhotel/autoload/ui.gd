@@ -1196,6 +1196,12 @@ func toast(tekst: String, soort: String = "") -> void:
 			# with his bubble.  After the last answer the foot of the panel is free.
 			if staand() and balk_strook_node() == null and not Hits.paneel_bezet():
 				y = band.size.y - maat.y - 10.0
+				# ... unless the card stands there (a tall game's closing sentence):
+				# "Nieuwe sticker!" lay right over it (2026-12-31)
+				var kn := balk_kaart_node()
+				if balk_kaart_voet() and kn != null:
+					y = kn.get_global_rect().position.y - toastlaag.get_global_rect().position.y \
+						- band.position.y - maat.y - 8.0
 	doos.position = band.position + Vector2(band.size.x * 0.5 - maat.x * 0.5, maxf(12.0, y))
 	_toast = doos
 	_toast_tijd = TOAST_MS / 1000.0

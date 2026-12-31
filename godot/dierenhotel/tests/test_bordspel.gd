@@ -95,3 +95,48 @@ func test_de_vinger() -> void:
 	b.druk(Vector2(150, 30))
 	gelijk(kreeg.size(), 1, "en niets als het niet mag")
 	b.free()
+
+## "Nog een keer" and the nap lie over the card's sentence, never over the picture
+## the child has to read (play round, 2026-12-31); during the nap it is dusk in the
+## picture; the sticker's toast stands above the closing sentence, not on it.
+func test_het_bericht_na_een_misser_ligt_op_de_kaart() -> void:
+	for maat in [Vector2i(360, 660), Vector2i(360, 780)]:
+		await op_staand(maat, 4, 4)
+		waar(await tot_vraag(0), "%s: de vraag" % str(maat))
+		var g := draait()
+		await antwoord_mis(g, g.vraag())
+		await beelden(4)
+		var hits := Hits.debug()
+		var id := Ui.MIS_WOLK + "bordproef_kaart"
+		waar(hits.has(id), "%s: het bericht is er" % str(maat))
+		if hits.has(id):
+			var w: Rect2 = hits[id]["rect"]
+			var k: Rect2 = hits["bordproef_kaart"]["rect"]
+			waar(w.grow(1.0).encloses(Rect2(k.position + Vector2(0, k.size.y * 0.4), Vector2(k.size.x, 2.0))),
+				"%s: het ligt over de zin (%s, %s)" % [str(maat), str(w), str(k)])
+			waar(w.intersection(hits["bordproef_bord"]["rect"]).size.y <= 12.0,
+				"%s: en niet over het plaatje (%s)" % [str(maat), str(w)])
+		await af_staand()
+
+func test_tijdens_een_dutje_schemert_het_in_het_plaatje() -> void:
+	op()
+	wereld(4, 4)
+	Ui.dutje.aan = true
+	waar(Games.start(spel()), "het spel start")
+	waar(await tot_vraag(0), "de vraag")
+	await beelden(3)
+	var g := draait()
+	var sluier := g.bord().get_node("Sluier")
+	gelijk(float(sluier.get("_a")), 0.0, "wakker: geen schemering")
+	for _i in 4:
+		await antwoord_mis(g, g.vraag())
+		if Ui.dutje.slaapt():
+			break
+		await wacht(Ui.MIS_PAUZE + 0.2)
+	waar(Ui.dutje.slaapt(), "na te veel missers slaapt het dier")
+	await wacht(0.6)
+	waar(float(sluier.get("_a")) > 0.9, "en het schemert (%s)" % str(sluier.get("_a")))
+	Ui.dutje_voor_test()
+	await wacht(0.6)
+	waar(float(sluier.get("_a")) < 0.1, "wakker: weer licht")
+	af()

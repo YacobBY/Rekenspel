@@ -339,6 +339,7 @@ func _kaart_neer() -> void:
 	var ks := Hits.spot(_id("kaart"))
 	if ks != null and _in_beeld():
 		ks.rechthoek = _kaart_plek
+	_wolk_op_kaart()
 	if _kaart != null and fase() == "af" and not _in_beeld():
 		_kaart.klaar()
 
@@ -393,6 +394,7 @@ func _oordeel(waarde, strook: bool) -> void:
 		mis(waarde)
 		if not strook:
 			ctx.ui.misser(_kaart, gast_id())
+		_wolk_op_kaart()
 		_bewaar()
 		teken()
 		return
@@ -411,6 +413,33 @@ func _oordeel(waarde, strook: bool) -> void:
 	_bewaar()
 	teken()
 	_vier()
+
+## "🔄 Nog een keer" and "💤 … doet even een dutje" lie over the card's sentence:
+## the animal they belong to stands under the picture in the room, and over the
+## picture they hid what the child has to read (play round, 2026-12-31).  Nothing
+## can be answered while they are there, and the question is back when they go.
+func _wolk_op_kaart() -> void:
+	for soort in [Ui.MIS_WOLK, Ui.DUTJE_WOLK]:
+		var s := Hits.spot(soort + _id("kaart"))
+		if s == null or not is_instance_valid(s.knoop) or s.rechthoek.is_valid():
+			continue
+		s.rechthoek = _wolk_plek.bind(s.id)
+		if s.knoop is UiWolk:
+			(s.knoop as UiWolk).ondoorzichtig()
+
+func _wolk_plek(id: String) -> Rect2:
+	var s := Hits.spot(id)
+	var k := Hits.spot(_id("kaart")) if ctx != null else null
+	if s == null or k == null or not is_instance_valid(s.knoop) or not is_instance_valid(k.knoop) \
+			or not k.knoop.visible:
+		return Rect2()
+	var m := s.knoop.get_combined_minimum_size()
+	var r := Rect2(k.knoop.position, k.knoop.size)
+	# as wide as the card: no loose ends of the sentence beside it
+	m.x = maxf(m.x, minf(r.size.x, World.speel_rect().size.x - 8.0))
+	var kader := World.speel_rect().size
+	return Rect2(Vector2(clampf(r.get_center().x - m.x * 0.5, 2.0, maxf(2.0, kader.x - m.x - 2.0)),
+		clampf(r.position.y + minf(0.0, (r.size.y - m.y) * 0.5), 2.0, maxf(2.0, kader.y - m.y - 2.0))).round(), m)
 
 ## The child's wrong value, for a picture that takes it back (a lift that rides
 ## home, a tower that is empty again).  Never show what WOULD have been right.
