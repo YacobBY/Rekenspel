@@ -5,7 +5,7 @@ extends RefCounted
 ## komen … en meer unlockables and rewards for het succesvol halen van games").
 ##
 ## The hotel opens room by room.  Six rooms are open from the first minute —
-## everything the day's loop needs (`START`) — and nine more open one after the
+## everything the day's loop needs (`START`) — and nineteen more open one after the
 ## other (`STAPPEN`), each when the child has EARNED that many stars.  A star is
 ## a turn brought to its end (`SpelCtx.taak_klaar`, the check-in, the bill, the
 ## basket), and a turn only ends after right answers (R2): playing opens doors,
@@ -87,7 +87,20 @@ const RANGEN := [
 	{"ster": 45, "icoon": "🛎️", "naam": "Receptionist"},
 	{"ster": 62, "icoon": "🏅", "naam": "Chef"},
 	{"ster": 80, "icoon": "👑", "naam": "Directeur"},
+	{"ster": 110, "icoon": "🔭", "naam": "Torenwachter"},
+	{"ster": 140, "icoon": "🚀", "naam": "Astronaut"},
 ]
+
+## The last goal: the rocket at the top of the slim tower.  The roof keeps its
+## firework (`feest`); here the rocket itself goes up (`UiAvontuurBanner`).
+const TOP := "raketbasis"
+
+## The ten rooms of 2026-12-31.  A hotel from before the adventure keeps every
+## room its stars reach without a word, because those rooms were never shut
+## (`vul_aan`) — but these it never saw: they open like a room opens, with the
+## words and the present, at its first quiet moment.
+const NIEUW_1231 := ["liftkamer", "aquarium", "kelder", "badhuis", "kermis", "circus",
+	"glijbaan", "klokzolder", "berghut", "raketbasis"]
 
 ## A room's cup: every game of it has its sticker (bronze), its silver rim
 ## (silver) or its gold rim (gold) — `Plakboek.graad`, the lowest of the room.
@@ -358,7 +371,9 @@ static func normaliseer(d: Dictionary, had_veld: bool) -> void:
 
 ## The adventure of a hotel from before it: the stars it has count as earned,
 ## every room those stars reach is open, and so is every room it demonstrably
-## used (`gebruikt`).  No present, no banner: these rooms were never shut.
+## used (`gebruikt`).  No present, no banner: these rooms were never shut.  The
+## rooms built later (`NIEUW_1231`) are left to `Hotel.avontuur_stap`, which
+## opens them with both.
 static func vul_aan(d: Dictionary) -> Dictionary:
 	var a := vers()
 	var ruw = d.get("sterren", 0)
@@ -368,7 +383,7 @@ static func vul_aan(d: Dictionary) -> Dictionary:
 	a["ster"] = ster
 	var open: Array = []
 	for st in STAPPEN:
-		if int(st["ster"]) <= ster:
+		if int(st["ster"]) <= ster and not NIEUW_1231.has(str(st["kamer"])):
 			open.append(str(st["kamer"]))
 	for kamer in gebruikt(d):
 		if not stap(kamer).is_empty() and not open.has(kamer):

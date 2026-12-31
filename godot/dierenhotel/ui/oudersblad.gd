@@ -146,7 +146,7 @@ static func open(n: int, terug: Callable, stil := false) -> UiBlad:
 	return blad
 
 ## The adventure of hotel `n`: one line — the rank, the stars earned, how many
-## of the nine rooms are open — and the switch `Kavontuur`, "🔓 Alle kamers
+## of the nineteen rooms are open — and the switch `Kavontuur`, "🔓 Alle kamers
 ## openen" (a visiting cousin, a child who wants one game in the music room) or
 ## "🔒 Kamers weer verdienen".  Switched off again, every room in use stays
 ## open (`Avontuur.zet_vrij`).  `systeem:` for the rekenwacht, like every

@@ -33,7 +33,10 @@ const BUILD = path.join(REPO, 'godot', 'dierenhotel', 'build', 'web');
 function hulp() {
   console.log(`gebruik: node tools/kiek.js [opties]
 
-  --kamer ID          receptie | gang | kamer1 | kamer2 | keuken | tuin | zwembad | wasserij | speelzaal | kas  (standaard receptie)
+  --kamer ID          receptie | tuin | zwembad | kas | postkamer | gang | kamer1 | kamer2 |
+                      keuken | bakkerij | winkels | speelzaal | muziekkamer | dakterras |
+                      kermis | circus | glijbaan | klokzolder | berghut | raketbasis |
+                      wasserij | kelder | badhuis | liftkamer | aquarium  (standaard receptie)
   --tik HOTSPOT       tik deze hotspot aan na aankomst (bv. spel_zwembad, bel, prikbord) en maak nog een foto
   --chip NAAM         tik een chip van de kamerbalk aan (kaart = de plattegrond, of een kamer-id) en maak nog een foto
   --wacht MS          wachttijd na de tik voor de derde foto (standaard 2500)
@@ -301,7 +304,8 @@ const midden = (l) => {
   const ctx = await browser.newContext(ctxOpties);
   const page = await ctx.newPage();
   const logs = [], errors = [];
-  require('./eenheid.js')(page, logs);   // een eenheid is op een staande tablet meer dan een CSS-pixel
+  const zoom = require('./eenheid.js')(page, logs);   // een eenheid is op een staande tablet meer dan een CSS-pixel
+  const rolNaar = require('./rolnaar.js')(page, logs, zoom);
   page.on('console', (m) => { logs.push(`${m.type()}: ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   const wacht = async (test, ms) => {
@@ -376,7 +380,8 @@ const midden = (l) => {
     await foto(`3-${opt.tik}`);
   }
   if (opt.chip) {
-    const regel = await wacht(() => laatste(`[probe] chip ${opt.chip}=`), 20000);
+    const regel = await wacht(() => laatste(`[probe] chip ${opt.chip}=`), 20000)
+      && await rolNaar(`[probe] chip ${opt.chip}=`);
     if (!regel) await stop(`chip "${opt.chip}" is niet gemeld (kaart of een kamer-id)`);
     const p = midden(regel);
     await page.touchscreen.tap(p.x, p.y);

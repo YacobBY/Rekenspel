@@ -482,22 +482,28 @@ func _toren(titel: String, hint: String) -> void:
 	var doel := Avontuur.volgende(State.s)
 	if not doel.is_empty():
 		hint = UiTekst.avontuur_slot(Avontuur.nog(State.s, doel), Avontuur.met_lidwoord(doel))
-	# a short upright phone needs the hint's line for the tower itself
-	if _staand and Ui.scherm_maat().y < 700.0:
+	# a low screen — a short upright phone, a phone on its side — needs the
+	# hint's line for the tower itself; the room that opens next says it too
+	if Ui.scherm_maat().y < 700.0:
 		hint = ""
 	Ui.blad_open({"titel": titel, "hint": hint,
 		"inhoud": [kaart], "knoppen": [{"id": "sluit", "tekst": UiTekst.SLUITEN}]})
 	if OS.has_feature("web"):
-		_meld_toren(kaart)
+		_meld_toren(kaart, 0.3)
+		kaart.gerold.connect(func() -> void: _meld_toren(kaart, 0.0))
 
 ## The rooms of the tower as `[probe] bladknop kamer_<id>=`, once the sheet is
-## laid out and has popped in (0.2 s, `UiBlad`), so `tools/speel.js` can tap
-## one (`kamer_winkels`) like any button.
-func _meld_toren(kaart: UiPlattegrond) -> void:
+## laid out and has popped in (0.2 s, `UiBlad`) and again every time a finger
+## rolled it, so `tools/speel.js` can tap one (`kamer_winkels`) like any button;
+## `toren venster=` says which part of the glass the tower rolls in: a room
+## outside it has to be rolled into view first.
+func _meld_toren(kaart: UiPlattegrond, na: float) -> void:
 	await _na_plaatsing()
-	await get_tree().create_timer(0.3).timeout
+	if na > 0.0:
+		await get_tree().create_timer(na).timeout
 	if not is_instance_valid(kaart) or not kaart.is_inside_tree():
 		return
+	print("[probe] toren venster=", kaart.get_global_rect(), " hoog=", kaart.vel().size.y)
 	var dicht: Array[String] = []
 	for id in Rooms.lijst():
 		var knop := kaart.knop_van(id)
@@ -944,6 +950,8 @@ func _meld_knoppen() -> void:
 	if _staand and tabbalk.is_visible_in_tree() and not Ui.som_in_beeld():
 		print("[probe] chip kaart=", tabbalk.kaart_knop.get_global_rect())
 	elif kamerbalk != null and not kamerbalk.verstopt():
+		if kamerbalk.is_visible_in_tree():
+			print("[probe] kamerbalk vak=", kamerbalk.get_global_rect())
 		for id in kamerbalk.chips():
 			var b: Control = kamerbalk.chips()[id]
 			if is_instance_valid(b) and b.visible:

@@ -18,7 +18,8 @@
 // kamer, `lift_<kamer>`; `lift` tikt dat van de kamer waar je NU bent en opent
 // het liftblad (eigenaar 2026-11-19: de trap weg, weer een keuzemenu), en
 // `lift:<kamer>` tikt daarna meteen die kamer op het blad aan, dus
-// `--doe "lift:winkels; lift:dakterras; lift:wasserij"` rijdt de toren door.
+// `--doe "lift:winkels; lift:raketbasis; lift:liftkamer"` rijdt de toren door; een
+// kamer (of een chip) die buiten beeld ligt wordt eerst in beeld geveegd (rolnaar.js).
 // Onbekende id's stoppen de reeks
 // met een foutmelding én de lijst van wat er wél gemeld is — dat is zelf al een
 // bevinding: een knop die je verwacht en die er niet is.
@@ -40,11 +41,14 @@ const BUILD = path.join(REPO, 'godot', 'dierenhotel', 'build', 'web');
 function hulp() {
   console.log(`gebruik: node tools/speel.js [opties]
 
-  --kamer ID          receptie | tuin | zwembad | kas | winkels | speelzaal | gang | kamer1 |
-                      kamer2 | keuken | wasserij  (standaard receptie)
+  --kamer ID          receptie | tuin | zwembad | kas | postkamer | gang | kamer1 | kamer2 |
+                      keuken | bakkerij | winkels | speelzaal | muziekkamer | dakterras |
+                      kermis | circus | glijbaan | klokzolder | berghut | raketbasis |
+                      wasserij | kelder | badhuis | liftkamer | aquarium  (standaard receptie)
   --doe "a; b; c"     de reeks stappen: een knop-id, chip:<naam>,
                       lift (het liftbordje in de kamer van nu: het liftblad),
-                      lift:<kamer> (de lift en dan die kamer op het blad),
+                      lift:<kamer> (de lift en dan die kamer op het blad; ligt hij buiten
+                      beeld, dan veegt de stap de toren eerst),
                       "veeg chip:<naam> <dx>" (een vinger veegt de kamerbalk),
                       "rol <dy>" (een vinger veegt midden in beeld: een blad bladeren;
                       "rol <dy> @fx,fy" begint de veeg op die plek, delen van het beeld),
@@ -418,6 +422,7 @@ const midden = (l) => {
   const logs = [], errors = [], tijden = [], tStart = Date.now();
   const noteer = (regel) => { logs.push(regel); tijden.push(Date.now()); };
   const zoom = require('./eenheid.js')(page, logs);   // een eenheid is op een staande tablet meer dan een CSS-pixel
+  const rolNaar = require('./rolnaar.js')(page, logs, zoom);   // een kamer die buiten beeld ligt eerst in beeld vegen
   page.on('console', (m) => { noteer(`${m.type()}: ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   const wacht = async (test, ms) => {
@@ -843,10 +848,10 @@ const midden = (l) => {
           }
           return null;
         };
-        const regel = await wacht(zoekKamer, 8000);
+        const regel = await wacht(zoekKamer, 8000) && await rolNaar(`[probe] bladknop kamer_${doel}=`);
         if (!regel) {
           await foto(`${nr}-lift-${doel}-ONBEKEND`);
-          await stop(`stap ${nr - 2} "${stap}": het liftblad meldt geen kamer_${doel}`);
+          await stop(`stap ${nr - 2} "${stap}": het liftblad meldt geen kamer_${doel}, of hij rolt niet in beeld`);
         }
         const q = midden(regel);
         await page.touchscreen.tap(q.x, q.y);
@@ -905,7 +910,11 @@ const midden = (l) => {
         || doel()
         // a sum card reports itself as `kaart <id>=` (`id@0.5,0.15`: its sentence)
         || laatste(`[probe] kaart ${id}=`));
-    const regel = await wacht(zoek, 8000);
+    let regel = await wacht(zoek, 8000);
+    if (regel && (chip || id.startsWith('kamer_'))) {
+      regel = await rolNaar(chip ? `[probe] chip ${id}=` : `[probe] bladknop ${id}=`);
+      if (!regel) await stop(`stap ${nr - 2} "${id}" rolt niet in beeld`);
+    }
     if (!regel) {
       const nu = idsSinds(merk, soort);
       await foto(`${nr}-${id}-ONBEKEND`);

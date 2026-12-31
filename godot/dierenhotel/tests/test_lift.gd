@@ -198,6 +198,7 @@ func test_de_liftknop_opent_het_keuzemenu() -> void:
 	Snd.set("_uit", false)
 	_gevraagd.clear()
 	var h: Dictionary = await _hotel_op(SCHERMEN[0])
+	rekenwacht_uit()                  # seven rides are fourteen free taps, two over the budget
 	var luister := func(k: String) -> void: _gevraagd.append(k)
 	Hotel.lift_gevraagd.connect(luister)
 	var gehoord: Array[String] = []
@@ -206,9 +207,11 @@ func test_de_liftknop_opent_het_keuzemenu() -> void:
 	await _naar("wasserij")
 	await _tot_stil()
 	# [from, to]: up five floors at once, down to a room that is not a lift room,
-	# and on to the lobby
+	# on to the lobby — and the whole tower (2026-12-31): from the machine room
+	# under the cellar to the rocket, and back
 	for rit in [["wasserij", "dakterras"], ["dakterras", "kamer1"], ["gang", "winkels"],
-			["winkels", "receptie"]]:
+			["winkels", "receptie"], ["receptie", "liftkamer"], ["liftkamer", "raketbasis"],
+			["raketbasis", "liftkamer"]]:
 		var van: String = rit[0]
 		var naar: String = rit[1]
 		var wat := "%s -> %s" % [van, naar]
@@ -232,6 +235,8 @@ func test_de_liftknop_opent_het_keuzemenu() -> void:
 			break
 		for kamer in Rooms.lijst():
 			waar(kaart.knop_van(kamer) != null, "%s: %s staat op het liftblad" % [wat, kamer])
+		waar(kaart.in_beeld().encloses(kaart.knop_van(van).get_rect()),
+			"%s: het liftblad opent op de verdieping waar je staat" % wat)
 		gehoord.clear()
 		kaart.knop_van(naar).emit_signal("pressed")
 		var zij: Vector2 = World.get("_reis_zij")

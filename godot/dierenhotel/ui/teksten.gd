@@ -348,8 +348,8 @@ static func plakboek_telling(verdiend: int, totaal: int) -> String:
 ## for stars EARNED.  Everything a child reads about it says how many stars are
 ## still to earn ("nog 3 ⭐"), never a total — the ⭐ badge can go down (stickers
 ## are bought with stars), the way to the next room cannot.  Every sentence is
-## ≤ 8 words and ≤ 40 characters with the longest room ("de muziekkamer") and
-## two-digit numbers (`tests/test_avontuur.gd`).
+## ≤ 8 words and ≤ 40 characters with the longest room ("de muziekkamer") and the
+## rocket's 140 stars (`tests/test_avontuur.gd`).
 const AVONTUUR_SLOT_ICOON := "🔒"
 const AVONTUUR_OPEN_ICOON := "🔓"
 const AVONTUUR_BEKERS := ["", "🥉 Bronzen beker voor %s!", "🥈 Zilveren beker voor %s!",
@@ -375,6 +375,10 @@ static func avontuur_doel(icoon: String, nog: int) -> String:
 ## "🔓 Het zwembad is open!" and its present "🎁 5 munten".
 static func avontuur_open(kamer: String) -> String:
 	return "%s %s is open!" % [AVONTUUR_OPEN_ICOON, avontuur_hoofd(kamer)]
+## Several rooms at once — a hotel that already had the stars when the rooms were
+## built, or a long evening of play — say so together: "🔓 6 nieuwe kamers zijn open!"
+static func avontuur_open_veel(aantal: int) -> String:
+	return "%s %d nieuwe kamers zijn open!" % [AVONTUUR_OPEN_ICOON, aantal]
 static func avontuur_kado(munten: int) -> String:
 	return "🎁 1 munt" if munten == 1 else "🎁 %d munten" % munten
 ## "🏅 Een medaille voor elk dier!" — and for a plural that is one present
@@ -383,13 +387,16 @@ static func avontuur_stuk(icoon: String, naam: String, meer := false) -> String:
 	if meer:
 		return "%s %s voor elk dier!" % [icoon, naam.substr(0, 1).to_upper() + naam.substr(1)]
 	return "%s Een %s voor elk dier!" % [icoon, naam]
+## ... and the pieces of several rooms together, as pictures: "🎁 ⛑️🤿🧳 voor elk dier!"
+static func avontuur_stukken(iconen: Array) -> String:
+	return "🎁 %s voor elk dier!" % "".join(iconen.slice(0, 10))
 ## "🧳 Je bent nu Piccolo!"
 static func avontuur_rang(icoon: String, naam: String) -> String:
 	return "%s Je bent nu %s!" % [icoon, naam]
 ## "🥉 Bronzen beker voor de keuken!"
 static func avontuur_beker(graad: int, kamer: String) -> String:
 	return str(AVONTUUR_BEKERS[clampi(graad, 1, 3)]) % kamer
-## The parents' line: "Avontuur: 🧳 Piccolo · 12 ⭐ verdiend · 3 van 9 kamers open".
+## The parents' line: "Avontuur: 🧳 Piccolo · 12 ⭐ verdiend · 3 van 19 kamers open".
 static func avontuur_ouders(rang: String, ster: int, open: int, totaal: int) -> String:
 	return "Avontuur: %s · %d ⭐ verdiend · %d van %d kamers open" % [rang, ster, open, totaal]
 ## The rank under a hotel's name on the start sheet: "🧳 Piccolo · 12 ⭐".

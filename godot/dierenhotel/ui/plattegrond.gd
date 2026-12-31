@@ -25,11 +25,16 @@ extends Control
 ## goes on over a second LINE, under its first one and inside its own sunny
 ## band: a floor wraps before a cell drops under `CEL_MIN` or a room's name has
 ## to break (HOTEL.md §9: the word stays whole).  The phone sheet then shows
-## three cells a line.  And when the sheet would have to scroll on a screen
-## where a little less air would let the whole tower fit, the cells take that
-## first — the gaps, then the air round the text, then the name steps down to
-## the 12 px floor (`_hoogte_trappen`) — but never just to be smaller: a tower
-## that does not fit even then keeps its roomy cells and scrolls.
+## three cells a line.
+##
+## THE TOWER SCROLLS (2026-12-31, ten rooms more: eleven floors fit no screen).
+## Until then the cells gave up their air so that the whole tower fitted the
+## sheet; now every cell keeps its roomy size and this control is a WINDOW on the
+## tower (`_vel`, the whole plan, in a `ScrollContainer`): the sheet's title and
+## its button stay where they are, the window shows as much of the tower as the
+## sheet has left, a finger rolls it.  It opens on the floor the child is on — or on the room that just
+## opened (`doel_kamer`) — in the middle, and the building simply runs on out of
+## the window, under a soft fade where there is more.
 ##
 ## WHY THIS LAYS ITSELF OUT.  This used to be a `GridContainer` of `Button`s
 ## with an anchored `VBoxContainer` inside every button.  A `Button` is not a
@@ -37,15 +42,17 @@ extends Control
 ## anchors gave it at the moment it was added and the words ended up half a
 ## sheet to the right of their own cell, while the grid stretched its columns to
 ## 530 units inside the sheet's `ScrollContainer`.  There is no container here
-## at all now and no child carries an anchor: `_leg_uit()` gives every button
+## round the cells and no child carries an anchor: `_leg_uit()` gives every button
 ## and every label its `position` and its `size` in units, measured first
 ## (`get_minimum_size`, `UiThema.wrap_hoogte`), and the control reports the
-## whole plan as its own minimum size so the sheet can measure it.
+## height of its window as its own minimum so the sheet can measure it.
 
 signal kamer_gekozen(kamer: String)
 ## A room the adventure has not opened yet was tapped: the map said how many
 ## stars are still to earn (`zin`) and went nowhere.
 signal slot_getikt(kamer: String, zin: String)
+## A finger rolled the tower and it stands still again (the probe, `scenes/main.gd`).
+signal gerold()
 
 ## THE ADVENTURE'S MAP (2026-12-28, `hotel/avontuur.gd`).  A room that is still
 ## shut keeps its cell and its name, wears a lock where its pictogram was, is
@@ -55,7 +62,7 @@ signal slot_getikt(kamer: String, zin: String)
 ## tap: a line appears over the map, "🔒 Nog 3 ⭐ voor het zwembad", and the
 ## map stays.  A room with a cup (`Avontuur.beker`) shows it in its corner.
 const SLOT_GRIJS := Color("#E9E2DA")
-const SLOT_INKT := Color("#8C8178")
+const SLOT_INKT := Color("#6F645C")
 const BALK_HOOG := 5.0
 const ZEG_S := 2.8
 
@@ -65,12 +72,12 @@ const CEL_WENS := 64      ## the width a cell would like: a 48 tap target plus a
 const CEL_MIN := 56       ## ... and the least it takes, when a phone has no more
 const CEL_MAX := 120
 const CEL_HOOG := 0.6     ## a floor of a tower is wide and low
-const CEL_HOOG_MIN := 56
+const CEL_HOOG_MIN := 70  ## the picture at its full size over a whole word (2026-12-31: the tower rolls)
 const LUCHT := 4.0        ## between a cell's edge and its text
 const LUCHT_KRAP := 2.0   ## ... in a cell under CEL_WENS, where "Zwembad" needs it all
 const SCHACHT := 36       ## the lift shaft column on the left, its air included
 const SCHACHT_KRAP := 24  ## ... on a phone
-const SCHACHT_DIK := 4.0  ## the shaft line
+const KABEL_DIK := 2.0    ## the cable in the shaft
 const KNOP_R_MAX := 14.0  ## radius of a floor button in the shaft
 const ICOON_MIN := 16     ## the picture never shrinks past this — the cell grows
 const DEUR_DIK := 6.0     ## the doorway stroke in the gap
@@ -79,22 +86,23 @@ const BADGE_MIN := 18.0
 const BAND_ALFA := 0.35   ## the sunny band behind the floor the child is on
 
 ## THE TOWER IS A BUILDING (2026-12-28, owner: "progressie dat het kind steeds
-## hoger op in het hotel kan komen" and the game upright): behind the cells a
-## wall from the ground floor to the roof, a roof edge in the hotel's peach with
-## a flag on it, grass at the foot of the ground floor and earth round the
-## cellar.  Drawn only (`_teken_gebouw`), it moves no cell; the roof takes `DAK`
-## units over the top floor and the earth `VOET` under the cellar.
-const DAK := 18.0
-const DAK_KRAP := 9.0     ## the roof edge without its flag, where the sheet would scroll for it
-const VOET := 4.0
-const CEL_HOOG_KRAP := 0.5    ## ... and a wide cell a little flatter, before a name gets smaller
-var _dak := DAK
-const MUUR := Color("#F7E6D0")
-const MUUR_RAND := Color("#E9CDAE")
-const AARDE := Color("#E6D3BF")
-const AARDE_RAND := Color("#D4BBA2")
-const GRAS := Color("#A9D7A0")
-const GRAS_D := Color("#8CC487")
+## hoger op in het hotel kan komen"; 2026-12-31: eleven floors).  Behind the
+## cells `UiTorenbeeld` draws it: the cellars in the earth, the hotel's walls up
+## to its roof with the fair on it, and over the roof a slim tower through the
+## sky to the rocket.  The air for that stands between the floors:
+const TOP_LUCHT := 58.0     ## over the top floor: the nose of the rocket, the stars
+const TOREN_LUCHT := 26.0   ## over every other floor of the slim tower
+const FEEST_LUCHT := 40.0   ## over the roof's own floor: the wheel, the tent, the lights
+const DAK := 20.0           ## the roof edge, between the hotel's top floor and the roof
+const GROND := 14.0         ## grass, between the ground floor and the cellar
+const VOET := 12.0          ## earth under the deepest cellar
+## The window: the fade at an edge with more behind it, the round corners where
+## the tower ends, and the least it is high.
+const WAAS := 30.0
+const RONDING := 12.0
+const VENSTER_MIN := 96.0
+## The room on the roof: what stands higher is the slim tower.
+const DAK_KAMER := "dakterras"
 
 var _maten: Dictionary = {}
 var _cellen: Dictionary = {}   ## kamer id -> {knop, icoon, naam, badge, plek}
@@ -107,15 +115,27 @@ var _kolommen := 1
 var _per_lijn := 1
 var _lijn_start: Array[int] = []
 var _lijnen := 1
-## The largest size a room's name may take in this layout (`_maten.klein`, or
-## a step down when the tower is made to fit the sheet's height).
-var _naam_max := 0
+## Where every line of cells starts (0-based, as `_vak` counts them), and the
+## height of the whole tower.
+var _lijn_y: Array[float] = []
+var _hoog := 0.0
+var _beeld: Dictionary = {}   ## `beeld_maten()` of this layout: the picture is drawn many times
 var _cel := Vector2(CEL_MAX, CEL_MAX * CEL_HOOG)
 var _gat := float(GAT)
-var _hoog_min := float(CEL_HOOG_MIN)
 var _schacht := float(SCHACHT)
 var _lucht := LUCHT
 var _bezig := false
+## The window (`_rol`), the whole plan that rolls in it (`_vel`: the picture, the
+## cells), what moves in the picture, and the fade over the window's edges.
+var _rol: ScrollContainer = null
+var _vel: Control = null
+var _leven: Leven = null
+var _over: Control = null
+## A finger is rolling the tower: the cell it lifts off from is no tap, and
+## neither is the touch that stops a tower still rolling (`_neer_rolt`).
+var _veegt := false
+var _neer_rolt := false
+var _volgt := true            ## still on its opening place: no finger yet
 
 # ------------------------------------------------------------------ de toren
 
@@ -200,8 +220,7 @@ static func _deur_buren(id: String, alle: Array[String]) -> Array[String]:
 func bouw(mt: Dictionary) -> void:
 	name = "Plattegrond"
 	_maten = mt
-	# The plan is one block, centred on the sheet, as wide as its own cells.
-	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	# The gaps are not a tap target; the buttons are tested on their own.
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -211,6 +230,7 @@ func bouw(mt: Dictionary) -> void:
 		k.queue_free()
 	_cellen.clear()
 	_deuren.clear()
+	_maak_venster()
 	_etages = Rooms.etages()
 	_kolommen = kolommen()
 	var plaatsen := kaart()
@@ -219,6 +239,43 @@ func bouw(mt: Dictionary) -> void:
 			_maak_cel(id, plaatsen[id])
 	_zoek_deuren()
 	_leg_uit()
+
+## The window and the plan in it.  The plan is one block, centred in the window,
+## as wide as its own cells.
+func _maak_venster() -> void:
+	_rol = ScrollContainer.new()
+	_rol.name = "Torenrol"
+	_rol.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_rol.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_rol.scroll_deadzone = UiBlad.VEEG_DODE_ZONE
+	add_child(_rol)
+	_vel = Control.new()
+	_vel.name = "Vel"
+	_vel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vel.clip_contents = true        # a mountain does not stand outside the sky
+	_vel.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
+	_vel.draw.connect(_teken)
+	_rol.add_child(_vel)
+	_leven = Leven.new(self)
+	_vel.add_child(_leven)           # behind every cell
+	_over = Control.new()
+	_over.name = "Waas"
+	_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_over.draw.connect(_teken_waas)
+	add_child(_over)
+	_rol.scroll_started.connect(func() -> void:
+		_volgt = false
+		_veegt = true)
+	# a frame later: the cell under the lifting finger hears its release first
+	_rol.scroll_ended.connect(func() -> void:
+		set_deferred("_veegt", false)
+		gerold.emit())
+	_rol.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed \
+				and (ev as InputEventMouseButton).button_index != MOUSE_BUTTON_LEFT:
+			_volgt = false)          # the wheel
+	_rol.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _over.queue_redraw())
+	_rol.sort_children.connect(_na_sorteren)
 
 func _maak_cel(id: String, plek: Vector2i) -> void:
 	var r := Rooms.get_kamer(id)
@@ -234,7 +291,7 @@ func _maak_cel(id: String, plek: Vector2i) -> void:
 		else UiTekst.ga_naar(r.naam)
 	b.focus_mode = Control.FOCUS_ALL
 	_kleed(b, id, r, slot, eerst)
-	add_child(b)
+	_vel.add_child(b)
 	var icoon := _label("Icoon", UiTekst.AVONTUUR_SLOT_ICOON if slot else r.icoon,
 		maxi(UiThema.VLOER, int(_maten.get("icoon", 20))))
 	b.add_child(icoon)
@@ -266,7 +323,10 @@ func _maak_cel(id: String, plek: Vector2i) -> void:
 	if eerst:
 		balk = _voortgang(Avontuur.voortgang(State.s, id))
 		b.add_child(balk)
+	b.button_down.connect(func() -> void: _neer_rolt = _veegt)
 	b.pressed.connect(func() -> void:
+		if _veegt or _neer_rolt:
+			return            # the end of a swipe, or the touch that stops the roll
 		if not Avontuur.is_open(State.s, id):
 			_zeg_slot(id)
 			return
@@ -303,17 +363,19 @@ func _zeg_slot(id: String) -> void:
 		_zeg.add_theme_stylebox_override("normal",
 			UiThema.vulling(UiThema.vlak(UiThema.PERZIK_D, 999, 0), 14, 7))
 		_zeg.z_index = 2
-		add_child(_zeg)
+		_vel.add_child(_zeg)
 	_zeg.text = zin
 	_zeg.visible = true
 	_zeg.modulate.a = 1.0
 	var m := _zeg.get_combined_minimum_size()
 	_zeg.size = m
-	# over the tapped room, inside the plan, never over the cell's own word
+	# over the tapped room, inside what the window shows of the plan, never over
+	# the cell's own word
 	var cel: Button = _cellen[id]["knop"]
-	var x := clampf(cel.position.x + cel.size.x * 0.5 - m.x * 0.5, 0.0, maxf(0.0, size.x - m.x))
+	var zicht := in_beeld()
+	var x := clampf(cel.position.x + cel.size.x * 0.5 - m.x * 0.5, 0.0, maxf(0.0, _vel.size.x - m.x))
 	var y := cel.position.y - m.y - 2.0
-	if y < 0.0:
+	if y < zicht.position.y + 2.0:
 		y = cel.position.y + cel.size.y + 2.0
 	_zeg.position = Vector2(x, y)
 	if _zeg_tw != null and _zeg_tw.is_valid():
@@ -374,6 +436,10 @@ func _kleed(b: Button, id: String, r, slot := false, eerst := false) -> void:
 static func _vloerkleur(r) -> Color:
 	if r == null:
 		return ArtVloer.PLANK[0]
+	# a room with colours of its own (the ten of 2026-12-31)
+	var eigen: Array = (r.kleuren as Dictionary).get("vloer", [])
+	if not eigen.is_empty():
+		return eigen[0]
 	var bad: Dictionary = r.bad
 	if not bad.is_empty():
 		return ArtVloer.BADWATER[0]
@@ -428,11 +494,10 @@ func _zoek_deuren() -> void:
 
 func _ready() -> void:
 	_leg_uit()
-	# The height the sheet leaves the plan is only known once the sheet's column
-	# has laid out its other children (`_beschikbaar_hoog`), and that does not
-	# resize the plan itself: so every sort of the column lays the plan out once
-	# more, a frame later.  Stable: an unchanged plan changes no minimum size,
-	# and the column does not sort again.
+	# What the sheet leaves the window is only known once the sheet's column has
+	# laid out its other children, and that does not resize this control: so every
+	# sort of the column looks once more, a frame later.  Stable: an unchanged
+	# plan changes no minimum size, and the column does not sort again.
 	var kolom := get_parent() as Container
 	if kolom != null and not kolom.sort_children.is_connected(_na_sorteren):
 		kolom.sort_children.connect(_na_sorteren)
@@ -442,8 +507,10 @@ func _na_sorteren() -> void:
 		_leg_uit.call_deferred()
 
 func _notification(wat: int) -> void:
-	if wat == NOTIFICATION_RESIZED:
-		_leg_uit()
+	if wat == NOTIFICATION_RESIZED and _rol != null:
+		_rol.size = size
+		_over.size = size
+		_na_sorteren()
 
 ## The width the sheet really gives the plan.  Before the first layout pass the
 ## parent has no size yet, so the sheet's own rule (`UiBlad`) answers instead —
@@ -453,13 +520,17 @@ func _beschikbaar() -> float:
 	var ouder := get_parent() as Control
 	if ouder != null and ouder.size.x > 1.0:
 		return ouder.size.x
-	var kader := Vector2.ZERO
-	if Ui.bladlaag != null and is_instance_valid(Ui.bladlaag):
-		kader = Ui.bladlaag.size
+	var kader := _blad_kader()
 	if kader.x > 1.0:
 		return minf(float(UiBlad.BREED), maxf(240.0, kader.x - 2.0 * UiBlad.RAND)) \
 			- 2.0 * UiBlad.VULLING
-	return float(SCHACHT) + GAT * 0.5 + float(_kolommen * CEL_MAX + (_kolommen - 1) * GAT)
+	return float(SCHACHT) + GAT + float(_kolommen * CEL_MAX + (_kolommen - 1) * GAT)
+
+## The screen the sheet is on; zero without one.
+static func _blad_kader() -> Vector2:
+	if Ui.bladlaag != null and is_instance_valid(Ui.bladlaag):
+		return Ui.bladlaag.size
+	return Vector2.ZERO
 
 ## The whole plan: cell size from the width, then every button and every label
 ## placed by hand.  Re-entrant-safe — writing `custom_minimum_size` makes the
@@ -468,49 +539,73 @@ func _leg_uit() -> void:
 	if _bezig or _cellen.is_empty():
 		return
 	_bezig = true
-	var breedte := _beschikbaar()
 	# On a narrow sheet this gives way in turn: first the gaps, then the lift
 	# shaft, then the air round the text, and only then the cells — a floor
 	# with more rooms than fit wraps onto a second line rather than one cell
 	# dropping under 56 (a 48 tap target plus air) or one name breaking in two.
-	# The 326 unit phone frame ends at a 24 shaft, 4 gaps and three cells of
-	# 80 a line, which is 274: the whole sheet.
-	var keus := _breedte_keus(breedte)
+	var keus := _breedte_keus(_beschikbaar())
 	_per_lijn = int(keus["k"])
 	_gat = float(keus["gat"])
 	_schacht = float(keus["schacht"])
 	_lucht = float(keus["lucht"])
 	var cel_w := float(keus["cel"])
+	_cel = Vector2(cel_w, maxf(maxf(CEL_HOOG_MIN, round(cel_w * CEL_HOOG)),
+		ceilf(_tekst_hoogte(cel_w) + 2.0 * _lucht)))
 	_tel_lijnen()
-	# The height: the roomy layout, unless the sheet has to scroll for it while
-	# a step with less air (and at last smaller names) would let it all fit.
-	var budget := _beschikbaar_hoog()
-	var trappen := _hoogte_trappen()
-	var gekozen: Dictionary = trappen[0]
-	if budget < INF:
-		for trap in trappen:
-			if _plan_hoogte(_cel_met(breedte, trap), trap) <= budget:
-				gekozen = trap
-				break
-	_gat = float(gekozen["gat"])
-	_lucht = float(gekozen["lucht"])
-	_naam_max = int(gekozen["naam"])
-	_hoog_min = float(gekozen.get("hoog_min", CEL_HOOG_MIN))
-	_dak = float(gekozen.get("dak", DAK))
-	cel_w = _cel_met(breedte, gekozen)
-	var nodig := _tekst_hoogte(cel_w)
-	_cel = Vector2(cel_w, maxf(maxf(_hoog_min, round(cel_w * float(gekozen.get("deel", CEL_HOOG)))),
-		ceilf(nodig + 2.0 * _lucht)))
-	var maat := Vector2(_breedte(), _hoogte(_cel.y))
-	if custom_minimum_size != maat:
-		custom_minimum_size = maat
-	if not (get_parent() is Container) and size != maat:
-		size = maat
+	var maat := Vector2(_breedte(), _hoog)
+	if _vel.custom_minimum_size != maat:
+		_vel.custom_minimum_size = maat
 	for id in _cellen:
 		_zet_cel(_cellen[id])
 	_zoek_deuren()
-	queue_redraw()
+	_beeld = beeld_maten()
+	_vel.queue_redraw()
+	_leven.size = maat
+	_leven.queue_redraw()
+	_over.queue_redraw()
+	# ... and the window on it, as high as the sheet leaves it
+	var venster := Vector2(0.0, minf(_ruimte(), _hoog))
+	if absf(custom_minimum_size.y - venster.y) > 0.5:
+		custom_minimum_size = venster
+	if not (get_parent() is Container):
+		size = Vector2(maat.x, venster.y)
+	# a Control keeps the size its minimum once forced on it: the plan was wider
+	# before it knew its fonts
+	if size.x > 1.0:
+		_rol.size = size
+		_over.size = size
 	_bezig = false
+	if _volgt and is_inside_tree():
+		_zet_midden.call_deferred()
+
+## The height the sheet has for this window: the sheet's own limit, minus
+## everything else in its column — its title, its hint, its button — and the gaps
+## between them.  The whole tower outside a sheet.
+func _ruimte() -> float:
+	var kader := _blad_kader()
+	var kolom := get_parent() as BoxContainer
+	if kader.y <= 1.0 or kolom == null:
+		return _hoog
+	var vrij := UiBlad._hoogst(kader) - 2.0
+	var n := 0
+	for kind in kolom.get_children():
+		var c := kind as Control
+		if c == null or not c.visible:
+			continue
+		n += 1
+		if c == self:
+			continue
+		var l := c as Label
+		if l != null and l.autowrap_mode != TextServer.AUTOWRAP_OFF:
+			# an autowrapping label claims one letter a line until it is laid out
+			vrij -= UiThema.wrap_hoogte(l, _beschikbaar())
+			continue
+		var h := c.get_combined_minimum_size().y
+		for kk in c.get_children():       # a row that is not laid out yet says 0
+			if kk is Control and (kk as Control).visible:
+				h = maxf(h, (kk as Control).get_combined_minimum_size().y)
+		vrij -= h
+	return maxf(VENSTER_MIN, vrij - float(kolom.get_theme_constant("separation")) * float(maxi(0, n - 1)))
 
 ## How many cells a line gets and with which gaps, shaft and air: the most
 ## cells per line (every floor on one line if it can), each step of air given
@@ -549,71 +644,52 @@ func _langste_naam(maat: int) -> float:
 				f.get_string_size(naam.text, HORIZONTAL_ALIGNMENT_CENTER, -1, maat).x)
 	return breedst
 
-## Which line every floor starts on, and how many lines there are: a floor
-## takes as many lines as its rooms need at `_per_lijn` cells a line.
+## The floor of the roof; over it the slim tower.  A hotel without that room (a
+## test's own) has its roof on the top floor.
+func dak_etage() -> int:
+	if Rooms.bestaat(DAK_KAMER):
+		return Rooms.etage(DAK_KAMER)
+	return _etages[0] if not _etages.is_empty() else 0
+
+## Does floor `e` stand in the slim tower over the roof?
+func in_toren(e: int) -> bool:
+	return e > dak_etage()
+
+## Which line every floor starts on and where every line stands: a floor takes
+## as many lines as its rooms need at `_per_lijn` cells a line, and over it the
+## air its part of the building asks for (`_lucht_boven`).
 func _tel_lijnen() -> void:
 	_lijn_start.clear()
-	var lijn := 0
-	for e in _etages:
-		_lijn_start.append(lijn)
-		lijn += maxi(1, ceili(Rooms.op_etage(e).size() / float(maxi(1, _per_lijn))))
-	_lijnen = maxi(1, lijn)
+	_lijn_y.clear()
+	var y := 0.0
+	for i in _etages.size():
+		_lijn_start.append(_lijn_y.size())
+		y += _lucht_boven(i)
+		for _n in maxi(1, ceili(Rooms.op_etage(_etages[i]).size() / float(maxi(1, _per_lijn)))):
+			_lijn_y.append(y)
+			y += _cel.y + _gat
+	_lijnen = maxi(1, _lijn_y.size())
+	_hoog = y - _gat * 0.5 + VOET
 
-## The steps the height takes when the sheet would scroll (see the top): the
-## roomy one first, then the tight gaps, the tight air, and the name a size
-## smaller each step down to the 12 px floor.
-func _hoogte_trappen() -> Array:
-	var klein := maxi(UiThema.VLOER, int(_maten.get("klein", UiThema.VLOER)))
-	var uit: Array = [{"gat": _gat, "lucht": _lucht, "naam": klein}]
-	var gat := minf(_gat, float(GAT_KRAP))
-	uit.append({"gat": gat, "lucht": _lucht, "naam": klein})
-	var lucht := minf(_lucht, LUCHT_KRAP)
-	uit.append({"gat": gat, "lucht": lucht, "naam": klein})
-	# the building's own air (2026-12-28): a wide cell flatter, then the roof
-	# without its flag — both before a room's name loses a point
-	uit.append({"gat": gat, "lucht": lucht, "naam": klein, "deel": CEL_HOOG_KRAP})
-	uit.append({"gat": gat, "lucht": lucht, "naam": klein, "deel": CEL_HOOG_KRAP, "dak": DAK_KRAP})
-	for maat in range(klein - 1, UiThema.VLOER - 1, -1):
-		uit.append({"gat": gat, "lucht": lucht, "naam": maat, "deel": CEL_HOOG_KRAP, "dak": DAK_KRAP})
-	# the last step, for a phone upright with an address bar (660 units): the
-	# whole tower without scrolling, its cells one tap target high
-	uit.append({"gat": gat, "lucht": lucht, "naam": UiThema.VLOER, "hoog_min": UiThema.HOT,
-		"deel": CEL_HOOG_KRAP, "dak": DAK_KRAP})
-	# ... and there the roof goes before the tower has to scroll: a wall, grass
-	# and earth cost no height
-	uit.append({"gat": gat, "lucht": lucht, "naam": UiThema.VLOER, "hoog_min": UiThema.HOT,
-		"deel": CEL_HOOG_KRAP, "dak": 0.0})
-	return uit
-
-## The cell width of a height step: a tighter gap gives the cells its units.
-func _cel_met(breedte: float, trap: Dictionary) -> float:
-	return minf(_cel_breed(breedte, _schacht, float(trap["gat"]), _per_lijn), float(CEL_MAX))
-
-## What the tower would measure from top to bottom in this step.
-func _plan_hoogte(cel_w: float, trap: Dictionary) -> float:
-	var oud_gat := _gat
-	var oud_lucht := _lucht
-	var oud_naam := _naam_max
-	var oud_hoog := _hoog_min
-	var oud_dak := _dak
-	_hoog_min = float(trap.get("hoog_min", CEL_HOOG_MIN))
-	_gat = float(trap["gat"])
-	_lucht = float(trap["lucht"])
-	_naam_max = int(trap["naam"])
-	_dak = float(trap.get("dak", DAK))
-	var cel_h := maxf(maxf(_hoog_min, round(cel_w * float(trap.get("deel", CEL_HOOG)))),
-		ceilf(_tekst_hoogte(cel_w) + 2.0 * _lucht))
-	var uit := _hoogte(cel_h)
-	_dak = oud_dak
-	_gat = oud_gat
-	_lucht = oud_lucht
-	_naam_max = oud_naam
-	_hoog_min = oud_hoog
-	return uit
+## The air over floor row `i` (0-based), besides the gap every line has.
+func _lucht_boven(i: int) -> float:
+	var e := _etages[i]
+	var dak := dak_etage()
+	if i == 0:
+		return TOP_LUCHT if e > dak else FEEST_LUCHT
+	if e > dak:
+		return TOREN_LUCHT
+	if e == dak:
+		return FEEST_LUCHT
+	if _etages[i - 1] == dak:
+		return DAK
+	if e < 0 and _etages[i - 1] >= 0:
+		return GROND
+	return 0.0
 
 ## The word is measured BEFORE the height is fixed: a cell that cannot show
 ## its picture and its word without them overlapping is a taller cell, not a
-## smaller picture.  On a phone "Zwembad" drops to the 12 px floor rather
+## smaller picture.  On a phone "Muziekkamer" drops to the 12 px floor rather
 ## than breaking in two (HOTEL.md §9: pictogram AND word, always readable).
 func _tekst_hoogte(cel_w: float) -> float:
 	var nodig := 0.0
@@ -621,62 +697,29 @@ func _tekst_hoogte(cel_w: float) -> float:
 		nodig = maxf(nodig, _meet_tekst(_cellen[id], cel_w - 2.0 * _lucht))
 	return nodig
 
-## The whole tower: half a gap above and below, the lines and the gaps between them.
-func _hoogte(cel_h: float) -> float:
-	var n := float(_lijnen)
-	return _boven() + _onder() + n * cel_h + (n - 1.0) * _gat
-
-## The height the sheet leaves this plan before it has to scroll: what its
-## scrolling column shows, minus everything else in that column (the title,
-## the hint, the button row) as the column has laid them out, and the gaps
-## between them.  Not the column's minimum: before the sheet's first layout an
-## autowrapping label still claims thousands of units there (`UiBlad._meet`).
-## INF outside a sheet, or before that layout.
-func _beschikbaar_hoog() -> float:
-	var kolom := get_parent() as BoxContainer
-	var rol: ScrollContainer = null
-	if kolom != null:
-		rol = kolom.get_parent() as ScrollContainer
-	if rol == null or rol.size.y <= 1.0:
-		return INF
-	var anders := 0.0
-	var zichtbaar := 0
-	for kind in kolom.get_children():
-		var c := kind as Control
-		if c == null or not c.visible:
-			continue
-		zichtbaar += 1
-		if c == self:
-			continue
-		if c.size.y <= 0.0:
-			return INF            # not laid out yet: the next pass will tell
-		anders += c.size.y
-	anders += float(kolom.get_theme_constant("separation")) * float(maxi(0, zichtbaar - 1))
-	# two units of slack, as the sheet itself keeps (`UiBlad._meet`)
-	return rol.size.y - anders - 2.0
-
 ## The cell width that fills `breedte` with this shaft and these gaps, `k` a line.
-func _cel_breed(breedte: float, schacht: float, gat: float, k: int) -> float:
+func _cel_breed(breedte: float, schacht_b: float, gat_b: float, k: int) -> float:
 	var n := float(maxi(1, k))
-	return floor((breedte - schacht - gat * 0.5 - (n - 1.0) * gat) / n)
+	return floor((breedte - schacht_b - gat_b - (n - 1.0) * gat_b) / n)
 
 ## Where column 1 begins: after the shaft and half a gap.
 func _links() -> float:
 	return _schacht + _gat * 0.5
 
-## Half a gap above the top floor and below the cellar, so the sunny band of
-## either has room to stick out of its row as far as it does on the others —
-## and over that the ROOF (`DAK`, see `_teken_gebouw`).
-func _boven() -> float:
-	return _gat * 0.5 + _dak
-
-func _onder() -> float:
-	return _gat * 0.5 + (VOET if _dak > 0.0 else 0.0)
-
-## The width of the whole tower: shaft, the cells of a line and the gaps between them.
+## The width of the whole plan: shaft, the cells of a line, the gaps between
+## them and half a gap of wall on their right.
 func _breedte() -> float:
 	var k := float(_per_lijn)
-	return _links() + k * _cel.x + (k - 1.0) * _gat
+	return _links() + k * _cel.x + (k - 0.5) * _gat
+
+## ... and of the slim tower over the roof: its shaft and as many cells as its
+## widest floor has.
+func toren_breed() -> float:
+	var n := 1
+	for e in _etages:
+		if in_toren(e):
+			n = maxi(n, mini(_per_lijn, Rooms.op_etage(e).size()))
+	return _links() + n * _cel.x + (n - 0.5) * _gat
 
 ## Where a cell of `kaart()` stands on the sheet: `Vector2i(column, line)`,
 ## both 0-based — its floor's first line, and the next one after `_per_lijn`
@@ -687,10 +730,14 @@ func _vak(plek: Vector2i) -> Vector2i:
 	var begin: int = _lijn_start[rij] if not _lijn_start.is_empty() else plek.y - 1
 	return Vector2i((plek.x - 1) % k, begin + (plek.x - 1) / k)
 
+## The top of line `n` (0-based).
+func _lijn(n: int) -> float:
+	return _lijn_y[clampi(n, 0, _lijn_y.size() - 1)] if not _lijn_y.is_empty() else 0.0
+
 ## The top-left corner of a cell.
 func _hoek(plek: Vector2i) -> Vector2:
 	var v := _vak(plek)
-	return Vector2(_links() + v.x * (_cel.x + _gat), _boven() + v.y * (_cel.y + _gat))
+	return Vector2(_links() + v.x * (_cel.x + _gat), _lijn(v.y))
 
 ## The lines floor row `rij` (1-based) takes: `Vector2i(first, last)`, 0-based.
 func _lijnen_van(rij: int) -> Vector2i:
@@ -705,8 +752,7 @@ func _lijnen_van(rij: int) -> Vector2i:
 ## never under the 12 px floor.  `naam_h` is remembered for `_zet_cel`.
 func _meet_tekst(c: Dictionary, breed: float) -> float:
 	var naam: Label = c["naam"]
-	var maat := maxi(UiThema.VLOER, _naam_max if _naam_max > 0
-		else int(_maten.get("klein", UiThema.VLOER)))
+	var maat := maxi(UiThema.VLOER, int(_maten.get("klein", UiThema.VLOER)))
 	var f := naam.get_theme_font("font")
 	if f != null:
 		while maat > UiThema.VLOER \
@@ -781,106 +827,98 @@ func _zet_cel(c: Dictionary) -> void:
 
 # ------------------------------------------------------------------ tekenen
 
-## Under the cells, back to front: the sunny band of the floor the child is on,
-## the lift shaft with its floor buttons, and the doors in the gaps.
-func _draw() -> void:
-	if _cellen.is_empty():
+## What the picture is drawn from (`UiTorenbeeld`): the plan's own measures, one
+## row per floor — `top` .. `vloer` is the slice of the building it stands in —
+## and per row the places no cell stands in (windows, a door, a bone).
+func beeld_maten() -> Dictionary:
+	var rijen_l: Array = []
+	var vorige := 0.0
+	var dak := dak_etage()
+	for i in _etages.size():
+		var e := _etages[i]
+		var lijnen_v := _lijnen_van(i + 1)
+		var vloer := _lijn(lijnen_v.y) + _cel.y + _gat * 0.5
+		var ids := rij_van(e)
+		var kamers := {}
+		var dicht := {}
+		for id in ids:
+			if _cellen.has(id):
+				var plek: Vector2i = _cellen[id]["plek"]
+				kamers[id] = Rect2(_hoek(plek), _cel)
+				dicht[id] = bool(_cellen[id]["slot"])
+		var leeg: Array = []
+		if e <= dak:
+			var n := (lijnen_v.y - lijnen_v.x + 1) * _per_lijn
+			for k in range(ids.size(), n):
+				leeg.append(Rect2(_hoek(Vector2i(k + 1, i + 1)), _cel))
+		var top := vorige
+		if i > 0 and _etages[i - 1] == dak:
+			top += DAK
+		if e < 0 and i > 0 and _etages[i - 1] >= 0:
+			top += GROND
+		rijen_l.append({"e": e, "top": top, "y": _lijn(lijnen_v.x), "vloer": vloer,
+			"kamers": kamers, "dicht": dicht, "leeg": leeg,
+			"op_slot": not ids.is_empty() and bool(dicht.get(ids[0], false))})
+		vorige = vloer
+	return {"breed": _breedte(), "hoog": _hoog, "toren": toren_breed(), "schacht": _schacht,
+		"gat": _gat, "dak": dak, "dak_y": dak_y(), "grond": grond_y(), "rijen": rijen_l}
+
+## Under the cells, back to front: the building, the sunny band of the floor the
+## child is on, the lift shaft with its floor buttons, and the doors in the gaps.
+func _teken() -> void:
+	if _cellen.is_empty() or _beeld.is_empty():
 		return
-	_teken_gebouw()
+	UiTorenbeeld.teken(_vel, _beeld)
 	_teken_band()
 	_teken_schacht()
 	_teken_deuren()
 
-## Where the ground is: the top of the first line under the ground floor (the
-## cellar), or the foot of the last line when the hotel has no cellar.
+## Where the roof's own floor ends and the roof edge begins.
+func dak_y() -> float:
+	var i := _etages.find(dak_etage())
+	return _lijn(_lijnen_van(i + 1).y) + _cel.y + _gat * 0.5 if i >= 0 else 0.0
+
+## Where the ground is: over the first floor under the ground floor (the
+## cellar), or the foot of the tower when the hotel has no cellar.
 func grond_y() -> float:
-	var onder := _boven() + float(_lijnen) * (_cel.y + _gat) - _gat * 0.5
 	for i in _etages.size():
 		if _etages[i] < 0:
-			var lijnen := _lijnen_van(i + 1)
-			return _boven() + lijnen.x * (_cel.y + _gat) - _gat * 0.5
-	return onder
-
-## The building behind the cells (see `DAK`): earth, wall, roof edge, flag, grass.
-func _teken_gebouw() -> void:
-	var b := _breedte()
-	var top := _boven() - _gat * 0.5
-	var onder := _boven() + float(_lijnen) * (_cel.y + _gat) - _gat * 0.5
-	var grond := grond_y()
-	# the cellar lies in the earth
-	if onder - grond > 1.0:
-		var aarde := StyleBoxFlat.new()
-		aarde.bg_color = AARDE
-		aarde.border_color = AARDE_RAND
-		aarde.set_border_width_all(2)
-		aarde.border_width_top = 0
-		aarde.corner_radius_bottom_left = 10
-		aarde.corner_radius_bottom_right = 10
-		draw_style_box(aarde, Rect2(0.0, grond, b, onder - grond + (VOET if _dak > 0.0 else 0.0)))
-	# the wall, from the ground to the roof
-	var muur := StyleBoxFlat.new()
-	muur.bg_color = MUUR
-	muur.border_color = MUUR_RAND
-	muur.set_border_width_all(2)
-	muur.border_width_top = 0
-	draw_style_box(muur, Rect2(0.0, top, b, grond - top))
-	# the roof edge: a peach band with a cream rim under it, a little wider than
-	# the wall, and battlements of the awning's scallops on it
-	if _dak < DAK_KRAP:
-		draw_rect(Rect2(0.0, top, b, 2.0), UiThema.LUIFEL_RAND)
-		_teken_gras(b, grond)
-		return
-	var rand := 7.0
-	draw_style_box(UiThema.vlak(UiThema.LUIFEL_A, 4), Rect2(0.0, top - rand, b, rand))
-	draw_rect(Rect2(0.0, top - 2.0, b, 2.0), UiThema.LUIFEL_RAND)
-	var r := minf(4.5, _dak - rand)
-	var n := maxi(3, int(floor((b - 26.0) / (2.0 * 4.5 + 3.0))))
-	var stap := (b - 26.0) / float(n)
-	for i in n:
-		var c := Vector2(stap * (float(i) + 0.5), top - rand)
-		draw_circle(c, r, UiThema.LUIFEL_A if i % 2 == 0 else UiThema.LUIFEL_B, true, -1.0, true)
-	# ... and the flag at its right end, where the roof has its whole height
-	if _dak >= DAK:
-		var paal := Vector2(b - 12.0, top - rand)
-		draw_line(paal, paal + Vector2(0.0, -(DAK - rand - 1.0)), UiThema.KNOP_RAND, 2.0, true)
-		var vt := paal + Vector2(1.0, -(DAK - rand - 1.0))
-		draw_colored_polygon(PackedVector2Array([vt, vt + Vector2(9.0, 2.8), vt + Vector2(0.0, 5.6)]), UiThema.PERZIK_D)
-	_teken_gras(b, grond)
-
-## Grass at the foot of the ground floor.
-func _teken_gras(b: float, grond: float) -> void:
-	draw_style_box(UiThema.vlak(GRAS, 2), Rect2(0.0, grond - 2.0, b, 4.0))
-	var x := 9.0
-	while x < b - 6.0:
-		draw_line(Vector2(x, grond - 2.0), Vector2(x - 1.5, grond - 5.0), GRAS_D, 1.5, true)
-		draw_line(Vector2(x + 2.0, grond - 2.0), Vector2(x + 3.5, grond - 5.5), GRAS_D, 1.5, true)
-		x += 23.0
+			return _lijn(_lijn_start[i]) - _gat * 0.5 - GROND
+	return _hoog - VOET
 
 ## The row of the floor the child is on, a faint sunny band from the shaft to
 ## the last column that sticks out half a gap above and below its cells — over
-## every line of that floor when it wraps.
+## every line of that floor when it wraps, and no wider than the slim tower
+## over the roof.
 func _teken_band() -> void:
 	var rij := band_rij()
 	if rij <= 0:
 		return
-	var lijnen := _lijnen_van(rij)
-	var y := _boven() + lijnen.x * (_cel.y + _gat) - _gat * 0.5
-	var n := float(lijnen.y - lijnen.x + 1)
-	var band := Rect2(0.0, y, _breedte(), n * _cel.y + n * _gat)
-	draw_style_box(UiThema.vlak(Color(UiThema.ZON, BAND_ALFA), 10), band)
+	var lijnen_v := _lijnen_van(rij)
+	var y := _lijn(lijnen_v.x) - _gat * 0.5
+	var breed := toren_breed() if in_toren(_etages[rij - 1]) else _breedte()
+	var band := Rect2(2.0, y, breed - 4.0, _lijn(lijnen_v.y) + _cel.y + _gat * 0.5 - y)
+	_vel.draw_style_box(UiThema.vlak(Color(UiThema.ZON, BAND_ALFA), 10), band)
 
-## The lift shaft: one line from the top floor down to the cellar, and on it a
-## small round button per floor with the floor's sign (`Rooms.etage_teken`) —
-## like the floor signs on a tall building's landings.  The button of the floor
-## the child is on is lit.  They are drawn, not tapped: the whole row of a floor
-## is where a finger goes.
+## The lift shaft: one glass tube from the rocket down to the deepest cellar with
+## its cable, and on it a small round button per floor with the floor's sign
+## (`Rooms.etage_teken`) — like the floor signs on a tall building's landings.
+## The button of the floor the child is on is lit, one of a floor that is still
+## shut pale.  They are drawn, not tapped: the whole row of a floor is where a
+## finger goes.
 func _teken_schacht() -> void:
 	if _etages.is_empty():
 		return
 	var x := _schacht * 0.5
-	var boven := _boven()
-	var onder := _boven() + float(_lijnen) * (_cel.y + _gat) - _gat
-	draw_line(Vector2(x, boven), Vector2(x, onder), UiThema.KNOP_RAND, SCHACHT_DIK, true)
+	var boven := _lijn(0) - 6.0
+	var onder := _lijn(_lijnen - 1) + _cel.y
+	var buis := StyleBoxFlat.new()
+	buis.bg_color = Color(1.0, 1.0, 1.0, 0.5)
+	buis.border_color = Color(UiThema.KNOP_RAND, 0.8)
+	buis.set_border_width_all(1)
+	buis.set_corner_radius_all(7)
+	_vel.draw_style_box(buis, Rect2(x - 7.0, boven, 14.0, onder - boven))
+	_vel.draw_line(Vector2(x, boven + 4.0), Vector2(x, onder - 4.0), UiThema.KNOP_RAND, KABEL_DIK, true)
 	var nu := band_rij()
 	var f := get_theme_font("font", "Label")
 	var maat := maxi(UiThema.VLOER, int(_maten.get("klein", UiThema.VLOER)))
@@ -889,12 +927,15 @@ func _teken_schacht() -> void:
 		var c := vak.get_center()
 		var r := vak.size.x * 0.5
 		var hier := i + 1 == nu
-		draw_circle(c, r, UiThema.ZON if hier else UiThema.WIT, true, -1.0, true)
-		draw_circle(c, r, UiThema.PERZIK_D if hier else UiThema.KNOP_RAND, false, 2.0, true)
+		var dicht := not hier
+		for id in Rooms.op_etage(_etages[i]):
+			dicht = dicht and op_slot(id)
+		_vel.draw_circle(c, r, UiThema.ZON if hier else (SLOT_GRIJS if dicht else UiThema.WIT), true, -1.0, true)
+		_vel.draw_circle(c, r, UiThema.PERZIK_D if hier else UiThema.KNOP_RAND, false, 2.0, true)
 		if f != null:
 			var basis := c.y + (f.get_ascent(maat) - f.get_descent(maat)) * 0.5
-			draw_string(f, Vector2(c.x - r, basis), Rooms.etage_teken(_etages[i]),
-				HORIZONTAL_ALIGNMENT_CENTER, 2.0 * r, maat, UiThema.INKT)
+			_vel.draw_string(f, Vector2(c.x - r, basis), Rooms.etage_teken(_etages[i]),
+				HORIZONTAL_ALIGNMENT_CENTER, 2.0 * r, maat, SLOT_INKT if dicht else UiThema.INKT)
 
 ## The doors, in the gaps between the cells: a short thick stroke on the shared
 ## edge, dashed and lighter when it is a gate (`poort`) to the outside.
@@ -904,31 +945,118 @@ func _teken_deuren() -> void:
 		var b: Vector2i = d["b"]
 		var poort: bool = d["poort"]
 		var kl: Color = ArtDecor.DEURKL.lerp(UiThema.WIT, 0.5 if poort else 0.08)
-		var p1 := Vector2.ZERO
-		var p2 := Vector2.ZERO
-		if _vak(a).y == _vak(b).y:
-			var hoek := _hoek(Vector2i(mini(a.x, b.x), a.y))
-			var x := hoek.x + _cel.x + _gat * 0.5
-			var mid := hoek.y + _cel.y * 0.5
-			var half := _cel.y * DEUR_DEEL * 0.5
-			p1 = Vector2(x, mid - half)
-			p2 = Vector2(x, mid + half)
-		else:
-			var hoek := _hoek(Vector2i(a.x, mini(a.y, b.y)))
-			var y := hoek.y + _cel.y + _gat * 0.5
-			var mid := hoek.x + _cel.x * 0.5
-			var half := _cel.x * DEUR_DEEL * 0.5
-			p1 = Vector2(mid - half, y)
-			p2 = Vector2(mid + half, y)
+		var hoek := _hoek(Vector2i(mini(a.x, b.x), a.y))
+		var x := hoek.x + _cel.x + _gat * 0.5
+		var mid := hoek.y + _cel.y * 0.5
+		var half := _cel.y * DEUR_DEEL * 0.5
+		var p1 := Vector2(x, mid - half)
+		var p2 := Vector2(x, mid + half)
 		if poort:
 			_streepjes(p1, p2, kl)
 		else:
-			draw_line(p1, p2, kl, DEUR_DIK, true)
+			_vel.draw_line(p1, p2, kl, DEUR_DIK, true)
 
 func _streepjes(p1: Vector2, p2: Vector2, kl: Color) -> void:
 	var stap := (p2 - p1) / 5.0
 	for i in [0, 2, 4]:
-		draw_line(p1 + stap * float(i), p1 + stap * float(i + 1), kl, DEUR_DIK, true)
+		_vel.draw_line(p1 + stap * float(i), p1 + stap * float(i + 1), kl, DEUR_DIK, true)
+
+## The small life of the picture (stars that twinkle, the wheel on the roof,
+## snow): behind the cells, a few pictures a second, standing still in reduced
+## motion.  Drawn only, no finger, no state.
+class Leven extends Control:
+	const TEMPO := 1.0 / 14.0
+	var t := 0.0
+	var _rest := 0.0
+	var plan: UiPlattegrond = null
+
+	func _init(p: UiPlattegrond) -> void:
+		name = "Leven"
+		plan = p
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		if not World.levendig():
+			return
+		t += delta
+		_rest += delta
+		if _rest >= TEMPO:
+			_rest = 0.0
+			queue_redraw()
+
+	func _draw() -> void:
+		if plan != null and not plan._beeld.is_empty():
+			UiTorenbeeld.leven(self, plan._beeld, t)
+
+# ------------------------------------------------------------------ het venster
+
+## The part of the plan the window shows now, in the plan's own units.
+func in_beeld() -> Rect2:
+	return Rect2(0.0, float(_rol.scroll_vertical), _vel.size.x, minf(_rol.size.y, _hoog))
+
+## The room the map opens on: the one that opened last and was not visited yet,
+## else the one in view.
+func doel_kamer() -> String:
+	var nw := Avontuur.nieuw(State.s)
+	if _cellen.has(nw):
+		return nw
+	return World.kamer_nu()
+
+func _zet_midden() -> void:
+	if _volgt and is_inside_tree():
+		midden_op(doel_kamer())
+
+## Roll the tower so that room `id` stands in the middle of the window, as far as
+## the tower reaches.
+func midden_op(id: String) -> void:
+	var knop := knop_van(id)
+	if knop == null or _rol.size.y <= 1.0:
+		return
+	var hoogst := maxf(0.0, _hoog - _rol.size.y)
+	var y := clampf(round(knop.position.y + knop.size.y * 0.5 - _rol.size.y * 0.5), 0.0, hoogst)
+	# a sliver of the tower behind an edge is no more tower: show its end
+	if y < WAAS:
+		y = 0.0
+	elif hoogst - y < WAAS:
+		y = hoogst
+	_rol.scroll_vertical = int(ceilf(y))
+	_over.queue_redraw()
+
+## Does the tower go on above / below the window?
+func meer_boven() -> bool:
+	return _rol.scroll_vertical > 1
+
+func meer_onder() -> bool:
+	return _rol.scroll_vertical + _rol.size.y < _hoog - 1.0
+
+## What says that there is more: a soft fade into the sheet's own paper at an
+## edge the building runs on behind; round corners where it ends.
+func _teken_waas() -> void:
+	var b := _over.size.x
+	var h := minf(_over.size.y, _hoog)
+	var vol := UiThema.KAART
+	var leeg := Color(vol, 0.0)
+	var x0 := _vel.position.x
+	var x1 := x0 + _vel.size.x
+	if meer_boven():
+		UiTorenbeeld.verloop(_over, Rect2(0.0, 0.0, b, WAAS), vol, leeg)
+	else:
+		_hoek_weg(Vector2(x0, 0.0), Vector2(1, 1), vol)
+		_hoek_weg(Vector2(x1, 0.0), Vector2(-1, 1), vol)
+	if meer_onder():
+		UiTorenbeeld.verloop(_over, Rect2(0.0, h - WAAS, b, WAAS), leeg, vol)
+	else:
+		_hoek_weg(Vector2(x0, h), Vector2(1, -1), vol)
+		_hoek_weg(Vector2(x1, h), Vector2(-1, -1), vol)
+
+## The corner of the picture cut round: the paper of the sheet over what lies
+## outside the quarter circle.
+func _hoek_weg(p: Vector2, naar: Vector2, kl: Color) -> void:
+	var punten := PackedVector2Array([p])
+	for i in 7:
+		var hoek := PI * 0.5 * float(i) / 6.0
+		punten.append(p + naar * RONDING * Vector2(1.0 - sin(hoek), 1.0 - cos(hoek)))
+	_over.draw_colored_polygon(punten, kl)
 
 # ------------------------------------------------------------------ meetlat
 
@@ -958,6 +1086,10 @@ func per_lijn() -> int:
 
 func lijnen() -> int:
 	return _lijnen
+
+## The plan that rolls in the window: the cells are its children.
+func vel() -> Control:
+	return _vel
 
 ## The floor button of floor `e` in the lift shaft, as the square around its circle
 ## in this control's own units, on the middle of the floor's first line (where

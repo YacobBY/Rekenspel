@@ -2814,26 +2814,46 @@ func _avontuur_weer() -> void:
 	_avontuur_wacht = false
 	avontuur_stap()
 
-## The moment itself: "🔓 Het zwembad is open!" and the present.  Levendig, a
-## banner over the room with confetti (at the top: a firework); otherwise the
-## same words as a toast.  The state changed before this was called.
+## The moment itself: "🔓 Het zwembad is open!" and the present.  Several rooms
+## that open together — a hotel that already had the stars when they were built —
+## are ONE moment: "🔓 6 nieuwe kamers zijn open!", their pictograms in a row, all
+## their coins, and one message for all their wardrobe pieces.  Levendig, a banner
+## over the room with confetti (on the roof a firework, at the very top the rocket
+## itself); otherwise the same words as a toast.  The state changed before this
+## was called.
 func _vier_opening(kamers: Array[String], munten: int, feest: bool, stukken: Array[String]) -> void:
-	var laatste: String = kamers.back()
-	var zin := UiTekst.avontuur_open(Avontuur.met_lidwoord(laatste))
+	var veel := kamers.size() > 1
+	var zin := UiTekst.avontuur_open_veel(kamers.size()) if veel \
+		else UiTekst.avontuur_open(Avontuur.met_lidwoord(kamers[0]))
 	var kado := UiTekst.avontuur_kado(munten) if munten > 0 else ""
 	Snd.hoera()
 	if World.levendig() and scherm_klaar() and Ui.toastlaag != null \
 			and is_instance_valid(Ui.toastlaag):
+		var iconen := ""
+		if veel:
+			for kamer in kamers:
+				iconen += str(Rooms.get_kamer(kamer).icoon)
+		var raket := kamers.has(Avontuur.TOP)
 		UiAvontuurBanner.toon(Ui.toastlaag, zin, kado, feest,
-			int(Ui.maten.get("wereld", 16)) + 10)
+			int(Ui.maten.get("wereld", 16)) + 10, iconen, raket)
 		World.feestje()
-		_meld_vanaf = Time.get_ticks_msec() + int(1000.0 * (UiAvontuurBanner.DUUR_FEEST
-			if feest else UiAvontuurBanner.DUUR))
+		_meld_vanaf = Time.get_ticks_msec() + int(1000.0 * UiAvontuurBanner.duur_van(feest, raket))
 	else:
-		_meld_rij.push_front({"tekst": ("%s %s" % [zin, kado]).strip_edges(), "soort": "happy"})
-	for stuk in stukken:
-		var kl: Dictionary = ArtGasten.KLEDING.get(stuk, {})
-		meld(UiTekst.avontuur_stuk(str(kl.get("icoon", "🎁")), str(kl.get("naam", stuk)),
+		# "🔓 Het zwembad is open! 🎁 5 munten" is one toast; the longer sentence
+		# of several rooms and their coins are two (≤ 8 words)
+		if veel and not kado.is_empty():
+			_meld_rij.push_front({"tekst": kado, "soort": "happy"})
+			_meld_rij.push_front({"tekst": zin, "soort": "happy"})
+		else:
+			_meld_rij.push_front({"tekst": ("%s %s" % [zin, kado]).strip_edges(), "soort": "happy"})
+	if stukken.size() > 1:
+		var plaatjes: Array = []
+		for stuk in stukken:
+			plaatjes.append(str((ArtGasten.KLEDING.get(stuk, {}) as Dictionary).get("icoon", "🎁")))
+		meld(UiTekst.avontuur_stukken(plaatjes), "happy")
+	elif not stukken.is_empty():
+		var kl: Dictionary = ArtGasten.KLEDING.get(stukken[0], {})
+		meld(UiTekst.avontuur_stuk(str(kl.get("icoon", "🎁")), str(kl.get("naam", stukken[0])),
 			bool(kl.get("meer", false))), "happy")
 	if not _meld_rij.is_empty():
 		_zeg_volgende()

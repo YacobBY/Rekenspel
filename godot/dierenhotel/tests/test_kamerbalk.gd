@@ -1,7 +1,7 @@
 extends Proef
-## The room bar (`ui/kamerbalk.gd`) carries the rooms the hotel HAS — fifteen
-## since 2026-10-07 (bakery, music room, roof terrace and post room) plus the
-## map chip — and counts them from `Rooms.lijst()`, never from this file.
+## The room bar (`ui/kamerbalk.gd`) carries the rooms the hotel HAS — twenty-five
+## since 2026-12-31 — plus the map chip, and counts them from `Rooms.lijst()`,
+## never from this file.
 ##
 ## The bar names no number anywhere; this file is what keeps that honest.  It
 ## lays the bar out exactly as `scenes/main.gd::_zet_balk` does, on the four
@@ -53,9 +53,6 @@ func _op(scherm: Vector2, kader: Vector2, extra := false) -> void:
 		for rij in EXTRA:
 			_balk._chips[rij[0]] = _balk._chip(rij[0], rij[1], rij[2],
 				UiTekst.ga_naar(rij[2]))
-		# the map chip stays the last one in the row, as `vul()` leaves it
-		var kaart: Button = _balk._chips[""]
-		kaart.get_parent().move_child(kaart, -1)
 
 func _af() -> void:
 	Hits.wis_alles()
@@ -222,8 +219,8 @@ func test_elf_chips_op_een_rij_op_de_tablet() -> void:
 	gelijk(_balk.rijen(), 1, "één rij op de tablet")
 	_af()
 	# a tablet upright needs two rows anyway, and keeps them: with sixteen chips
-	# (2026-10-07) the steps of the ladder are what keep a third row — and a
-	# band of the world frame — away; every word still whole, never under the
+	# (2026-10-07) the steps of the ladder kept a third row — and a band of the
+	# world frame — away, with twenty-six the two rows scroll; every word still whole, never under the
 	# 12 px floor
 	_op(SCHERMEN[1], KADERS[1])
 	await _leg_uit(SCHERMEN[1], 0.0)
@@ -240,7 +237,7 @@ func test_elf_chips_op_een_rij_op_de_tablet() -> void:
 ## before it wraps — a second row would take a band of height from the world
 ## frame.  Where there is room, the full sizes stay.  Sixteen since 2026-10-07:
 ## not even the smallest step fits the tablet any more, and the row keeps that
-## step and scrolls (`test_zestien_chips_rollen_op_de_tablet`).
+## step and scrolls (`test_de_balk_rolt_in_plaats_van_te_groeien`).
 func test_twaalf_chips_op_een_rij_op_de_tablet() -> void:
 	_op(SCHERMEN[0], KADERS[0])
 	await _leg_uit(SCHERMEN[0], 0.0)
@@ -263,50 +260,124 @@ func test_twaalf_chips_op_een_rij_op_de_tablet() -> void:
 	gelijk(ic.get_theme_font_size("font_size"), int(Ui.maten["icoon"]), "met de gewone plaatjes")
 	_af()
 
-## 2026-10-07: sixteen chips (fifteen rooms and the map) do not fit the 1000
-## unit tablet row even at the smallest step.  Held sideways the screen has no
-## height to spare, so the row does not wrap: it stays ONE row of chips at that
-## smallest step and scrolls like the phone's row — the bar keeps the height of
-## one chip, the room you are in is in view, and the last chip (the map) can
-## be scrolled into view.  Upright, where there is height, it wraps.
-func test_zestien_chips_rollen_op_de_tablet() -> void:
-	_op(SCHERMEN[0], KADERS[0])
-	await _leg_uit(SCHERMEN[0], 0.0)
-	var nodig := _balk._rij_breedte(_balk._chip_breedtes(UiKamerbalk.VULLING_KRAP - 1),
-		_balk._cellen().size())
-	if nodig > _breedte(SCHERMEN[0]):
-		waar(_balk.rolt_zijwaarts(), "de rij rolt zijwaarts (%.0f > %.0f)"
-			% [nodig, _breedte(SCHERMEN[0])])
-		waar(_balk.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED,
-			"de balk is een rij die rolt")
-	gelijk(_balk.rijen(), 1, "één rij")
-	var hoogst := 0.0
-	for id in _balk.chips():
-		hoogst = maxf(hoogst, (_balk.chips()[id] as Button).get_combined_minimum_size().y)
-	waar(_balk.get_combined_minimum_size().y <= hoogst + 0.5,
-		"de balk is één chip hoog (%.0f, chip %.0f)" % [_balk.get_combined_minimum_size().y, hoogst])
-	# the room you are in is in view (laid out once more: the first layout of a
-	# bar has no width yet to scroll in), the last chip can be brought into view
-	await _leg_uit(SCHERMEN[0], 0.0)
+## 2026-10-07: the chips do not fit the 1000 unit tablet row even at the smallest
+## step.  Held sideways the screen has no height to spare, so the row does not
+## wrap: it stays ONE row of chips at that smallest step and scrolls like the
+## phone's row — the bar keeps the height of one chip.  Upright, where there is
+## height, it takes a second row; 2026-12-31, with twenty-six chips: never a
+## third, two rows scroll too (four of them took a hundred units of the world
+## frame).  Whatever the shape, the room you are in is in view and clear of the
+## map chip, and every chip can be brought into view.
+func test_de_balk_rolt_in_plaats_van_te_groeien() -> void:
+	for geval in [[0, 1], [1, UiKamerbalk.RIJEN_MAX]]:
+		var i: int = geval[0]
+		var scherm: Vector2 = SCHERMEN[i]
+		_op(scherm, KADERS[i])
+		await _leg_uit(scherm, 0.0)
+		var nodig := _balk._rij_breedte(_balk._chip_breedtes(UiKamerbalk.VULLING_KRAP - 1),
+			_balk.kolommen())
+		gelijk(_balk.rijen(), int(geval[1]), "%s: zoveel rijen en niet meer" % str(scherm))
+		gelijk(_balk.rolt_zijwaarts(), nodig > _breedte(scherm),
+			"%s: de rij rolt als hij niet past (%.0f, %.0f)" % [str(scherm), nodig, _breedte(scherm)])
+		waar(_balk.rolt_zijwaarts(), "%s: en met vijfentwintig kamers past hij niet" % str(scherm))
+		var hoogst := 0.0
+		for id in _balk.chips():
+			hoogst = maxf(hoogst, (_balk.chips()[id] as Button).get_combined_minimum_size().y)
+		var hoog := hoogst * int(geval[1]) + UiKamerbalk.GAT * (int(geval[1]) - 1)
+		waar(_balk.get_combined_minimum_size().y <= hoog + 0.5,
+			"%s: de balk is zo hoog als zijn rijen (%.0f, %.0f)"
+				% [str(scherm), _balk.get_combined_minimum_size().y, hoog])
+		await _in_beeld_vanaf(scherm, 0.0)
+		_af()
+
+## ... and the rail of a phone on its side, and the phone's row.
+func test_de_kamer_waar_je_bent_staat_in_beeld() -> void:
+	for i in [2, 3]:
+		_op(SCHERMEN[i], KADERS[i])
+		var hoogte := RAIL_HOOGTE if _rail(SCHERMEN[i]) else 0.0
+		await _leg_uit(SCHERMEN[i], hoogte)
+		await _in_beeld_vanaf(SCHERMEN[i], hoogte)
+		_af()
+
+## Ride through the hotel: in every room, wherever the bar had rolled to, the
+## chip of that room is whole in the bar and not under the map chip, and the map
+## chip stands where it always stands.
+func _in_beeld_vanaf(scherm: Vector2, _hoogte: float) -> void:
 	var boom := Engine.get_main_loop() as SceneTree
-	await boom.process_frame
-	var hier: Button = _balk.chips().get(World.kamer_nu(), _balk.chips()["receptie"])
-	waar(_balk.get_global_rect().grow(0.5).encloses(hier.get_global_rect()),
-		"de kamer waar je bent staat in beeld (%s in %s)"
-			% [str(hier.get_global_rect()), str(_balk.get_global_rect())])
+	var was := World.kamer_nu()
 	var kaart: Button = _balk.chips()[""]
-	_balk.ensure_control_visible(kaart)
+	var balk := _balk.get_global_rect()
+	for id in ["raketbasis", "receptie", "aquarium", "winkels", "liftkamer", "tuin"]:
+		World.naar(id)
+		_balk.ververs()
+		for _f in 3:
+			await boom.process_frame
+		var hier: Button = _balk.chips()[id]
+		waar(balk.grow(0.5).encloses(hier.get_global_rect()), "%s: %s staat in beeld (%s in %s)"
+			% [str(scherm), id, str(hier.get_global_rect()), str(balk)])
+		waar(not kaart.get_global_rect().grow(-0.5).intersects(hier.get_global_rect()),
+			"%s: %s ligt niet onder de kaart" % [str(scherm), id])
+		waar(kaart.get_global_rect().position.distance_to(balk.position) < 0.5,
+			"%s: de kaart staat vooraan, ook bij %s (%s)" % [str(scherm), id, str(kaart.get_global_rect())])
+		# no half word right after the map: the first chip after it is a whole one
+		# (or hidden under it altogether)
+		var as_n := 1 if _rail(scherm) else 0
+		for ander in _balk.chips():
+			if ander == "":
+				continue
+			var r := (_balk.chips()[ander] as Button).get_global_rect()
+			var rand := kaart.get_global_rect().end[as_n] + 1.0
+			var vast := r.position[as_n] < rand and r.end[as_n] > rand + 1.0
+			# (at the very end of the row it can roll no further)
+			var eind := _balk._raster.size[as_n] - _balk.size[as_n] \
+				- float(_balk.scroll_horizontal if as_n == 0 else _balk.scroll_vertical)
+			waar(not vast or eind <= 1.5, "%s bij %s: %s komt niet half onder de kaart uit (%s)"
+				% [str(scherm), id, ander, str(r)])
+	World.naar(was)
+
+## The map chip does not roll away with the row, and a tap on it is the map's —
+## not that of the room that rolled under it — proven with a real tap through the
+## viewport.  (With twenty-five rooms the last place of the row, where it stood,
+## was a place no child got to.)
+func test_de_kaart_blijft_staan_als_de_rij_rolt() -> void:
+	var boom := Engine.get_main_loop() as SceneTree
+	var scherm: Vector2 = SCHERMEN[0]
+	var was := World.kamer_nu()
+	var vp := SubViewport.new()
+	vp.size = Vector2i(scherm)
+	boom.root.add_child(vp)
+	_laag = Control.new()
+	_laag.size = scherm
+	vp.add_child(_laag)
+	Ui.registreer_lagen(_laag, _laag, _laag, _laag, _laag)
+	Ui.zet_scherm(scherm)
+	World.meet(Rect2(Vector2.ZERO, KADERS[0]))
+	_balk = UiKamerbalk.new()
+	_laag.add_child(_balk)
+	_balk.bouw(Ui.maten)
+	await _leg_uit(scherm, 0.0)
+	World.naar("raketbasis")
+	_balk.ververs()
+	await _beelden(3)
+	waar(_balk.scroll_horizontal > 100, "de rij is gerold (%d)" % _balk.scroll_horizontal)
+	var kaart: Button = _balk.chips()[""]
+	var eronder := 0
+	for id in _balk.chips():
+		if id != "" and (_balk.chips()[id] as Button).get_global_rect().intersects(kaart.get_global_rect()):
+			eronder += 1
+	waar(eronder > 0, "er ligt een kamer onder de kaart")
+	gelijk(_balk.get_child(_balk.get_child_count() - 1), kaart, "de kaart ligt bovenop")
+	var geteld: Array = [0]
+	var gekozen: Array[String] = []
+	_balk.kaart_gevraagd.connect(func() -> void: geteld[0] += 1)
+	_balk.kamer_gekozen.connect(func(k: String) -> void: gekozen.append(k))
+	await _tik_op(vp, kaart.get_global_rect().get_center())
+	gelijk(geteld[0], 1, "een tik op de kaart vraagt de kaart")
+	gelijk(gekozen, [] as Array[String], "en gaat naar geen kamer")
+	World.naar(was)
+	_af()
+	vp.queue_free()
 	await boom.process_frame
-	waar(_balk.get_global_rect().grow(0.5).encloses(kaart.get_global_rect()),
-		"de plattegrondchip rolt in beeld (%s in %s)"
-			% [str(kaart.get_global_rect()), str(_balk.get_global_rect())])
-	_af()
-	# upright the bar wraps — two rows, as always — and does not scroll
-	_op(SCHERMEN[1], KADERS[1])
-	await _leg_uit(SCHERMEN[1], 0.0)
-	waar(not _balk.rolt_zijwaarts(), "rechtop rolt de balk niet")
-	gelijk(_balk.rijen(), 2, "rechtop twee rijen")
-	_af()
 
 # ---------------------------------------------------------------- de etages
 
@@ -318,6 +389,10 @@ func _rij_van(balk: UiKamerbalk) -> Array[String]:
 		var delen: Array[Node] = []
 		if c is Button:
 			delen.append(c)
+		elif c == balk._kaartcel:
+			delen.append(balk.chips()[""])       # it lies over its cell
+		elif c == balk._kaartcel2:
+			continue                             # ... and in the rail over this one too
 		else:
 			delen.append_array(c.get_children())
 		for k in delen:
@@ -338,8 +413,8 @@ func _heeft_knop(k: Node) -> bool:
 
 ## Owner, 2026-09-24: the hotel is a tower ("net als Habbo Hotel"), and the
 ## room bar shows it.  The chips come per floor — the ground floor first, so
-## the receptie where the child starts stays the first chip, then up the tower,
-## then the cellar, the map last — and every floor after the first opens with a
+## the receptie where the child starts stays the first room, then up the tower,
+## then the cellars — with the map before them all — and every floor after the first opens with a
 ## small badge carrying the floor's sign as the tower writes it.  The badge is
 ## no button and looks like none, takes no finger and no focus, and it is glued
 ## to its floor's first chip: beside it in a row, above it in the rail — on
@@ -360,17 +435,16 @@ func test_de_chips_staan_per_etage() -> void:
 			waar(a >= 0 or b < a, "de kelder na de bovenste etage, en dieper (%d na %d)" % [b, a])
 	# the bar as it must read: the floors in that order, a badge before every
 	# floor after the first, the rooms of a floor in `Rooms.lijst()` order
-	var verwacht: Array[String] = []
+	var verwacht: Array[String] = ["kaart"]
 	var n_merken := 0
 	for e in volgorde:
 		var ids := Rooms.op_etage(e)
 		if ids.is_empty():
 			continue
-		if not verwacht.is_empty():
+		if verwacht.size() > 1:
 			verwacht.append("#" + Rooms.etage_teken(e))
 			n_merken += 1
 		verwacht.append_array(ids)
-	verwacht.append("kaart")
 	waar(n_merken >= 1, "het hotel heeft meer dan één etage")
 	waar(verwacht.has("#K"), "de kelder schrijft zich K")
 	for i in SCHERMEN.size():
@@ -380,7 +454,7 @@ func test_de_chips_staan_per_etage() -> void:
 		await _leg_uit(scherm, RAIL_HOOGTE if _rail(scherm) else 0.0)
 		var rij := _rij_van(_balk)
 		gelijk(rij, verwacht, "%s: de chips staan per etage" % wat)
-		gelijk(rij[0], "receptie", "%s: de receptie blijft de eerste chip" % wat)
+		gelijk(rij[1], "receptie", "%s: na de plattegrond blijft de receptie de eerste chip" % wat)
 		gelijk(_balk.merken().size(), n_merken, "%s: een bordje per etage na de eerste" % wat)
 		for e in _balk.merken():
 			var m: Control = _balk.merken()[e]
@@ -518,6 +592,8 @@ func test_de_rail_blijft_binnen_zijn_hoogte() -> void:
 			var b: Button = _balk.chips()[id]
 			gelijk(b.custom_minimum_size.x, float(UiKamerbalk.RAIL_BREED_SMAL),
 				"chip %s houdt de railbreedte" % id)
+		gelijk((_balk.chips()[""] as Button).size.x, _balk.rail_breedte(scherm.x - 24.0),
+			"de plattegrond neemt de hele eerste rij")
 		var rolt := _balk.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED
 		# R2: with the playroom the hotel has ten chips today and the 295-unit
 		# rail needs the scroll fallback `_meet_rail` was built for (the height

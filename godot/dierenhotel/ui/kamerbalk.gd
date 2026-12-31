@@ -1,6 +1,6 @@
 class_name UiKamerbalk
 extends ScrollContainer
-## The room bar (world.md §6.3): one chip per room, then the map chip.
+## The room bar (world.md §6.3): the map chip, then one chip per room.
 ##
 ## Built ONCE and only updated afterwards — in the HTML a rebuild scrolled the
 ## row back to the left on every event and the child tapped the wrong room.
@@ -23,6 +23,22 @@ extends ScrollContainer
 ##     card lost its guest), so the row keeps the smallest step — as many
 ##     rooms in view as it can show — and scrolls.  Upright, where there is
 ##     height, the bar still wraps.
+##   * and TWO scrolling rows on an upright screen where two rows do not hold
+##     every chip (2026-12-31: twenty-six chips made four rows of it on a 768
+##     unit tablet and took a hundred units from the world frame).  Never more
+##     than `RIJEN_MAX` rows: the second goes on where the first ends, both roll
+##     together, and the room you are in is rolled into view.
+##
+## THE MAP CHIP STAYS (2026-12-31): it opens the row and it does not roll away
+## with it.  With twenty-five rooms the last place of a rolling row is a place no
+## child gets to, and the map is the one chip that leads everywhere.  In a bar
+## that scrolls it is held at the edge the row starts at, on the paper of the
+## bar, and the room you are in is rolled clear of it.  So it is not in the grid:
+## it lies over it (the last child, so it is drawn over what rolls under it AND
+## takes the tap there), and an empty cell of its size (`_kaartcel`) keeps its
+## place at the head of the grid.  In the rail it takes the whole first row
+## (`_kaartcel2` is the other half), low, its picture beside its word: a map chip
+## of one column would hide the room that rolls up beside it.
 ##
 ## The scrolling is why this is a `ScrollContainer` with the grid inside it: with
 ## both scroll modes disabled it measures and lays out exactly like the plain
@@ -53,6 +69,8 @@ signal kaart_gevraagd()
 signal verstopt_veranderd(aan: bool)
 
 const GAT := 4
+## The most rows the bar ever takes; what does not fit in them scrolls sideways.
+const RIJEN_MAX := 2
 ## The rail was three columns of 48 units (art-sound-rules.md §16.4, the HTML's
 ## `repeat(3, 48px)`).  48 units hold six letters: "Recep/tie", "Keuke/n",
 ## "Postk/amer" were cut in two on every phone held sideways.  Two columns of 84
@@ -94,6 +112,9 @@ var _rolt := false            ## the rail ran out of height and scrolls (R1)
 var _rij_rolt := false
 var _maten: Dictionary = {}
 var _raster: GridContainer = null
+var _kaart: Button = null     ## the map chip, over the grid ...
+var _kaartcel: Control = null ## ... and the cell that keeps its place in it
+var _kaartcel2: Control = null ## ... and in the rail the second one of its row
 var _verstopt := false        ## a sum is being answered: the chips step aside
 var _gedimd := false          ## the rekenwacht shut the gate: the chips dim (`dim`)
 ## A finger is swiping the row (`scroll_started` .. `scroll_ended`): the chip it
@@ -116,6 +137,9 @@ func bouw(mt: Dictionary) -> void:
 		_raster = GridContainer.new()
 		_raster.name = "Raster"
 		add_child(_raster)
+		# the bar lays its children out behind its scroll, the map chip too
+		sort_children.connect(_houd_kaart)
+		_raster.sort_children.connect(_houd_kaart)
 	_raster.add_theme_constant_override("h_separation", GAT)
 	_raster.add_theme_constant_override("v_separation", GAT)
 	_raster.columns = 1
@@ -147,6 +171,21 @@ func vul() -> void:
 		k.queue_free()
 	_chips.clear()
 	_merken.clear()
+	if _kaart != null and is_instance_valid(_kaart):
+		remove_child(_kaart)
+		_kaart.queue_free()
+	_kaartcel = Control.new()
+	_kaartcel.name = "Kaartcel"
+	_kaartcel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raster.add_child(_kaartcel)
+	_kaartcel2 = Control.new()
+	_kaartcel2.name = "Kaartcel2"
+	_kaartcel2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_kaartcel2.visible = false
+	_raster.add_child(_kaartcel2)
+	_kaart = _chip("", "🗺️", "Plattegrond", UiTekst.KAART_TITEL, self)
+	_leg_rug(_kaart)
+	_chips[""] = _kaart
 	for e in etage_volgorde():
 		var groep: Array[String] = []
 		for id in Rooms.op_etage(e):
@@ -155,14 +194,13 @@ func vul() -> void:
 		if groep.is_empty():
 			continue
 		var ouder: Control = _raster
-		if not _chips.is_empty():
+		if _chips.size() > 1:
 			ouder = _cel(e)
 			_merken[e] = _merk(e, ouder)
 		for id in groep:
 			var r := Rooms.get_kamer(id)
 			_chips[id] = _chip(id, r.icoon, r.naam, UiTekst.ga_naar(r.naam), ouder)
 			ouder = _raster
-	_chips[""] = _chip("", "🗺️", "Plattegrond", UiTekst.KAART_TITEL)
 	pas_aan(size.x, _rail, 0.0, _strook)
 
 ## The floors in the order the bar shows them: the ground floor first (the
@@ -252,12 +290,16 @@ func _cellen() -> Array[Control]:
 			uit.append(k)
 	return uit
 
-## Every chip in the grid (the badges left out), in grid order.
+## Every chip of the bar (the badges left out), in grid order.
 func _knoppen() -> Array[Button]:
 	var uit: Array[Button] = []
 	for k in _cellen():
 		if k is Button:
 			uit.append(k)
+		elif k == _kaartcel:
+			uit.append(_kaart)
+		elif k == _kaartcel2:
+			continue
 		else:
 			for kk in k.get_children():
 				if kk is Button and not kk.is_queued_for_deletion():
@@ -266,6 +308,8 @@ func _knoppen() -> Array[Button]:
 
 ## Where a chip stands in the grid, also when it shares a floor's cell.
 func _in_raster(c: Control) -> Rect2:
+	if c == _kaart:
+		return _kaartcel.get_rect()
 	var p := c.position
 	var o := c.get_parent()
 	while o != null and o != _raster and o is Control:
@@ -282,7 +326,9 @@ func _chip(id: String, icoon: String, naam: String, titel: String,
 	b.tooltip_text = titel
 	b.focus_mode = Control.FOCUS_ALL
 	b.toggle_mode = true
-	if ouder != null and ouder != _raster:
+	if ouder == self:
+		add_child(b)                   # the map chip, over the grid
+	elif ouder != null and ouder != _raster:
 		# in its floor's cell the chip takes what the badge leaves of the column
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -332,6 +378,9 @@ func _chip(id: String, icoon: String, naam: String, titel: String,
 			return
 		Snd.tik()
 		if id == "":
+			# a chip is a toggle, and the map is no place you are in: it does not
+			# stay lit when its sheet closes again
+			b.set_pressed_no_signal(false)
 			kaart_gevraagd.emit()
 		else:
 			kamer_gekozen.emit(id))
@@ -395,9 +444,40 @@ func op_slot(id: String) -> bool:
 	var ic: Label = b.get_node_or_null("Rij/Icoon") if b != null else null
 	return ic != null and ic.text == UiTekst.AVONTUUR_SLOT_ICOON
 
-## In a scrolling bar the room you are in must be on screen — and only then is
-## anything scrolled, so the bar never jumps back under the child's finger.
-## The row scrolls sideways, the overflowing rail up and down.
+## The map chip over its cell at the head of the grid, wherever the grid has
+## rolled to.
+func _houd_kaart() -> void:
+	if _kaart == null or not is_instance_valid(_kaart) or not is_instance_valid(_kaartcel):
+		return
+	var rug := _kaart.get_node_or_null("Rug") as Control
+	if rug != null:
+		rug.visible = _strook or _rij_rolt or _rolt
+	_kaart.position = Vector2.ZERO
+	_kaart.size = Vector2(_raster.size.x, _kaartcel.size.y) if _rail else _kaartcel.size
+
+## The cell of the map chip takes the size the chip was given.
+func _spiegel_kaart() -> void:
+	if _kaart != null and is_instance_valid(_kaart) and is_instance_valid(_kaartcel):
+		_kaartcel.custom_minimum_size = _kaart.custom_minimum_size
+
+## The paper of the bar under the map chip, a gap wider than the chip, so that
+## what rolls under it does not show round its corners.
+func _leg_rug(b: Button) -> void:
+	var rug := ColorRect.new()
+	rug.name = "Rug"
+	rug.color = UiThema.BG
+	rug.show_behind_parent = true
+	rug.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rug.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rug.offset_right = GAT
+	rug.offset_bottom = GAT
+	rug.visible = false
+	b.add_child(rug)
+
+## In a scrolling bar the room you are in must be on screen — clear of the map
+## chip held at the edge — and only then is anything scrolled, so the bar never
+## jumps back under the child's finger.  The row scrolls sideways, the
+## overflowing rail up and down.
 func _toon_huidige() -> void:
 	var rij := _strook or _rij_rolt
 	if (not rij and not _rolt) or size.x <= 0.0:
@@ -406,14 +486,33 @@ func _toon_huidige() -> void:
 	if b == null or not is_instance_valid(b):
 		return
 	var plek := _in_raster(b)
+	var as_n := 0 if rij else 1
+	var begin := _kaartcel.size[as_n] + GAT
+	var nu := scroll_horizontal if rij else scroll_vertical
+	if plek.position[as_n] - nu >= begin - 0.5 and plek.end[as_n] - nu <= size[as_n] + 0.5:
+		return
+	var naar := _rol_naar(plek, as_n, begin)
 	if rij:
-		var links := plek.position.x - scroll_horizontal
-		if links < 0.0 or links + b.size.x > size.x:
-			ensure_control_visible(b)
+		scroll_horizontal = naar
 	else:
-		var boven := plek.position.y - scroll_vertical
-		if boven < 0.0 or boven + b.size.y > size.y:
-			ensure_control_visible(b)
+		scroll_vertical = naar
+
+## Where the bar rolls to for a chip at `plek`: the chip about in the middle, so
+## that its neighbours on both sides are there too, and right after the map chip
+## the beginning of a cell — never the tail of a word.
+func _rol_naar(plek: Rect2, as_n: int, begin: float) -> int:
+	var midden := plek.get_center()[as_n] - (begin + size[as_n]) * 0.5
+	var beste := 0.0
+	for c in _cellen():
+		if c == _kaartcel or c == _kaartcel2:
+			continue
+		var kan := c.position[as_n] - begin
+		# the chip itself must stay whole behind the map chip and before the edge
+		if kan > plek.position[as_n] - begin + 0.5 or plek.end[as_n] - kan > size[as_n] + 0.5:
+			continue
+		if absf(kan - midden) < absf(beste - midden) or plek.end[as_n] - beste > size[as_n] + 0.5:
+			beste = kan
+	return int(round(beste))
 
 # ------------------------------------------------------------ een som in beeld
 
@@ -527,10 +626,11 @@ func pas_aan(breedte: float, rail: bool, hoogte: float = 0.0, strook: bool = fal
 	for c in _cellen():
 		if c is BoxContainer:
 			(c as BoxContainer).vertical = rail   # the badge beside or above its chip
+	_kaartcel2.visible = rail
 	for b in _knoppen():
 		var rij: BoxContainer = b.get_node_or_null("Rij")
 		if rij != null:
-			rij.vertical = rail
+			rij.vertical = rail and b != _kaart
 		var ic: Label = b.get_node_or_null("Rij/Icoon")
 		if ic != null and not rail:
 			_letter(ic, int(_maten["icoon"]))
@@ -542,7 +642,8 @@ func pas_aan(breedte: float, rail: bool, hoogte: float = 0.0, strook: bool = fal
 			# growing sideways; outside it the word must NOT wrap, or its
 			# minimum width collapses to one letter and the bar turns into a
 			# column of very tall chips.
-			nm.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY if rail else TextServer.AUTOWRAP_OFF
+			nm.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY if rail and b != _kaart \
+				else TextServer.AUTOWRAP_OFF
 			nm.custom_minimum_size = Vector2.ZERO
 			nm.max_lines_visible = -1
 			_ververs(nm)
@@ -564,7 +665,7 @@ func pas_aan(breedte: float, rail: bool, hoogte: float = 0.0, strook: bool = fal
 	# row, and a row that does not get there scrolls (see the top).
 	var rijen_vol := _rijen_bij(breedtes, breedte)
 	if not _strook and not breedtes.is_empty() and rijen_vol > 1:
-		var doel := 1 if _liggend() else rijen_vol - 1
+		var doel := 1 if _liggend() else mini(rijen_vol - 1, RIJEN_MAX)
 		var krap := _chip_breedtes(VULLING_KRAP)
 		if _rijen_bij(krap, breedte) <= doel:
 			breedtes = krap
@@ -583,18 +684,21 @@ func pas_aan(breedte: float, rail: bool, hoogte: float = 0.0, strook: bool = fal
 					breedtes = krap
 					gepast = true
 					break
-			if not gepast and _liggend():
+			if not gepast and (_liggend() or rijen_vol > RIJEN_MAX):
 				# held sideways: the row keeps its smallest step and scrolls
-				# (see the top) — the last step of the ladder is still set
+				# (see the top) — the last step of the ladder is still set;
+				# upright the same with two rows
 				_rij_rolt = true
 				_zet_rollen(true, false)
 			elif not gepast:
 				_zet_letters(int(_maten["icoon"]), maxi(UiThema.VLOER, int(_maten["klein"])))
 				breedtes = _chip_breedtes(VULLING)
 	if _strook or _rij_rolt:
-		# one row, as wide as it needs to be: the ScrollContainer takes the
-		# overflow instead of the world frame taking three rows of chips
-		_raster.columns = maxi(1, _cellen().size())
+		# one row (upright on a wide screen two), as wide as it needs to be: the
+		# ScrollContainer takes the overflow instead of the world frame taking
+		# three rows of chips
+		var n_rijen := RIJEN_MAX if _rij_rolt and not _liggend() else 1
+		_raster.columns = maxi(1, ceili(_cellen().size() / float(n_rijen)))
 		_toon_huidige()
 		return
 	# A GridContainer sizes each column to its OWN widest chip, so the honest
@@ -631,13 +735,13 @@ func _liggend() -> bool:
 func rolt_zijwaarts() -> bool:
 	return _strook or _rij_rolt
 
-## Does every row after the first start where a floor (or the map) starts, in
+## Does every row after the first start where a floor starts, in
 ## `kolommen_n` columns?
 func _rijen_op_etage(kolommen_n: int) -> bool:
 	var cellen := _cellen()
 	var i := kolommen_n
 	while i < cellen.size():
-		if not (cellen[i] is BoxContainer or cellen[i] == _chips.get("")):
+		if not cellen[i] is BoxContainer:
 			return false
 		i += kolommen_n
 	return true
@@ -664,6 +768,7 @@ func _chip_breedtes(vulling: int) -> Array[float]:
 		var nodig := rij.get_combined_minimum_size()
 		b.custom_minimum_size = Vector2(maxf(UiThema.HOT, nodig.x + 2 * vulling),
 			maxf(UiThema.HOT, nodig.y + 4.0))
+	_spiegel_kaart()
 	var uit: Array[float] = []
 	for c in _cellen():
 		uit.append(c.get_combined_minimum_size().x)
@@ -814,6 +919,8 @@ func _zet_rail(icoon_maat: int, naam_maat: int) -> float:
 		if ic != null:
 			_letter(ic, icoon_maat)
 		_letter(nm, maxi(UiThema.VLOER, naam_maat))
+		if b == _kaart:
+			continue            # its row is its own: one line, beside its picture
 		# a word that would be cut in two at this size ("Muziekkamer") takes
 		# the 12 px floor on its own before it wraps
 		var f := nm.get_theme_font("font")
@@ -823,7 +930,8 @@ func _zet_rail(icoon_maat: int, naam_maat: int) -> float:
 		nm.custom_minimum_size = Vector2(tekst_breed, UiThema.wrap_hoogte(nm, tekst_breed))
 		hoogst = maxf(hoogst, rij.get_combined_minimum_size().y + 4.0)
 	for b in _knoppen():
-		b.custom_minimum_size = Vector2(_rail_kolom, hoogst)
+		b.custom_minimum_size = Vector2(_rail_kolom, float(UiThema.HOT) if b == _kaart else hoogst)
+	_spiegel_kaart()
 	return hoogst
 
 ## The width the rail takes of the shell.  `scherm_breed` is the shell's own

@@ -157,11 +157,12 @@ func _toast() -> String:
 
 # ------------------------------------------------------------------ de tabel
 
-## One table: nine steps after the six start rooms, together every room of the
-## hotel exactly once; the stars only go up; every room opens after a room
+## One table: nineteen steps after the six start rooms, together every room of
+## the hotel exactly once; the stars only go up; every room opens after a room
 ## that leads to it (a door, or the lift); the lift reaches a NEW floor only in
-## its own lift room; the first room comes within the first session and the
-## roof — the top floor — last.
+## its own lift room; the first room comes within the first session, the roof —
+## with the firework — after a week or eight of play, and the rocket — the top
+## floor, with a launch of its own — last.
 func test_de_tabel_volgt_de_deuren() -> void:
 	var alle: Array = Avontuur.START.duplicate()
 	var open: Array = Avontuur.START.duplicate()
@@ -189,12 +190,29 @@ func test_de_tabel_volgt_de_deuren() -> void:
 	gelijk(alle.size(), lijst.size(), "de tabel kent elke kamer")
 	for k in lijst:
 		waar(alle.has(k), "%s is een startkamer of een stap" % k)
-	gelijk(Avontuur.STAPPEN.size(), 9, "negen stappen")
+	gelijk(Avontuur.STAPPEN.size(), 19, "negentien stappen")
 	waar(int(Avontuur.STAPPEN[0]["ster"]) <= 5, "de eerste kamer binnen de eerste vijf sterren")
+	var dak := Avontuur.stap("dakterras")
+	waar(int(dak["ster"]) >= 60 and int(dak["ster"]) <= 100, "het dak na een week of acht keer spelen")
+	waar(bool(dak.get("feest", false)), "met vuurwerk")
 	var top: Dictionary = Avontuur.STAPPEN[Avontuur.STAPPEN.size() - 1]
-	gelijk(Rooms.etage(str(top["kamer"])), Rooms.etages()[0], "het dak is de laatste stap")
-	waar(int(top["ster"]) >= 60 and int(top["ster"]) <= 100, "het dak na een week of acht keer spelen")
-	waar(bool(top.get("feest", false)), "met vuurwerk")
+	gelijk(str(top["kamer"]), Avontuur.TOP, "de raket is de laatste stap")
+	gelijk(Rooms.etage(Avontuur.TOP), Rooms.etages()[0], "en staat helemaal bovenaan")
+	gelijk(int(top["ster"]), 140, "na honderdveertig sterren")
+	waar(bool(top.get("feest", false)), "ook met een feest")
+	# a new room is never far: no step asks more than fifteen stars more
+	vorige = 0
+	for st in Avontuur.STAPPEN:
+		waar(int(st["ster"]) - vorige <= 15, "%s komt niet later dan vijftien sterren na de vorige" % st["kamer"])
+		vorige = int(st["ster"])
+	# the rooms of 2026-12-31 are steps, and the nine of before kept their stars
+	for k in Avontuur.NIEUW_1231:
+		waar(not Avontuur.stap(k).is_empty(), "%s is een stap" % k)
+	var oud := {"zwembad": 4, "kas": 9, "postkamer": 15, "bakkerij": 22, "wasserij": 30, "winkels": 40,
+		"speelzaal": 52, "muziekkamer": 65, "dakterras": 80}
+	gelijk(oud.size() + Avontuur.NIEUW_1231.size(), Avontuur.STAPPEN.size(), "de negen van eerst en de tien nieuwe")
+	for k in oud:
+		gelijk(Avontuur.prijs(k), int(oud[k]), "%s kost wat hij kostte" % k)
 	# what the day's loop needs is open from the first minute
 	for k in ["receptie", "gang", "kamer1", "kamer2", "keuken", "tuin"]:
 		gelijk(Avontuur.prijs(k), 0, "%s kost niets" % k)
@@ -205,7 +223,7 @@ func test_de_tabel_volgt_de_deuren() -> void:
 		waar(Avontuur.START.has(k), "slaapkamer %s is open" % k)
 
 ## Every sentence of the adventure keeps HOTEL.md §9 with the longest room and
-## two-digit numbers, and every sign in it exists in the fonts.
+## the rocket's 140 stars, and every sign in it exists in the fonts.
 func test_de_teksten_passen() -> void:
 	if Ui.thema == null or Ui.thema.default_font == null:
 		Ui._bouw_thema(17)
@@ -213,7 +231,7 @@ func test_de_teksten_passen() -> void:
 	for st in Avontuur.STAPPEN:
 		var kamer := str(st["kamer"])
 		var naam := Avontuur.met_lidwoord(kamer)
-		zinnen.append(UiTekst.avontuur_slot(88, naam))
+		zinnen.append(UiTekst.avontuur_slot(140, naam))
 		zinnen.append(UiTekst.avontuur_slot(0, naam))
 		zinnen.append("%s %s" % [UiTekst.avontuur_open(naam), UiTekst.avontuur_kado(int(st["munten"]))])
 		for graad in [1, 2, 3]:
@@ -223,23 +241,34 @@ func test_de_teksten_passen() -> void:
 			var kl: Dictionary = ArtGasten.KLEDING[stuk]
 			zinnen.append(UiTekst.avontuur_stuk(str(kl["icoon"]), str(kl["naam"]), bool(kl.get("meer", false))))
 		var r = Rooms.get_kamer(kamer)
-		gelijk(Ui.mist_tekens(UiTekst.avontuur_doel(str(r.icoon), 88)).size(), 0, "de pil van %s" % kamer)
+		gelijk(Ui.mist_tekens(UiTekst.avontuur_doel(str(r.icoon), 140)).size(), 0, "de pil van %s" % kamer)
 	for k in Avontuur.START:
 		for graad in [1, 2, 3]:
 			zinnen.append(UiTekst.avontuur_beker(graad, Avontuur.met_lidwoord(str(k))))
+	zinnen.append(UiTekst.avontuur_open_veel(Avontuur.STAPPEN.size()))
+	zinnen.append(UiTekst.avontuur_kado(152))
+	var plaatjes: Array = []
+	for st in Avontuur.STAPPEN:
+		if st.has("stuk"):
+			plaatjes.append(str(ArtGasten.KLEDING[str(st["stuk"])]["icoon"]))
+	zinnen.append(UiTekst.avontuur_stukken(plaatjes))
 	for r in Avontuur.RANGEN:
 		zinnen.append(UiTekst.avontuur_rang(str(r["icoon"]), str(r["naam"])))
 	for zin in zinnen:
 		waar(Ui.keur_regel("avontuur", zin), "binnen het budget: %s" % zin)
 		gelijk(Ui.mist_tekens(zin).size(), 0, "alle tekens bestaan: %s (%s)" % [zin, str(Ui.mist_tekens(zin))])
-	for zin in [UiTekst.AVONTUUR_ALLES_OPEN, UiTekst.AVONTUUR_WEER_SLOT, UiTekst.avontuur_nog(88),
-			UiTekst.avontuur_ouders("🧳 Piccolo", 12, 3, 9), UiTekst.avontuur_tegel("👑 Directeur", 80),
+	for zin in [UiTekst.AVONTUUR_ALLES_OPEN, UiTekst.AVONTUUR_WEER_SLOT, UiTekst.avontuur_nog(140),
+			UiTekst.avontuur_ouders("🧳 Piccolo", 12, 3, 19), UiTekst.avontuur_tegel("🔭 Torenwachter", 110),
 			" ".join(Avontuur.BEKER)]:
 		gelijk(Ui.mist_tekens(zin).size(), 0, "alle tekens bestaan: %s (%s)" % [zin, str(Ui.mist_tekens(zin))])
 	gelijk(UiTekst.avontuur_slot(3, "het zwembad"), "🔒 Nog 3 ⭐ voor het zwembad", "het slot zegt hoeveel nog")
 	gelijk(UiTekst.avontuur_open("het zwembad"), "🔓 Het zwembad is open!", "en de opening met een hoofdletter")
 	gelijk(Avontuur.met_lidwoord("kas"), "de kas", "de kas")
 	gelijk(Avontuur.met_lidwoord("dakterras"), "het dakterras", "het dakterras")
+	gelijk(UiTekst.avontuur_open_veel(6), "🔓 6 nieuwe kamers zijn open!", "zes tegelijk in één zin")
+	for zin in ["de liftkamer", "het aquarium", "de kelder", "het badhuis", "de kermis", "het circus",
+			"de glijbaan", "de klokzolder", "de berghut", "de raketbasis"]:
+		gelijk(Avontuur.met_lidwoord(str(zin).get_slice(" ", 1)), zin, "met zijn lidwoord: %s" % zin)
 
 # ------------------------------------------------------------- een vers hotel
 
@@ -258,7 +287,8 @@ func test_een_vers_hotel_heeft_de_startkamers() -> void:
 	gelijk(Avontuur.nog(State.s, "zwembad"), 4, "nog vier sterren")
 	gelijk(Avontuur.nog(State.s, "dakterras"), 80, "het dak is ver")
 	gelijk(Avontuur.nog(State.s, "keuken"), 0, "een open kamer vraagt niets")
-	gelijk(Avontuur.dicht(State.s).size(), 9, "negen kamers dicht")
+	gelijk(Avontuur.nog(State.s, "raketbasis"), 140, "en de raket nog verder")
+	gelijk(Avontuur.dicht(State.s).size(), 19, "negentien kamers dicht")
 	for id in Games.lijst():
 		var kamer := str(Games.definitie(id).get("kamer", ""))
 		if not Avontuur.START.has(kamer):
@@ -356,12 +386,12 @@ func test_een_rijpe_kamer_gaat_open_bij_de_start() -> void:
 	Hotel.start()
 	waar(Hotel.kamer_open("kas"), "bij de start gaat de kas open")
 	gelijk(int(State.s["munten"]), munten + 5, "met het cadeau")
-	# two at once: both open, both presents, one moment
+	# several at once: all open, all their presents, one moment
 	_wereld(2, 22)
 	State.s["avontuur"]["open"] = ["zwembad", "kas"]
 	munten = int(State.s["munten"])
-	gelijk(Hotel.avontuur_stap(), ["postkamer", "bakkerij"], "twee kamers tegelijk")
-	gelijk(int(State.s["munten"]), munten + 16, "allebei hun cadeau")
+	gelijk(Hotel.avontuur_stap(), ["liftkamer", "postkamer", "aquarium", "bakkerij"], "vier kamers tegelijk")
+	gelijk(int(State.s["munten"]), munten + 28, "alle vier hun cadeau")
 	gelijk(Avontuur.nieuw(State.s), "bakkerij", "de laatste is de nieuwe")
 	await _af()
 
@@ -475,7 +505,7 @@ func test_de_nieuwe_kamer_wijst_zich() -> void:
 	bord = _knoop("deur_tuin_zwembad") as UiHotKnop
 	waar(bord != null and not bord.pulseert(), "en de deur pulseert niet meer")
 	# a new FLOOR: the lift shows the way
-	State.s["avontuur"]["open"] = ["zwembad", "kas", "postkamer", "bakkerij", "wasserij"]
+	State.s["avontuur"]["open"] = ["zwembad", "kas", "liftkamer", "postkamer", "aquarium", "bakkerij", "wasserij"]
 	State.s["avontuur"]["nieuw"] = "wasserij"
 	Hotel.naar_kamer("receptie")
 	await _frames(3)
@@ -583,7 +613,7 @@ func test_de_toren_is_de_kaart() -> void:
 				"%s: alleen de volgende kamer heeft de balk (%s)" % [wat, kamer])
 			# the cell and everything on it stays inside the plan
 			var r := cel.get_rect()
-			waar(Rect2(Vector2.ZERO, kaart.size).grow(0.5).encloses(r), "%s: %s staat in de kaart" % [wat, kamer])
+			waar(Rect2(Vector2.ZERO, kaart.vel().size).grow(0.5).encloses(r), "%s: %s staat in de kaart" % [wat, kamer])
 			for kind in cel.get_children():
 				var c := kind as Control
 				waar(Rect2(Vector2.ZERO, cel.size).grow(1.0).encloses(c.get_rect()),
@@ -602,9 +632,15 @@ func test_de_toren_is_de_kaart() -> void:
 		waar(Ui.blad_open_nu(), "%s: de kaart blijft open" % wat)
 		gelijk(World.kamer_nu(), "receptie", "%s: de camera blijft" % wat)
 		gelijk(Reken.totaal(), voor, "%s: geen tik voor de rekenwacht" % wat)
-		var zeg := kaart.get_node("Zeg") as Control
-		waar(Rect2(Vector2.ZERO, kaart.size).grow(0.5).encloses(zeg.get_rect()),
-			"%s: de zin staat op de kaart (%s in %s)" % [wat, str(zeg.get_rect()), str(kaart.size)])
+		# ... for a room that is only half in the window too: the sentence stands in
+		# what the window shows
+		for k in ["dakterras", "speelzaal", "wasserij", "liftkamer", "raketbasis"]:
+			kaart.midden_op(k)
+			kaart.knop_van(k).pressed.emit()
+			var zeg := kaart.vel().get_node("Zeg") as Control
+			waar(kaart.in_beeld().grow(0.5).encloses(zeg.get_rect()),
+				"%s: de zin over %s staat in beeld (%s in %s)" % [wat, k, str(zeg.get_rect()), str(kaart.in_beeld())])
+			waar(not zeg.get_rect().intersects(kaart.knop_van(k).get_rect()), "%s: en niet over %s zelf" % [wat, k])
 		# an open room
 		kaart.knop_van("zwembad").pressed.emit()
 		await _frames(3)
@@ -628,7 +664,7 @@ func test_de_lift_gaat_niet_naar_een_dichte_verdieping() -> void:
 	waar(kaart != null, "het liftblad is open")
 	if kaart != null:
 		waar(not kaart.op_slot("gang"), "de gang is open")
-		for k in ["winkels", "speelzaal", "dakterras", "wasserij"]:
+		for k in ["winkels", "speelzaal", "dakterras", "raketbasis", "wasserij", "liftkamer"]:
 			waar(kaart.op_slot(k), "%s is dicht" % k)
 		kaart.knop_van("winkels").pressed.emit()
 		await _frames(2)
@@ -675,8 +711,11 @@ func test_een_oud_hotel_houdt_wat_het_gebruikte() -> void:
 	gelijk(str(a["nieuw"]), "", "en niets is nieuw: deze kamers waren nooit dicht")
 	State.s = uit
 	waar(not Avontuur.is_open(uit, "muziekkamer"), "de muziekkamer moet nog verdiend")
-	gelijk(Avontuur.volgende(uit), "muziekkamer", "en is het volgende doel")
 	gelijk(Avontuur.nog(uit, "muziekkamer"), 65 - 16, "met de sterren die het al had")
+	# the rooms of 2026-12-31 it never saw: the one its stars reach opens as a new
+	# room does, at the first quiet moment, the next is its goal
+	gelijk(Avontuur.rijp(uit), ["liftkamer"], "de liftkamer (12) gaat straks open, met zijn cadeau")
+	gelijk(Avontuur.dicht(uit)[1], "aquarium", "en het aquarium is het volgende doel")
 	gelijk(JSON.stringify(State.ontleed(JSON.stringify({"v": 1, "s": uit}))), JSON.stringify(uit),
 		"nog een keer lezen verandert niets")
 	# a fresh hotel round the file: byte for byte
@@ -726,7 +765,7 @@ func test_de_schakelaar_van_de_ouders() -> void:
 			knop2.pressed.emit()
 			await _frames(3)
 			waar(not Avontuur.is_vrij(State.s), "uit")
-			gelijk(Avontuur.dicht(State.s).size(), 9, "weer negen dicht")
+			gelijk(Avontuur.dicht(State.s).size(), 19, "weer negentien dicht")
 	gelijk(Reken.totaal(), voor, "geen tik voor de rekenwacht")
 	Ui.blad_dicht()
 	State.set("_start_keuze", false)
@@ -789,9 +828,13 @@ func test_de_rang_klimt_mee() -> void:
 		vorige = int(r["ster"])
 	gelijk(str(Avontuur.rang_bij(9)["naam"]), "Hulpje", "negen: nog hulpje")
 	gelijk(str(Avontuur.rang_bij(10)["naam"]), "Piccolo", "tien: piccolo")
-	gelijk(str(Avontuur.rang_bij(500)["naam"]), "Directeur", "en de directeur blijft directeur")
-	gelijk(int(Avontuur.RANGEN[Avontuur.RANGEN.size() - 1]["ster"]), Avontuur.prijs("dakterras"),
-		"directeur word je op het dak")
+	gelijk(str(Avontuur.rang_bij(80)["naam"]), "Directeur", "tachtig: directeur")
+	gelijk(str(Avontuur.rang_bij(109)["naam"]), "Directeur", "tot en met honderdnegen")
+	gelijk(Avontuur.rang_tekst({"avontuur": {"ster": 110}}), "🔭 Torenwachter", "honderdtien: torenwachter")
+	gelijk(Avontuur.rang_tekst({"avontuur": {"ster": 500}}), "🚀 Astronaut", "en een astronaut blijft astronaut")
+	for paar in [["Directeur", "dakterras"], ["Torenwachter", "glijbaan"], ["Astronaut", Avontuur.TOP]]:
+		gelijk(str(Avontuur.rang_bij(Avontuur.prijs(paar[1]))["naam"]), paar[0], "%s word je bij %s" % paar)
+		gelijk(str(Avontuur.rang_bij(Avontuur.prijs(paar[1]) - 1)["naam"]) == paar[0], false, "en niet eerder")
 	State.s["avontuur"]["ster"] = 9
 	State.s["avontuur"]["open"] = ["zwembad", "kas"]
 	Econ.sterren(1, "test")
@@ -811,7 +854,7 @@ func test_de_rang_klimt_mee() -> void:
 func test_de_kleding_van_het_avontuur() -> void:
 	_op_laag()
 	var gasten := _wereld(3, 15)
-	State.s["avontuur"]["open"] = ["zwembad", "kas"]
+	State.s["avontuur"]["open"] = ["zwembad", "kas", "liftkamer"]
 	var stukken: Array = []
 	for st in Avontuur.STAPPEN:
 		if st.has("stuk"):
@@ -906,9 +949,13 @@ func test_het_nieuwste_cadeau_gaat_aan() -> void:
 	World.accessoire_weg(lid, str(eerst[0]))
 	Hotel.avontuur_kast(laat, true, true)
 	gelijk(World.accessoires(lid), [], "wat hij afdeed blijft af: hij had ze al")
-	# with all nine presents the later guests do not all pick the same one
-	State.s["avontuur"]["open"] = ["zwembad", "kas", "postkamer", "bakkerij", "wasserij", "winkels",
-		"speelzaal", "muziekkamer", "dakterras"]
+	# with every present the later guests do not all pick the same one
+	var alles: Array = []
+	var stukken := 0
+	for st in Avontuur.STAPPEN:
+		alles.append(str(st["kamer"]))
+		stukken += 1 if st.has("stuk") else 0
+	State.s["avontuur"]["open"] = alles
 	var keuzes := {}
 	for g in State.gasten_pool().slice(6):
 		(State.s["gasten"] as Array).append(g)
@@ -916,33 +963,124 @@ func test_het_nieuwste_cadeau_gaat_aan() -> void:
 		Hotel.avontuur_kast(g, true, true)
 		var aan: Array = World.accessoires(str(g["id"]))
 		gelijk(aan.size(), 1, "%s trekt één cadeau aan (%s)" % [g["naam"], str(aan)])
-		gelijk(State.kast_van(str(g["id"])).size(), 9, "en heeft ze alle negen")
+		gelijk(State.kast_van(str(g["id"])).size(), stukken, "en heeft ze allemaal")
 		if not aan.is_empty():
 			keuzes[str(aan[0])] = true
 	waar(keuzes.size() >= 3, "de gasten kiezen niet allemaal hetzelfde (%s)" % str(keuzes.keys()))
 	# the words: a singular piece with "Een", the wings without
 	gelijk(UiTekst.avontuur_stuk("🦋", "vleugeltjes", true), "🦋 Vleugeltjes voor elk dier!", "vleugeltjes: meervoud")
 	for st in Avontuur.STAPPEN:
+		if not st.has("stuk"):
+			continue
 		var kl: Dictionary = ArtGasten.KLEDING[str(st["stuk"])]
 		var zin := UiTekst.avontuur_stuk(str(kl["icoon"]), str(kl["naam"]), bool(kl.get("meer", false)))
 		waar(zin.length() <= 40 and Ui.mist_tekens(zin).is_empty(), "'%s' past en bestaat" % zin)
 		gelijk(zin.contains(" Een "), not bool(kl.get("meer", false)), "'%s': een, of meervoud" % zin)
 	await _af()
 
-## The top: the roof opens with the firework's flag, twenty coins and the
-## crown of stars, and the child is Directeur.
-func test_het_dak_is_het_doel() -> void:
+## The roof opens with the firework's flag, twenty coins and the crown of stars,
+## and the child is Directeur — and it is not the end any more: the fair is next.
+func test_het_dak_is_een_feest() -> void:
 	_op_laag()
 	var gasten := _wereld(2, 79)
-	State.s["avontuur"]["open"] = ["zwembad", "kas", "postkamer", "bakkerij", "wasserij", "winkels",
-		"speelzaal", "muziekkamer"]
+	State.s["avontuur"]["open"] = _tot("dakterras")
 	var munten := int(State.s["munten"])
 	Econ.sterren(1, "test")
 	gelijk(Hotel.avontuur_stap(), ["dakterras"], "de tachtigste ster opent het dak")
-	gelijk(Avontuur.volgende(State.s), "", "het hele hotel is open")
-	gelijk(Avontuur.dicht(State.s), [], "niets meer dicht")
+	gelijk(Avontuur.volgende(State.s), "kermis", "en daarna komt de kermis")
 	gelijk(int(State.s["munten"]), munten + 20, "twintig munten")
 	gelijk(Avontuur.rang_tekst(State.s), "👑 Directeur", "en je bent directeur")
 	waar(State.kast_van(str(gasten[0]["id"])).has("sterrenkroon"), "met de sterrenkroon")
 	waar(Games.ontgrendeld("sterren"), "de sterren op het dak zijn te tellen")
+	await _af()
+
+## The rooms that open before `kamer`, in the order of the table.
+func _tot(kamer: String) -> Array:
+	var uit: Array = []
+	for st in Avontuur.STAPPEN:
+		if str(st["kamer"]) == kamer:
+			break
+		uit.append(str(st["kamer"]))
+	return uit
+
+## The very top: the rocket is the last room, twenty-five coins, and the child is
+## an Astronaut.
+func test_de_raket_is_het_doel() -> void:
+	_op_laag()
+	_wereld(2, 139)
+	State.s["avontuur"]["open"] = _tot("raketbasis")
+	gelijk(Avontuur.volgende(State.s), "raketbasis", "alleen de raket is nog dicht")
+	var munten := int(State.s["munten"])
+	Econ.sterren(1, "test")
+	gelijk(Hotel.avontuur_stap(), ["raketbasis"], "de honderdveertigste ster opent de raketbasis")
+	gelijk(Avontuur.volgende(State.s), "", "het hele hotel is open")
+	gelijk(Avontuur.dicht(State.s), [], "niets meer dicht")
+	gelijk(int(State.s["munten"]), munten + 25, "vijfentwintig munten")
+	gelijk(Avontuur.rang_tekst(State.s), "🚀 Astronaut", "en je bent astronaut")
+	await _af()
+
+## A hotel that already had the stars when ten rooms were built (2026-12-31): the
+## save loads as it was; at the first quiet moment every room its stars reach
+## opens AT ONCE — one sentence that says how many, all their coins in one
+## number, one message for all their pieces — and the rooms over its stars wait.
+## `nieuw` is one of them, and the way there is open.
+func test_een_oud_avontuur_krijgt_de_nieuwe_kamers_samen() -> void:
+	_op_laag()
+	_wereld(2, 103)
+	var oud := ["zwembad", "kas", "postkamer", "bakkerij", "wasserij", "winkels", "speelzaal",
+		"muziekkamer", "dakterras"]
+	State.s["avontuur"] = {"ster": 103, "open": oud, "vrij": false, "nieuw": ""}
+	State.s = State.ontleed(JSON.stringify({"v": 1, "s": State.s}))
+	gelijk(State.s["avontuur"]["open"], oud, "na het lezen: de kamers van toen")
+	gelijk(Avontuur.nieuw(State.s), "", "en niets nieuw")
+	var munten := int(State.s["munten"])
+	var nieuw := ["liftkamer", "aquarium", "kelder", "badhuis", "kermis", "circus"]
+	Hotel.start()                       # the first quiet moment
+	for k in nieuw:
+		waar(Hotel.kamer_open(k), "%s ging open" % k)
+	gelijk(Avontuur.dicht(State.s), ["glijbaan", "klokzolder", "berghut", "raketbasis"], "de rest wacht op zijn sterren")
+	gelijk(Avontuur.volgende(State.s), "glijbaan", "met de glijbaan als doel")
+	gelijk(int(State.s["munten"]), munten + 6 + 6 + 8 + 8 + 12 + 12, "alle zes de cadeaus")
+	var gezegd: Array = [_toast()]
+	for m in Hotel.meld_rij():
+		gezegd.append(str(m["tekst"]))
+	waar(gezegd.has("🔓 6 nieuwe kamers zijn open!"), "één zin voor allemaal (%s)" % str(gezegd))
+	waar(gezegd.has("🎁 52 munten"), "en hun munten in één getal (%s)" % str(gezegd))
+	for zin in gezegd:
+		waar(not str(zin).contains("is open!"), "en geen zin per kamer (%s)" % zin)
+	var per_dier := gezegd.filter(func(z) -> bool: return str(z).ends_with("voor elk dier!"))
+	waar(per_dier.size() <= 1, "hun kleren in één zin (%s)" % str(per_dier))
+	# the child is led to one of them, along open rooms
+	var doel := Avontuur.nieuw(State.s)
+	waar(nieuw.has(doel), "de wegwijzer wijst naar een nieuwe kamer (%s)" % doel)
+	for k in Rooms.pad("receptie", doel):
+		waar(Hotel.kamer_open(k), "de weg erheen is open: %s" % k)
+	Hotel.naar_kamer(doel)
+	gelijk(World.kamer_nu(), doel, "en je kunt erheen")
+	gelijk(Avontuur.nieuw(State.s), "", "binnen is hij niet nieuw meer")
+	gelijk(Hotel.avontuur_stap(), [], "en er gaat niet nog iets open")
+	await _af()
+
+## The banner of the moment (only drawn while the world is lively): one room says
+## its name; several share one, with their pictograms in a row; the roof has its
+## firework and the rocket its own launch, and each stays as long as it needs.
+func test_de_banner_van_een_opening() -> void:
+	_op_laag()
+	var een := UiAvontuurBanner.toon(_laag, UiTekst.avontuur_open("het zwembad"), UiTekst.avontuur_kado(5), false, 24)
+	gelijk(een.regels(), ["🔓 Het zwembad is open!", "🎁 5 munten"] as Array[String], "één kamer: zijn naam en zijn cadeau")
+	var veel := UiAvontuurBanner.toon(_laag, UiTekst.avontuur_open_veel(3), UiTekst.avontuur_kado(20), false, 24, "🐠🧳🛁")
+	gelijk(veel.regels(), ["🔓 3 nieuwe kamers zijn open!", "🐠🧳🛁", "🎁 20 munten"] as Array[String],
+		"meer kamers: hoeveel, welke, en hun cadeau samen")
+	waar(een.is_queued_for_deletion(), "en nooit twee banners over elkaar")
+	waar(UiAvontuurBanner.duur_van(true, true) > UiAvontuurBanner.duur_van(true, false)
+		and UiAvontuurBanner.duur_van(true, false) > UiAvontuurBanner.duur_van(false, false), "een feest duurt langer")
+	var raket := UiAvontuurBanner.toon(_laag, UiTekst.avontuur_open("de raketbasis"), "", true, 24, "", true)
+	waar(raket.raket and raket.feest, "de raket stijgt op")
+	gelijk(raket.duur(), UiAvontuurBanner.DUUR_RAKET, "en krijgt de tijd")
+	await _frames(3)                    # every banner draws without an error
+	raket.t = 1.6
+	await _frames(2)
+	raket.t = 3.4
+	await _frames(2)
+	raket.queue_free()
 	await _af()

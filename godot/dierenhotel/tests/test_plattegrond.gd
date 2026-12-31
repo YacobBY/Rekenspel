@@ -1,6 +1,6 @@
 extends Proef
 ## The map sheet (`ui/plattegrond.gd`), opened exactly as `scenes/main.gd`
-## opens it, on three frames.
+## opens it, on six frames.
 ##
 ## What shipped broken and what these assertions hold on to: the cells were
 ## stretched into 530 unit columns and every word was drawn half a sheet to the
@@ -9,17 +9,14 @@ extends Proef
 ## — of the button of every room `Rooms` has, and of the two labels inside each
 ## of them.
 
-const FRAMES := [Vector2(1000, 648), Vector2(326, 402), Vector2(534, 289)]
+## The big frame, a phone's, a phone's on its side; and the three the tower was
+## drawn for: the S23 in a Chrome tab, an upright tablet in its units, a phone
+## on its side of 412 high.
+const FRAMES := [Vector2(1000, 648), Vector2(326, 402), Vector2(534, 289), Vector2(360, 660),
+	Vector2(480, 640), Vector2(915, 412)]
 
 var _laag: Control = null
 
-## The whole tower is no taller than one floor of the widest cell per line
-## (`CEL_MAX` wide, `CEL_HOOG` of that tall) plus a gap per line.  A line is a
-## floor's row — or, on a sheet too narrow for a floor's rooms, each line that
-## floor wraps onto (2026-10-07: five rooms on the ground floor and the first).
-func _hoog_max(kaart: UiPlattegrond) -> float:
-	return kaart.lijnen() * (UiPlattegrond.CEL_MAX * UiPlattegrond.CEL_HOOG
-		+ UiPlattegrond.GAT)
 var _gekozen: Array[String] = []
 
 func _op(kader: Vector2) -> void:
@@ -72,7 +69,7 @@ func test_acht_kamers_op_hun_plek() -> void:
 			waar(tafel.has(id), "%s staat in de tabel" % id)
 			gelijk(kaart.plek_van(id), tafel.get(id, Vector2i.ZERO),
 				"%s staat op de kaart waar de tabel zegt" % id)
-			var knop: Button = kaart.get_node_or_null("P" + id)
+			var knop: Button = kaart.knop_van(id)
 			waar(knop != null, "%s heeft een cel bij %s" % [id, str(kader)])
 			if knop != null:
 				gelijk(knop.text, "", "de knop tekent zelf geen tekst (%s)" % id)
@@ -80,10 +77,11 @@ func test_acht_kamers_op_hun_plek() -> void:
 					"de cel zegt waar hij heen gaat (%s)" % id)
 		_af()
 
-## Every cell is a tap target and stands on the sheet — and on the short frames,
-## where the five floors make the sheet scroll, at least within the sheet's
-## width, with the whole tower no taller than five floors of the maximum size.
-## On the desktop frame the whole tower fits without scrolling.
+## The tower rolls in a window of its own (2026-12-31: eleven floors fit no
+## screen).  The SHEET fits: its title, the window and its button stand on the
+## glass together and the sheet itself never scrolls.  The plan is as wide as the
+## window allows, every cell in it a tap target with its picture and its whole
+## word inside it.
 func test_cellen_passen_op_het_blad() -> void:
 	for kader in FRAMES:
 		var uit: Array = await _open(kader)
@@ -95,30 +93,27 @@ func test_cellen_passen_op_het_blad() -> void:
 		var paneel: Control = blad.get_node("Midden/Blad")
 		var rol: Control = blad.get_node("Midden/Blad/Rol")
 		var kolom: Control = blad.get_node("Midden/Blad/Rol/Kolom")
+		var vel := kaart.vel()
 		var pr := paneel.get_global_rect().grow(0.5)
-		var rolt := kaart.size.y > rol.size.y + 0.5
-		var ic: Label = kaart.get_node("Pzwembad/Icoon")
-		var nm: Label = kaart.get_node("Pzwembad/Naam")
-		print("[maat] plattegrond %s: cel %s gat %.0f schacht %.0f plan %s blad %s rol %s rolt=%s zwembad icoon %s naam %s"
-			% [str(kader), str(kaart.celmaat()), kaart.gat(), kaart.schacht(), str(kaart.size),
-				str(kolom.size), str(rol.size), str(rolt), str(ic.size), str(nm.size)])
-		waar(kaart.size.y <= _hoog_max(kaart),
-			"de hele toren blijft onder %.0f eenheden hoog bij %s (%s)"
-				% [_hoog_max(kaart), str(kader), str(kaart.size)])
-		waar(kaart.size.x <= pr.size.x,
-			"en niet breder dan het vel bij %s (%.1f > %.1f)"
-				% [str(kader), kaart.size.x, pr.size.x])
-		# ... and the sheet itself stays on the screen: a plan wider than the
-		# sheet's own rule (`UiBlad.BREED`, the screen minus its margins) used to
-		# push the panel out over both edges of the phone
-		waar(pr.position.x >= -0.5 and pr.end.x <= kader.x + 0.5,
+		var vr := kaart.get_global_rect()
+		print("[maat] plattegrond %s: cel %s gat %.0f schacht %.0f toren %s venster %s blad %s rol %s"
+			% [str(kader), str(kaart.celmaat()), kaart.gat(), kaart.schacht(), str(vel.size),
+				str(vr.size), str(kolom.size), str(rol.size)])
+		waar(Rect2(Vector2.ZERO, kader).grow(0.5).encloses(pr.grow(-0.5)),
 			"het vel staat op het scherm bij %s (%s)" % [str(kader), str(pr)])
+		waar(kolom.size.y <= rol.size.y + 0.5, "het blad zelf hoeft niet te rollen bij %s (%s in %s)"
+			% [str(kader), str(kolom.size), str(rol.size)])
+		var sluit := blad.find_child("Ksluit", true, false) as Control
+		for deel: Control in [kaart, sluit]:
+			waar(pr.encloses(deel.get_global_rect()), "%s staat heel op het vel bij %s (%s in %s)"
+				% [deel.name, str(kader), str(deel.get_global_rect()), str(pr)])
+		waar(vr.size.y >= UiPlattegrond.VENSTER_MIN - 0.5, "het venster laat meer dan een etage zien bij %s (%s)"
+			% [str(kader), str(vr.size)])
+		waar(vel.size.y > vr.size.y, "en de toren is hoger dan het venster bij %s" % str(kader))
+		waar(vel.get_global_rect().position.x >= vr.position.x - 0.5 and vel.get_global_rect().end.x <= vr.end.x + 0.5,
+			"de toren past in de breedte bij %s (%s in %s)" % [str(kader), str(vel.get_global_rect()), str(vr)])
 		waar(kaart.lijnen() >= UiPlattegrond.rijen(),
 			"elke etage heeft minstens een regel bij %s" % str(kader))
-		if kader == FRAMES[0]:
-			waar(kolom.size.y <= rol.size.y + 0.5,
-				"op het grote scherm past het hele blad met de toren zonder rollen (%s in %s)"
-					% [str(kolom.size), str(rol.size)])
 		# the lift shaft stays a narrow column: every floor button left of the
 		# first room column, inside the tower
 		var eerste := INF
@@ -130,29 +125,91 @@ func test_cellen_passen_op_het_blad() -> void:
 			waar(lk.position.x >= 0.0 and lk.end.x <= eerste,
 				"de etageknop van etage %s staat in de liftschacht bij %s (%s, kolom 1 op %.1f)"
 					% [e, str(kader), str(lk), eerste])
+		var toren := Rect2(Vector2.ZERO, vel.size)
 		for id in Rooms.lijst():
-			var knop: Button = kaart.get_node_or_null("P" + id)
+			var knop: Button = kaart.knop_van(id)
 			if knop == null:
 				continue
 			var kr := knop.get_global_rect()
 			waar(kr.size.x >= 48.0 and kr.size.y >= 48.0,
 				"%s is een tikdoel bij %s (%s)" % [id, str(kader), str(kr.size)])
-			waar(kr.position.x >= pr.position.x and kr.end.x <= pr.end.x,
-				"%s staat binnen het vel bij %s (%s in %s)" % [id, str(kader), str(kr), str(pr)])
-			if not rolt:
-				waar(pr.encloses(kr),
-					"%s staat helemaal op het vel bij %s (%s in %s)"
-						% [id, str(kader), str(kr), str(pr)])
+			waar(toren.encloses(knop.get_rect()), "%s staat in de toren bij %s (%s in %s)"
+				% [id, str(kader), str(knop.get_rect()), str(toren)])
 			for naam in ["Icoon", "Naam"]:
 				var l: Label = knop.get_node_or_null(naam)
 				waar(l != null, "%s heeft een %s" % [id, naam])
 				if l == null:
 					continue
 				waar(not l.text.strip_edges().is_empty(), "%s: %s is geen lege regel" % [id, naam])
+				waar(l.get_theme_font_size("font_size") >= UiThema.VLOER, "%s: %s blijft leesbaar bij %s"
+					% [id, naam, str(kader)])
 				waar(kr.grow(0.5).encloses(l.get_global_rect()),
 					"%s: %s staat in de cel bij %s (%s in %s)"
 						% [id, naam, str(kader), str(l.get_global_rect()), str(kr)])
 		_af()
+
+## The map opens on the floor the child is on, in the middle of the window as far
+## as the tower reaches — from the deepest cellar to the rocket — and, when a room
+## just opened, on that one.  Every room can be rolled into the window, and where
+## the tower goes on behind an edge the map says so.
+func test_de_toren_opent_bij_het_kind() -> void:
+	var was := World.kamer_nu()
+	var aan := Avontuur.aan
+	for kader in [Vector2(360, 660), Vector2(1000, 648), Vector2(915, 412)]:
+		for id in ["receptie", "raketbasis", "aquarium", "winkels", "klokzolder"]:
+			World.naar(id)
+			var uit: Array = await _open(kader)
+			var kaart: UiPlattegrond = uit[1]
+			gelijk(kaart.doel_kamer(), id, "%s: de kaart gaat naar %s" % [str(kader), id])
+			_in_het_midden(kaart, id, "%s %s" % [str(kader), id])
+			gelijk(kaart.meer_boven(), kaart.in_beeld().position.y > 1.0, "%s %s: boven is er meer, of niet" % [str(kader), id])
+			waar(kaart.meer_boven() or kaart.meer_onder(), "%s %s: de toren loopt door" % [str(kader), id])
+			if id == "raketbasis":
+				waar(not kaart.meer_boven() and kaart.meer_onder(), "%s: bij de raket is het dak eraf" % str(kader))
+			_af()
+	# the room that opened last and was not visited yet goes first
+	Avontuur.aan = true
+	var bewaard := State.s.duplicate(true)
+	World.naar("receptie")
+	State.s["avontuur"] = {"ster": 12, "open": ["zwembad", "kas", "liftkamer"], "vrij": false, "nieuw": "liftkamer"}
+	var uit2: Array = await _open(Vector2(360, 660))
+	gelijk((uit2[1] as UiPlattegrond).doel_kamer(), "liftkamer", "een nieuwe kamer staat in het midden")
+	_in_het_midden(uit2[1], "liftkamer", "nieuw")
+	_af()
+	State.s = bewaard
+	Avontuur.aan = aan
+	World.naar(was)
+
+func _in_het_midden(kaart: UiPlattegrond, id: String, wat: String) -> void:
+	var knop := kaart.knop_van(id).get_rect()
+	var zicht := kaart.in_beeld()
+	waar(zicht.encloses(knop), "%s: de kamer staat heel in beeld (%s in %s)" % [wat, str(knop), str(zicht)])
+	var af := absf(knop.get_center().y - zicht.get_center().y)
+	var eind := zicht.position.y < 1.0 or zicht.end.y > kaart.vel().size.y - 1.0
+	waar(af <= 1.5 or eind, "%s: in het midden, of de toren is op (%.1f ernaast)" % [wat, af])
+
+## A finger that rolls the tower picks no room: not the cell it started on, and
+## not the one under the touch that stops a tower still rolling.
+func test_een_veeg_kiest_geen_kamer() -> void:
+	var uit: Array = await _open(Vector2(360, 660))
+	var kaart: UiPlattegrond = uit[1]
+	_gekozen.clear()
+	var knop := kaart.knop_van("tuin")
+	var rol := knop.get_parent().get_parent() as ScrollContainer
+	waar(rol != null and rol.scroll_deadzone >= 8, "een trillende tik is geen veeg")
+	gelijk(knop.mouse_filter, Control.MOUSE_FILTER_PASS, "een cel geeft de vinger door aan het venster")
+	rol.scroll_started.emit()
+	knop.pressed.emit()
+	gelijk(_gekozen.size(), 0, "het einde van een veeg is geen tik")
+	knop.button_down.emit()                  # a touch while it still rolls ...
+	rol.scroll_ended.emit()                  # ... stops it
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	knop.pressed.emit()
+	gelijk(_gekozen.size(), 0, "en de tik die hem stilzet ook niet")
+	knop.button_down.emit()
+	knop.pressed.emit()
+	gelijk(_gekozen, ["tuin"] as Array[String], "daarna is een tik weer een tik")
+	_af()
 
 ## The map is a tower (owner, 2026-09-24): every floor is one row, a higher
 ## floor is higher on the sheet, the stairs' rooms stand in the first room
@@ -168,9 +225,9 @@ func test_de_plattegrond_is_een_toren() -> void:
 		waar(not ids.is_empty(), "etage %s heeft kamers" % e)
 		if ids.is_empty():
 			continue
-		var y0 := (kaart.get_node("P" + ids[0]) as Control).get_global_rect().position.y
+		var y0 := kaart.knop_van(ids[0]).get_global_rect().position.y
 		for id in ids:
-			var r := (kaart.get_node("P" + id) as Control).get_global_rect()
+			var r := kaart.knop_van(id).get_global_rect()
 			waar(absf(r.position.y - y0) <= 0.5,
 				"%s staat op de rij van etage %s (%.1f vs %.1f)" % [id, e, r.position.y, y0])
 			gelijk(kaart.plek_van(id).y, Rooms.etages().find(e) + 1,
@@ -193,9 +250,9 @@ func test_de_plattegrond_is_een_toren() -> void:
 			waar(knop.end.x <= cel.position.x, "en links van %s, in de liftschacht" % lift)
 	# the building reads top-down: the guest rooms over the lobby, the lobby on the
 	# ground, the laundry in the cellar
-	var gang := (kaart.get_node("Pgang") as Control).get_global_rect()
-	var receptie := (kaart.get_node("Preceptie") as Control).get_global_rect()
-	var wasserij := (kaart.get_node("Pwasserij") as Control).get_global_rect()
+	var gang := kaart.knop_van("gang").get_global_rect()
+	var receptie := kaart.knop_van("receptie").get_global_rect()
+	var wasserij := kaart.knop_van("wasserij").get_global_rect()
 	waar(gang.end.y <= receptie.position.y, "de gang ligt boven de receptie")
 	waar(wasserij.position.y >= receptie.end.y, "de wasserij ligt onder de receptie")
 	# on the big screen no floor wraps: every floor is one row of the tower
@@ -211,18 +268,51 @@ func test_de_plattegrond_is_een_toren() -> void:
 		"de begane grond: receptie, tuin, en door de tuin naar buiten, de postkamer achter de kas")
 	gelijk(UiPlattegrond.rij_van(3), ["speelzaal", "muziekkamer"] as Array[String],
 		"de speelzaal bij de lift, de muziekkamer ernaast")
-	gelijk(UiPlattegrond.rij_van(4), ["dakterras"] as Array[String], "het dakterras bovenop")
+	# 2026-12-31: the fair and the circus on the roof, the slim tower over it with
+	# a room a floor, and the cellars
+	gelijk(UiPlattegrond.rij_van(4), ["dakterras", "kermis", "circus"] as Array[String],
+		"op het dak: het terras bij de lift, dan de kermis en het circus")
+	gelijk(UiPlattegrond.rij_van(-1), ["wasserij", "kelder", "badhuis"] as Array[String], "de kelder")
+	gelijk(UiPlattegrond.rij_van(-2), ["liftkamer", "aquarium"] as Array[String], "en de kelder daaronder")
+	gelijk(kaart.dak_etage(), 4, "het dakterras is het dak")
+	for e in Rooms.etages():
+		gelijk(kaart.in_toren(e), e > 4, "etage %d staat in de slanke toren of niet" % e)
+	for id in ["raketbasis", "berghut", "klokzolder", "glijbaan"]:
+		waar(kaart.knop_van(id).get_rect().end.x <= kaart.toren_breed(), "%s staat in de slanke toren" % id)
+	waar(kaart.toren_breed() < kaart.vel().size.x * 0.5, "die maar een deel van de lucht vult (%.0f van %.0f)"
+		% [kaart.toren_breed(), kaart.vel().size.x])
+	# the ground lies between the ground floor and the cellars, the roof edge under
+	# the roof's own floor
+	waar(kaart.grond_y() >= kaart.knop_van("receptie").get_rect().end.y
+		and kaart.grond_y() < kaart.knop_van("wasserij").position.y, "het gras ligt tussen de begane grond en de kelder")
+	waar(kaart.dak_y() >= kaart.knop_van("dakterras").get_rect().end.y
+		and kaart.dak_y() < kaart.knop_van("speelzaal").position.y, "de dakrand ligt onder het dakterras")
+	# what the picture is drawn from: every floor a slice of the building, top down,
+	# no gap between them but the roof edge and the grass
+	var maten := kaart.beeld_maten()
+	gelijk((maten["rijen"] as Array).size(), Rooms.etages().size(), "een plak per etage")
+	var onder := 0.0
+	for r in maten["rijen"]:
+		waar(float(r["top"]) >= onder - 0.5 and float(r["top"]) - onder <= UiPlattegrond.DAK + 0.5,
+			"etage %d sluit aan op die erboven (%.0f na %.0f)" % [int(r["e"]), float(r["top"]), onder])
+		for id in r["kamers"]:
+			waar((r["kamers"][id] as Rect2).position.y >= float(r["top"]) - 0.5
+				and (r["kamers"][id] as Rect2).end.y <= float(r["vloer"]) + 0.5, "%s staat op zijn etage" % id)
+		for vak: Rect2 in r["leeg"]:
+			for id in Rooms.lijst():
+				waar(not vak.intersects(kaart.knop_van(id).get_rect()), "een raam staat niet achter %s" % id)
+		onder = float(r["vloer"])
 	# every door between two cells side by side, once per pair: on the first floor
 	# gang|kamer1 (kamer 2 and the kitchen also open onto the gang but cannot
 	# stand beside it in one row) and bakkerij|keuken, on the ground floor
 	# receptie|tuin, the gate tuin|zwembad and kas|postkamer (the tuin's door
-	# to the kas is not a neighbour), on the top floor but one
-	# muziekkamer|speelzaal; the floors of one room have none, and the stairs
-	# are the stairwell, not a door
-	gelijk(kaart.deursleutels(), ["bakkerij|keuken", "gang|kamer1", "kas|postkamer",
-		"muziekkamer|speelzaal", "receptie|tuin", "tuin|zwembad"] as Array[String],
-		"de deuren die de toren tekent")
-	gelijk(kaart.deurparen(), 6, "zes deuren tussen buren")
+	# to the kas is not a neighbour), on the third muziekkamer|speelzaal, on the
+	# roof the two gates of the fair, and three in the cellars; the floors of one
+	# room have none, and the lift is the shaft, not a door
+	gelijk(kaart.deursleutels(), ["aquarium|liftkamer", "badhuis|kelder", "bakkerij|keuken", "circus|kermis",
+		"dakterras|kermis", "gang|kamer1", "kas|postkamer", "kelder|wasserij", "muziekkamer|speelzaal",
+		"receptie|tuin", "tuin|zwembad"] as Array[String], "de deuren die de toren tekent")
+	gelijk(kaart.deurparen(), 11, "elf deuren tussen buren")
 	# the floor in view wears the band
 	gelijk(kaart.band_rij(), Rooms.etages().find(Rooms.etage(World.kamer_nu())) + 1
 		if Rooms.bestaat(World.kamer_nu()) else 0, "de etage in beeld heeft de zonnige band")
@@ -248,18 +338,18 @@ func test_een_etage_loopt_door_op_een_smal_blad() -> void:
 		var boven := INF
 		var onder := -INF
 		for i in ids.size():
-			var r := (kaart.get_node("P" + ids[i]) as Control).get_rect()
+			var r := kaart.knop_van(ids[i]).get_rect()
 			boven = minf(boven, r.position.y)
 			onder = maxf(onder, r.end.y)
 			# line by line, left to right: cell i is in column i % k of line i / k
-			var eerste := (kaart.get_node("P" + ids[i - i % kaart.per_lijn()]) as Control).get_rect()
+			var eerste := kaart.knop_van(ids[i - i % kaart.per_lijn()]).get_rect()
 			waar(absf(r.position.y - eerste.position.y) <= 0.5,
 				"%s staat op de regel van %s" % [ids[i], ids[i - i % kaart.per_lijn()]])
 			if i % kaart.per_lijn() == 0 and i > 0:
-				var boven_buur := (kaart.get_node("P" + ids[i - kaart.per_lijn()]) as Control).get_rect()
+				var boven_buur := kaart.knop_van(ids[i - kaart.per_lijn()]).get_rect()
 				waar(r.position.y > boven_buur.end.y and absf(r.position.x - boven_buur.position.x) <= 0.5,
 					"%s begint de volgende regel van etage %d, onder %s" % [ids[i], e, ids[i - kaart.per_lijn()]])
-			var nm: Label = kaart.get_node("P%s/Naam" % ids[i])
+			var nm: Label = kaart.knop_van(ids[i]).get_node("Naam")
 			var f := nm.get_theme_font("font")
 			waar(f.get_string_size(nm.text, HORIZONTAL_ALIGNMENT_CENTER, -1,
 				nm.get_theme_font_size("font_size")).x <= nm.size.x + 0.5,
@@ -280,7 +370,7 @@ func test_een_etage_loopt_door_op_een_smal_blad() -> void:
 func test_tik_kiest_de_kamer() -> void:
 	_gekozen.clear()
 	var uit: Array = await _open(Vector2(1000, 648))
-	var knop: Button = uit[1].get_node("Ptuin")
+	var knop: Button = uit[1].knop_van("tuin")
 	knop.emit_signal("pressed")
 	gelijk(_gekozen.size(), 1, "één tik, één keus")
 	gelijk(_gekozen[0] if not _gekozen.is_empty() else "", "tuin",
