@@ -30,6 +30,9 @@ const BAAN := {
 }
 
 var film: GlijdenFilm = null
+var _groot := Vector2.ZERO       ## the size of the picture while the question is asked
+var _vraag_ms := 0               ## since when this question is asked
+const NA_MS := 700               ## the card of the next question has settled by then
 
 func _init() -> void:
 	super()
@@ -45,8 +48,26 @@ func letter() -> Font:
 	return vet()
 
 func zet(params: Dictionary) -> void:
+	if str(params.get("fase", "")) == "vraag" and str(p.get("fase", "")) != "vraag":
+		_vraag_ms = Time.get_ticks_msec()
 	super(params)
 	film.nieuw(params)
+
+## What everything is laid out in.  After a right answer the card under the picture
+## grows (its ✓) and takes a strip off the foot: the slide may not jump just when he
+## lands, so the picture keeps the measure of its question and only its foot is covered.
+func grond() -> Vector2:
+	if is_equal_approx(size.x, _groot.x) and _groot.y > size.y and size.y > _groot.y * 0.6:
+		return _groot
+	return size
+
+## (called by the film on every frame)
+func bijhouden() -> void:
+	if _groot == size or str(p.get("fase", "")) != "vraag" or Time.get_ticks_msec() - _vraag_ms < NA_MS:
+		return
+	_groot = size
+	queue_redraw()
+	film.queue_redraw()
 
 func _notification(wat: int) -> void:
 	if wat == NOTIFICATION_RESIZED and film != null:
@@ -62,7 +83,7 @@ func _doelen(v: Rect2) -> Array:
 	var uit: Array = []
 	if str(p.get("fase", "")) != "vraag" or v.size.x < 16.0:
 		return uit
-	var pl := GlijdenBaan.plan(v.size)
+	var pl := GlijdenBaan.plan(grond())
 	var r := ringen()
 	for i in r.size():
 		uit.append({"id": "r%d" % i, "vak": pl["ringen"][i], "waarde": int(r[i]["w"])})
@@ -76,7 +97,7 @@ func _doelen(v: Rect2) -> Array:
 # ---------------------------------------------------------------- het plaatje
 
 func _teken(v: Rect2) -> void:
-	var pl := GlijdenBaan.plan(v.size)
+	var pl := GlijdenBaan.plan(grond())
 	var u: float = pl["u"]
 	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(v.size.x, 0), v.size, Vector2(0, v.size.y)]),
 		PackedColorArray([LUCHT[0], LUCHT[0], LUCHT[1], LUCHT[1]]))

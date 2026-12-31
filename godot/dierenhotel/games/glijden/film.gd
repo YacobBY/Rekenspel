@@ -82,6 +82,7 @@ func _process(delta: float) -> void:
 	_nu += delta
 	if p.is_empty():
 		return
+	bord.bijhouden()
 	if bezig() == "nieuw" and _t() >= NIEUW:
 		_film = {}
 		queue_redraw()
@@ -110,10 +111,10 @@ func _vriend(i: int) -> Dictionary:
 func _golf(hz: float, fase := 0.0) -> float:
 	return 0.0 if rust() else sin(_nu * TAU * hz + fase)
 
-func _teken(v: Rect2) -> void:
+func _teken(_v: Rect2) -> void:
 	if bord == null:
 		return
-	var pl := GlijdenBaan.plan(v.size)
+	var pl := GlijdenBaan.plan(bord.grond())
 	var naam := bezig()
 	var fase := str(p.get("fase", ""))
 	var t := _t() if naam != "" else 0.0
@@ -285,7 +286,8 @@ func _op_toren(pl: Dictionary) -> void:
 	var a: float = pl["dier"]
 	var plek: Vector2 = pl["sta"]
 	if _slaapt():
-		_wezen(_ik(), plek, a, "lig")
+		# (a lying animal is a low picture: as high as a standing one it would be a giant)
+		_wezen(_ik(), plek, a * 0.72, "lig")
 		tekst(plek + Vector2(a * 0.45, -a * (0.75 + 0.05 * _golf(0.4))), "💤", a * 0.36, GlijdenBord.INKT)
 		return
 	var b := int(_nu * 2.0) % 9 if not rust() else 0
@@ -372,7 +374,7 @@ func _baden(pl: Dictionary, naam: String, t: float, fase: String, rit: Dictionar
 				if int(_vraag(j)["bad"]) == k and _nog_te_zien(j):
 					naamplaat = str(_vriend(j).get("naam", ""))
 					# the friends of the first two rounds come up out of the water again
-					var op := 1.0 if j == i else clampf((t - 0.1) / 0.35, 0.0, 1.0)
+					var op := 1.0 if j == i or rust() else clampf((t - 0.1) / 0.35, 0.0, 1.0)
 					_zwemmer(_vriend(j), vr, a, _feestpose(j), float(j), _waterlijn(pl, k), a * (1.0 - op) * 1.2)
 			if k == goed:
 				_in_band(land, a, _feestpose(5), 5.0, _waterlijn(pl, k))
@@ -591,7 +593,7 @@ func _bak(pl: Dictionary, naam: String, t: float, fase: String) -> void:
 		elif naam == "" and not _slaapt():
 			# one after the other they breathe: tap me
 			s = 1.0 + 0.035 * maxf(0.0, _golf(0.45, -float(i) * 1.3))
-		_ring_plat(c, vk.size, str(r[i]["t"]), m, s, naam == "" or naam == "nieuw" or naam == "klim")
+		_ring_plat(c, vk.size, str(r[i]["t"]), m, s, naam in ["", "nieuw", "klim"] and not _slaapt())
 
 func _goede_ring() -> int:
 	var r := bord.ringen()
@@ -639,9 +641,12 @@ func _emmer(pl: Dictionary, naam: String, t: float) -> void:
 	var kl := _nu - _klop
 	if kl < 1.5 and not rust():
 		hoek += sin(kl * 13.0) * 0.16 * (1.0 - kl / 1.5)
-	if naam == "emmer":
+	if naam == "emmer" and rust():
+		# (it has tipped: the picture is the last one from the start)
+		vol = 0.0
+	elif naam == "emmer":
 		if t < 0.7:
-			hoek = sin(t * 30.0) * 0.07 * minf(1.0, t * 3.0) if not rust() else 0.0
+			hoek = sin(t * 30.0) * 0.07 * minf(1.0, t * 3.0)
 		else:
 			var q := clampf((t - 0.7) / 0.45, 0.0, 1.0)
 			hoek = -2.25 * (1.0 - pow(1.0 - q, 2.0))
@@ -788,7 +793,8 @@ func _eindscene(pl: Dictionary, t: float) -> void:
 func _reus(pl: Dictionary, t: float) -> void:
 	var b: Rect2 = pl["bak"]
 	var r := minf(b.size.x * 0.36, b.size.y * 0.40)
-	var c := b.get_center() + Vector2(0, b.size.y * 0.5 - r * 0.98)
+	# (on what is left of the tray: the card may lie over its foot)
+	var c := Vector2(b.get_center().x, minf(b.end.y, size.y - 3.0) - r * 0.98)
 	var s := Vector2.ONE
 	if not rust() and t < EMMER:
 		var q := (t - REUS + 0.42) / 0.42
@@ -829,6 +835,7 @@ func _eend_doel(pl: Dictionary, i: int, h1: float, h2: float) -> Vector2:
 	# in the empty tray
 	# (the middle is the giant's)
 	var b: Rect2 = pl["bak"]
+	b.end.y = maxf(b.position.y + 34.0 * u, minf(b.end.y, size.y))
 	var kant := h1 * 0.29 if i % 2 == 0 else 1.0 - h1 * 0.29
 	if b.size.y > b.size.x:
 		return Vector2(lerpf(b.position.x + 16.0 * u, b.end.x - 16.0 * u, h2), lerpf(b.position.y + 18.0 * u, b.end.y - 14.0 * u, kant if i % 2 == 0 else h1 * 0.5))

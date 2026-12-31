@@ -23,6 +23,7 @@ const WACHTER := {"id": "", "naam": "Flo", "kind": "gans", "pak": "glijwacht", "
 var _rijdt := false              ## a ride is on its way (or he climbs back)
 var _rit = null                  ## the number he rides on, until it is judged
 var _speels := false             ## the last tap was the bucket: play
+var _liggend: Array = []         ## lying: [frame, the free part] of the question
 
 func spel_def() -> Dictionary:
 	return {"id": "glijden", "naam": "Glijden maar!", "kamer": "glijbaan", "obj": "glijbaan_toren",
@@ -46,6 +47,30 @@ func gast_plek() -> Vector2:
 
 func slotzin() -> String:
 	return "Iedereen is kletsnat!"
+
+## The picture stays where it was asked in, to the end of the turn.  Upright the end card
+## stands under it as the questions did (the base gives it the smaller room part); lying
+## the card floats, and a taller one (its ✓) is no reason for a smaller picture.
+func bord_vrij() -> Rect2:
+	if Ui.staand():
+		if fase() != "af":
+			return super()
+		S["fase"] = "feest"
+		var r := super()
+		S["fase"] = "af"
+		return r
+	var kader := World.speel_rect().size
+	if fase() == "vraag" or _liggend.is_empty() or _liggend[0] != kader:
+		_liggend = [kader, super()]
+	return _liggend[1]
+
+## ... and the end card stands at the foot of the panel as the question did, or it would
+## lie over the giant duck.
+func _kaart_neer() -> void:
+	super()
+	if fase() == "af" and _kaart != null and Ui.staand():
+		_kaart.set_meta(Ui.VOET_META, true)
+		ctx.wereld.vuil()
 
 func bord_params() -> Dictionary:
 	var q := super()

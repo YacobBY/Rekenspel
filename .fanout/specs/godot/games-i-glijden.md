@@ -68,3 +68,17 @@ elk bad.  De plek van de goede band is geloot (28–39 % per plek over alle beur
   dan drie andere gasten doet Flo mee.
 - Alle banden rood-wit, de baden geel, paars en groen: een kleur op de band zou "geel bij geel" vragen.
 - Rustmodus: een rit is zijn haltes (poort, poort, water), geen spetters en geen salto.
+- Het plaatje houdt de hele beurt zijn maat (`GlijdenBord.grond`, `bord_vrij`): na een goed antwoord groeit
+  de kaart met zijn ✓ en bedekt alleen de voet (de lege bak); de baan springt niet op het moment dat hij
+  landt.  De slotkaart staat om die reden ook aan de voet van het paneel.
+- Vorm: staand (ook de staande tablet) liggen de banden onderaan; liggend in een kolom rechts, met de
+  toren links van de zwevende kaart.  Alles komt uit de maat van het plaatje.
+- Op de band staat onderweg de som mee, rechtop: bij de poort leest het plaatje als `100 − 29 > 55`.  Het
+  bordje waar hij langs gaat licht op, ook bij een verkeerde band — zíjn weg, nooit de goede.
+
+## 5. Open
+
+- Door geen kind gespeeld, en alleen in Chromium gezien.
+- De gok is 1 op 3 (dan 1 op 2): daar is het dutje voor.
+- `38 + 19` en `80 − 49` vragen meer rekentijd dan één kaart; drie rondes is ongeveer een minuut plus het
+  denken.  Is dat te lang, dan is twee rondes één regel in `beurt.gd` (en de emmer in `film.gd`).

@@ -22,7 +22,8 @@ static func plan(v: Vector2) -> Dictionary:
 	var ringen: Array = []
 	var veld := Rect2()
 	var bak := Rect2()
-	if v.y > v.x * 0.95:
+	var hoog_ := v.y > v.x * 0.85       # an upright tablet too: nearly square
+	if hoog_:
 		var h := clampf(v.y * 0.2, 80.0, 124.0)
 		bak = Rect2(4.0, v.y - h - 4.0, v.x - 8.0, h)
 		var b := (bak.size.x - 24.0) / 3.0
@@ -60,15 +61,18 @@ static func plan(v: Vector2) -> Dictionary:
 		land.append(Vector2(r.get_center().x + float(kant[k]) * r.size.x * 0.23, y))
 		var x := r.get_center().x - float(kant[k]) * r.size.x * 0.19
 		vriend.append(Vector2(clampf(x, dier * 0.6, veld.size.x - dier * 0.6), y))
-	var start: Vector2 = f.call(0.43, 0.225)
-	var een: Vector2 = f.call(0.36, 0.435)
+	# lying the card floats over the top of the picture, right of its first third: the
+	# tower stands left of it
+	var tx := 0.0 if hoog_ else -0.105
+	var start: Vector2 = f.call(0.43 + tx, 0.225)
+	var een: Vector2 = f.call(0.36 + tx * 0.4, 0.435)
 	var twee: Vector2 = f.call(0.655, 0.605)
 	var top: float = baden[0].position.y
 	var uit: Array = []
 	for k in 3:
 		uit.append(Vector2((land[k] as Vector2).x + float(kant[k]) * 3.0 * u, top + ph * 0.12))
 	var bocht := {
-		"start": _bocht(start, f.call(0.53, 0.29), f.call(0.31, 0.33), een),
+		"start": _bocht(start, f.call(0.53 + tx, 0.29), f.call(0.31 + tx * 0.5, 0.33), een),
 		"door": _bocht(een, f.call(0.47, 0.475), f.call(0.655, 0.475), twee),
 		"uit0": _bocht(een, f.call(0.24, 0.475), Vector2(veld.size.x * 0.06, lerpf(een.y, top, 0.62)), uit[0]),
 		"uit1": _bocht(twee, f.call(0.57, 0.645), Vector2((uit[1] as Vector2).x - veld.size.x * 0.12, lerpf(twee.y, top, 0.7)), uit[1]),
@@ -77,9 +81,9 @@ static func plan(v: Vector2) -> Dictionary:
 	return {"maat": v, "veld": veld, "bak": bak, "ringen": ringen, "u": u, "baden": baden, "land": land,
 		"vriend": vriend, "uit": uit, "start": start, "vorken": [een, twee], "bocht": bocht,
 		"dier": dier,
-		"sta": Vector2(veld.size.x * 0.295, start.y), "vloer": Rect2(f.call(0.155, 0.225), Vector2(veld.size.x * 0.30, 9.0 * u)),
-		"ladder": Vector2(veld.size.x * 0.105, top + 6.0 * u), "breed": 27.0 * u,
-		"emmer": f.call(0.80 if v.y > v.x * 0.95 else 0.875, 0.055), "emmer_maat": Vector2(minf(veld.size.x * 0.24, veld.size.y * 0.27), veld.size.y * 0.185)}
+		"sta": Vector2(veld.size.x * (0.295 + tx), start.y), "vloer": Rect2(f.call(0.155 + tx * 0.7, 0.225), Vector2(veld.size.x * (0.30 + tx * 0.3), 9.0 * u)),
+		"ladder": Vector2(veld.size.x * (0.105 + tx * 0.55), top + 6.0 * u), "breed": 27.0 * u,
+		"emmer": f.call(0.80 if hoog_ else 0.875, 0.055), "emmer_maat": Vector2(minf(veld.size.x * 0.24, veld.size.y * 0.27), veld.size.y * 0.185)}
 
 static func _bocht(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> PackedVector2Array:
 	var uit := PackedVector2Array()

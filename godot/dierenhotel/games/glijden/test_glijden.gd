@@ -214,6 +214,27 @@ func test_de_banden_liggen_los() -> void:
 
 # ------------------------------------------------------------------- de beurt
 
+## The card grows after a right answer: the slide stays where it is, to the last picture.
+func test_het_plaatje_blijft_staan() -> void:
+	await op_staand(Vector2i(360, 660), 3, 4)
+	var g := draait()
+	for i in 3:
+		waar(await tot_vraag(i), "vraag %d" % i)
+		await wacht(float(GlijdenBord.NA_MS) / 1000.0 + 0.4)
+		var b := g.bord() as GlijdenBord
+		var maat := b.grond()
+		gelijk(maat, b.size, "vraag %d: heel in beeld" % i)
+		waar(maat.y > maat.x * 1.15, "vraag %d: hoog (%s)" % [i, str(maat)])
+		await antwoord_goed(g, g.vraag())
+		await beelden(4)
+		gelijk(b.grond(), maat, "vraag %d: na het antwoord op dezelfde plek" % i)
+		waar(b.size.y > maat.y * 0.8, "vraag %d: en alleen de voet is bedekt (%s)" % [i, str(b.size)])
+	waar(await tot_vraag(-1), "de beurt is af")
+	await beelden(6)
+	var eind := g.bord() as GlijdenBord
+	waar(eind.grond().y > eind.grond().x * 1.15, "de slotkaart laat het laatste plaatje staan (%s)" % str(eind.grond()))
+	await af_staand()
+
 ## While he slides nothing is judged and nothing can be tapped; a wrong ring brings him
 ## back up with the same rings.
 func test_het_oordeel_valt_in_het_water() -> void:
@@ -264,6 +285,28 @@ func test_weglopen_uit_een_rit_telt() -> void:
 	await beelden(3)
 	gelijk(gezien(g), voor, "onveranderd")
 	af()
+
+## R1 (`tests/test_rekenaandeel_alle.gd`): also when the child taps the bucket as often as
+## it may, there is more maths than play in the turn.
+func test_rekenaandeel() -> void:
+	for geval in [[1, 4], [8, 4], [1, 5], [8, 5]]:
+		op()
+		wereld(geval[0], geval[1])
+		var wat := "groep %d, %d gasten" % [geval[1], geval[0]]
+		waar(Games.start(spel()), "%s: het spel start" % wat)
+		var g := draait()
+		for i in 3:
+			waar(await tot_vraag(i), "%s: vraag %d" % [wat, i])
+			await beelden(3)
+			g.bord().proef_tik("emmer")
+			await beelden(2)
+			await antwoord_goed(g, g.vraag())
+		waar(await tot_vraag(-1), "%s: de beurt is af" % wat)
+		var r := int(Reken.beurt()["reken"])
+		var s := int(Reken.beurt()["spel"])
+		gelijk(s, 2, "%s: twee keer de emmer" % wat)
+		waar(r >= s + 1, "%s: %d rekenen tegen %d spelen" % [wat, r, s])
+		af()
 
 ## The bucket is play: it is counted as play, twice a turn at most, and it is no answer.
 func test_de_emmer_is_spelen() -> void:
