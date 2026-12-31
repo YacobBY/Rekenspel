@@ -24,9 +24,12 @@ extends BordVlak
 ##   zoom      0 … 1 the window steps back until the whole wall is in it
 ##   poef, zak 0 … 1 the snow flies where he lands, and how deep he sank in it
 ##   slaapt    the nap after too much guessing
+## The last hold hangs alone in the middle and has no number: `som` ("9 × 8") is on it
+## while it is asked, and `mis` = what was written wrong, while it breaks off.
 
 const RIJEN := 5
 const TOP := 5.0
+const LEEG := Vector2(1.3, 1.08)      ## the hold without a number, larger than the others
 
 const LUCHT_H := [Color("#8CC4EC"), Color("#3E7FC1")]      ## the top of the sky, low and high on the wall
 const LUCHT_L := [Color("#EAF6FD"), Color("#A9D6F2")]
@@ -171,6 +174,11 @@ func greep_vak(v: Rect2, k: int) -> Rect2:
 	var mid := _plek(v, m, float(k - 1), float(p.get("rij", 0)))
 	var maat := Vector2(float(m["hw"]), float(m["hh"]))
 	return Rect2(mid - maat * 0.5, maat)
+
+## The hold without a number, while it is asked.
+func leeg_vak(v: Rect2) -> Rect2:
+	var r := greep_vak(v, 1)
+	return Rect2(r.get_center() - r.size * LEEG * 0.5, r.size * LEEG)
 
 func _doelen(v: Rect2) -> Array:
 	var uit: Array = []
@@ -400,6 +408,8 @@ func _rijen(v: Rect2, m: Dictionary) -> void:
 			continue
 		var komt := clampf((_f("cam") - float(i) + 1.0 - 0.5) / 0.5, 0.0, 1.0)      # the snow falls off
 		for k in 3:
+			if i == RIJEN - 1 and k != 1:
+				continue                     # the last hold hangs alone
 			var mid := _plek(v, m, float(k - 1), float(i))
 			if i < licht and i < gehaald.size():
 				if int(gehaald[i][0]) == k:
@@ -407,7 +417,11 @@ func _rijen(v: Rect2, m: Dictionary) -> void:
 				elif z < 0.4:
 					_stomp(mid, maat, 0.55 * (1.0 - z / 0.4))
 				continue
-			if i == nu and komt > 0.0 and p.get("getallen", []).size() == 3:
+			if i == nu and komt > 0.0 and str(p.get("som", "")) != "":
+				_leeg_blok(mid, maat * LEEG, komt)
+				if komt < 1.0:
+					_bult(mid + Vector2(0, komt * maat.y * 1.5), maat * lerpf(1.0, 0.7, komt), 1.0 - komt)
+			elif i == nu and komt > 0.0 and p.get("getallen", []).size() == 3:
 				var b: Array = film().get("barst", [])
 				if b.size() == 2 and int(b[0]) == k:
 					_barst(mid, maat, str(p["getallen"][k]), float(b[1]))
@@ -458,6 +472,32 @@ func _blok(mid: Vector2, maat: Vector2, licht: bool, getal: String, alfa: float)
 	if alfa > 0.35 and maat.y >= 21.0:
 		tekst(mid + Vector2(0, maat.y * 0.08), getal, maxf(18.0, minf(maat.y * 0.62, maat.x * 0.40)),
 			Color(INKT_LICHT if licht else INKT, alfa))
+
+## The hold without a number: its sum, and a golden rim that beats.  What is written
+## wrong stands on it until it has broken off.
+func _leeg_blok(mid: Vector2, maat: Vector2, alfa: float) -> void:
+	var b: Array = film().get("barst", [])
+	var f := float(b[1]) if b.size() == 2 else 1.0
+	if f < 0.7:
+		_barst(mid, maat, str(p.get("mis", "")), f)
+		return
+	if b.size() == 2:
+		alfa *= (f - 0.7) / 0.3
+	elif str(p.get("mis", "")) != "":
+		_blok(mid, maat, false, str(p["mis"]), alfa)      # he reaches for it
+		return
+	var klop := 0.5 + 0.5 * sin(_t * 4.0)
+	var om := _hoekig(Rect2(mid - maat * 0.5, maat).grow(5.0 + 2.0 * klop), maat.y * 0.2)
+	draw_colored_polygon(om, Color(LICHT, (0.40 + 0.25 * klop) * alfa))
+	_blok(mid, maat, false, "", alfa)
+	om = _hoekig(Rect2(mid - maat * 0.5, maat), maat.y * 0.16)
+	om.append(om[0])
+	draw_polyline(om, Color(LICHT_ONDER, alfa), 3.0, true)
+	var som := str(p.get("som", ""))
+	tekst(mid + Vector2(0, maat.y * 0.08), som, som_maat(maat, som), Color(INKT, alfa))
+
+func som_maat(maat: Vector2, som: String) -> float:
+	return maxf(18.0, minf(maat.y * 0.62, maat.x * 1.55 / float(maxi(1, som.length()))))
 
 static func _hoekig(r: Rect2, c: float) -> PackedVector2Array:
 	return PackedVector2Array([r.position + Vector2(c, 0), Vector2(r.end.x - c, r.position.y), Vector2(r.end.x, r.position.y + c),
@@ -675,9 +715,9 @@ func _dakrand(v: Rect2) -> void:
 			draw_circle(Vector2(x0 + br * (float(i) + 0.5) / 5.0, 9), 7.0 + float((i * 2 + kant) % 3), SNEEUW)
 
 ## The table he climbs with, on a little board in the corner: a child who does not
-## read the sentence sees what it is about.
+## read the sentence sees what it is about.  Gone at the last hold: the whole sum is on it.
 func _bordje(v: Rect2) -> void:
-	if str(p.get("fase", "")) == "af" or _f("zoom") > 0.0:
+	if str(p.get("fase", "")) == "af" or _f("zoom") > 0.0 or int(p.get("rij", 0)) == RIJEN - 1:
 		return
 	var maat := Vector2(76.0, 40.0)
 	var r := Rect2(Vector2(9.0, v.size.y - maat.y - 9.0), maat)

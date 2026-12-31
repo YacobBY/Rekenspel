@@ -3,35 +3,38 @@ extends RefCounted
 ## De ijswand — the maths, pure and static (`docs/ontwerp/tien-kamers.md`, spec
 ## `.fanout/specs/godot/games-i-ijswand.md`).
 ##
-## Only a number of the table holds your weight.  One climb = five rows of three
-## holds; in every row exactly ONE number is in the table on the card, and the five
-## right ones rise with the wall.  So the turn is ONE question of kind `beeld`
-## ("wat zit in de tafel van 7?") that is answered five times, each time with
-## another three numbers — five judged taps, see `spel.gd`.
+## Only a number of the table holds your weight.  One climb = five rows.  In the first
+## four hang three holds and exactly ONE number is in the table on the card: one
+## question of kind `beeld` ("wat zit in de tafel van 7?") that is answered four times,
+## see `spel.gd`.  The fifth row is ONE hold without a number, only `9 × 7` is on it:
+## the second question, and its number is WRITTEN (play round of 2026-12-31: four rows
+## of choosing, then one of knowing).
 ##
 ##   t      6, 7, 8 or 9: 6 + (N + turn) mod 4 — the turn alone moves it on, so every
 ##          next climb is the next table (with the day in it a child who climbs once a
 ##          day would only ever meet two of the four: day and turn go up together)
-##   band 4 five rising multipliers out of 3 … 10, at most one of the two
-##          giveaways 5 and 10:            t = 7: 21 · 42 · 49 · 56 · 63
+##   band 4 five rising multipliers, the written one 7, 8 or 9 (never the gift 10) and
+##          under it four of 3 … 8:        t = 7: 21 · 28 · 42 · 56, then 9 × 7
 ##   band 5 past the ten times and the tens of the table — two out of 11 … 19,
-##          then 20/30/40, 50/60, 70/80/90:  t = 7: 84 · 126 · 210 · 420 · 560
+##          20/30, 40/50, and the written one 60 … 90:   t = 7: 84 · 126 · 210 · 350, then 7 × 60
 ##
 ## The two others of a row are never a multiple of t.  One is the neighbour's
 ## product (54 = 6 × 9 beside 7 × 9 = 63: the row above or below it on the table
 ## card), the other lies close by (± 1 … ± 4; at the tens ± 10, ± 20), and in an
 ## even table at least one of the two is even, or odd-and-even alone would tell.
 ##
-## No place gives it away: over the five rows the right number is the smallest, the
+## No place gives it away: over the four rows the right number is the smallest, the
 ## middle and the largest of its three, and stands left, in the middle and right,
 ## each at least once and at most twice.
 
 const RIJEN := 5
+const KIES := 4                       ## so many rows are chosen; the last one is written
 const TAFELS := [6, 7, 8, 9]
-## The multipliers of band 4 that ask something, and the two that are a gift.
-const KERN4 := [3, 4, 6, 7, 8, 9]
-const GIFT4 := [5, 10]
-const GROEP5 := [[11, 12, 13, 14], [15, 16, 17, 18, 19], [20, 30, 40], [50, 60], [70, 80, 90]]
+## Band 4: the written multiplier, and what may lie under it (5 is the only gift).
+const TOP4 := [7, 8, 9, 8, 9]
+const ONDER4 := [3, 4, 5, 6, 7, 8]
+const GROEP5 := [[11, 12, 13, 14], [15, 16, 17, 18, 19], [20, 30], [40, 50], [60, 70, 80, 90]]
+const ZIN_TOP := "Welk getal hoort op het lege blok?"
 
 static func maak(n: int, band: int, dag: int, nr: int) -> Dictionary:
 	var t: int = TAFELS[posmod(n + nr, TAFELS.size())]
@@ -40,13 +43,30 @@ static func maak(n: int, band: int, dag: int, nr: int) -> Dictionary:
 	var rang := _verdeel(r)
 	var kol := _verdeel(r)
 	var rijen: Array = []
-	for i in RIJEN:
+	for i in KIES:
 		rijen.append({"keer": keren[i], "goed": int(keren[i]) * t, "kol": kol[i], "rang": rang[i],
 			"zaad": n * 6151 + dag * 15485863 + nr * 32452843 + band * 97 + i * 49979687})
+	# the last hold hangs alone, in the middle under the summit
+	var k: int = keren[KIES]
+	var som := "%d × %d" % ([t, k] if band >= 5 else [k, t])
+	rijen.append({"keer": k, "goed": k * t, "kol": 1, "som": som})
 	var tafel := t
-	return {"t": t, "rijen": rijen, "vragen": [{"soort": "beeld", "icoon": "🧗",
-		"zin": "Wat zit in de tafel van %d?" % t, "goed": rijen[RIJEN - 1]["goed"],
-		"juist": func(w) -> bool: return in_tafel(tafel, w)}]}
+	return {"t": t, "rijen": rijen, "vragen": [
+		{"soort": "beeld", "icoon": "🧗", "zin": "Wat zit in de tafel van %d?" % t,
+			"goed": rijen[KIES - 1]["goed"], "juist": func(w) -> bool: return in_tafel(tafel, w)},
+		{"soort": "getal", "icoon": "🧗", "zin": ZIN_TOP, "som": som + " = __", "goed": k * t,
+			"liever": fouten(t, k), "min": 0, "max": 999 if band >= 5 else 99}]}
+
+## The slips of the written one: a jump of the table too few or too many, the neighbour's
+## product, the nought forgotten.
+static func fouten(t: int, keer: int) -> Array[int]:
+	var p := t * keer
+	var tien := 10 if keer >= 20 else 1
+	var uit: Array[int] = []
+	for w in [p - t * tien, p + t * tien, p - keer, p + 10, p / 10 if tien == 10 else p - 10]:
+		if w != p and w > 0 and w <= (999 if tien == 10 else 99) and not uit.has(w):
+			uit.append(w)
+	return uit
 
 ## Is `w` a number of the table of `t`: what holds your weight.
 static func in_tafel(t: int, w) -> bool:
@@ -59,23 +79,17 @@ static func _keren(band: int, r: Sommen.Prng) -> Array:
 		for groep: Array in GROEP5:
 			uit.append(groep[_trek(r, groep.size())])
 		return uit
-	var pot := KERN4.duplicate()
+	var top: int = TOP4[_trek(r, TOP4.size())]
+	var pot := ONDER4.filter(func(k: int) -> bool: return k < top)
 	_schud(pot, r)
-	if r.volgende() < 0.7:
-		uit = pot.slice(0, RIJEN - 1)
-		uit.append(GIFT4[_trek(r, GIFT4.size())])
-	else:
-		uit = pot.slice(0, RIJEN)
+	uit = pot.slice(0, KIES)
 	uit.sort()
+	uit.append(top)
 	return uit
 
-## Five times 0, 1 or 2, each at least once and at most twice, in any order.
+## Four times 0, 1 or 2, each at least once and at most twice, in any order.
 static func _verdeel(r: Sommen.Prng) -> Array:
-	var uit: Array = [0, 1, 2]
-	var erbij: Array = [0, 1, 2]
-	_schud(erbij, r)
-	uit.append(erbij[0])
-	uit.append(erbij[1])
+	var uit: Array = [0, 1, 2, _trek(r, 3)]
 	_schud(uit, r)
 	return uit
 

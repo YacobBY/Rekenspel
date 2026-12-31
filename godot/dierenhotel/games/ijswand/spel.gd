@@ -4,27 +4,30 @@ extends BordSpel
 ##
 ## Only a number of the table holds your weight.  The animal hangs on a rope under a
 ## row of three holds; the child taps the one that is in the table on the card, he
-## climbs onto it and the window goes up a row.  Five rows, then he plants his flag
-## on the summit and slides down past the five holds he lit: the table, in order.
+## climbs onto it and the window goes up a row.  Four rows of that; the last hold hangs
+## alone and has no number, only `9 × 8`: the child WRITES it (or says it, or taps it,
+## as the hotel answers), it lights up on the hold, he climbs onto it, plants his flag
+## on the summit and slides down past the five he lit: the table, in order.
 ##
-## FIVE JUDGED TAPS IN ONE QUESTION.  `BordSpel` knows one to three questions; this
-## climb is one question of kind `beeld` whose right act is given five times, once
-## per row:
+## FOUR JUDGED TAPS IN ONE QUESTION.  The rows are one question of kind `beeld` whose
+## right act is given four times, once per row:
 ##   * a wrong hold in ANY row is a miss like every other (`op_keus` hands the
 ##     number on, `juist` says no, `BordSpel._oordeel` does the rest): nothing moves
 ##     on, the same three stay;
-##   * a right hold in row 1 … 4 is a STEP (`op_keus` returns null after judging it
+##   * a right hold in row 1 … 3 is a STEP (`op_keus` returns null after judging it
 ##     itself): counted as maths, the row it reached goes into the save at once
 ##     (`eigen.rij`), so a reload hangs him where he hung;
-##   * the right hold of row 5 is the answer of the question.
-## The rekenwacht pays the whole climb back at that last one (`Reken.goed` gives
-## back every maths tap since the last pay-back), and the dutje sees every row as a
-## question of its own (`_open_rij`): three holds, so the second miss in one row —
-## when only the right one is left untried — is the nap, and after it that row has
-## two new wrong numbers (`eigen.wissel`).
+##   * the right hold of row 4 is the answer of the question; the written number is the
+##     second question, a card like every number card.
+## The rekenwacht pays the rows back at that last one (`Reken.goed` gives back every
+## maths tap since the last pay-back), and the dutje sees every row as a question of its
+## own (`_open_rij`): three holds, so the second miss in one row — when only the right
+## one is left untried — is the nap, and after it that row has two new wrong numbers
+## (`eigen.wissel`).
 
 const Beurt := preload("res://games/ijswand/beurt.gd")
 const RIJEN := 5                 ## = `IjswandBeurt.RIJEN`
+const KIES := 4                  ## = `IjswandBeurt.KIES`: the rows that are chosen, the last is written
 const STAP_S := 0.03             ## one picture of the film
 const KLIM_S := 0.85
 const VAL_S := 1.1               ## shorter than `Ui.MIS_PAUZE`: the wall is whole before he may again
@@ -34,6 +37,8 @@ const PEGELS_MAX := 4            ## icicles that ring per turn: R1 holds whateve
 var F: Dictionary = {}           ## the film's picture (`IjswandBord.film`); {} = at rest
 var _bezig := false              ## a film runs: nothing can be tapped
 var _toon: Array = []            ## the three numbers on the wall while a hold breaks off
+var _mis_top := ""               ## what was written wrong, on the last hold while it breaks off
+var _groot := false              ## the last climb: the card is gone, the picture has the whole frame
 var _pegels := 0
 var _open_ms := 0                ## since when he may tap; the thinking time runs from here ...
 var _denk_ms := 0                ## ... is summed over the taps of the climb ...
@@ -61,11 +66,11 @@ func slotzin() -> String:
 
 ## The row in reach, 0 … 4.
 func rij() -> int:
-	return clampi(int(eigen().get("rij", 0)), 0, RIJEN - 1)
+	return RIJEN - 1 if stap() > 0 else clampi(int(eigen().get("rij", 0)), 0, KIES - 1)
 
-## The three numbers of that row.
+## The three numbers of that row; none at the last hold, which is written.
 func getallen() -> Array:
-	return Beurt.greep_getallen(B, rij(), int(eigen().get("wissel", 0)))
+	return [] if stap() > 0 else Beurt.greep_getallen(B, rij(), int(eigen().get("wissel", 0)))
 
 ## A climb that is on its way goes on, whatever day it is (`BordSpel._hervat` only
 ## knows whole questions).
@@ -77,19 +82,20 @@ func bord_params() -> Dictionary:
 		return {}
 	var af := fase() != "vraag"
 	var gehaald: Array = []
-	for i in (RIJEN if af else rij()):
+	for i in rij() + (1 if af else 0):
 		gehaald.append([int(B["rijen"][i]["kol"]), int(B["rijen"][i]["goed"])])
 	var film := F if not F.is_empty() else _rust(af)
 	film["bezig"] = _bezig
 	return {"t": int(B["t"]), "fase": fase(), "gast": gast_id(), "rij": rij(),
 		"getallen": [] if af else (_toon if not _toon.is_empty() else getallen()),
+		"som": str(B["rijen"][RIJEN - 1]["som"]) if stap() > 0 and not af else "", "mis": _mis_top,
 		"gehaald": gehaald, "film": film}
 
 ## Where he hangs when nothing moves: on the hold of the row before, or in the snow.
 func _rust(af := false) -> Dictionary:
 	var i := rij()
 	return {"cam": float(i), "x": _kol_x(i - 1), "h": float(i - 1), "pose": "rust",
-		"spiegel": _kol_x(i - 1) > 0.5, "licht": RIJEN if af else i,
+		"spiegel": _kol_x(i - 1) > 0.5, "licht": i + 1 if af else i,
 		"slaapt": Ui.dutje.slaapt() and not af}
 
 func _kol_x(i: int) -> float:
@@ -98,15 +104,27 @@ func _kol_x(i: int) -> float:
 func mag_tikken() -> bool:
 	return super() and not _bezig
 
+## At the end the picture is as high as it was in the rows, over one sentence.
+func _in_beeld() -> bool:
+	return super() or (stap() > 0 and fase() == "af")
+
+## The way to the summit and down again has the whole frame, over the empty panel.
+func bord_vrij() -> Rect2:
+	return Rect2(Vector2.ZERO, World.speel_rect().size) if _groot else super()
+
 func stop() -> void:
 	F = {}
 	_toon = []
+	_mis_top = ""
+	_groot = false
 	_bezig = false
 	super()
 
 func _begin() -> void:
 	F = {}
 	_toon = []
+	_mis_top = ""
+	_groot = false
 	_bezig = false
 	_pegels = 0
 	_denk_ms = 0
@@ -118,32 +136,18 @@ func _begin() -> void:
 func _kaart_neer() -> void:
 	super()
 	_open_rij()
-	# lying, the card of one sentence floats: always in the strip `bord_vrij` keeps
-	# for it under the picture, never over the flag he is climbing to
-	var k := Hits.spot(_id("kaart"))
-	if k != null and fase() == "vraag" and not Ui.staand():
-		k.rechthoek = _kaart_plek
-		ctx.wereld.vuil()
-
-func _kaart_plek() -> Rect2:
-	var k := Hits.spot(_id("kaart"))
-	if k == null or Ui.staand() or not (k.knoop is UiSomkaart):
-		return Rect2()
-	var m := Ui.kaart_mat(k.knoop as UiSomkaart)
-	var kader := World.speel_rect().size
-	return Rect2(Vector2((kader.x - m.x) * 0.5, kader.y - m.y - float(Hits.RAND)).floor(), m)
 
 ## A new row is a new question for the dutje: its own misses, its own clock.
 func _open_rij() -> void:
 	_open_ms = Time.get_ticks_msec()
-	if _kaart != null and fase() == "vraag":
+	if _kaart != null and fase() == "vraag" and stap() == 0:
 		_kaart.set_meta(Ui.MISSERS_META, 0)
 		_kaart.set_meta(Ui.KEUZES_META, 3)
 		_kaart.set_meta(Ui.OPEN_META, Ui.dutje.nu())
 
 func teken() -> void:
 	super()
-	if actief and OS.has_feature("web") and not S.is_empty() and fase() == "vraag" and not _bezig:
+	if actief and OS.has_feature("web") and not S.is_empty() and fase() == "vraag" and stap() == 0 and not _bezig:
 		print("[probe] ijswand rij=%d/%d tafel=%d getallen=%s greep=%d" % [rij() + 1, RIJEN, int(B["t"]),
 			str(getallen()), int(B["rijen"][rij()]["kol"])])
 
@@ -153,7 +157,7 @@ func op_keus(id: String, waarde):
 	_denk_ms += Time.get_ticks_msec() - _open_ms
 	if Beurt.in_tafel(int(B["t"]), waarde):
 		_denk_n += 1
-	if not Beurt.in_tafel(int(B["t"]), waarde) or rij() + 1 >= RIJEN:
+	if not Beurt.in_tafel(int(B["t"]), waarde) or rij() + 1 >= KIES:
 		_bij = int(id.trim_prefix("greep"))
 		return waarde
 	_raak()
@@ -181,9 +185,16 @@ func _raak() -> void:
 	teken()
 
 func _oordeel(waarde, strook: bool) -> void:
+	if strook and actief and not S.is_empty() and fase() == "vraag":
+		_denk_ms += Time.get_ticks_msec() - _open_ms
+		_denk_n += 1 if is_juist(vraag(), waarde) else 0
 	super(waarde, strook)
-	# the miss that put him to sleep: this row wakes up with two new wrong numbers
-	if actief and not S.is_empty() and fase() == "vraag" and Ui.dutje.slaapt():
+	if not actief or S.is_empty() or fase() != "vraag" or not Ui.dutje.slaapt():
+		return
+	if stap() > 0:
+		_wacht_dutje()               # the written one: the card gets its new numbers from `Ui`
+	else:
+		# the miss that put him to sleep: this row wakes up with two new wrong numbers
 		_toon = getallen()
 		var e := eigen().duplicate()
 		e["wissel"] = int(e.get("wissel", 0)) + 1
@@ -201,8 +212,13 @@ func _wacht_dutje() -> void:
 	teken()
 
 ## The wrong hold breaks off under him: he swings back on the rope to where he hung,
-## and the hold freezes on again.  Nothing about the right one.
-func mis(_waarde) -> void:
+## and the hold freezes on again.  Nothing about the right one.  On the last hold stands
+## for that moment what the child wrote.
+func mis(waarde) -> void:
+	if stap() > 0:
+		_mis_top = str(waarde)
+		_val(1)
+		return
 	if _toon.is_empty():
 		_toon = getallen()
 	_val(_bij)
@@ -252,6 +268,7 @@ func _val(k: int) -> void:
 			return
 	F = {}
 	_bezig = false
+	_mis_top = ""
 	_open_ms = Time.get_ticks_msec()
 	if not Ui.dutje.slaapt():
 		_toon = []
@@ -315,11 +332,19 @@ func _klim(i: int, duur: float, cam_naar := NAN) -> bool:
 			if f >= 1.0:
 				ctx.snd.plop(i))
 
-## The last hold holds: up onto the summit, his own flag, and down the rope past the
-## five lit numbers into the snow; then the window steps back and the table lights up
-## in order, from the foot to the top.
+## Row 4 holds: up onto it, under the hold without a number.  And the last one: up onto
+## the summit, his own flag, and down the rope past the five lit numbers into the snow;
+## then the window steps back and the table lights up in order, from the foot to the top.
 func feest(i: int) -> void:
+	if i == 0:
+		_bezig = true
+		F = _rust(true)
+		await _klim(KIES - 1, KLIM_S)
+		F = {}
+		_bezig = false
+		return
 	await _boven(i)
+	_groot = false
 	# what counts for the band is the time to think per row, not the films
 	_t0 = Time.get_ticks_msec() - (int(float(_denk_ms) / float(_denk_n)) if _denk_n > 0 else 20000)
 
@@ -328,13 +353,13 @@ func _boven(_i: int) -> void:
 	F = _rust()
 	F["licht"] = RIJEN
 	F["pose"] = "blijA"
-	# lying, the ticked card floats and would hang over the summit: away with it, and
-	# the picture takes its room (upright it lies in the panel and stays)
-	if not Ui.staand() and _kaart != null:
+	# the ticked card with the sum goes, and the picture takes its room
+	if _kaart != null:
 		_kaart.weg()
 		_kaart = null
 		_kaart_van = ""
-		teken()
+	_groot = true
+	teken()
 	if Ui.rust_modus():
 		F.merge({"x": 0.0, "h": 5.0, "cam": 5.0, "vlag": 1.0}, true)
 		_beeld()
