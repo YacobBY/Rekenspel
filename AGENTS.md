@@ -126,8 +126,8 @@ pixel art as a backup to compare: it is whole in the code (`Art.STANDAARD = "vox
 switch to it themselves) and the branch `backup/pixelart` holds the game as it was.
 Every number lives in the world (biscuits in a bag, beds in a
 room, coins on a counter, hands on a clock). No quiz screens, no punishment, no
-reading required. Fifty minigames (§6; eighteen added 2026-12-11/13, golf3; `groei`, `knikkers`, `weegpost` and `ballon` 2026-12-15; `schooltje` 2026-12-27, the first whose answers are WRITTEN with a finger), the rooms as data (`Rooms.lijst()`,
-fifteen of them today), a day cycle with guests, wishes, check-in and a bill at
+reading required. Sixty minigames (§6; ten TALL ones of 2026-12-31 with a room each, §4 "De tien hoge kamers"; eighteen added 2026-12-11/13, golf3; `groei`, `knikkers`, `weegpost` and `ballon` 2026-12-15; `schooltje` 2026-12-27, the first whose answers are WRITTEN with a finger), the rooms as data (`Rooms.lijst()`,
+twenty-five of them today), a day cycle with guests, wishes, check-in and a bill at
 checkout, and a wardrobe: what an animal buys in the shops it wears.
 Exported to the web (GitHub Pages, PWA).
 
@@ -217,6 +217,11 @@ godot/dierenhotel/        THE GAME (Godot 4.7.2, GDScript). Everything you edit 
                           top) + core/cijfers.json (the ten digits as pen strokes): §4 "Schrijven"
   spel/minigame.gd        MiniGame base class — the contract of every game (see §5)
   spel/ctx.gd             SpelCtx — the one object a game receives
+  kamers/<id>.gd          the ten rooms of 2026-12-31, each WHOLE in one file: data, own voxel models,
+                          staff, painted walls, living background; `pakket.gd` (`KamerPakket`) reads
+                          them into the shared tables (§4 "De tien hoge kamers")
+  spel/bordspel.gd        `BordSpel`: the base of a TALL game (one animal, one large picture, one to
+                          three questions) + `bordvlak.gd` (`BordVlak`: the picture the child acts in); §5
   games/<id>/spel.gd      the games (+ spel.tscn, test_<id>.gd, often beurt.gd = maths + child
                           text, sometimes modellen.gd or a big view: bord.gd, kijker.gd, …)
   games/_voorbeeld/       reference game: copy its shape; it is a `stub` (never shown)
@@ -316,6 +321,13 @@ minutes (one process per file, slow files in parts, a failing part once more);
 `HAAL=tmp/staand/x tools/amd.sh 'tools/export.sh && LIJST="tuin tuin:tobbe"
 tools/staand.sh tmp/staand/x 360x660@2:chroom'` = upright pictures.  Take a
 `cshare` claim on `amd-cpu` for a long run (skill compute-sharing).
+
+**When the box does not answer** (2026-12-31: both big boxes were off) `tools/amd.sh`
+runs the same command HERE by itself, in a copy under the main checkout's
+`tmp/doos/<DOOS>` (tmp/ is not in git; delete a copy when you are done), behind a
+queue of `HIER_SLOTS` (8) commands over all checkouts and in a systemd slice that
+takes at most 70 % of this PC in office hours and 90 % outside them; it imports first when
+a `class_name` is new.  `HIER=1` skips the wait for the box, `HIER=0` never falls back.
 
 **The reference device is a Samsung S23 held upright** (owner 2026-12-28: "Ga uit
 van een S23 formaat telefoon"): 360×780 CSS px full screen, 360×660 in a Chrome tab
@@ -433,9 +445,12 @@ het kind steeds hoger op in het hotel kan komen … meer unlockables and rewards
 `tests/test_avontuur.gd`): the hotel opens room by room for stars EARNED. Six
 rooms are open from the start (`Avontuur.START`: receptie, gang, kamer1, kamer2,
 keuken, tuin — what the check-in, the beds, the voerkar, the bill and the evening
-round need); nine open in order (`Avontuur.STAPPEN`: zwembad 4, kas 9, postkamer
-15, bakkerij 22, wasserij 30, winkels 40, speelzaal 52, muziekkamer 65, dakterras
-80 — the roof is the goal), each after a room that leads to it, a new floor always
+round need); nineteen open in order (`Avontuur.STAPPEN`; nine until 2026-12-31,
+whose stars did not move: zwembad 4, kas 9, **liftkamer 12**, postkamer 15,
+**aquarium 19**, bakkerij 22, wasserij 30, **kelder 35**, winkels 40, **badhuis 46**,
+speelzaal 52, muziekkamer 65, dakterras 80, **kermis 90, circus 100, glijbaan 110,
+klokzolder 120, berghut 130, raketbasis 140** — the rocket is the goal, the roof keeps
+its firework), each after a room that leads to it, a new floor always
 through its lift room. Save field `avontuur = {ster, open, vrij, nieuw}`: `ster`
 counts every star that comes in (`Econ.sterren`, n > 0) and never goes down — the
 ⭐ badge can (stickers of the meubelboek are bought with stars), and a game gives a
@@ -472,7 +487,7 @@ walk in wearing the same four things); a cup per room (`Avontuur.beker`: bronze 
 = the lowest `Plakboek.graad` of its games; on the map and behind the room's
 heading in the plakboek, a toast at the turn that completes it); a rank from stars
 earned (`Avontuur.RANGEN`: Hulpje 0, Piccolo 10, Portier 25, Receptionist 45, Chef
-62, Directeur 80; on the hotel's tile of the start sheet, a toast at promotion).
+62, Directeur 80, Torenwachter 110, Astronaut 140; on the hotel's tile of the start sheet, a toast at promotion).
 Nothing before a right answer, nothing ever taken away. The test runner switches
 the adventure OFF before every test (`Hotel.avontuur_voor_test`, `Avontuur.aan`:
 everything open, as before); `Proef.avontuur_aan()` switches it on. `kiek.js` and
@@ -843,12 +858,15 @@ instead of the room chips; the game bar takes its place.  The start sheet offers
 gives the old phone layout.  Look at it with `tools/staand.sh` (every room and
 every game's first card; judge 360x660 first: the S23 in a Chrome tab; then
 `"768x1024@1:ipad"`, the upright tablet).
-*The map* (`ui/plattegrond.gd`, 2026-12-28) is drawn as a building: a roof edge in
-the hotel's peach with a flag, a wall from the ground floor up, grass at the foot
-of the ground floor and earth round the cellar (`_teken_gebouw`; drawn only, no
-cell moves).  The roof takes `DAK` 18 units; where the sheet would scroll for it a
-wide cell first gets flatter, then the flag goes, and on the 360×660 phone the
-whole roof — the tower never scrolls for its decoration.
+*The map* (`ui/plattegrond.gd`, `ui/torenbeeld.gd` = `UiTorenbeeld`; a building since
+2026-12-28, eleven floors since 2026-12-31) SCROLLS in a window of its own: the title
+and `✖ Sluiten` stay put, it opens on the child's floor (or on a room that just opened)
+and a swipe never picks a room.  Behind the cells the whole hotel stands from the side:
+cellars in the earth, the peach walls, the fair on the roof, and over it a slim tower
+through the sky — slide, clock, mountains, rocket — whose shut floors are pale
+silhouettes in the colour of the sky.  The lift sheet is the same map.  The room bar
+(lying screens) takes at most two rows upright and else scrolls; its map chip comes
+first and is pinned.  `speel.js`/`kiek.js` swipe a room into view (`tools/rolnaar.js`).
 
 **Het plakboek** (2026-12-17, `.fanout/specs/godot/plakboek.md`,
 `tests/test_plakboek.gd`): the sticker album behind the ⭐ badge (now a Button,
@@ -940,9 +958,27 @@ older index stays: `bakkerij` (behind the keuken; game `koekjes`), `muziekkamer`
 (behind the speelzaal; `band`), `dakterras` (the roof; `sterren`; `Kamer.nacht`:
 `scenes/vloer.gd` draws a night sky, a plank deck, a railing and lights instead of
 walls) and `postkamer` (behind the kas, not the receptie: no fifth opening fits the
-lobby on a 360×740 phone; `post`).  Fifteen rooms, sixteen room-bar chips: held
-sideways the bar is one row that scrolls, upright it wraps to two rows; the floor
-plan wraps a floor over a second line on a narrow sheet.
+lobby on a 360×740 phone; `post`), and the ten of 2026-12-31 (next paragraph).
+
+**De tien hoge kamers** (owner 2026-12-31: "Ik wil ook graag 10 nieuwe maps voor de
+nieuwe spelletjes. Probeer eerst online research te doen naar inspiratie en overleg
+ook voor inspiratie met een Fable5.2 agent"; design, research and what was decided:
+`docs/ontwerp/tien-kamers.md`; specs `games-i-<id>.md`): `liftkamer`, `aquarium` (K2),
+`kelder`, `badhuis` (K, behind the wasserij), `kermis`, `circus` (behind the dakterras,
+through a gate in its railing), and the tower over the roof, a lift room per floor:
+`glijbaan` 5, `klokzolder` 6, `berghut` 7, `raketbasis` 8.  Each is a WORLD of its own and
+whole in `kamers/<id>.gd`: `kamer()` (the room data), `NAMEN`/`tabel()` (its models,
+appended to `ArtDecor`), `personeel()`, `pakken()`, `vachten()` (merged into
+`WereldPersoneel.LIJST`, `ArtPersoneel.PAK`/`VACHT`, which are made on the first ask) and
+`sfeer()`.  What such a room may have that the others do not (`Rooms.Kamer`):
+`kleuren` (own floor and wall colours; `lucht: [high, low]` = what lies round and over the
+room instead of beige paper; outdoors with `erf` the floor becomes a deck with edges and
+no weather), `schilder(p, r)` (paint once into the floor plate with a `VloerPenseel`:
+murals, rock, a tent), `achter(laag, r, t)` (living scenery behind everything that stands
+there, fifteen pictures a second, at t = 0 a still that must be good: `AchterLaag`) and
+`leven` (particle sources).  A roof room's doors are `poort` gates in the railing.  A new
+room: a file there, one line in `KamerPakket.alle()`, one in `Avontuur.STAPPEN`.
+
 Room decoration (2026-10-07): `Rooms.DECORATIE`, nine types bought with coins on the
 meubelboek's tab 🩷 Decoratie (games-a.md §5.10), kept apart from the six of
 `MEUBEL` so `World.meubeltypen()` stays six; `Rooms.meubel_soort(type)` reads both,
@@ -952,12 +988,14 @@ meubelboek's tab 🩷 Decoratie (games-a.md §5.10), kept apart from the six of
 `Kamer.etage` — 0 receptie, tuin, zwembad, kas, postkamer (the lobby, the outdoors
 and the post room behind the kas); 1 gang, kamer1, kamer2, keuken, bakkerij (owner
 2026-10-01: "Maak de kamers de eerste verdieping"); 2 winkels; 3 speelzaal,
-muziekkamer; 4 dakterras (the top since 2026-10-07); −1 (cellar, "K") wasserij.  Doors stay on their floor; ONE lift joins the floors
+muziekkamer; 4 dakterras, kermis, circus; 5 glijbaan; 6 klokzolder; 7 berghut;
+8 raketbasis (the top since 2026-12-31); −1 (cellar, "K") wasserij, kelder, badhuis;
+−2 ("K2") liftkamer, aquarium.  Doors stay on their floor; ONE lift joins the floors
 (a lift 2026-09-24/25, stairs until 2026-11-19 — from 2026-10-01 a flight up and
 a flight down — and the lift again since, owner: "Ik wil de trap weghalen en weer
 vervangen voor een selectie menu"): `Kamer.lift = {wand, at, breed}`, ONE opening
-in each of receptie, gang, winkels, speelzaal, dakterras and wasserij (one room
-per floor, `lift_kamer(e)`).  Every lift room is one step from every other
+per floor, in receptie, gang, winkels, speelzaal, dakterras, wasserij, liftkamer,
+glijbaan, klokzolder, berghut and raketbasis (`lift_kamer(e)`).  Every lift room is one step from every other
 (`deur_punten[ander]` is the lift's point, marked `lift`), so `pad` and
 `World.reis` take the lift like a door, any number of floors in one ride.
 `scenes/vloer.gd::_lift` draws the open cabin, its steel frame, the pushed-aside
@@ -994,7 +1032,8 @@ kinds (`ArtPersoneel.SOORTEN`: the costumes do not fit an upright penguin);
 fifteen HTML poses (golden plates, never change them) plus
 drawn extras in `POSE_EXTRA` (arrival, blink `knipper`, passing step `loopM`,
 wag `kwispelA/B`, sad walk `sjokA/B`); `Dier.beeld` is the drawn frame, `Dier.pose`
-the logical one every test reads.  Wardrobe: `ArtGasten.KLEDING` (43 pieces in
+the logical one every test reads.  Wardrobe: `ArtGasten.KLEDING` (53 pieces, ten of 2026-12-31: bouwhelm, duikfles, koffertje,
+handdoek, suikerspin, clownskraag, duikbril, zakhorloge, ski’s, ruimtepak; in
 seven slots: hoofd, nek, poten, ogen, speel, and since 2026-12-28 **`lijf`** — real
 clothes on the body: trui, jurkje, regenjas at the sjaals stall, zwemband,
 tuinbroek, schort, pyjama as presents — and **`rug`**: rugzak, cape, vleugeltjes,
@@ -1128,6 +1167,22 @@ away by its place; every game's `test_…` proves each place gets 10–45 %): th
 strip of four numbers and `on_ok(n, kaart)` fires on the tap. `kaart.zet(str)`,
 `kaart.klaar()`.
 
+**A tall game** (`BordSpel` + `BordVlak`, 2026-12-31; the ten rooms of `kamers/`): the
+answer is an ACT in a large picture — tap the suitcase, slide the water, spin a wheel —
+not a card beside a scene.  A game says `spel_def()`, `maak_beurt(n, band, dag, nr)` (pure:
+`{"vragen": [...]}`), `maak_bord()`, `gast_plek()` and `feest(i)` (what the right answer
+DOES, awaited; may run again after a reload); the base does the rest: the animal first,
+the turn in the save, R2, misses, the star, closing, the `[probe] knop <spel>_<doel>=` lines.
+A question is `beeld` (judged by `goed` or `juist(waarde)`; several taps = `op_keus`
+returns null for a step and `bewaar_eigen` keeps it), `getal` or `keuze`.  Upright a `beeld`
+question's picture runs on over the panel down to its one-sentence card (360 × ~450 in a
+Chrome tab, `Hits.Spot.rechthoek`, `somkaart(…, {"voet": true})`) and keeps that size to the
+end of the turn.  `BordVlak`: `_teken`, `_doelen` (targets), `_grepen`/`_schuif` (slides, `los`
+for a wheel).  Every such game passes one exam, `tests/bordproef.gd` (`BordProef`):
+turns pure and within the band, no favourite answer, a whole turn with a miss in every
+question, R1, R2 after five ways out, five screens, finger-sized targets.  `goed` is never
+in `bord_params()`.  Smallest example: `tests/test_bordspel.gd`.
+
 Sounds: `ctx.snd.plop(i)`, `ja()`, `hoera()` … Particles: `World.spetter`.
 
 ## 6. The games
@@ -1182,6 +1237,16 @@ Sounds: `ctx.snd.plop(i)`, `ja()`, `hoera()` … Particles: `World.spetter`.
 | `weegpost` | De pakjesweger | postkamer (a floor parcel scale in front of the shelf's right half, its own resting prop and `mijd`; `WeegpostBord`) | weight on a round dial: band 4 whole kg on a dial to 20 kg (a number per 5, marks per kg and half kg) `13`, then two parcels together `13 + 8` or how much heavier `13 − 6`, across the ten; band 5 grams on a dial to 2000 g (a number per 500, marks per 100 and 50) `1350`, then the postage step `2000 − 1350` or `1 kg 300 g` in grams; a stamp and the post cart only after the right answer | games-g-weegpost.md |
 | `schooltje` | Schooltje spelen | muziekkamer (a chalkboard on the LEFT wall, `ver`; the pupil stands in front of it; `SchooltjeBord`) | the tables from memory, WRITTEN with a finger (`UiSchrijfvlak`, no strip): three sums a lesson — band 4 `k × N`, a table of 6–9 and a division table `56 : 7` (two boxes T E); band 5 `7 × 60`, `6 × 14`, `420 : 7` (three boxes H T E); another number is a miss, a box the board cannot read wipes itself and is no miss; on an upright phone the boxes lie as a slate in the panel under the card | games-h-schooltje.md |
 | `ballon` | De luchtballon | kamer2 (the window on the left wall; the guest looks out from the lane between the bed places; `BallonBord`) | the number line: positions between marks — band 4 a height meter 0–100 m (a number per 10, a mark per 5; a magnifier from ten to ten with a mark per metre unless the balloon is on a half mark) `37`, `65`, then the balloon rises or sinks by a jump in a tag with a small arrow (pointing at no height), across the ten `37 + 25`, `62 − 25`; band 5 0–1000 m (a number per 100, marks per 50, magnifier per 10) `380`, `450`, then across the hundred `380 + 150`, `720 − 250` or `1000 − 380`; the balloon floats past the window and the guests wave only after the right answer | games-g-ballon.md |
+| `uitstap` | Wie stapt uit? | liftkamer (the glass lift shaft; `UitstapBord`) | ORDERING: four passengers with a number, a sum or a product on their tag; tap the lowest, the lift rides to his floor; then three, then two; band 4 to 100 with mirrored digits (`67`, `76`, `58 + 8`, `8 × 9`), band 5 to 1000 with noughts | games-i-uitstap.md |
+| `peilglas` | Het peilglas | aquarium (the tall glass; `PeilglasBord`) | fractions as a height: slide the water to `3/4` on a glass with equal marks, write how many litres that is (`vol = 80 liter`), then fill `50 liter` on a glass with other marks; band 5 thirds, fifths, eighths, to 1000 l | games-i-peilglas.md |
+| `koffertoren` | De koffertoren | kelder (the goods lift; `KoffertorenBord`) | filling up exactly: suitcases as tall as their number, exactly one set fits: band 4 two across the ten (`85 = 40 + 27 + 18`), band 5 three of five to 350 | games-i-koffertoren.md |
+| `mozaiek` | Het mozaïek | badhuis (the wall; `MozaiekBord`) | the tables backwards: a finger on the corner of a rectangle of T tiles (`28 = 4 × 7`); band 5 a product that does not fit the wall re-cut (`2 × 14`) | games-i-mozaiek.md |
+| `kopvanjut` | Kop van Jut | kermis (three high strikers; `KopvanjutBord`) | a picture graph with a legend (`💡 = 7 punten`): write what tower 1 says, tap the lamp for 42 and 28 points; band 5 lamps of 12–50 | games-i-kopvanjut.md |
+| `tonnen` | De tonnentoren | circus (six drums; `TonnenBord`) | the number wall: every drum the sum of the two under it, written (`29 + 17`, `46 + 36`), sometimes a gap `17 + __ = 43`; band 5 to 1000 | games-i-tonnen.md |
+| `glijden` | Glijden maar! | glijbaan (the slide tower; `GlijdenBord`) | < and >: which of three swim rings (a number, a sum, a product) slides past two forks to the friend's pool; band 5 forks at hundreds | games-i-glijden.md |
+| `torenklok` | De torenklok | klokzolder (the tower clock; `TorenklokBord`) | analogue ↔ digital: spin the hour and minute wheels to the dial, pull the rope; then "45 minuten later" across the hour; band 5 per 5 minutes on 24 hours | games-i-torenklok.md |
+| `ijswand` | De ijswand | berghut (the ice wall; `IjswandBord`) | multiples: climb five rows, one hold of three is in the table (`40 42 44`); band 5 past ten times and tens (`420`) | games-i-ijswand.md |
+| `aftellen` | Aftellen maar! | raketbasis (the rocket; `AftellenBord`) | number rows that go on: `94 · 87 · 80 · ▢ · ▢ · ▢`, written, each a tank of fuel; band 5 steps to 150 to 1000, halving and doubling | games-i-aftellen.md |
 
 Each has `test_<id>.gd` next to it (200–1000 lines, run headless with shells
 at four viewports). Owner's rules for zwembad are verbatim in games-b §1.
