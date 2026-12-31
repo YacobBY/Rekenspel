@@ -142,11 +142,24 @@ func maat(v: Rect2) -> Dictionary:
 		var hoog := minf(f.size.y * 0.42, f.size.x * 0.5)
 		m["dier"] = Vector2(f.position.x + f.size.x * 0.25, f.end.y - 6.0)
 		m["dier_hoog"] = hoog
-		m["krat"] = Vector2(f.position.x + f.size.x * 0.60, h * 0.80)
 		m["krat_hoog"] = minf(h * 0.34, f.size.x * 0.52)
 		m["eend"] = Vector2(f.position.x + f.size.x * 0.80, f.end.y - 6.0)
 		m["eend_breed"] = clampf(f.size.x * 0.32, 56.0, 100.0)
+		# on a phone on its side the plate of the crate lay over the duck: further back then
+		m["krat"] = Vector2(f.position.x + f.size.x * 0.60, h * 0.80)
+		m["krat"].y -= maxf(0.0, krat_plaat(m, "2 × 10").end.y - eend_vak(m).position.y - 4.0)
 	return m
+
+## The plate with the number, on the front of the crate.
+func krat_plaat(m: Dictionary, op: String) -> Rect2:
+	var kr: Vector2 = m["krat"]
+	var kh := float(m["krat_hoog"])
+	var lm := krat_letter(m)
+	var pb := maxf(tekst_breed(op, lm) + 26.0, lm * 1.9)
+	return Rect2(kr.x - pb * 0.5, kr.y - kh * 0.30 - lm * 0.72, pb, lm * 1.36)
+
+func krat_letter(m: Dictionary) -> float:
+	return clampf(float(m["krat_hoog"]) * 0.42, 26.0, 46.0)
 
 ## The place (column from the left, row from the FLOOR, both from 0) on the glass.
 func plek(m: Dictionary, x: int, y: int) -> Rect2:
@@ -522,12 +535,10 @@ func _voet(m: Dictionary) -> void:
 	_schaduw(kr - Vector2(0, kh * 0.18), kh * 0.72)
 	model("badhuis_krat", kr, kh)
 	var op := str(p.get("op", ""))
-	var lm := clampf(kh * 0.42, 26.0, 46.0)
-	var pb := maxf(tekst_breed(op, lm) + 26.0, lm * 1.9)
-	var plaat := Rect2(kr.x - pb * 0.5, kr.y - kh * 0.30 - lm * 0.72, pb, lm * 1.36)
+	var plaat := krat_plaat(m, op)
 	paneel(Rect2(plaat.position + Vector2(0, 3), plaat.size), GOUD_D, 11.0)
 	paneel(plaat, Color.WHITE, 11.0, GOUD, 4)
-	tekst(plaat.get_center(), op, lm, INKT)
+	tekst(plaat.get_center(), op, krat_letter(m), INKT)
 	_gast(m["dier"], float(m["dier_hoog"]), (m["voet"] as Rect2).size.x * (0.31 if m["staand"] else 0.48), nat)
 
 func _schaduw(mid: Vector2, straal: float) -> void:

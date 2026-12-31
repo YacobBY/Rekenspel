@@ -21,6 +21,8 @@ const TEGELS := [12, 14, 15, 16, 18, 20, 21, 24, 25, 28, 30, 35]
 ## A window of eight of them per number of guests.
 const VENSTER := [0, 0, 1, 1, 2, 3, 3, 4]
 const VENSTER_BREED := 8
+const GEWICHT := 3.0             ## what a wall that comes back weighs in that order
+const REEKS := 30                ## so many turns before the order starts again
 
 ## Groep 5: products of the tables that no side of the wall can hold, small to
 ## large in T.
@@ -34,11 +36,11 @@ const RUIM := ["vis", "walvis", "eend", "krab"]
 
 static func maak(n: int, band: int, dag: int, nr: int) -> Dictionary:
 	var g := clampi(n, 1, 8)
-	var r := Sommen.Prng.new(g * 7919 + dag * 104729 + band * 31 + 17)
-	var paren := _paren(g, band)
-	# `nr` steps through all pairs before one comes back: a second turn on one day
-	# is always another one
-	var i := (int(r.volgende() * paren.size()) + nr * _stap(paren.size())) % paren.size()
+	var paren := _reeks(_paren(g, band), g * 7919 + band * 31 + 17)
+	# `nr` counts the turns of the whole hotel: the next turn is one pair on, the turn
+	# of tomorrow three (a day two and a turn one), and neither brings a wall of the
+	# last one back while there are others (`_reeks`)
+	var i := posmod(2 * dag + nr, paren.size())
 	var vragen: Array = []
 	for j in 2:
 		var w: Dictionary = paren[i][j]
@@ -71,12 +73,37 @@ static func _paren(g: int, band: int) -> Array:
 				uit.append([rij[a], rij[b]])
 	return uit
 
-## A step without a common divisor with `m`.
-static func _stap(m: int) -> int:
-	for s in [11, 7, 5, 3]:
-		if m % s != 0:
-			return s
-	return 1
+## The turns of this hotel in order: each time the pair with the fewest walls in
+## common with the one and the three before it (28 today was 28 again tomorrow in
+## three turns out of four), weighed against how often its two sizes came already
+## (or groep 5, with four sizes, would swing between two turns); then the draw.
+static func _reeks(paren: Array, zaad: int) -> Array:
+	var r := Sommen.Prng.new(zaad)
+	var vaak := {}
+	var maten_van := func(q: Array) -> String: return "%d-%d" % [q[0]["t"], q[1]["t"]]
+	var uit: Array = []
+	for _k in REEKS:
+		var beste := 0
+		var laagst := INF
+		for i in paren.size():
+			var last := float(vaak.get(maten_van.call(paren[i]), 0)) + float(vaak.get(i, 0)) * 0.5 + r.volgende() * 0.5
+			for terug in [1, 3]:
+				if uit.size() >= terug:
+					last += GEWICHT * float(_gelijk(paren[i], uit[-terug]))
+			if last < laagst:
+				laagst = last
+				beste = i
+		vaak[beste] = int(vaak.get(beste, 0)) + 1
+		vaak[maten_van.call(paren[beste])] = int(vaak.get(maten_van.call(paren[beste]), 0)) + 1
+		uit.append(paren[beste])
+	return uit
+
+## How many walls of pair `a` are in `b` as well.
+static func _gelijk(a: Array, b: Array) -> int:
+	var k := 0
+	for q in a:
+		k += int(int(q["t"]) == int(b[0]["t"]) or int(q["t"]) == int(b[1]["t"]))
+	return k
 
 ## Every rectangle on the wall with exactly `t` tiles, as "4x7".
 static func vormen(t: int) -> Array:

@@ -81,6 +81,22 @@ func test_meer_gasten_meer_tegels() -> void:
 					som[n] += int(q["t"])
 		waar(int(som[8]) > int(som[1]) * 1.1, "groep %d: 8 gasten leggen meer dan 1 (%s)" % [band, str(som)])
 
+## The next turn and the turn of tomorrow (`nr` counts on) lay other walls: 28 today
+## and 28 again tomorrow is a thing to remember, not a sum.
+func test_niet_steeds_dezelfde_muur() -> void:
+	for band in [4, 5]:
+		var weer := 0
+		var totaal := 0
+		for n in range(1, 9):
+			for k in range(0, 60):
+				var nu: Array = beurt(n, band, 1 + k, k)["vragen"].map(func(q): return int(q["t"]))
+				for straks in [beurt(n, band, 1 + k, k + 1), beurt(n, band, 2 + k, k + 1)]:
+					totaal += 1
+					weer += int((straks["vragen"] as Array).any(func(q): return nu.has(int(q["t"]))))
+		# groep 5 has only four or five sizes in a hotel (`TELAAT`)
+		var hoogstens := 0.1 if band == 4 else 0.25
+		waar(float(weer) <= hoogstens * float(totaal), "groep %d: %d van de %d keer een muur opnieuw" % [band, weer, totaal])
+
 # ------------------------------------------------------------------ de vinger
 
 func _start(n := 5, band := 4) -> BordSpel:
@@ -218,6 +234,8 @@ func test_de_maten() -> void:
 		waar(c.x >= 44.0 and c.y >= 28.0, "%s: een plek is een vinger groot (%s)" % [str(m), str(c)])
 		waar(v.grow(1.0).encloses(b.eend_vak(q)), "%s: de eend past" % str(m))
 		waar(not muur.intersects(b.eend_vak(q)), "%s: de eend staat los van de muur" % str(m))
+		if not q["staand"]:
+			waar(b.krat_plaat(q, "2 × 10").end.y <= b.eend_vak(q).position.y + 4.5, "%s: het getal van de krat ligt niet over de eend" % str(m))
 	b.free()
 
 ## Every animal in every rectangle it can get: a colour for every stone, its own

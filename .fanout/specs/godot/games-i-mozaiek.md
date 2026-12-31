@@ -30,8 +30,10 @@ A rectangle is written `"4x7"` (four wide, seven high); right is every `a × b =
 | groep 4 | `28` | 12 14 15 16 18 20 21 24 25 28 30 35 | a window of eight that moves up: N 1–2 from 12 to 24, N 8 from 18 to 35 |
 | groep 5 | a product that does NOT fit: `2 × 8` `2 × 9` `2 × 10` `3 × 8` `2 × 12` `2 × 14` `3 × 10` `2 × 15` | 16 … 30 | N ≤ 4 the first six, from N 5 the last six |
 
-The pair of walls comes from all pairs (smaller, larger) of the window; the day and N choose where to start, `nr`
-steps on, so a second turn on one day is always another pair. Card: `🟦 Welke rechthoek heeft 28 tegels?`
+The pair of walls comes from all pairs (smaller, larger) of the window, in a fixed order per N in which a pair has few walls in
+common with the one and the three before it, and every pair of sizes gets its turn (`_reeks`); `2 · dag + nr` walks through it, so the
+next turn and the turn of tomorrow bring other walls (play round 2026-12-31: a wall came back the next day in 47 % of the turns of
+groep 4 and 78 % of groep 5; now 5 % and 18 %).  Card: `🟦 Welke rechthoek heeft 28 tegels?`
 
 ## Decided while building (to overrule)
 - The design's `a = 2 + ((N + day) mod 4)`, `b = 4 + (day mod 4)` gave T = 8 and 10 as well; a list of products from 12
