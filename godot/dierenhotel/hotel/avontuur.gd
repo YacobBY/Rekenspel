@@ -18,10 +18,12 @@ extends RefCounted
 ## — how many are still to earn — never a total that could disagree with the
 ## badge.
 ##
-## The save field `s.avontuur = {ster, open, vrij, nieuw}`:
+## The save field `s.avontuur = {ster, open, vrij, nieuw[, onbezocht]}`:
 ##   ster   stars earned since the hotel began (≥ 0, only ever up);
 ##   open   the rooms of `STAPPEN` that are open, in the order they opened;
 ##   vrij   the parents' switch "🔓 Alle kamers open" — every room, no questions;
+##   onbezocht  every opened room the child has not been in yet (the map marks
+##          them with ✨; when one is visited `nieuw` moves on to the next);
 ##   nieuw  the room opened last that the child has not walked into yet: its
 ##          door or the lift pulses and its games come first on the board.
 ## Counting is static and takes the save dictionary, like `Plakboek`; what
@@ -317,15 +319,36 @@ static func open_kamer(s: Dictionary, kamer: String) -> Dictionary:
 	open.append(kamer)
 	a["open"] = open
 	a["nieuw"] = kamer
+	var wacht: Array = a.get("onbezocht", [])
+	if not wacht.has(kamer):
+		wacht.append(kamer)
+	a["onbezocht"] = wacht
 	return st
 
 ## The child walked into `kamer`: it is not the new room any more.
 static func bezocht(s: Dictionary, kamer: String) -> bool:
 	var a = s.get("avontuur", null)
-	if typeof(a) != TYPE_DICTIONARY or str(a.get("nieuw", "")) != kamer or kamer.is_empty():
+	if typeof(a) != TYPE_DICTIONARY or kamer.is_empty():
 		return false
-	a["nieuw"] = ""
+	var wacht: Array = a.get("onbezocht", [])
+	var stond := wacht.has(kamer) or str(a.get("nieuw", "")) == kamer
+	if not stond:
+		return false
+	wacht.erase(kamer)
+	if wacht.is_empty():
+		a.erase("onbezocht")
+	else:
+		a["onbezocht"] = wacht
+	# six rooms at once: the doors go on pointing, at the next one nobody saw yet
+	if str(a.get("nieuw", "")) == kamer:
+		a["nieuw"] = "" if wacht.is_empty() else str(wacht[0])
 	return true
+
+## The open rooms the child has not been in yet: the map marks them.
+static func onbezocht(s: Dictionary) -> Array:
+	if not telt(s):
+		return []
+	return van(s).get("onbezocht", [])
 
 ## The parents' switch.  Switching it OFF again keeps what was in use while it
 ## was on (`gebruikt`): nobody is locked out of the room he stands in, and no
@@ -367,7 +390,15 @@ static func normaliseer(d: Dictionary, had_veld: bool) -> void:
 	var nw := str(a.get("nieuw", "")) if typeof(a.get("nieuw")) == TYPE_STRING else ""
 	if not open.has(nw):
 		nw = ""
+	var wacht: Array = []
+	if typeof(a.get("onbezocht")) == TYPE_ARRAY:
+		for k in a["onbezocht"]:
+			if open.has(str(k)) and not wacht.has(str(k)):
+				wacht.append(str(k))
 	d["avontuur"] = {"ster": ster, "open": open, "vrij": vrij, "nieuw": nw}
+	# only when there are any: a save from before 2026-12-31 stays as it was
+	if not wacht.is_empty():
+		d["avontuur"]["onbezocht"] = wacht
 
 ## The adventure of a hotel from before it: the stars it has count as earned,
 ## every room those stars reach is open, and so is every room it demonstrably

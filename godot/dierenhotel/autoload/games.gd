@@ -218,6 +218,14 @@ func herstart() -> void:
 	if _actief != "":
 		start(_actief)
 
+## Is the running game's turn over (its closing card is on screen, the star is in)?
+## Every game keeps that in its own drawer as `stap` or, a tall one, `fase`.
+func beurt_af() -> bool:
+	if _actief == "":
+		return false
+	var st = State.spel_data(_actief).get("stand", {})
+	return typeof(st) == TYPE_DICTIONARY and str(st.get("fase", st.get("stap", ""))) == "af"
+
 func stop() -> void:
 	if _actief == "":
 		return

@@ -400,8 +400,12 @@ static func avontuur_beker(graad: int, kamer: String) -> String:
 static func avontuur_ouders(rang: String, ster: int, open: int, totaal: int) -> String:
 	return "Avontuur: %s · %d ⭐ verdiend · %d van %d kamers open" % [rang, ster, open, totaal]
 ## The rank under a hotel's name on the start sheet: "🧳 Piccolo · 12 ⭐".
+## (no-break spaces: the pictogram stays with its word and the number with its star)
 static func avontuur_tegel(rang: String, ster: int) -> String:
-	return "%s · %d ⭐" % [rang, ster]
+	return "%s · %d\u00a0⭐" % [rang.replace(" ", "\u00a0"), ster]
+
+## On the map: a room that is open and that the child has not been in.
+const NIEUW_ICOON := "✨"
 
 # ------------------------------------------------------------- voor ouders
 ## The grown-up's sheet behind the start sheet (2026-12-17, `ui/oudersblad.gd`,

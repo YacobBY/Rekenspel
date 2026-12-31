@@ -365,7 +365,8 @@ func test_een_kamer_gaat_open_na_de_beurt() -> void:
 	gelijk(Hotel.avontuur_stap(), [], "geen tweede keer")
 	var doc := JSON.stringify({"v": 1, "s": State.s})
 	var terug := State.ontleed(doc)
-	gelijk(terug["avontuur"], {"ster": 4, "open": ["zwembad"], "vrij": false, "nieuw": "zwembad"},
+	gelijk(terug["avontuur"], {"ster": 4, "open": ["zwembad"], "vrij": false, "nieuw": "zwembad",
+			"onbezocht": ["zwembad"]},
 		"een herlaad houdt het")
 	State.s = terug
 	Hotel.start()
@@ -487,6 +488,13 @@ func test_de_nieuwe_kamer_wijst_zich() -> void:
 		if int(q.get("prio", 0)) >= HotelPrikbord.LAAG:
 			gewoon.append(q)
 	waar(gewoon.size() >= 4, "er zijn genoeg gewone kaarten om te kiezen (%d)" % gewoon.size())
+	# ... also when the hotel's own cards fill all three places (play round, 2026-12-31)
+	var vol := [HotelPrikbord._kaart("a", "🔔", "Een", "receptie", "bel"),
+		HotelPrikbord._kaart("b", "🍪", "Twee", "keuken", "bel"),
+		HotelPrikbord._kaart("c", "💰", "Drie", "receptie", "bel")] + Hotel._prikbord._volgens_menu(gewoon)
+	var drie: Array = Hotel._prikbord._plaats_voor_nieuw(vol).slice(0, HotelPrikbord.PLEKKEN)
+	gelijk(str(drie[0]["id"]) + str(drie[1]["id"]), "ab", "de eerste twee blijven staan")
+	gelijk(str(drie[2].get("kamer", "")), "zwembad", "de derde plaats is voor de nieuwe kamer")
 	Hotel.naar_kamer("zwembad")
 	await _frames(3)
 	gelijk(Avontuur.nieuw(State.s), "", "binnen: niet nieuw meer")
@@ -1057,8 +1065,17 @@ func test_een_oud_avontuur_krijgt_de_nieuwe_kamers_samen() -> void:
 		waar(Hotel.kamer_open(k), "de weg erheen is open: %s" % k)
 	Hotel.naar_kamer(doel)
 	gelijk(World.kamer_nu(), doel, "en je kunt erheen")
-	gelijk(Avontuur.nieuw(State.s), "", "binnen is hij niet nieuw meer")
+	waar(not Avontuur.onbezocht(State.s).has(doel), "binnen is hij niet nieuw meer")
 	gelijk(Hotel.avontuur_stap(), [], "en er gaat niet nog iets open")
+	# the other five go on pointing the way, one after the other, until all were seen
+	var gezien := [doel]
+	while Avontuur.nieuw(State.s) != "" and gezien.size() < 9:
+		var volgende := Avontuur.nieuw(State.s)
+		waar(nieuw.has(volgende) and not gezien.has(volgende), "dan wijst hij naar %s" % volgende)
+		gezien.append(volgende)
+		Hotel.naar_kamer(volgende)
+	gelijk(gezien.size(), nieuw.size(), "alle zes komen aan de beurt (%s)" % str(gezien))
+	waar(not State.s["avontuur"].has("onbezocht"), "en dan staat er niets meer in de opslag")
 	await _af()
 
 ## The banner of the moment (only drawn while the world is lively): one room says

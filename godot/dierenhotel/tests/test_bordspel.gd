@@ -140,3 +140,28 @@ func test_tijdens_een_dutje_schemert_het_in_het_plaatje() -> void:
 	await wacht(0.6)
 	waar(float(sluier.get("_a")) < 0.1, "wakker: weer licht")
 	af()
+
+## Back while the answer still plays out: it WAS answered, so the card asks nothing
+## any more (an open slate stood there, and a wrong number locked it); and a phone
+## turned on the closing card does not start a new turn by itself.
+func test_terug_tijdens_de_beloning_vraagt_niets_meer() -> void:
+	op()
+	wereld(4, 4)
+	waar(Games.start(spel()), "het spel start")
+	waar(await tot_vraag(0), "de eerste vraag")
+	await beelden(3)
+	var g := draait()
+	await antwoord_goed(g, g.vraag())
+	waar(await tot_vraag(1), "de getalvraag")
+	await beelden(3)
+	await antwoord_goed(g, g.vraag())
+	gelijk(str(stand().get("fase", "")), "feest", "het antwoord speelt zich af")
+	Games.stop()
+	waar(Games.start(spel()), "terug in het spel")
+	await beelden(3)
+	waar(knoop("kaart") != null, "de kaart staat er")
+	waar(knoop("kaart_keuzes") == null, "zonder strook: er valt niets meer te antwoorden")
+	waar(not Games.beurt_af(), "de beurt is nog niet af")
+	waar(await tot_vraag(-1), "en loopt vanzelf af")
+	waar(Games.beurt_af(), "nu wel: draaien begint geen nieuwe beurt")
+	af()

@@ -122,7 +122,7 @@ func bouw(forceer := false) -> Array:
 		af[str(q["id"])] = 1
 		alles.append(q)
 
-	alles = _stabiel_op_prio(alles)
+	alles = _plaats_voor_nieuw(_stabiel_op_prio(alles))
 	var uit: Array = []
 	var lijnen := {}
 	for q in alles:
@@ -181,6 +181,21 @@ static func _laag_taak(q: Dictionary) -> bool:
 static func _bord_prio(q: Dictionary) -> int:
 	var p := int(q.get("prio", 0))
 	return LAAG if p >= LAAG else p
+
+## A room that just opened gets ONE of the three places, the last: the bell, the
+## food cart and a wish took all of them, so a child who had earned the rocket
+## never saw it on the board (play round, 2026-12-31).  Until the child walks in.
+func _plaats_voor_nieuw(alles: Array) -> Array:
+	var nieuw := Avontuur.nieuw(State.s)
+	if nieuw.is_empty() or alles.size() <= PLEKKEN:
+		return alles
+	for i in alles.size():
+		if _laag_taak(alles[i]) and str(alles[i].get("kamer", "")) == nieuw:
+			if i >= PLEKKEN:
+				var q = alles.pop_at(i)
+				alles.insert(PLEKKEN - 1, q)
+			break
+	return alles
 
 ## The learning line of a card: its game's (`HotelLeerlijnen`), or "" for the
 ## hotel's own cards, which have no game.

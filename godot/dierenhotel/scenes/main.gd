@@ -656,6 +656,10 @@ func _na_draaien() -> void:
 	if _draait or not State.gestart() or not is_inside_tree():
 		return
 	_draait = true
+	# a turn that is over is not opened again: turning the phone on the closing card
+	# started a fresh one by itself (play round, 2026-12-31)
+	if Games.beurt_af():
+		Games.stop()
 	if Games.actief() != "":
 		Games.herstart()
 	else:

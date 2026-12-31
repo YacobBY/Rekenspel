@@ -310,6 +310,13 @@ func _maak_cel(id: String, plek: Vector2i) -> void:
 		badge.add_theme_stylebox_override("normal", UiThema.vulling(UiThema.vlak(
 			UiThema.ZON if eerst else UiThema.WIT, 999, 2, UiThema.WIT), 5, 1))
 		b.add_child(badge)
+	elif Avontuur.onbezocht(State.s).has(id):
+		# open, and the child has not been there yet (2026-12-31: six rooms can open
+		# at once, two of them in the cellar, and the map showed them like any other)
+		badge = _label("Nieuw", UiTekst.NIEUW_ICOON, UiThema.VLOER + 1)
+		badge.add_theme_stylebox_override("normal",
+			UiThema.vulling(UiThema.vlak(UiThema.ZON, 999, 2, UiThema.WIT), 5, 1))
+		b.add_child(badge)
 	elif _wacht(id) > 0:
 		badge = _label("Wacht", str(_wacht(id)), UiThema.VLOER)
 		badge.add_theme_stylebox_override("normal",

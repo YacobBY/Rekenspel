@@ -272,6 +272,7 @@ func _plat(v):
 ## The right answer varies: over all turns no value of a question comes more than
 ## `deel` of the time, and a second turn on one day is mostly another sum.
 func keur_plek_antwoord(deel := 0.4) -> void:
+	keur_een_keer_per_dag()
 	for band in [4, 5]:
 		var tel := {}
 		var zelfde := 0
@@ -291,6 +292,26 @@ func keur_plek_antwoord(deel := 0.4) -> void:
 				% [spel(), band, s, tel[s], totaal])
 		waar(float(zelfde) <= 0.1 * float(totaal), "%s groep %d: een tweede beurt is een andere som (%d van %d gelijk)"
 			% [spel(), band, zelfde, totaal])
+
+## A child who plays the game once a day: day and turn number go up TOGETHER then,
+## and a seed that adds them gave two of the four tables for ever (`ijswand`,
+## `aftellen`; play round, 2026-12-31).  Twelve such days bring at least nine
+## different turns, and never the same one twice running.
+func keur_een_keer_per_dag() -> void:
+	for band in [4, 5]:
+		for n in [3, 5, 8]:
+			for stap in [1, 2]:
+				var gezien_ := {}
+				var vorige := ""
+				var dubbel := 0
+				for i in 12:
+					var b := beurt(n, band, 2 + i, i * stap)
+					var s := JSON.stringify(_plat(b))
+					gezien_[s] = true
+					dubbel += 1 if s == vorige else 0
+					vorige = s
+				waar(gezien_.size() >= 9 and dubbel == 0, "%s groep %d, %d gasten, %d per dag: twaalf dagen geven %d beurten (%d keer dezelfde na elkaar)"
+					% [spel(), band, n, stap, gezien_.size(), dubbel])
 
 func keur_beurt() -> void:
 	for geval in [[1, 4], [5, 4], [8, 5], [3, 5]]:

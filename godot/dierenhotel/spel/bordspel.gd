@@ -309,7 +309,11 @@ func _kaart_neer() -> void:
 				o["balk"] = false
 	else:
 		var zaad := (hash(_id("kaart") + van) % 100003) + int(S["dag"]) * 17 + int(S["nr"]) * 101
-		match str(v.get("soort", "")):
+		match str(v.get("soort", "")) if fase() == "vraag" or _in_beeld() else "klaar":
+			"klaar":
+				# back (or turned) while the answer plays out: it was answered, so
+				# there is nothing to write or tap any more
+				o["reken"] = true
 			"getal":
 				o["goed"] = int(v["goed"])
 				o["liever"] = v.get("liever", [])
@@ -342,7 +346,9 @@ func _kaart_neer() -> void:
 	if ks != null and _in_beeld():
 		ks.rechthoek = _kaart_plek
 	_wolk_op_kaart()
-	if _kaart != null and fase() == "af" and not _in_beeld():
+	if _kaart != null and fase() != "vraag" and not _in_beeld():
+		if fase() == "feest" and str(v.get("soort", "")) == "getal":
+			_kaart.zet(str(int(v["goed"])))
 		_kaart.klaar()
 
 func _keuzes(v: Dictionary, wissel: int) -> Array:
