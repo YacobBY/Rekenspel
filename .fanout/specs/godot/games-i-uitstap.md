@@ -70,8 +70,8 @@ ballenbak, taart, oerwoud) komt uit de som van de dag; het is alleen voor de lol
 - Bij een misser stoot het dier zijn kop tegen het dak in plaats van naar de dichte deur te lopen: die
   deur is een verdieping hoger.
 - Band 4 met u − t ≤ 2 (het ontwerp liet dat open): anders ligt het hoogste getal zo ver weg dat het niet meetelt.
-- Op een liggend scherm hangt het plaatje onder de zwevende kaart, en tijdens de rit houdt het de maat van de vraag (de kaart
-  groeit door haar vinkje; zonder dit sprong alles op het moment van het goede antwoord) (`bord_vrij`).
+- Op een liggend scherm ligt de kaart onder het plaatje, zoals bij elk hoog spel (`BordSpel._kaart_plek`).  De eigen `bord_vrij`
+  van dit spel (kaart erboven) is weg (speelronde 2026-12-31): de kaart lag daardoor over de kaartjes met de getallen.
 
 ## 6. Open
 

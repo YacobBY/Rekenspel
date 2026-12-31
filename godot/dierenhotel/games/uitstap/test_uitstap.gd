@@ -161,3 +161,22 @@ func test_de_kaartjes_zijn_te_lezen() -> void:
 					waar(b.tekst_breed(str(q["tekst"]), l) <= b.kaart_vak(m, 100.0).size.x - 4.0,
 						"%s: %s past op zijn kaartje" % [str(maat), q["tekst"]])
 	b.free()
+
+## Lying, the card of the question lies under the picture: it hung over the number
+## tags, half of the sum behind it.
+func test_liggend_ligt_de_kaart_niet_over_de_kaartjes() -> void:
+	for kader in [Vector2(1000, 648), Vector2(740, 300), Vector2(478, 290)]:
+		op(kader)
+		wereld(5, 4)
+		waar(Games.start(spel()), "%s: start" % str(kader))
+		var g := draait()
+		for i in 2:
+			waar(await tot_vraag(i), "%s vraag %d" % [str(kader), i])
+			await beelden(5)
+			var d := Hits.debug()
+			var k: Rect2 = d["uitstap_kaart"]["rect"]
+			var r: Rect2 = d["uitstap_bord"]["rect"]
+			waar(k.position.y >= r.end.y, "%s vraag %d: de kaart ligt eronder (%s, %s)" % [str(kader), i, str(k), str(r)])
+			waar(Rect2(Vector2.ZERO, kader).encloses(k), "%s vraag %d: en in beeld" % [str(kader), i])
+			await antwoord_goed(g, g.vraag())
+		af()

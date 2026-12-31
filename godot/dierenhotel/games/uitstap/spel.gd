@@ -16,8 +16,6 @@ const PICCOLOS := [{"kind": "hond", "vacht": "hond_wit"}, {"kind": "poes", "vach
 var _film: Dictionary = {}
 var _belt := false
 var _mis_nr := 0
-var _vraag_vak := Rect2()
-var _vraag_kader := Vector2.ZERO
 
 func spel_def() -> Dictionary:
 	return {"id": "uitstap", "naam": "Wie stapt uit?", "kamer": "liftkamer", "obj": "liftkamer_cabine",
@@ -67,24 +65,6 @@ func passagiers() -> Array:
 		wie.append({"kind": PICCOLOS[i % 3]["kind"], "vacht": PICCOLOS[i % 3]["vacht"], "pak": "piccolo"})
 		i += 1
 	return (B.get("reizigers", []) as Array).map(func(q: Dictionary) -> Dictionary: return wie[int(q["wie"])])
-
-## Two things of its own.  On a lying screen the card floats at the TOP of the
-## frame, so the picture hangs under it instead of over a strip at the foot.  And
-## the card grows with its tick: the picture keeps the size of the question while
-## the lift rides (the tick lies over the rock then), or everything would jump at
-## the very moment of the right answer.  Only the end, whose lowest floor may not
-## lie behind it, takes what is left.
-func bord_vrij() -> Rect2:
-	var r := super()
-	if not Ui.staand() and not Ui.balk_aan():
-		r.position.y += _kaart_ruimte()
-	var kader := World.speel_rect().size
-	if fase() == "vraag":
-		_vraag_vak = r
-		_vraag_kader = kader
-	elif fase() == "feest" and stap() < 2 and _vraag_kader == kader:
-		return _vraag_vak
-	return r
 
 # ------------------------------------------------------- de vinger in het plaatje
 
