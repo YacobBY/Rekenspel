@@ -334,6 +334,11 @@ func _kaart_neer() -> void:
 	_kaart = ctx.ui.somkaart(str(spel_def()["obj"]), str(v.get("som", "")) if fase() != "af" else "", o)
 	if _kaart != null and fase() == "vraag" and str(v.get("soort", "")) == "beeld":
 		_kaart.set_meta(Ui.OPEN_META, Ui.dutje.nu())
+	# lying, that card floats, and `Hits` would hang it at the game's thing: over the
+	# picture it asks about.  It gets the strip `bord_vrij` keeps free under it.
+	var ks := Hits.spot(_id("kaart"))
+	if ks != null and _in_beeld():
+		ks.rechthoek = _kaart_plek
 	if _kaart != null and fase() == "af" and not _in_beeld():
 		_kaart.klaar()
 
@@ -508,11 +513,27 @@ func bord_vrij() -> Rect2:
 		onder -= _kaart_ruimte()
 	return Rect2(Vector2(rand, rand), Vector2(maxf(0.0, kader.x - 2.0 * rand), maxf(0.0, onder - rand)))
 
+## Where the one-sentence card of a question in the picture lies on a lying screen:
+## in the strip under it.  Empty = upright, where it docks in the panel.
+func _kaart_plek() -> Rect2:
+	var m := _kaart_maat()
+	if Ui.staand() or m.y <= 0.0:
+		return Rect2()
+	var kader := World.speel_rect().size
+	return Rect2(Vector2((kader.x - m.x) * 0.5, kader.y - m.y - float(Hits.RAND)).floor(), m)
+
+## The card as it is drawn: `Ui.kaart_mat` leaves out the air under a single line.
+func _kaart_maat() -> Vector2:
+	var k := Hits.spot(_id("kaart")) if ctx != null else null
+	if k == null or not is_instance_valid(k.knoop) or not k.knoop is UiSomkaart:
+		return Vector2.ZERO
+	return Ui.kaart_mat(k.knoop as UiSomkaart).max(k.knoop.get_minimum_size())
+
 func _kaart_ruimte() -> float:
-	var h := 0.0
-	var k := Hits.spot(_id("kaart"))
-	if k != null and is_instance_valid(k.knoop) and k.knoop is UiSomkaart:
-		h += Ui.kaart_mat(k.knoop as UiSomkaart).y + float(Hits.GAT)
+	var m := _kaart_maat()
+	if _in_beeld():
+		return m.y + float(Hits.GAT) if m.y > 0.0 else 0.0
+	var h := m.y + float(Hits.GAT) if m.y > 0.0 else 0.0
 	var st := Hits.spot(_id("kaart") + "_keuzes")
 	if st != null and is_instance_valid(st.knoop):
 		h += (st.knoop as Control).get_combined_minimum_size().y + float(Hits.KLEEF)

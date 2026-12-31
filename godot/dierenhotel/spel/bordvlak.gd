@@ -178,8 +178,10 @@ func _draw() -> void:
 		return
 	_teken(vak())
 
+## The hotel's bold, as its buttons have: thin numbers got lost in a full picture.
 func letter() -> Font:
-	return get_theme_font("bold", "Label") if has_theme_font("bold", "Label") else get_theme_default_font()
+	var f := UiThema.laad_font(true)
+	return f if f != null else ThemeDB.fallback_font
 
 ## Text with its middle on `mid`; never under 12 units high.
 func tekst(mid: Vector2, zin: String, maat: float, kl: Color, omlijn := Color.TRANSPARENT) -> void:
